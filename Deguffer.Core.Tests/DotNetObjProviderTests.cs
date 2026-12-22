@@ -481,7 +481,7 @@ public sealed class DotNetObjProviderTests : IDisposable
         var idle = ProjectFixture.CreateLegacyProject(Path.Combine(root, "Idle"), "Idle");
 
         _environment.WithExecutable("git");
-        var runner = new FakeProcessRunner().Responding(Git, "ls-files", "Tracked/obj/Debug/committed.resources\0");
+        var runner = new FakeProcessRunner().ReadingTheRepositoryAsked(Git).Responding(Git, "ls-files", "Tracked/obj/Debug/committed.resources\0");
 
         var provider = CreateProvider(runner: runner, liveTrees: new FakeLiveTreeInspector(busy));
         var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
@@ -542,7 +542,7 @@ public sealed class DotNetObjProviderTests : IDisposable
         var obj = ProjectFixture.CreateProject(Path.Combine(repository, "Example"), "Example");
 
         _environment.WithExecutable("git");
-        var runner = new FakeProcessRunner().Responding(Git, "ls-files", "Example/obj/committed.props\0");
+        var runner = new FakeProcessRunner().ReadingTheRepositoryAsked(Git).Responding(Git, "ls-files", "Example/obj/committed.props\0");
 
         var plan = await CreateProvider(runner: runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
@@ -558,8 +558,8 @@ public sealed class DotNetObjProviderTests : IDisposable
     }
 
     /// <summary>
-    /// The cross-check costs one process per repository, not per directory. Three projects in one
-    /// repository is one invocation — a per-directory check would cost more than the walk it guards.
+    /// The cross-check costs one listing per repository, not per directory, beside the one question of
+    /// which repository git reads. A per-directory check would cost more than the walk it guards.
     /// </summary>
     [Fact]
     public async Task AsksGitOncePerRepositoryRatherThanOncePerDirectory()
@@ -574,12 +574,13 @@ public sealed class DotNetObjProviderTests : IDisposable
         }
 
         _environment.WithExecutable("git");
-        var runner = new FakeProcessRunner().Responding(Git, "ls-files", string.Empty);
+        var runner = new FakeProcessRunner().ReadingTheRepositoryAsked(Git).Responding(Git, "ls-files", string.Empty);
 
         var plan = await CreateProvider(runner: runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(3, plan.TargetedPaths.Count);
-        Assert.Single(runner.Invocations);
+        Assert.Equal(2, runner.Invocations.Count);
+        Assert.Single(runner.Invocations, i => i.Arguments.Contains("ls-files", StringComparison.Ordinal));
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("Git could not be found", StringComparison.Ordinal));
     }
 
@@ -599,7 +600,7 @@ public sealed class DotNetObjProviderTests : IDisposable
         var obj = ProjectFixture.CreateProject(Path.Combine(repository, "Example"), "Example");
 
         _environment.WithExecutable("git");
-        var runner = new FakeProcessRunner().Responding(Git, "ls-files", string.Empty, exitCode: 128);
+        var runner = new FakeProcessRunner().ReadingTheRepositoryAsked(Git).Responding(Git, "ls-files", string.Empty, exitCode: 128);
 
         var plan = await CreateProvider(runner: runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 

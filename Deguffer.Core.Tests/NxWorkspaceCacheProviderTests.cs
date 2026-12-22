@@ -273,7 +273,7 @@ public sealed class NxWorkspaceCacheProviderTests : IDisposable
         var ignored = CreateWorkspace(Path.Combine(repository, "app"));
 
         _environment.WithExecutable("git");
-        var runner = new FakeProcessRunner().Responding(Git, "ls-files", "fixtures/committed/.nx/cache/terminalOutputs/1\0app/.nx/nxw.js\0");
+        var runner = new FakeProcessRunner().ReadingTheRepositoryAsked(Git).Responding(Git, "ls-files", "fixtures/committed/.nx/cache/terminalOutputs/1\0app/.nx/nxw.js\0");
 
         var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 

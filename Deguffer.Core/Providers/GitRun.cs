@@ -54,6 +54,14 @@ internal static class GitRun
         "GIT_COMMON_DIR");
 
     /// <summary>
+    /// The argument that starts git in <paramref name="folder"/>. A drive's root ends in a <c>\</c>, which
+    /// before the closing quote makes that quote part of the path, so git looks for a folder named after
+    /// the rest of its own command line. It is named as the folder <c>.</c> there instead.
+    /// </summary>
+    public static string In(string folder) =>
+        $"-C \"{folder}{(Path.EndsInDirectorySeparator(folder) ? "." : string.Empty)}\"";
+
+    /// <summary>
     /// A read-only git query (<see cref="ToolRun.Query"/>) whose output is read as git writes it, and
     /// which starts without <see cref="Unset"/>.
     /// </summary>

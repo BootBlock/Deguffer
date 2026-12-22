@@ -135,8 +135,10 @@ public sealed class ProcessRunnerTests : IDisposable
     /// A variable a run sets is the only one of its name the program starts with, in whatever case the
     /// environment under it spelled the name, and one the run also unsets is still set.
     /// </summary>
-    [Fact]
-    public async Task AProgramStartedWithAVariableSetReadsThatValueAndTheRestOfItsEnvironment()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AProgramStartedWithAVariableSetReadsThatValueAndTheRestOfItsEnvironment(bool alsoUnset)
     {
         var environment = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -145,10 +147,12 @@ public sealed class ProcessRunnerTests : IDisposable
             ["DEGUFFER_KEPT"] = "kept",
         };
 
+        var run = ToolRun.Query.StartedWith(environment).Setting("DEGUFFER_SET", "given");
+
         var outcome = await new ProcessRunner(Path.Combine(_temp.Path, "tools")).RunAsync(
             Cmd,
             "/d /c set",
-            ToolRun.Query.StartedWith(environment).Without(new HashSet<string> { "DEGUFFER_SET" }).Setting("DEGUFFER_SET", "given"),
+            alsoUnset ? run.Without(new HashSet<string> { "DEGUFFER_SET" }) : run,
             TestContext.Current.CancellationToken);
 
         Assert.True(outcome.Succeeded, outcome.Message);

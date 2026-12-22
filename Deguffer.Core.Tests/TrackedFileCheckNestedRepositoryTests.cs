@@ -6,12 +6,13 @@ namespace Deguffer.Core.Tests;
 
 /// <summary>
 /// A repository inside another, against a real git: whatever is wrong with the inner one, the outer one
-/// never answers for it. Git looks for a repository in each folder above the one it is asked about, so an
-/// inner repository it cannot read was answered for by the outer one, which tracks none of the inner
-/// one's files, and a folder holding committed files read as holding none.
+/// never answers for it. Git looks for a repository in each folder above the one it is asked about, and the
+/// outer one tracks none of the inner one's files, so its answer is that a folder holding committed files
+/// holds none.
 ///
 /// <para>Only git can say where it stops looking, so these ask it. Each inner repository here has one
-/// committed file in its <c>obj</c>, so "nothing tracked" is always the wrong answer.</para>
+/// committed file in its <c>obj</c> and the repository around it tracks nothing there, so "nothing tracked"
+/// is always the wrong answer, and the one the outer repository gives.</para>
 /// </summary>
 public sealed class TrackedFileCheckNestedRepositoryTests : IDisposable
 {
@@ -46,7 +47,7 @@ public sealed class TrackedFileCheckNestedRepositoryTests : IDisposable
     [Fact]
     public async Task DeclinesTheCandidatesBesideAnEmptyGitFolder()
     {
-        var outer = await RepositoryAsync(_temp.CreateDirectory("outer"));
+        var outer = await RepositoryAsync(_temp.CreateDirectory("outer"), "src");
         var inner = Directory.CreateDirectory(Path.Combine(outer, "inner")).FullName;
         Directory.CreateDirectory(Path.Combine(inner, ".git"));
         Directory.CreateDirectory(Path.Combine(inner, "obj"));
@@ -95,6 +96,39 @@ public sealed class TrackedFileCheckNestedRepositoryTests : IDisposable
         await AssertDeclinedAsync(link);
     }
 
+    /// <summary>
+    /// An outer repository with no work tree around the inner one: git gives an empty way down from the top
+    /// there, as it does at the top itself, and still lists the outer index.
+    /// </summary>
+    [Theory]
+    [InlineData("core.bare true")]
+    [InlineData("core.worktree ../../elsewhere")]
+    public async Task AnOuterRepositoryWhoseWorkTreeIsNotAroundTheInnerOneDoesNotAnswerForIt(string setting)
+    {
+        _temp.CreateDirectory("elsewhere");
+        var inner = await NestedAsync("outer;one");
+        await GitAsync(Path.GetDirectoryName(inner)!, $"config {setting}");
+        Break(inner);
+
+        await AssertDeclinedAsync(inner);
+    }
+
+    /// <summary>
+    /// The outer repository names the inner folder as its work tree, so git says it is at the top. A ceiling
+    /// stops it, and where none can, only the folder git says it reads tells the two repositories apart.
+    /// </summary>
+    [Theory]
+    [InlineData("outer")]
+    [InlineData("outer;one")]
+    public async Task AnOuterRepositoryWhoseWorkTreeIsTheInnerFolderDoesNotAnswerForIt(string outer)
+    {
+        var inner = await NestedAsync(outer);
+        await GitAsync(Path.GetDirectoryName(inner)!, "config core.worktree ../inner");
+        Break(inner);
+
+        await AssertDeclinedAsync(inner);
+    }
+
     /// <summary>The path reaches the repository in another case than the disk's, as a source folder typed in Settings can.</summary>
     [Fact]
     public async Task DeclinesInWhateverCaseThePathIsSpelled()
@@ -103,6 +137,31 @@ public sealed class TrackedFileCheckNestedRepositoryTests : IDisposable
         Break(inner);
 
         await AssertDeclinedAsync(inner.ToUpperInvariant());
+    }
+
+    /// <summary>
+    /// A submodule as git lays one out: a <c>.git</c> file with a relative path to a folder in the outer
+    /// repository, whose own settings name the work tree back. Reached through a junction too, where git
+    /// spells that folder as it is, and where the relative path leads nowhere from the junction's own place.
+    /// </summary>
+    [Fact]
+    public async Task ASubmoduleIsAnsweredForByItsOwnIndexWhateverPathLeadsToIt()
+    {
+        var outer = await RepositoryAsync(_temp.CreateDirectory("outer"), "src");
+        var inner = await RepositoryAsync(Directory.CreateDirectory(Path.Combine(outer, "inner")).FullName);
+        var modules = Directory.CreateDirectory(Path.Combine(outer, ".git", "modules")).FullName;
+        Directory.Move(Path.Combine(inner, ".git"), Path.Combine(modules, "inner"));
+        File.WriteAllText(Path.Combine(inner, ".git"), "gitdir: ../.git/modules/inner\n");
+        await GitAsync(inner, "config core.worktree ../../../inner");
+
+        await AssertTrackedAsync(inner);
+
+        var links = _temp.CreateDirectory("links");
+        Junction.ToDirectory(Path.Combine(links, "outer"), outer);
+        Junction.ToDirectory(Path.Combine(links, "inner"), inner);
+
+        await AssertTrackedAsync(Path.Combine(links, "outer", "inner"));
+        await AssertTrackedAsync(Path.Combine(links, "inner"));
     }
 
     /// <summary>
@@ -123,9 +182,8 @@ public sealed class TrackedFileCheckNestedRepositoryTests : IDisposable
         await AssertDeclinedAsync(worktree);
     }
 
-    /// <summary>A ceiling the user set for other work is not the one that has to hold here.</summary>
     [Fact]
-    public void TheCeilingIsTheFolderHoldingTheRepositoryWhateverWasInherited()
+    public void TheCeilingIsTheFolderHoldingTheRepositoryAndADriveHasNone()
     {
         var run = GitRepositoryBound.QueryAt(@"C:\Source\outer\inner");
 
@@ -159,18 +217,18 @@ public sealed class TrackedFileCheckNestedRepositoryTests : IDisposable
     /// <summary>A repository named <paramref name="outer"/> with another inside it, and the inner one's path.</summary>
     private async Task<string> NestedAsync(string outer)
     {
-        var root = await RepositoryAsync(_temp.CreateDirectory(outer));
+        var root = await RepositoryAsync(_temp.CreateDirectory(outer), "src");
 
         return await RepositoryAsync(Directory.CreateDirectory(Path.Combine(root, "inner")).FullName);
     }
 
-    /// <summary>Make <paramref name="root"/> a repository with one committed file in its <c>obj</c>.</summary>
-    private static async Task<string> RepositoryAsync(string root)
+    /// <summary>Make <paramref name="root"/> a repository with one committed file in its <paramref name="folder"/>.</summary>
+    private static async Task<string> RepositoryAsync(string root, string folder = "obj")
     {
-        Directory.CreateDirectory(Path.Combine(root, "obj"));
-        File.WriteAllText(Path.Combine(root, "obj", "committed.props"), "<Project />");
+        Directory.CreateDirectory(Path.Combine(root, folder));
+        File.WriteAllText(Path.Combine(root, folder, "committed.props"), "<Project />");
         await GitAsync(root, "init --quiet --template=");
-        await GitAsync(root, "add --force obj");
+        await GitAsync(root, $"add --force {folder}");
         await GitAsync(root, "commit --quiet -m fixture");
         return root;
     }
