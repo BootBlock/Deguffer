@@ -35,8 +35,15 @@ internal static class GitRepositoryBound
     /// the folder is the top of its work tree, and its <c>.git</c> leads to the folder git reads. False where
     /// that could not be established, a git that failed included.
     /// </summary>
+    /// <param name="own">The folder the repository keeps its own files in (<see cref="GitDirectory.Of"/>).</param>
     /// <param name="run">What <see cref="QueryAt"/> gave for <paramref name="root"/>.</param>
-    public static async Task<bool> HoldsAsync(IProcessRunner runner, string git, string root, ToolRun run, CancellationToken ct)
+    public static async Task<bool> HoldsAsync(
+        IProcessRunner runner,
+        string git,
+        string root,
+        string own,
+        ToolRun run,
+        CancellationToken ct)
     {
         var place = await runner
             .RunAsync(git, $"{GitRun.In(root)} rev-parse --is-inside-work-tree --show-prefix --git-dir", run, ct)
@@ -47,20 +54,16 @@ internal static class GitRepositoryBound
         // needed because an outer repository can name this very folder as its work tree.
         return place.Succeeded
             && place.StandardOutput.ReplaceLineEndings("\n").Split('\n') is ["true", "", { Length: > 0 } read, ""]
-            && ReadsItsOwn(root, read);
+            && LeadToOnePlace(own, Path.Combine(root, read));
     }
 
-    /// <param name="read">The folder git reads, relative to <paramref name="root"/> where it is not a full path.</param>
-    private static bool ReadsItsOwn(string root, string read)
-    {
-        if (GitDirectory.Of(root) is not { } own || LongPath.Configured(Path.Combine(root, read)) is not { } answered)
-        {
-            return false;
-        }
-
-        // Git resolves links on the way and Deguffer does not, so two spellings are compared by where each leads.
-        return string.Equals(own, answered, StringComparison.OrdinalIgnoreCase)
+    /// <summary>
+    /// Git resolves links on the way to a folder and Deguffer does not, so two spellings are compared by
+    /// where each leads.
+    /// </summary>
+    private static bool LeadToOnePlace(string own, string answered) =>
+        LongPath.Configured(answered) is { } read
+        && (string.Equals(own, read, StringComparison.OrdinalIgnoreCase)
             || (FileInformation.Default.FinalPath(own) is { } expected
-                && string.Equals(expected, FileInformation.Default.FinalPath(answered), StringComparison.Ordinal));
-    }
+                && string.Equals(expected, FileInformation.Default.FinalPath(read), StringComparison.Ordinal)));
 }

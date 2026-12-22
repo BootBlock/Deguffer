@@ -249,7 +249,7 @@ public sealed class GodotProviderTests : IDisposable
     public async Task LeavesADataFolderGitTracksAFileInAlone()
     {
         var repository = Path.Combine(ApproveRoot(), "engine");
-        Directory.CreateDirectory(Path.Combine(repository, ".git"));
+        GitFolderFixture.Create(repository);
         var committed = GodotProjectFixture.CreateProject(Path.Combine(repository, "tests", "project"));
         var ignored = GodotProjectFixture.CreateProject(Path.Combine(repository, "demos", "project"));
 

@@ -1,0 +1,69 @@
+using Deguffer.Core.Providers;
+using Deguffer.Core.Safety;
+using Deguffer.Testing;
+
+namespace Deguffer.Core.Tests;
+
+/// <summary>
+/// Repositories made by the git on this machine, and what <see cref="TrackedFileCheck"/> says about the one
+/// folder each has a committed file in. Git is required rather than skipped when absent, because a test
+/// that passes when git could not be found has proved nothing.
+/// </summary>
+internal static class ScratchGit
+{
+    private static readonly string Git = UserEnvironment.Current.FindExecutable("git")
+        ?? throw new InvalidOperationException("These tests run a real git, and none was found on PATH.");
+
+    private const string Isolated =
+        "-c user.name=test -c user.email=test@example.com -c commit.gpgsign=false -c core.autocrlf=false";
+
+    public static async Task AssertTrackedAsync(string repository)
+    {
+        var candidate = Path.Combine(repository, "obj");
+        var findings = await CheckAsync(candidate);
+
+        Assert.Equal([candidate], findings.Tracked);
+        Assert.Empty(findings.Unanswered);
+    }
+
+    public static async Task AssertDeclinedAsync(string repository)
+    {
+        var candidate = Path.Combine(repository, "obj");
+        var findings = await CheckAsync(candidate);
+
+        Assert.Equal([candidate], findings.Unanswered);
+        Assert.Empty(findings.Tracked);
+    }
+
+    public static async Task AssertNothingTrackedAsync(string repository)
+    {
+        var findings = await CheckAsync(Path.Combine(repository, "obj"));
+
+        Assert.Empty(findings.Unanswered);
+        Assert.Empty(findings.Tracked);
+        Assert.Empty(findings.Unasked);
+    }
+
+    private static Task<TrackedFileFindings> CheckAsync(string candidate) =>
+        new TrackedFileCheck(new FakeUserEnvironment(Path.GetPathRoot(candidate)!).WithExecutable("git", Git), ProcessRunner.Default)
+            .FindTrackedAsync([candidate], TestContext.Current.CancellationToken);
+
+    /// <summary>Make <paramref name="root"/> a repository with one committed file in its <paramref name="folder"/>.</summary>
+    public static async Task<string> RepositoryAsync(string root, string folder = "obj")
+    {
+        Directory.CreateDirectory(Path.Combine(root, folder));
+        File.WriteAllText(Path.Combine(root, folder, "committed.props"), "<Project />");
+        await RunAsync(root, "init --quiet --template=");
+        await RunAsync(root, $"add --force {folder}");
+        await RunAsync(root, "commit --quiet -m fixture");
+        return root;
+    }
+
+    public static async Task RunAsync(string repository, string arguments)
+    {
+        var outcome = await ProcessRunner.Default
+            .RunAsync(Git, $"{Isolated} -C \"{repository}\" {arguments}", GitRun.Query, TestContext.Current.CancellationToken);
+
+        Assert.True(outcome.Succeeded, $"git {arguments} failed: {outcome.StandardError}");
+    }
+}

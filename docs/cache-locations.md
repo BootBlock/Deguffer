@@ -7851,7 +7851,9 @@ directory holds any tracked file, because the tool's output never should, and on
 the tool's output whatever stands beside it. For `.dart_tool` this was found, not imagined: test
 fixtures holding one are committed into the Flutter SDK's own repository. The directory is matched without regard to
 case, as Windows matches it, so a folder the repository spells in another case still counts. The check needs git on `PATH`. Where git
-is installed but cannot answer, the directory is left alone. Where git cannot be found at all, the
+is installed but cannot answer, the directory is left alone. So is one in a repository whose index is
+missing, because git then lists nothing whatever is committed, unless nothing was ever added to the
+repository. Where git cannot be found at all, the
 conditions above decide alone, as they do for every other directory here, and for a directory inside
 a repository the scan says that the tracked-file check did not run.
 

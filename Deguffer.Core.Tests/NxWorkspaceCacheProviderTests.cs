@@ -268,7 +268,7 @@ public sealed class NxWorkspaceCacheProviderTests : IDisposable
     public async Task ACacheGitTracksAFileInIsLeftAloneAndTheWrappersFilesDoNotCount()
     {
         var repository = Path.Combine(ApproveRoot(), "repo");
-        Directory.CreateDirectory(Path.Combine(repository, ".git"));
+        GitFolderFixture.Create(repository);
         var committed = CreateWorkspace(Path.Combine(repository, "fixtures", "committed"));
         var ignored = CreateWorkspace(Path.Combine(repository, "app"));
 

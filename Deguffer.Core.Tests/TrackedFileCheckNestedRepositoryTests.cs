@@ -1,5 +1,4 @@
 using Deguffer.Core.Providers;
-using Deguffer.Core.Safety;
 using Deguffer.Testing;
 
 namespace Deguffer.Core.Tests;
@@ -16,12 +15,6 @@ namespace Deguffer.Core.Tests;
 /// </summary>
 public sealed class TrackedFileCheckNestedRepositoryTests : IDisposable
 {
-    private static readonly string Git = UserEnvironment.Current.FindExecutable("git")
-        ?? throw new InvalidOperationException("These tests run a real git, and none was found on PATH.");
-
-    private const string Isolated =
-        "-c user.name=test -c user.email=test@example.com -c commit.gpgsign=false -c core.autocrlf=false";
-
     private readonly TempDirectory _temp = new();
 
     public void Dispose() => _temp.Dispose();
@@ -31,7 +24,7 @@ public sealed class TrackedFileCheckNestedRepositoryTests : IDisposable
     {
         var inner = await NestedAsync("outer");
 
-        await AssertTrackedAsync(inner);
+        await ScratchGit.AssertTrackedAsync(inner);
     }
 
     [Fact]
@@ -40,19 +33,19 @@ public sealed class TrackedFileCheckNestedRepositoryTests : IDisposable
         var inner = await NestedAsync("outer");
         Break(inner);
 
-        await AssertDeclinedAsync(inner);
+        await ScratchGit.AssertDeclinedAsync(inner);
     }
 
     /// <summary>A <c>.git</c> folder with nothing in it is not a repository to git, and is one to the walk that finds it.</summary>
     [Fact]
     public async Task DeclinesTheCandidatesBesideAnEmptyGitFolder()
     {
-        var outer = await RepositoryAsync(_temp.CreateDirectory("outer"), "src");
+        var outer = await ScratchGit.RepositoryAsync(_temp.CreateDirectory("outer"), "src");
         var inner = Directory.CreateDirectory(Path.Combine(outer, "inner")).FullName;
         Directory.CreateDirectory(Path.Combine(inner, ".git"));
         Directory.CreateDirectory(Path.Combine(inner, "obj"));
 
-        await AssertDeclinedAsync(inner);
+        await ScratchGit.AssertDeclinedAsync(inner);
     }
 
     /// <summary><c>;</c> separates one ceiling from the next, so a ceiling cannot name this folder.</summary>
@@ -65,12 +58,12 @@ public sealed class TrackedFileCheckNestedRepositoryTests : IDisposable
 
         if (healthy)
         {
-            await AssertTrackedAsync(inner);
+            await ScratchGit.AssertTrackedAsync(inner);
             return;
         }
 
         Break(inner);
-        await AssertDeclinedAsync(inner);
+        await ScratchGit.AssertDeclinedAsync(inner);
     }
 
     /// <summary>
@@ -88,12 +81,12 @@ public sealed class TrackedFileCheckNestedRepositoryTests : IDisposable
 
         if (healthy)
         {
-            await AssertTrackedAsync(link);
+            await ScratchGit.AssertTrackedAsync(link);
             return;
         }
 
         Break(inner);
-        await AssertDeclinedAsync(link);
+        await ScratchGit.AssertDeclinedAsync(link);
     }
 
     /// <summary>
@@ -107,10 +100,10 @@ public sealed class TrackedFileCheckNestedRepositoryTests : IDisposable
     {
         _temp.CreateDirectory("elsewhere");
         var inner = await NestedAsync("outer;one");
-        await GitAsync(Path.GetDirectoryName(inner)!, $"config {setting}");
+        await ScratchGit.RunAsync(Path.GetDirectoryName(inner)!, $"config {setting}");
         Break(inner);
 
-        await AssertDeclinedAsync(inner);
+        await ScratchGit.AssertDeclinedAsync(inner);
     }
 
     /// <summary>
@@ -123,10 +116,10 @@ public sealed class TrackedFileCheckNestedRepositoryTests : IDisposable
     public async Task AnOuterRepositoryWhoseWorkTreeIsTheInnerFolderDoesNotAnswerForIt(string outer)
     {
         var inner = await NestedAsync(outer);
-        await GitAsync(Path.GetDirectoryName(inner)!, "config core.worktree ../inner");
+        await ScratchGit.RunAsync(Path.GetDirectoryName(inner)!, "config core.worktree ../inner");
         Break(inner);
 
-        await AssertDeclinedAsync(inner);
+        await ScratchGit.AssertDeclinedAsync(inner);
     }
 
     /// <summary>The path reaches the repository in another case than the disk's, as a source folder typed in Settings can.</summary>
@@ -136,7 +129,7 @@ public sealed class TrackedFileCheckNestedRepositoryTests : IDisposable
         var inner = await NestedAsync("outer");
         Break(inner);
 
-        await AssertDeclinedAsync(inner.ToUpperInvariant());
+        await ScratchGit.AssertDeclinedAsync(inner.ToUpperInvariant());
     }
 
     /// <summary>
@@ -147,21 +140,21 @@ public sealed class TrackedFileCheckNestedRepositoryTests : IDisposable
     [Fact]
     public async Task ASubmoduleIsAnsweredForByItsOwnIndexWhateverPathLeadsToIt()
     {
-        var outer = await RepositoryAsync(_temp.CreateDirectory("outer"), "src");
-        var inner = await RepositoryAsync(Directory.CreateDirectory(Path.Combine(outer, "inner")).FullName);
+        var outer = await ScratchGit.RepositoryAsync(_temp.CreateDirectory("outer"), "src");
+        var inner = await ScratchGit.RepositoryAsync(Directory.CreateDirectory(Path.Combine(outer, "inner")).FullName);
         var modules = Directory.CreateDirectory(Path.Combine(outer, ".git", "modules")).FullName;
         Directory.Move(Path.Combine(inner, ".git"), Path.Combine(modules, "inner"));
         File.WriteAllText(Path.Combine(inner, ".git"), "gitdir: ../.git/modules/inner\n");
-        await GitAsync(inner, "config core.worktree ../../../inner");
+        await ScratchGit.RunAsync(inner, "config core.worktree ../../../inner");
 
-        await AssertTrackedAsync(inner);
+        await ScratchGit.AssertTrackedAsync(inner);
 
         var links = _temp.CreateDirectory("links");
         Junction.ToDirectory(Path.Combine(links, "outer"), outer);
         Junction.ToDirectory(Path.Combine(links, "inner"), inner);
 
-        await AssertTrackedAsync(Path.Combine(links, "outer", "inner"));
-        await AssertTrackedAsync(Path.Combine(links, "inner"));
+        await ScratchGit.AssertTrackedAsync(Path.Combine(links, "outer", "inner"));
+        await ScratchGit.AssertTrackedAsync(Path.Combine(links, "inner"));
     }
 
     /// <summary>
@@ -171,15 +164,15 @@ public sealed class TrackedFileCheckNestedRepositoryTests : IDisposable
     [Fact]
     public async Task ALinkedWorktreeInsideItsRepositoryIsAnsweredForByItsOwnIndex()
     {
-        var outer = await RepositoryAsync(_temp.CreateDirectory("outer"));
+        var outer = await ScratchGit.RepositoryAsync(_temp.CreateDirectory("outer"));
         var worktree = Path.Combine(outer, "inner");
-        await GitAsync(outer, $"worktree add --quiet \"{worktree}\"");
+        await ScratchGit.RunAsync(outer, $"worktree add --quiet \"{worktree}\"");
 
-        await AssertTrackedAsync(worktree);
+        await ScratchGit.AssertTrackedAsync(worktree);
 
         File.WriteAllText(Path.Combine(outer, ".git", "worktrees", "inner", "HEAD"), "lost");
 
-        await AssertDeclinedAsync(worktree);
+        await ScratchGit.AssertDeclinedAsync(worktree);
     }
 
     [Fact]
@@ -192,55 +185,14 @@ public sealed class TrackedFileCheckNestedRepositoryTests : IDisposable
         Assert.Empty(GitRepositoryBound.QueryAt(@"C:\").Set);
     }
 
-    private static async Task AssertTrackedAsync(string repository)
-    {
-        var candidate = Path.Combine(repository, "obj");
-        var findings = await CheckAsync(candidate);
-
-        Assert.Equal([candidate], findings.Tracked);
-        Assert.Empty(findings.Unanswered);
-    }
-
-    private static async Task AssertDeclinedAsync(string repository)
-    {
-        var candidate = Path.Combine(repository, "obj");
-        var findings = await CheckAsync(candidate);
-
-        Assert.Equal([candidate], findings.Unanswered);
-        Assert.Empty(findings.Tracked);
-    }
-
-    private static Task<TrackedFileFindings> CheckAsync(string candidate) =>
-        new TrackedFileCheck(new FakeUserEnvironment(Path.GetPathRoot(candidate)!).WithExecutable("git", Git), ProcessRunner.Default)
-            .FindTrackedAsync([candidate], TestContext.Current.CancellationToken);
-
     /// <summary>A repository named <paramref name="outer"/> with another inside it, and the inner one's path.</summary>
     private async Task<string> NestedAsync(string outer)
     {
-        var root = await RepositoryAsync(_temp.CreateDirectory(outer), "src");
+        var root = await ScratchGit.RepositoryAsync(_temp.CreateDirectory(outer), "src");
 
-        return await RepositoryAsync(Directory.CreateDirectory(Path.Combine(root, "inner")).FullName);
-    }
-
-    /// <summary>Make <paramref name="root"/> a repository with one committed file in its <paramref name="folder"/>.</summary>
-    private static async Task<string> RepositoryAsync(string root, string folder = "obj")
-    {
-        Directory.CreateDirectory(Path.Combine(root, folder));
-        File.WriteAllText(Path.Combine(root, folder, "committed.props"), "<Project />");
-        await GitAsync(root, "init --quiet --template=");
-        await GitAsync(root, $"add --force {folder}");
-        await GitAsync(root, "commit --quiet -m fixture");
-        return root;
+        return await ScratchGit.RepositoryAsync(Directory.CreateDirectory(Path.Combine(root, "inner")).FullName);
     }
 
     /// <summary>Lose the repository's <c>HEAD</c>, without which git does not take the folder for a repository.</summary>
     private static void Break(string repository) => File.WriteAllText(Path.Combine(repository, ".git", "HEAD"), "lost");
-
-    private static async Task GitAsync(string repository, string arguments)
-    {
-        var outcome = await ProcessRunner.Default
-            .RunAsync(Git, $"{Isolated} -C \"{repository}\" {arguments}", GitRun.Query, TestContext.Current.CancellationToken);
-
-        Assert.True(outcome.Succeeded, $"git {arguments} failed: {outcome.StandardError}");
-    }
 }

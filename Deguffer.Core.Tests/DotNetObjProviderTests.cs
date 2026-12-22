@@ -474,7 +474,7 @@ public sealed class DotNetObjProviderTests : IDisposable
     {
         var root = ApproveRoot();
         var repository = Path.Combine(root, "repo");
-        Directory.CreateDirectory(Path.Combine(repository, ".git"));
+        GitFolderFixture.Create(repository);
 
         var tracked = ProjectFixture.CreateLegacyProject(Path.Combine(repository, "Tracked"), "Tracked");
         var busy = ProjectFixture.CreateLegacyProject(Path.Combine(root, "Busy"), "Busy");
@@ -537,7 +537,7 @@ public sealed class DotNetObjProviderTests : IDisposable
     {
         var root = ApproveRoot();
         var repository = Path.Combine(root, "repo");
-        Directory.CreateDirectory(Path.Combine(repository, ".git"));
+        GitFolderFixture.Create(repository);
 
         var obj = ProjectFixture.CreateProject(Path.Combine(repository, "Example"), "Example");
 
@@ -566,7 +566,7 @@ public sealed class DotNetObjProviderTests : IDisposable
     {
         var root = ApproveRoot();
         var repository = Path.Combine(root, "repo");
-        Directory.CreateDirectory(Path.Combine(repository, ".git"));
+        GitFolderFixture.Create(repository);
 
         foreach (var name in new[] { "One", "Two", "Three" })
         {
@@ -595,7 +595,7 @@ public sealed class DotNetObjProviderTests : IDisposable
     {
         var root = ApproveRoot();
         var repository = Path.Combine(root, "repo");
-        Directory.CreateDirectory(Path.Combine(repository, ".git"));
+        GitFolderFixture.Create(repository);
 
         var obj = ProjectFixture.CreateProject(Path.Combine(repository, "Example"), "Example");
 
@@ -630,7 +630,7 @@ public sealed class DotNetObjProviderTests : IDisposable
     {
         var root = ApproveRoot();
         var repository = Path.Combine(root, "repo");
-        Directory.CreateDirectory(Path.Combine(repository, ".git"));
+        GitFolderFixture.Create(repository);
 
         var obj = ProjectFixture.CreateProject(Path.Combine(repository, "Example"), "Example");
 

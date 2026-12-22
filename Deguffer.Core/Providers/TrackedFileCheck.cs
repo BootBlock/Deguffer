@@ -33,7 +33,8 @@ public sealed record TrackedFileFindings(
 /// directory. Candidates are passed as pathspecs, so a source root holding fifty projects across
 /// three repositories costs three listings — a per-directory check would cost more than the walk
 /// it is protecting. Beside the listing, each repository is asked once whether it is the one git
-/// reads (<see cref="GitRepositoryBound"/>).
+/// reads (<see cref="GitRepositoryBound"/>), and one with no index whether it ever held anything
+/// (<see cref="GitIndex"/>).
 /// </summary>
 public sealed class TrackedFileCheck(IUserEnvironment environment, IProcessRunner runner)
 {
@@ -107,15 +108,23 @@ public sealed class TrackedFileCheck(IUserEnvironment environment, IProcessRunne
                 continue;
             }
 
+            // A .git file that names no folder leaves nothing to hold git's answer against.
+            if (GitDirectory.Of(root) is not { } own)
+            {
+                unanswered.UnionWith(repository);
+                continue;
+            }
+
             var run = GitRepositoryBound.QueryAt(root);
-            var bound = GitRepositoryBound.HoldsAsync(runner, git, root, run, ct);
+            var bound = GitRepositoryBound.HoldsAsync(runner, git, root, own, run, ct);
+            var believed = GitIndex.CanBeBelievedAsync(runner, git, root, own, run, ct);
             var listing = ListAsync(git, root, run, [.. repository], ct);
 
-            await Task.WhenAll(bound, listing).ConfigureAwait(false);
+            await Task.WhenAll(bound, believed, listing).ConfigureAwait(false);
 
-            // A listing from any other repository says nothing about these, whatever it lists, so they
-            // are declined as a question git would not answer.
-            if (!await bound.ConfigureAwait(false))
+            // A listing from any other repository, or from an index that is not there, says nothing about
+            // these, whatever it lists, so they are declined as a question git would not answer.
+            if (!await bound.ConfigureAwait(false) || !await believed.ConfigureAwait(false))
             {
                 unanswered.UnionWith(repository);
                 continue;

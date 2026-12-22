@@ -99,7 +99,7 @@ public sealed class DartToolProviderTests : IDisposable
     public async Task LeavesAToolFolderGitTracksAFileInAlone()
     {
         var repository = Path.Combine(ApproveRoot(), "sdk");
-        Directory.CreateDirectory(Path.Combine(repository, ".git"));
+        GitFolderFixture.Create(repository);
         var committed = BuildDirectoryFixture.CreateDartPackage(Path.Combine(repository, "fixtures", "committed"));
         var ignored = BuildDirectoryFixture.CreateDartPackage(Path.Combine(repository, "tools", "ignored"));
 
@@ -127,7 +127,7 @@ public sealed class DartToolProviderTests : IDisposable
     public async Task LeavesAToolFolderAloneWhenGitCannotAnswer()
     {
         var repository = Path.Combine(ApproveRoot(), "repo");
-        Directory.CreateDirectory(Path.Combine(repository, ".git"));
+        GitFolderFixture.Create(repository);
         var tool = BuildDirectoryFixture.CreateDartPackage(Path.Combine(repository, "app"));
 
         _environment.WithExecutable("git");
@@ -148,7 +148,7 @@ public sealed class DartToolProviderTests : IDisposable
     public async Task OnlyTheKindsThatAskGitStartIt()
     {
         var repository = Path.Combine(ApproveRoot(), "repo");
-        Directory.CreateDirectory(Path.Combine(repository, ".git"));
+        GitFolderFixture.Create(repository);
         var target = BuildDirectoryFixture.CreateCargoProject(Path.Combine(repository, "crate"));
 
         _environment.WithExecutable("git");
