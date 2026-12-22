@@ -114,13 +114,15 @@ public sealed class TrackedFileCheckNestedRepositoryTests : IDisposable
     }
 
     /// <summary>
-    /// The one place only the ceiling protects: the outer repository names the inner folder as its work
-    /// tree, so there git says it is at the top.
+    /// The outer repository names the inner folder as its work tree, so git says it is at the top. A ceiling
+    /// stops it, and where none can, only the folder git says it reads tells the two repositories apart.
     /// </summary>
-    [Fact]
-    public async Task AnOuterRepositoryWhoseWorkTreeIsTheInnerFolderDoesNotAnswerForIt()
+    [Theory]
+    [InlineData("outer")]
+    [InlineData("outer;one")]
+    public async Task AnOuterRepositoryWhoseWorkTreeIsTheInnerFolderDoesNotAnswerForIt(string outer)
     {
-        var inner = await NestedAsync("outer");
+        var inner = await NestedAsync(outer);
         await GitAsync(Path.GetDirectoryName(inner)!, "config core.worktree ../inner");
         Break(inner);
 
@@ -135,6 +137,29 @@ public sealed class TrackedFileCheckNestedRepositoryTests : IDisposable
         Break(inner);
 
         await AssertDeclinedAsync(inner.ToUpperInvariant());
+    }
+
+    /// <summary>
+    /// A submodule as git lays one out: a <c>.git</c> file with a relative path to a folder in the outer
+    /// repository, whose own settings name the work tree back. Reached through a junction too, where git
+    /// spells that folder as it is and Deguffer spells it through the junction.
+    /// </summary>
+    [Fact]
+    public async Task ASubmoduleIsAnsweredForByItsOwnIndexWhateverPathLeadsToIt()
+    {
+        var outer = await RepositoryAsync(_temp.CreateDirectory("outer"), "src");
+        var inner = await RepositoryAsync(Directory.CreateDirectory(Path.Combine(outer, "inner")).FullName);
+        var modules = Directory.CreateDirectory(Path.Combine(outer, ".git", "modules")).FullName;
+        Directory.Move(Path.Combine(inner, ".git"), Path.Combine(modules, "inner"));
+        File.WriteAllText(Path.Combine(inner, ".git"), "gitdir: ../.git/modules/inner\n");
+        await GitAsync(inner, "config core.worktree ../../../inner");
+
+        await AssertTrackedAsync(inner);
+
+        var link = Path.Combine(_temp.CreateDirectory("links"), "outer");
+        Junction.ToDirectory(link, outer);
+
+        await AssertTrackedAsync(Path.Combine(link, "inner"));
     }
 
     /// <summary>

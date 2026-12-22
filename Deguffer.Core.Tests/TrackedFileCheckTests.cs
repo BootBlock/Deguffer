@@ -322,13 +322,16 @@ public sealed class TrackedFileCheckTests : IDisposable
     /// <summary>
     /// A listing counts only where git says it reads the repository asked about. Each of these is git
     /// saying otherwise, or not saying: a folder below the top of another work tree, a folder outside the
-    /// work tree of the repository found, no answer at all, and a git that failed whatever it printed.
+    /// work tree of the repository found, another repository whose work tree is this folder, an answer cut
+    /// short, no answer at all, and a git that failed whatever it printed.
     /// </summary>
     [Theory]
-    [InlineData("true\nexternal/Library/\n", 0)]
-    [InlineData("false\n\n", 0)]
+    [InlineData("true\nexternal/Library/\n.git\n", 0)]
+    [InlineData("false\n\n.git\n", 0)]
+    [InlineData("true\n\n../.git\n", 0)]
+    [InlineData("true\n\n", 0)]
     [InlineData("", 0)]
-    [InlineData("true\n\n", 128)]
+    [InlineData("true\n\n.git\n", 128)]
     public async Task DeclinesEveryCandidateWhereGitDoesNotSayItReadsTheirRepository(string answer, int exitCode)
     {
         var candidates = Candidates(3);
@@ -340,6 +343,25 @@ public sealed class TrackedFileCheckTests : IDisposable
 
         Assert.True(findings.Unanswered.SetEquals(candidates));
         Assert.Empty(findings.Tracked);
+    }
+
+    /// <summary>
+    /// A <c>.git</c> file that does not read as git writes one leads nowhere Deguffer can name, so nothing
+    /// says that the repository git reads is this one.
+    /// </summary>
+    [Theory]
+    [InlineData("nonsense")]
+    [InlineData("gitdir: ")]
+    [InlineData("")]
+    public async Task DeclinesEveryCandidateWhereTheGitFileNamesNoFolder(string content)
+    {
+        var worktree = _temp.CreateDirectory("worktree");
+        File.WriteAllText(Path.Combine(worktree, ".git"), content);
+        var candidate = Path.Combine(worktree, "src", "obj");
+
+        var findings = await Create(GitListingNothing()).FindTrackedAsync([candidate], TestContext.Current.CancellationToken);
+
+        Assert.Equal([candidate], findings.Unanswered);
     }
 
     /// <summary>The listing starts while git is still saying which repository it reads, so the question adds no wait.</summary>

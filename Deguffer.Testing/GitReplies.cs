@@ -4,9 +4,9 @@ namespace Deguffer.Testing;
 public static class GitReplies
 {
     /// <summary>
-    /// Has <paramref name="git"/> answer that the folder it starts in is the top of the work tree it reads,
-    /// as a healthy repository does. Without it, a listing is taken for another repository's.
+    /// Has <paramref name="git"/> answer that the folder it starts in is the top of the work tree it reads
+    /// and that it reads the <c>.git</c> folder there, as in a healthy repository. Without it, a listing is taken for another repository's.
     /// </summary>
     public static FakeProcessRunner ReadingTheRepositoryAsked(this FakeProcessRunner runner, string git) =>
-        runner.Responding(git, "rev-parse", "true\n\n");
+        runner.Responding(git, "rev-parse", "true\n\n.git\n");
 }
