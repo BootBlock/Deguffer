@@ -67,10 +67,10 @@ public sealed class ScanSettingsKeepResultsTests : IDisposable
         // NTFS updates the times a folder's parent keeps for it lazily, so the first walk of a new
         // tree can read times the second reads newer. One walk first leaves both compared below
         // reading the same disk.
-        await Walking(ScanPreferences.Default).MeasureAsync(root);
+        await Walking(ScanPreferences.Default).MeasureAsync(root, ct: TestContext.Current.CancellationToken);
 
-        var smallest = await Walking(Smallest).MeasureAsync(root);
-        var largest = await Walking(Largest).MeasureAsync(root);
+        var smallest = await Walking(Smallest).MeasureAsync(root, ct: TestContext.Current.CancellationToken);
+        var largest = await Walking(Largest).MeasureAsync(root, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.ParallelEnumeration, smallest.Strategy);
         Assert.Equal(Expected, smallest.Size.Logical);
@@ -80,8 +80,8 @@ public sealed class ScanSettingsKeepResultsTests : IDisposable
     [Fact]
     public async Task TheTableMeasuresTheSameTreeAtTheSmallestAndLargestValues()
     {
-        var smallest = await Indexing(Smallest).MeasureAsync(@"C:\Users\testuser");
-        var largest = await Indexing(Largest).MeasureAsync(@"C:\Users\testuser");
+        var smallest = await Indexing(Smallest).MeasureAsync(@"C:\Users\testuser", ct: TestContext.Current.CancellationToken);
+        var largest = await Indexing(Largest).MeasureAsync(@"C:\Users\testuser", ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.MasterFileTable, smallest.Strategy);
         Assert.Equal(TableTotal, smallest.Size.Allocated);
@@ -95,8 +95,8 @@ public sealed class ScanSettingsKeepResultsTests : IDisposable
     [Fact]
     public async Task ATableThatCannotBeReadInFullIsRefusedAtTheSmallestAndLargestValues()
     {
-        var smallest = await Indexing(Smallest, unreadableFrom: 40).MeasureAsync(@"C:\Users\testuser");
-        var largest = await Indexing(Largest, unreadableFrom: 40).MeasureAsync(@"C:\Users\testuser");
+        var smallest = await Indexing(Smallest, unreadableFrom: 40).MeasureAsync(@"C:\Users\testuser", ct: TestContext.Current.CancellationToken);
+        var largest = await Indexing(Largest, unreadableFrom: 40).MeasureAsync(@"C:\Users\testuser", ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(FallbackReason.MasterFileTableIncomplete, smallest.Fallback);
         Assert.Equal(FallbackReason.MasterFileTableIncomplete, largest.Fallback);
@@ -105,8 +105,8 @@ public sealed class ScanSettingsKeepResultsTests : IDisposable
     [Fact]
     public async Task ExploreReadsTheSameTableAtTheSmallestAndLargestValues()
     {
-        var smallest = await Exploring(Smallest).ScanAsync(@"C:\");
-        var largest = await Exploring(Largest).ScanAsync(@"C:\");
+        var smallest = await Exploring(Smallest).ScanAsync(@"C:\", ct: TestContext.Current.CancellationToken);
+        var largest = await Exploring(Largest).ScanAsync(@"C:\", ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.MasterFileTable, smallest.Strategy);
         Assert.Equal(Describe(smallest.Tree), Describe(largest.Tree));
@@ -118,10 +118,10 @@ public sealed class ScanSettingsKeepResultsTests : IDisposable
     {
         var root = Tree();
 
-        await WalkingExplore(ScanPreferences.Default).ScanAsync(root);
+        await WalkingExplore(ScanPreferences.Default).ScanAsync(root, ct: TestContext.Current.CancellationToken);
 
-        var smallest = await WalkingExplore(Smallest).ScanAsync(root);
-        var largest = await WalkingExplore(Largest).ScanAsync(root);
+        var smallest = await WalkingExplore(Smallest).ScanAsync(root, ct: TestContext.Current.CancellationToken);
+        var largest = await WalkingExplore(Largest).ScanAsync(root, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(Describe(smallest.Tree), Describe(largest.Tree));
     }

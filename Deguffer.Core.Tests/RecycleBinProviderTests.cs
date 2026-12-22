@@ -84,9 +84,9 @@ public sealed class RecycleBinProviderTests : IDisposable
         CreateVolume("C");
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Equal(0, plan.EstimatedBytes);
     }
@@ -102,7 +102,7 @@ public sealed class RecycleBinProviderTests : IDisposable
         var volume = CreateVolume("D");
         CreateBin(volume, AnotherAccount);
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -128,9 +128,9 @@ public sealed class RecycleBinProviderTests : IDisposable
         var onD = CreateBin(d, Sid, 2048);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([onC, onD], plan.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
         Assert.True(plan.EstimatedBytes > 0);
@@ -149,7 +149,7 @@ public sealed class RecycleBinProviderTests : IDisposable
         var written = DateTime.UtcNow.AddDays(-200);
         Directory.SetLastWriteTimeUtc(bin, written);
 
-        var step = Assert.Single((await CreateProvider().PlanAsync()).Steps);
+        var step = Assert.Single((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
 
         Assert.NotNull(step.LastWritten);
 
@@ -167,7 +167,7 @@ public sealed class RecycleBinProviderTests : IDisposable
         CreateBin(volume, Sid);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var root = Path.Combine(volume, BinName);
         Assert.DoesNotContain(root, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -192,7 +192,7 @@ public sealed class RecycleBinProviderTests : IDisposable
         var stray = Directory.CreateDirectory(Path.Combine(volume, BinName, "not-a-sid")).FullName;
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([mine], plan.TargetedPaths);
 
@@ -205,7 +205,7 @@ public sealed class RecycleBinProviderTests : IDisposable
 
         Assert.Contains(plan.Notes, n => n.Message.Contains(AnotherAccount, StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
 
@@ -238,14 +238,14 @@ public sealed class RecycleBinProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("account", StringComparison.OrdinalIgnoreCase));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(mine), "a bin was emptied although the account was unidentifiable");
     }
@@ -269,7 +269,7 @@ public sealed class RecycleBinProviderTests : IDisposable
         DirectoryLink.Create(kind, Path.Combine(volume, BinName), outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("link", StringComparison.Ordinal));
@@ -277,7 +277,7 @@ public sealed class RecycleBinProviderTests : IDisposable
         // Nothing targeted and something declined, so the row must not read "Already clear".
         Assert.True(plan.WasNotExamined);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(bystander), "planning looked through a linked bin root");
     }
@@ -299,7 +299,7 @@ public sealed class RecycleBinProviderTests : IDisposable
         DirectoryLink.Create(kind, Path.Combine(volume, BinName, Sid), outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n =>
@@ -308,7 +308,7 @@ public sealed class RecycleBinProviderTests : IDisposable
 
         Assert.True(plan.WasNotExamined);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(Path.Combine(outside, "deleted.bin")), "a linked bin was deleted through");
     }
@@ -330,13 +330,13 @@ public sealed class RecycleBinProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(provider.BinRoots);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Empty(plan.TargetedPaths);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         Assert.True(Directory.Exists(bin));
     }
 
@@ -360,14 +360,14 @@ public sealed class RecycleBinProviderTests : IDisposable
 
         Assert.Empty(provider.BinRoots);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Empty(plan.TargetedPaths);
 
         // Said rather than omitted in silence. The drive and its bin are both visible in File
         // Explorer, so a plan that passed over them without a word reads as one that found nothing.
         Assert.Contains(plan.Notes, n => n.Message.Contains(volume, StringComparison.OrdinalIgnoreCase));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         Assert.True(Directory.Exists(bin));
     }
 
@@ -392,9 +392,9 @@ public sealed class RecycleBinProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.True(plan.WasNotExamined);
@@ -414,10 +414,10 @@ public sealed class RecycleBinProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(provider.BinRoots);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.HasUnreadableRoot);
@@ -425,7 +425,7 @@ public sealed class RecycleBinProviderTests : IDisposable
             n.Severity == PlanNoteSeverity.Warning && n.Message.Contains(refused, StringComparison.OrdinalIgnoreCase));
         Assert.Equal(FindingStatus.UnreadableRoot, new Finding(provider, IsPresent: true, plan).ToStatus(isElevated: false));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         Assert.True(File.Exists(Path.Combine(untouched, "$RA1B2C3.txt")));
     }
 
@@ -438,12 +438,12 @@ public sealed class RecycleBinProviderTests : IDisposable
         var refused = CreateVolume("R", readiness: VolumeReadiness.Refused);
         var untouched = CreateBin(refused, Sid);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([bin], plan.TargetedPaths);
         Assert.Contains(refused, Assert.Single(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning).Message, StringComparison.OrdinalIgnoreCase);
 
-        await CreateProvider().ExecuteAsync(plan);
+        await CreateProvider().ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         Assert.True(File.Exists(Path.Combine(untouched, "$RA1B2C3.txt")));
     }
 
@@ -458,7 +458,7 @@ public sealed class RecycleBinProviderTests : IDisposable
     {
         CreateVolume("C");
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -476,14 +476,14 @@ public sealed class RecycleBinProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(localBin, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain(plan.TargetedPaths, p => p.StartsWith(cloud, StringComparison.OrdinalIgnoreCase));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         // The volume roots handed to the shell, rather than what is left on disk: the cloud mount
         // is refused before anything is planned about it, so the only record that it was never
@@ -522,11 +522,11 @@ public sealed class RecycleBinProviderTests : IDisposable
 
         Assert.Equal([Path.Combine(root, BinName)], provider.BinRoots);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([bin], plan.TargetedPaths);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([root], _emptier.VolumeRoots);
 
@@ -559,9 +559,9 @@ public sealed class RecycleBinProviderTests : IDisposable
         _emptier = FakeRecycleBinEmptier.Serving(served);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         // The shell was asked about the volume it serves and about no other.
         Assert.Equal([served], _emptier.VolumeRoots);
@@ -616,7 +616,7 @@ public sealed class RecycleBinProviderTests : IDisposable
 
         Assert.Equal(SafetyTier.UserData, provider.Tier);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var requirement = ConfirmationRequirement.For(plan);
 
         Assert.Equal(SafetyTier.UserData, plan.Tier);
@@ -633,13 +633,13 @@ public sealed class RecycleBinProviderTests : IDisposable
         CreateBin(volume, Sid);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // The over-broad rule §5.6 exists to catch: the target's parent went with it.
         var root = Path.Combine(volume, BinName);
         Directory.Delete(root, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(root, StringComparison.OrdinalIgnoreCase));
@@ -674,13 +674,13 @@ public sealed class RecycleBinProviderTests : IDisposable
         var mine = CreateBin(volume, Sid);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.IsType<EmptyRecycleBinStep>(Assert.Single(plan.Steps));
         Assert.Equal(mine, step.Path, StringComparer.OrdinalIgnoreCase);
         Assert.Equal(volume, step.VolumeRoot, StringComparer.OrdinalIgnoreCase);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.Equal([volume], _emptier.VolumeRoots);
@@ -706,7 +706,7 @@ public sealed class RecycleBinProviderTests : IDisposable
         CreateBin(volume, Sid);
 
         var provider = CreateProvider();
-        await provider.ExecuteAsync(await provider.PlanAsync());
+        await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         var handed = Assert.Single(_emptier.VolumeRoots);
         Assert.False(handed.StartsWith(@"\\?\", StringComparison.Ordinal));
@@ -724,13 +724,13 @@ public sealed class RecycleBinProviderTests : IDisposable
         var mine = CreateBin(volume, Sid);
 
         var provider = CreateProvider(AppPreferences.Default with { EmptyRecycleBinsDirectly = true });
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // A bin removed file by file goes whole or not at all: a deleted item's content and its
         // record belong together. See DeleteStep.IsIndivisible.
         Assert.True(Assert.IsType<DeleteDirectoryStep>(Assert.Single(plan.Steps)).IsIndivisible);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.Empty(_emptier.VolumeRoots);
@@ -762,7 +762,7 @@ public sealed class RecycleBinProviderTests : IDisposable
         var plain = CreateBin(e, Sid);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(plain, Assert.Single(plan.TargetedPaths), StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(store, StringComparison.OrdinalIgnoreCase)
@@ -770,7 +770,7 @@ public sealed class RecycleBinProviderTests : IDisposable
         Assert.Contains(plan.Notes, n => n.Message.Contains("Outlook data file", StringComparison.Ordinal)
             && n.Message.Contains(d, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([e], _emptier.VolumeRoots);
         Assert.True(File.Exists(store), "a deleted Outlook data file was destroyed");
@@ -798,11 +798,11 @@ public sealed class RecycleBinProviderTests : IDisposable
         File.WriteAllBytes(record, new byte[544]);
 
         var provider = CreateProvider(AppPreferences.Default with { EmptyRecycleBinsDirectly = true });
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(store), "a deleted Outlook data file was destroyed");
         Assert.True(File.Exists(record), "the record of the deleted folder holding it was destroyed");
@@ -821,12 +821,12 @@ public sealed class RecycleBinProviderTests : IDisposable
         CreateBin(volume, Sid);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync(MinimumAge.WithinHours(8, DateTime.UtcNow));
+        var plan = await provider.PlanAsync(MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.IsType<DeleteDirectoryStep>(Assert.Single(plan.Steps));
         Assert.Contains(plan.Notes, n => n.Message.Contains("Windows empties a bin whole", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(_emptier.VolumeRoots);
     }
@@ -843,11 +843,11 @@ public sealed class RecycleBinProviderTests : IDisposable
         var volume = CreateVolume("D");
         CreateBin(volume, Sid);
 
-        var throughWindows = Assert.Single((await CreateProvider().PlanAsync()).Steps);
+        var throughWindows = Assert.Single((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
 
         var directly = Assert.Single(
             (await CreateProvider(AppPreferences.Default with { EmptyRecycleBinsDirectly = true })
-                .PlanAsync()).Steps);
+                .PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
 
         Assert.NotEqual(throughWindows.GetType(), directly.GetType());
         Assert.Equal(throughWindows.SelectionKey, directly.SelectionKey);
@@ -870,7 +870,7 @@ public sealed class RecycleBinProviderTests : IDisposable
         var theirs = CreateBin(volume, AnotherAccount);
 
         var provider = CreateProvider(emptier: FakeRecycleBinEmptier.TakingEveryAccount());
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         // The loss, in the shape this route's over-reach actually takes: the other account's files
         // are gone and their directory is still standing. An assertion that the directory had gone
@@ -910,12 +910,12 @@ public sealed class RecycleBinProviderTests : IDisposable
         var declined = CreateBin(d, Sid);
 
         var provider = CreateProvider(emptier: FakeRecycleBinEmptier.AlsoEmptying(declined));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var chosen = plan.Steps.Single(s => ((DeleteStep)s).Path.Equals(mine, StringComparison.OrdinalIgnoreCase));
         var narrowed = await plan.NarrowedToAsync([chosen]);
 
-        var result = await provider.ExecuteAsync(narrowed);
+        var result = await provider.ExecuteAsync(narrowed, ct: TestContext.Current.CancellationToken);
 
         // The loss: still standing, and everything the user kept has gone out of it.
         Assert.True(Directory.Exists(declined));
@@ -943,7 +943,7 @@ public sealed class RecycleBinProviderTests : IDisposable
         var provider = CreateProvider(
             emptier: FakeRecycleBinEmptier.Refusing("Windows would not empty this Recycle Bin (0x80004005)."));
 
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(result.Steps);
         Assert.False(step.Succeeded);
@@ -968,11 +968,11 @@ public sealed class RecycleBinProviderTests : IDisposable
         CreateBin(volume, Sid, bytes: 8192);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.EstimatedBytes > 8000);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         var step = Assert.Single(result.Steps);
 
         // The estimate was over 8 KB and the fake emptied it, so a step reporting the estimate and
@@ -1004,11 +1004,11 @@ public sealed class RecycleBinProviderTests : IDisposable
             File.Delete(Path.Combine(mine, "$RA1B2C3.txt"));
             return new RecycleBinEmptyOutcome(Emptied: true);
         }));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, Assert.Single(plan.Steps).Estimated.Entries);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         var step = Assert.Single(result.Steps);
 
         Assert.True(File.Exists(Path.Combine(mine, "$IA1B2C3.txt")));
@@ -1038,7 +1038,7 @@ public sealed class RecycleBinProviderTests : IDisposable
         var mine = CreateBin(volume, Sid, bytes: 8192);
 
         var provider = CreateProvider(emptier: FakeRecycleBinEmptier.DoingNothing());
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
         var step = Assert.Single(result.Steps);
 
         Assert.False(step.Succeeded);
@@ -1062,13 +1062,13 @@ public sealed class RecycleBinProviderTests : IDisposable
         var mine = CreateBin(volume, Sid);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // The pairing the provider never produces, assembled by hand.
         var guarded = plan with { Keep = MinimumAge.WithinHours(8, DateTime.UtcNow) };
         Assert.IsType<EmptyRecycleBinStep>(Assert.Single(guarded.Steps));
 
-        var result = await provider.ExecuteAsync(guarded);
+        var result = await provider.ExecuteAsync(guarded, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Assert.Single(result.Steps).Succeeded);
         Assert.Empty(_emptier.VolumeRoots);
@@ -1089,12 +1089,12 @@ public sealed class RecycleBinProviderTests : IDisposable
         Assert.Equal(string.Empty, new EmptyRecycleBinStep(path, "malformed").VolumeRoot);
 
         var provider = CreateProvider();
-        var plan = (await provider.PlanAsync()) with
+        var plan = (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)) with
         {
             Steps = [new EmptyRecycleBinStep(path, "malformed")],
         };
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Assert.Single(result.Steps).Succeeded);
         Assert.Empty(_emptier.VolumeRoots);
@@ -1160,12 +1160,12 @@ public sealed class RecycleBinProviderTests : IDisposable
         File.WriteAllBytes(LongPath.Extended(file), new byte[4096]);
 
         var provider = CreateProvider(AppPreferences.Default with { EmptyRecycleBinsDirectly = true });
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(bin, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.True(plan.EstimatedBytes > 0, "a deleted tree past MAX_PATH was not measured.");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(LongPath.FileExists(file), "a file past MAX_PATH survived the removal.");
@@ -1196,10 +1196,10 @@ public sealed class RecycleBinProviderTests : IDisposable
         var provider = CreateProvider();
 
         // The premise: the by-name probe still finds this user's bin through the refused parent.
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.True(LongPath.DirectoryExists(bin));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains(binRoot));

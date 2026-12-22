@@ -55,7 +55,7 @@ public sealed class BackupRestorerTests : IDisposable
             return null;
         });
 
-        var outcome = await Restorer.RestoreAsync(backup, isElevated: false, CancellationToken.None);
+        var outcome = await Restorer.RestoreAsync(backup, isElevated: false, TestContext.Current.CancellationToken);
 
         Assert.True(outcome.Succeeded, outcome.Message);
         Assert.NotEqual(backup.Path, imported);
@@ -85,7 +85,7 @@ public sealed class BackupRestorerTests : IDisposable
     [Fact]
     public async Task AnImportThatLeavesNoEntryIsAFailedRestore()
     {
-        var outcome = await Restorer.RestoreAsync(Backup(Export(KeyOf(UninstallScope.CurrentUser))), isElevated: false, CancellationToken.None);
+        var outcome = await Restorer.RestoreAsync(Backup(Export(KeyOf(UninstallScope.CurrentUser))), isElevated: false, TestContext.Current.CancellationToken);
 
         Assert.False(outcome.Succeeded);
     }
@@ -99,7 +99,7 @@ public sealed class BackupRestorerTests : IDisposable
     {
         var backup = Backup(Export(KeyOf(UninstallScope.CurrentUser), extra));
 
-        var outcome = await Restorer.RestoreAsync(backup, isElevated: true, CancellationToken.None);
+        var outcome = await Restorer.RestoreAsync(backup, isElevated: true, TestContext.Current.CancellationToken);
 
         Assert.False(backup.IsConfined);
         Assert.False(Restorer.MayRestore(backup, isElevated: true).IsAllowed);
@@ -115,7 +115,7 @@ public sealed class BackupRestorerTests : IDisposable
         var backup = Backup(Export(key));
         File.WriteAllText(backup.Path, Export(key, @"[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run]"), Encoding.Unicode);
 
-        var outcome = await Restorer.RestoreAsync(backup, isElevated: true, CancellationToken.None);
+        var outcome = await Restorer.RestoreAsync(backup, isElevated: true, TestContext.Current.CancellationToken);
 
         Assert.False(outcome.Succeeded);
         Assert.Empty(_runner.Invocations);
@@ -127,7 +127,7 @@ public sealed class BackupRestorerTests : IDisposable
     {
         _registry.With(UninstallScope.CurrentUser, "Tool", ("DisplayName", "Tool"));
 
-        var outcome = await Restorer.RestoreAsync(Backup(Export(KeyOf(UninstallScope.CurrentUser))), isElevated: false, CancellationToken.None);
+        var outcome = await Restorer.RestoreAsync(Backup(Export(KeyOf(UninstallScope.CurrentUser))), isElevated: false, TestContext.Current.CancellationToken);
 
         Assert.False(outcome.Succeeded);
         Assert.Empty(_runner.Invocations);

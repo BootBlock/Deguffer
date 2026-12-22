@@ -107,10 +107,10 @@ public sealed class FirefoxCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.Empty(provider.Profiles());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Empty(provider.Profiles(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Equal(0, plan.EstimatedBytes);
@@ -130,9 +130,9 @@ public sealed class FirefoxCacheProviderTests : IDisposable
         using var denied = DeniedDirectory.WithUnreadableFile(RegisterPath);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.HasUnreadableRoot);
@@ -150,9 +150,9 @@ public sealed class FirefoxCacheProviderTests : IDisposable
         using var held = new FileStream(RegisterPath, FileMode.Open, FileAccess.Read, FileShare.None);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Contains(plan.Notes, note =>
@@ -173,8 +173,8 @@ public sealed class FirefoxCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.Single(provider.Profiles());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Single(provider.Profiles(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -187,9 +187,9 @@ public sealed class FirefoxCacheProviderTests : IDisposable
             .ToArray();
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             caches.Order(StringComparer.OrdinalIgnoreCase),
@@ -209,7 +209,7 @@ public sealed class FirefoxCacheProviderTests : IDisposable
         var profile = AddProfile();
         CreateDirectory(Path.Combine(profile.Local, "cache2"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var root in new[] { profile.Local, profile.Roaming, RoamingRoot, LocalRoot, RegisterPath })
         {
@@ -239,7 +239,7 @@ public sealed class FirefoxCacheProviderTests : IDisposable
         var real = CreateDirectory(Path.Combine(profile.Local, "cache2"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(real, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain(impostor, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -250,7 +250,7 @@ public sealed class FirefoxCacheProviderTests : IDisposable
                 p.Path.Equals(file, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(Directory.Exists(impostor), "the roaming half was reached.");
@@ -285,7 +285,7 @@ public sealed class FirefoxCacheProviderTests : IDisposable
         Assert.Equal(SafetyTier.DoNotTouch, FirefoxCacheProvider.Children.Classify(name).Tier);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(sibling, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
@@ -293,7 +293,7 @@ public sealed class FirefoxCacheProviderTests : IDisposable
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(sibling, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(Directory.Exists(sibling), $"{name} was removed alongside the caches.");
@@ -318,7 +318,7 @@ public sealed class FirefoxCacheProviderTests : IDisposable
             FirefoxCacheProvider.Children.Classify("remote-settings").Tier);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(synchronised, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.ProtectedPaths, p =>
@@ -330,7 +330,7 @@ public sealed class FirefoxCacheProviderTests : IDisposable
             n.Message.Contains(synchronised, StringComparison.Ordinal) &&
             n.Message.Contains("32 KB", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(synchronised));
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -352,9 +352,9 @@ public sealed class FirefoxCacheProviderTests : IDisposable
 
         // The planner never asks an absent provider for a plan, so a presence probe that only
         // knows the five offered names makes every sentence below unreachable.
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n =>
@@ -375,7 +375,7 @@ public sealed class FirefoxCacheProviderTests : IDisposable
         CleanupPlan plan;
         using (new DeniedDirectory(synchronised))
         {
-            plan = await CreateProvider().PlanAsync();
+            plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
         }
 
         var note = Assert.Single(plan.Notes, n => n.Message.Contains(synchronised, StringComparison.Ordinal));
@@ -400,9 +400,9 @@ public sealed class FirefoxCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -424,9 +424,9 @@ public sealed class FirefoxCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -459,11 +459,11 @@ public sealed class FirefoxCacheProviderTests : IDisposable
         var stranger = CreateDirectory(Path.Combine(LocalRoot, "Profiles", "somewhere-else", "cache2"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(stranger, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(stranger), "a directory Mozilla's register does not name was entered.");
     }
@@ -486,14 +486,14 @@ public sealed class FirefoxCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.Single(provider.Profiles());
+        Assert.Single(provider.Profiles(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(cache, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n => n.Message.Contains("hand-placed", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(cache));
     }
@@ -518,7 +518,7 @@ public sealed class FirefoxCacheProviderTests : IDisposable
         var userData = CreateUserData(elsewhere);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var survivor in userData.Prepend(elsewhere.Roaming))
         {
@@ -526,7 +526,7 @@ public sealed class FirefoxCacheProviderTests : IDisposable
                 p.Path.Equals(survivor, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.All(userData, file => Assert.True(File.Exists(file)));
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -556,9 +556,9 @@ public sealed class FirefoxCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.Empty(provider.Profiles());
+        Assert.Empty(provider.Profiles(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
 
@@ -567,7 +567,7 @@ public sealed class FirefoxCacheProviderTests : IDisposable
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("escaping", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(documents));
     }
@@ -589,9 +589,9 @@ public sealed class FirefoxCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Contains(plan.Notes, n => n.Message.Contains(RegisterPath, StringComparison.Ordinal));
@@ -623,14 +623,14 @@ public sealed class FirefoxCacheProviderTests : IDisposable
         DirectoryLink.Create(kind, link, outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(
             Path.Combine(profile.Local, "cache2"), plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain(bystander, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n => n.Message.Contains("link", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(
             File.Exists(Path.Combine(bystander, "entry.bin")),
@@ -654,9 +654,9 @@ public sealed class FirefoxCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n =>
@@ -666,7 +666,7 @@ public sealed class FirefoxCacheProviderTests : IDisposable
         Assert.True(plan.WasNotExamined);
         Assert.False(plan.HasUnreadableRoot);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(
             File.Exists(Path.Combine(outside, "entry.bin")), "a linked cache was deleted through.");
@@ -687,9 +687,9 @@ public sealed class FirefoxCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Contains(plan.Notes, n =>
@@ -713,7 +713,7 @@ public sealed class FirefoxCacheProviderTests : IDisposable
         var personalCache = CreateDirectory(Path.Combine(personal.Local, "cache2"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { workCache, personalCache }.Order(StringComparer.OrdinalIgnoreCase),
@@ -723,7 +723,7 @@ public sealed class FirefoxCacheProviderTests : IDisposable
             [.. plan.Steps.Where(s => s is DeleteDirectoryStep d
                 && d.Path.Equals(workCache, StringComparison.OrdinalIgnoreCase))]);
 
-        var result = await provider.ExecuteAsync(narrowed);
+        var result = await provider.ExecuteAsync(narrowed, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(workCache));
@@ -744,7 +744,7 @@ public sealed class FirefoxCacheProviderTests : IDisposable
         var workCache = CreateDirectory(Path.Combine(work.Local, "cache2"));
         var personalCache = CreateDirectory(Path.Combine(personal.Local, "cache2"));
 
-        var steps = (await CreateProvider().PlanAsync()).Steps
+        var steps = (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps
             .OfType<DeleteStep>()
             .ToDictionary(step => step.Path, StringComparer.OrdinalIgnoreCase);
 
@@ -763,7 +763,7 @@ public sealed class FirefoxCacheProviderTests : IDisposable
         CreateDirectory(Path.Combine(profile.Local, "cache2"));
         CreateDirectory(Path.Combine(profile.Local, "startupCache"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(plan.Steps);
         Assert.All(plan.Steps, step => Assert.Null(step.LastWritten));
@@ -809,8 +809,8 @@ public sealed class FirefoxCacheProviderTests : IDisposable
         var storage = CreateDirectory(Path.Combine(profile.Local, "storage"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(result.BytesReclaimed > 0);
@@ -833,12 +833,12 @@ public sealed class FirefoxCacheProviderTests : IDisposable
         CreateDirectory(Path.Combine(profile.Local, "cache2"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // Simulate the over-broad rule §5.6 exists to catch.
         Directory.Delete(profile.Roaming, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(
@@ -871,12 +871,12 @@ public sealed class FirefoxCacheProviderTests : IDisposable
         File.WriteAllBytes(LongPath.Extended(entry), new byte[4096]);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(cache, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.True(plan.EstimatedBytes > 0, "A Firefox cache past MAX_PATH was measured as empty.");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(LongPath.FileExists(entry), "An entry past MAX_PATH survived the removal.");

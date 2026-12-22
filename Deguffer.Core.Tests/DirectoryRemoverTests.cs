@@ -13,7 +13,7 @@ public sealed class DirectoryRemoverTests : IDisposable
     [Fact]
     public async Task ReportsSuccessForATreeThatWasAlreadyGone()
     {
-        var outcome = await DirectoryRemover.RemoveAsync(Path.Combine(_temp.Path, "never-existed"));
+        var outcome = await DirectoryRemover.RemoveAsync(Path.Combine(_temp.Path, "never-existed"), ct: TestContext.Current.CancellationToken);
 
         Assert.True(outcome.RootRemoved);
         Assert.Equal(0, outcome.BytesReclaimed);
@@ -41,7 +41,7 @@ public sealed class DirectoryRemoverTests : IDisposable
 
         var fs = new UndescribableDirectoryFileSystem(WindowsFileSystem.Default, root);
 
-        var outcome = await DirectoryRemover.RemoveAsync(root, fileSystem: fs);
+        var outcome = await DirectoryRemover.RemoveAsync(root, fileSystem: fs, ct: TestContext.Current.CancellationToken);
 
         Assert.False(outcome.RootRemoved);
         Assert.Equal(0, outcome.BytesReclaimed);
@@ -75,7 +75,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         var fs = new UndescribableDirectoryFileSystem(WindowsFileSystem.Default, root);
 
         var outcome = await DirectoryRemover.RemoveAsync(
-            root, fileSystem: fs, bounds: new RemovalBounds(KeepRoot: true, []));
+            root, fileSystem: fs, bounds: new RemovalBounds(KeepRoot: true, []), ct: TestContext.Current.CancellationToken);
 
         Assert.False(outcome.RootRemoved);
         Assert.Empty(outcome.LeftStanding);
@@ -97,7 +97,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         var fs = new RecordingFileSystem(WindowsFileSystem.Default);
 
         var outcome = await DirectoryRemover.RemoveAsync(
-            file, fileSystem: fs, bounds: new RemovalBounds(KeepRoot: keepRoot, []));
+            file, fileSystem: fs, bounds: new RemovalBounds(KeepRoot: keepRoot, []), ct: TestContext.Current.CancellationToken);
 
         Assert.True(outcome.NotADirectory);
         Assert.False(outcome.RootRemoved);
@@ -129,7 +129,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         SymbolicLink.ToFile(link, target);
 
         var outcome = await DirectoryRemover.RemoveAsync(
-            link, fileSystem: WindowsFileSystem.Default, bounds: new RemovalBounds(KeepRoot: keepRoot, []));
+            link, fileSystem: WindowsFileSystem.Default, bounds: new RemovalBounds(KeepRoot: keepRoot, []), ct: TestContext.Current.CancellationToken);
 
         Assert.True(outcome.NotADirectory);
         Assert.False(outcome.RootRemoved);
@@ -199,7 +199,7 @@ public sealed class DirectoryRemoverTests : IDisposable
     /// <summary>A path already gone was not removed by this run, so nothing is counted for it.</summary>
     [Fact]
     public async Task CountsNothingForATreeThatWasAlreadyGone() =>
-        Assert.Equal(0, (await DirectoryRemover.RemoveAsync(Path.Combine(_temp.Path, "never-existed"))).EntriesRemoved);
+        Assert.Equal(0, (await DirectoryRemover.RemoveAsync(Path.Combine(_temp.Path, "never-existed"), ct: TestContext.Current.CancellationToken)).EntriesRemoved);
 
     [Fact]
     public async Task CountsEveryEntryItRemovedTheFolderIncluded()
@@ -209,7 +209,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         _temp.CreateFile(0, "cache", "deep", "empty.tmp");
         _temp.CreateDirectory("cache", "deep", "nothing");
 
-        var outcome = await DirectoryRemover.RemoveAsync(root);
+        var outcome = await DirectoryRemover.RemoveAsync(root, ct: TestContext.Current.CancellationToken);
 
         // cache, deep and nothing, a.bin and empty.tmp.
         Assert.Equal(5, outcome.EntriesRemoved);
@@ -220,7 +220,7 @@ public sealed class DirectoryRemoverTests : IDisposable
     [Fact]
     public async Task AnEmptyFolderRemovedIsOneEntryAndNoBytes()
     {
-        var outcome = await DirectoryRemover.RemoveAsync(_temp.CreateDirectory("session"));
+        var outcome = await DirectoryRemover.RemoveAsync(_temp.CreateDirectory("session"), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, outcome.EntriesRemoved);
         Assert.Equal(0, outcome.BytesReclaimed);
@@ -235,7 +235,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         _temp.CreateFile(10, "cache", "live", "recent.bin");
         _temp.CreateDirectory("cache", "gone");
 
-        var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.WithinHours(8, DateTime.UtcNow));
+        var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         // Removed: old.bin and gone. Stayed: recent.bin, live and cache.
         Assert.Equal(2, outcome.EntriesRemoved);
@@ -253,7 +253,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         var root = _temp.CreateDirectory("cache");
         DirectoryLink.Create(kind, Path.Combine(root, "linked"), outside);
 
-        var outcome = await DirectoryRemover.RemoveAsync(root);
+        var outcome = await DirectoryRemover.RemoveAsync(root, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, outcome.EntriesRemoved);
         Assert.True(File.Exists(bystander), "the removal followed a link");
@@ -269,7 +269,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         var root = Path.Combine(_temp.Path, "cache");
         DirectoryLink.Create(kind, root, outside);
 
-        var outcome = await DirectoryRemover.RemoveAsync(root);
+        var outcome = await DirectoryRemover.RemoveAsync(root, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, outcome.EntriesRemoved);
         Assert.True(File.Exists(bystander), "the removal followed a link at its root");
@@ -286,7 +286,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         _temp.CreateFile(1024, "cache", "a.bin");
         var fs = new ReplacingFileSystem(WindowsFileSystem.Default, LongPath.Extended(root));
 
-        var outcome = await DirectoryRemover.RemoveAsync(root, fileSystem: fs);
+        var outcome = await DirectoryRemover.RemoveAsync(root, fileSystem: fs, ct: TestContext.Current.CancellationToken);
 
         Assert.False(outcome.RootRemoved);
         Assert.Equal(1024, outcome.BytesReclaimed);
@@ -304,7 +304,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         DirectoryLink.Create(kind, root, outside);
         var fs = new ReplacingFileSystem(WindowsFileSystem.Default, LongPath.Extended(root));
 
-        var outcome = await DirectoryRemover.RemoveAsync(root, fileSystem: fs);
+        var outcome = await DirectoryRemover.RemoveAsync(root, fileSystem: fs, ct: TestContext.Current.CancellationToken);
 
         Assert.False(outcome.RootRemoved);
         Assert.Equal(0, outcome.EntriesRemoved);
@@ -320,7 +320,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         _temp.CreateFile(2048, "cache", "deep", "b.bin");
         _temp.CreateFile(4096, "cache", "deep", "deeper", "c.bin");
 
-        var outcome = await DirectoryRemover.RemoveAsync(root);
+        var outcome = await DirectoryRemover.RemoveAsync(root, ct: TestContext.Current.CancellationToken);
 
         Assert.True(outcome.RootRemoved);
         Assert.True(outcome.Refused.IsEmpty);
@@ -352,7 +352,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         using (new HeldDirectory(working))
         {
             outcome = await DirectoryRemover.RemoveAsync(
-                root, MinimumAge.Off, progress: null, default, fileSystem: null, new RemovalBounds(KeepRoot: true, []));
+                root, MinimumAge.Off, progress: null, TestContext.Current.CancellationToken, fileSystem: null, new RemovalBounds(KeepRoot: true, []));
         }
 
         Assert.Equal(1024 + 512, outcome.BytesReclaimed);
@@ -379,7 +379,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         var elsewhere = _temp.CreateDirectory("elsewhere");
 
         var outcome = await DirectoryRemover.RemoveAsync(
-            root, MinimumAge.Off, progress: null, default, fileSystem: null,
+            root, MinimumAge.Off, progress: null, TestContext.Current.CancellationToken, fileSystem: null,
             new RemovalBounds(KeepRoot: true, [met, gone, elsewhere]));
 
         Assert.Equal([met], outcome.LeftAlone);
@@ -400,7 +400,7 @@ public sealed class DirectoryRemoverTests : IDisposable
 
         using (new FileStream(held, FileMode.Open, FileAccess.Read, FileShare.None))
         {
-            var outcome = await DirectoryRemover.RemoveAsync(root);
+            var outcome = await DirectoryRemover.RemoveAsync(root, ct: TestContext.Current.CancellationToken);
 
             Assert.Equal(new RefusalTally(1, 2048), outcome.Refused.InUse);
             Assert.True(outcome.RefusedFolders.IsEmpty);
@@ -424,7 +424,7 @@ public sealed class DirectoryRemoverTests : IDisposable
             new Dictionary<string, RefusalReason> { [guarded] = RefusalReason.Denied });
 
         var outcome = await DirectoryRemover.RemoveAsync(
-            root, MinimumAge.Off, progress: null, default, fs, new RemovalBounds(KeepRoot: true, []));
+            root, MinimumAge.Off, progress: null, TestContext.Current.CancellationToken, fs, new RemovalBounds(KeepRoot: true, []));
 
         Assert.Equal(new FolderRefusals(InUse: 0, Denied: 1), outcome.RefusedFolders);
         Assert.Equal([guarded], outcome.LeftStanding);
@@ -438,7 +438,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         var file = _temp.CreateFile(512, "cache", "locked.bin");
         File.SetAttributes(file, FileAttributes.ReadOnly);
 
-        var outcome = await DirectoryRemover.RemoveAsync(root);
+        var outcome = await DirectoryRemover.RemoveAsync(root, ct: TestContext.Current.CancellationToken);
 
         Assert.True(outcome.RootRemoved);
         Assert.Equal(512, outcome.BytesReclaimed);
@@ -463,7 +463,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         var held = Path.Combine(root, "held");
         File.SetAttributes(held, File.GetAttributes(held) | FileAttributes.ReadOnly);
 
-        var outcome = await DirectoryRemover.RemoveAsync(root);
+        var outcome = await DirectoryRemover.RemoveAsync(root, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1024, outcome.BytesReclaimed);
         Assert.False(Directory.Exists(held), "a read-only directory survived the removal");
@@ -485,7 +485,7 @@ public sealed class DirectoryRemoverTests : IDisposable
 
         using (new FileStream(held, FileMode.Open, FileAccess.Read, FileShare.None))
         {
-            await DirectoryRemover.RemoveAsync(root);
+            await DirectoryRemover.RemoveAsync(root, ct: TestContext.Current.CancellationToken);
 
             Assert.True(Directory.Exists(directory));
             Assert.True(
@@ -510,7 +510,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         File.SetAttributes(directory, File.GetAttributes(directory) | FileAttributes.ReadOnly);
 
         var outcome = await DirectoryRemover.RemoveAsync(
-            root, fileSystem: new UnlistableFileSystem(WindowsFileSystem.Default, directory));
+            root, fileSystem: new UnlistableFileSystem(WindowsFileSystem.Default, directory), ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(directory));
         Assert.True(File.Exists(unseen), "a file in a folder the removal could not list was deleted");
@@ -535,7 +535,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         File.SetAttributes(directory, File.GetAttributes(directory) | FileAttributes.ReadOnly);
 
         var outcome = await DirectoryRemover.RemoveAsync(
-            root, fileSystem: new UnlistableFileSystem(WindowsFileSystem.Default, directory));
+            root, fileSystem: new UnlistableFileSystem(WindowsFileSystem.Default, directory), ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(directory), "an empty read-only folder the removal could not list survived");
         Assert.True(outcome.RootRemoved);
@@ -552,7 +552,7 @@ public sealed class DirectoryRemoverTests : IDisposable
 
         using (new FileStream(held, FileMode.Open, FileAccess.Read, FileShare.None))
         {
-            var outcome = await DirectoryRemover.RemoveAsync(root);
+            var outcome = await DirectoryRemover.RemoveAsync(root, ct: TestContext.Current.CancellationToken);
 
             // In use, with its size, and not denied: the reader answers the first by closing a
             // program, and nothing answers the second.
@@ -585,7 +585,7 @@ public sealed class DirectoryRemoverTests : IDisposable
             new Dictionary<string, RefusalReason> { [denied] = RefusalReason.Denied });
 
         var outcome = await DirectoryRemover.RemoveAsync(
-            root, MinimumAge.Off, progress: null, default, fs, new RemovalBounds(KeepRoot: true, []));
+            root, MinimumAge.Off, progress: null, TestContext.Current.CancellationToken, fs, new RemovalBounds(KeepRoot: true, []));
 
         Assert.Equal(new RefusalTally(1, 4096), outcome.Refused.Denied);
         Assert.Equal(default, outcome.Refused.InUse);
@@ -618,7 +618,7 @@ public sealed class DirectoryRemoverTests : IDisposable
             });
 
         var outcome = await DirectoryRemover.RemoveAsync(
-            root, MinimumAge.Off, progress: null, default, fs, new RemovalBounds(KeepRoot: true, []));
+            root, MinimumAge.Off, progress: null, TestContext.Current.CancellationToken, fs, new RemovalBounds(KeepRoot: true, []));
 
         Assert.Equal([beside, profile], outcome.RefusedAt);
     }
@@ -644,7 +644,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         DirectoryLink.Create(kind, link, outside);
         File.SetAttributes(link, File.GetAttributes(link) | FileAttributes.ReadOnly);
 
-        var outcome = await DirectoryRemover.RemoveAsync(root);
+        var outcome = await DirectoryRemover.RemoveAsync(root, ct: TestContext.Current.CancellationToken);
 
         Assert.True(outcome.RootRemoved);
         Assert.False(Directory.Exists(link), "a read-only link survived, so the far side decided its fate");
@@ -673,7 +673,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         Directory.CreateDirectory(LongPath.Extended(deep));
         File.WriteAllBytes(LongPath.Extended(Path.Combine(deep, "payload.bin")), new byte[8192]);
 
-        var outcome = await DirectoryRemover.RemoveAsync(root);
+        var outcome = await DirectoryRemover.RemoveAsync(root, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(8192, outcome.BytesReclaimed);
         Assert.True(outcome.RootRemoved);
@@ -717,7 +717,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         File.WriteAllBytes(LongPath.Extended(Path.Combine(deep, "payload.bin")), new byte[4096]);
 
         var recorder = new RecordingFileSystem(WindowsFileSystem.Default);
-        var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.Off, progress: null, default, recorder);
+        var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.Off, progress: null, TestContext.Current.CancellationToken, recorder);
 
         Assert.True(outcome.RootRemoved);
         Assert.NotEmpty(recorder.Paths);
@@ -742,7 +742,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         var link = Path.Combine(_temp.Path, "cache");
         DirectoryLink.Create(kind, link, outside);
 
-        var outcome = await DirectoryRemover.RemoveAsync(link);
+        var outcome = await DirectoryRemover.RemoveAsync(link, ct: TestContext.Current.CancellationToken);
 
         Assert.True(outcome.RootRemoved);
         Assert.False(Directory.Exists(link));
@@ -767,7 +767,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         var link = Path.Combine(root, "link");
         DirectoryLink.Create(kind, link, outside);
 
-        var outcome = await DirectoryRemover.RemoveAsync(root);
+        var outcome = await DirectoryRemover.RemoveAsync(root, ct: TestContext.Current.CancellationToken);
 
         Assert.True(outcome.RootRemoved);
         Assert.False(Directory.Exists(link));
@@ -882,7 +882,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         }
 
         var reported = new List<double>();
-        await DirectoryRemover.RemoveAsync(root, MinimumAge.Off, new Progress<double>(reported.Add));
+        await DirectoryRemover.RemoveAsync(root, MinimumAge.Off, new Progress<double>(reported.Add), TestContext.Current.CancellationToken);
 
         // Progress is marshalled asynchronously, so only the terminal report is guaranteed —
         // asserting on intermediate values here would be a flaky test.
@@ -904,7 +904,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         var stale = TempDirectory.Age(_temp.CreateFile(1024, "cache", "old", "a.bin"), TimeSpan.FromDays(30));
         var recent = _temp.CreateFile(2048, "cache", "live", "scratch.bin");
 
-        var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.WithinHours(8, DateTime.UtcNow));
+        var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(recent), "a file inside the guard window was deleted");
         Assert.True(Directory.Exists(Path.GetDirectoryName(recent)!), "the folder holding it was removed");
@@ -933,7 +933,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         var lookalike = _temp.CreateFile(512, "scratch", "extracted", "archive.pst.txt");
         var ordinary = _temp.CreateFile(1024, "scratch", "abandoned.tmp");
 
-        var outcome = await DirectoryRemover.RemoveAsync(root);
+        var outcome = await DirectoryRemover.RemoveAsync(root, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(archive), "an Outlook data file was deleted");
         Assert.True(File.Exists(mailbox), "an offline mailbox was deleted");
@@ -963,7 +963,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         var root = _temp.CreateDirectory("cache");
         var archive = _temp.CreateFile(4096, "cache", "written-just-now.pst");
 
-        var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.WithinHours(8, DateTime.UtcNow));
+        var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(archive));
         Assert.Equal([archive], outcome.MailStores);
@@ -987,7 +987,7 @@ public sealed class DirectoryRemoverTests : IDisposable
 
         SymbolicLink.ToFile(link, target);
 
-        var outcome = await DirectoryRemover.RemoveAsync(root);
+        var outcome = await DirectoryRemover.RemoveAsync(root, ct: TestContext.Current.CancellationToken);
 
         Assert.True(LongPath.IsReparsePoint(link), "a file carrying a link's mark and named like a store was removed");
         Assert.True(File.Exists(target));
@@ -1008,7 +1008,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         _temp.CreateFile(64, "cache", "fresh-two.bin");
         TempDirectory.Age(_temp.CreateFile(4096, "cache", "stale.bin"), TimeSpan.FromDays(2));
 
-        var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.WithinHours(1, DateTime.UtcNow));
+        var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.WithinHours(1, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, outcome.Kept);
         Assert.True(outcome.Refused.IsEmpty);
@@ -1025,7 +1025,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         var root = _temp.CreateDirectory("cache");
         _temp.CreateFile(2048, "cache", "written-just-now.bin");
 
-        var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.Off);
+        var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.Off, ct: TestContext.Current.CancellationToken);
 
         Assert.True(outcome.RootRemoved);
         Assert.Equal(0, outcome.Kept);
@@ -1045,7 +1045,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         _temp.CreateFile(2048, "scratch", "nested", "b.tmp");
 
         var outcome = await DirectoryRemover.RemoveAsync(
-            root, bounds: new RemovalBounds(KeepRoot: true, []));
+            root, bounds: new RemovalBounds(KeepRoot: true, []), ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(root), "the folder the bounds said to keep was removed");
         Assert.False(outcome.RootRemoved);
@@ -1066,7 +1066,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         TempDirectory.Age(_temp.CreateFile(1024, "scratch", "abandoned.tmp"), TimeSpan.FromDays(30));
 
         var outcome = await DirectoryRemover.RemoveAsync(
-            root, bounds: new RemovalBounds(KeepRoot: true, [live]));
+            root, bounds: new RemovalBounds(KeepRoot: true, [live]), ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(Path.Combine(live, "deep", "notes.txt")), "a spared entry was emptied");
         Assert.Equal(1, outcome.Spared);
@@ -1095,7 +1095,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         Assert.DoesNotContain(@"\\?\", spared, StringComparison.Ordinal);
 
         var outcome = await DirectoryRemover.RemoveAsync(
-            root, bounds: new RemovalBounds(KeepRoot: true, [spared]));
+            root, bounds: new RemovalBounds(KeepRoot: true, [spared]), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, outcome.Spared);
         Assert.True(File.Exists(Path.Combine(spared, "payload.bin")), "the spared entry was deleted");
@@ -1128,7 +1128,7 @@ public sealed class DirectoryRemoverTests : IDisposable
             _ => new RemovalBounds(KeepRoot: true, [], OwnedElsewhere: held),
         };
 
-        var outcome = await DirectoryRemover.RemoveAsync(root, bounds: bounds);
+        var outcome = await DirectoryRemover.RemoveAsync(root, bounds: bounds, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(payload), "the held-back entry was deleted");
         Assert.True(Directory.Exists(root), "the root a bound keeps was deleted");
@@ -1153,7 +1153,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         DirectoryLink.Create(kind, link, target);
 
         var outcome = await DirectoryRemover.RemoveAsync(
-            root, bounds: new RemovalBounds(KeepRoot: true, [link]));
+            root, bounds: new RemovalBounds(KeepRoot: true, [link]), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, outcome.Spared);
         Assert.True(Directory.Exists(link), "a spared link was removed");
@@ -1178,7 +1178,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         DirectoryLink.Create(kind, link, target);
 
         var outcome = await DirectoryRemover.RemoveAsync(
-            link, bounds: new RemovalBounds(KeepRoot: true, []));
+            link, bounds: new RemovalBounds(KeepRoot: true, []), ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(link), "the link the caller said to keep was removed");
         Assert.True(File.Exists(Path.Combine(target, "payload.bin")), "the removal followed a link");
@@ -1216,7 +1216,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         DirectoryLink.Create(kind, link, target);
 
         var outcome = await DirectoryRemover.RemoveAsync(
-            root, MinimumAge.WithinHours(8, DateTime.UtcNow), bounds: new RemovalBounds(KeepRoot: true, []));
+            root, MinimumAge.WithinHours(8, DateTime.UtcNow), bounds: new RemovalBounds(KeepRoot: true, []), ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(link), "a link made a moment ago was deleted under a guard");
         Assert.Equal(1, outcome.Kept);
@@ -1246,7 +1246,7 @@ public sealed class DirectoryRemoverTests : IDisposable
         var link = Path.Combine(_temp.Path, "relocated-cache");
         DirectoryLink.Create(kind, link, target);
 
-        var outcome = await DirectoryRemover.RemoveAsync(link, MinimumAge.WithinHours(8, DateTime.UtcNow));
+        var outcome = await DirectoryRemover.RemoveAsync(link, MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(link), "a link made a moment ago was removed under a guard");
         Assert.False(outcome.RootRemoved);
@@ -1263,7 +1263,7 @@ public sealed class DirectoryRemoverTests : IDisposable
     {
         var outcome = await DirectoryRemover.RemoveAsync(
             Path.Combine(_temp.Path, "never-existed"),
-            bounds: new RemovalBounds(KeepRoot: true, []));
+            bounds: new RemovalBounds(KeepRoot: true, []), ct: TestContext.Current.CancellationToken);
 
         Assert.False(outcome.RootRemoved);
     }

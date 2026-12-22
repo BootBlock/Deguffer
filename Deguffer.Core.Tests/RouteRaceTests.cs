@@ -89,14 +89,14 @@ public class RouteRaceTests
     {
         var table = new Route<Answer>();
         var walk = new Route<Answer>(stopsSlowly: true);
-        var racing = Race(table, walk);
+        var racing = Race(table, walk, TestContext.Current.CancellationToken);
 
         table.Answer(new Answer("table"));
-        await walk.WhenStopped.WaitAsync(TimeSpan.FromSeconds(30));
+        await walk.WhenStopped.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
         // Room for a race that did not wait to have returned. One that waits never can, whatever the
         // machine's load, so this cannot fail the correct code.
-        await Task.Delay(TimeSpan.FromMilliseconds(100));
+        await Task.Delay(TimeSpan.FromMilliseconds(100), TestContext.Current.CancellationToken);
         Assert.False(racing.IsCompleted);
 
         walk.LetStop();
@@ -112,7 +112,7 @@ public class RouteRaceTests
     {
         var table = new Route<Answer>();
         var walk = new Route<Answer>();
-        var racing = Race(table, walk);
+        var racing = Race(table, walk, TestContext.Current.CancellationToken);
 
         walk.Answer(new Answer("walk"));
         var raced = await racing;
@@ -128,7 +128,7 @@ public class RouteRaceTests
     {
         var table = new Route<Answer>();
         var walk = new Route<Answer>();
-        var racing = Race(table, walk);
+        var racing = Race(table, walk, TestContext.Current.CancellationToken);
 
         walk.Answer(new Answer("walk", Reached: false));
         await Task.Yield();
@@ -156,10 +156,10 @@ public class RouteRaceTests
         {
             Interlocked.Increment(ref calls);
             alone.TrySetResult();
-        });
+        }, ct: TestContext.Current.CancellationToken);
 
         walk.Answer(new Answer("walk", Reached: false));
-        await alone.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        await alone.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         Assert.False(racing.IsCompleted);
 
         table.Answer(new Answer("table"));
@@ -175,7 +175,7 @@ public class RouteRaceTests
         var table = new Route<Answer>();
         var walk = new Route<Answer>();
         var calls = 0;
-        var racing = Race(table, walk, tableAlone: () => Interlocked.Increment(ref calls));
+        var racing = Race(table, walk, tableAlone: () => Interlocked.Increment(ref calls), ct: TestContext.Current.CancellationToken);
 
         walk.Answer(new Answer("walk"));
         await racing;
@@ -190,7 +190,7 @@ public class RouteRaceTests
         var table = new Route<Answer>();
         var walk = new Route<Answer>();
         var calls = 0;
-        var racing = Race(table, walk, tableAlone: () => Interlocked.Increment(ref calls));
+        var racing = Race(table, walk, tableAlone: () => Interlocked.Increment(ref calls), ct: TestContext.Current.CancellationToken);
 
         table.Answer(new Answer("table"));
         await racing;
@@ -203,7 +203,7 @@ public class RouteRaceTests
     {
         var table = new Route<Answer>();
         var walk = new Route<Answer>();
-        var racing = Race(table, walk);
+        var racing = Race(table, walk, TestContext.Current.CancellationToken);
 
         table.Answer(null!);
 
@@ -226,7 +226,7 @@ public class RouteRaceTests
     {
         var table = new Route<Answer>();
         var walk = new Route<Answer>();
-        var racing = Race(table, walk);
+        var racing = Race(table, walk, TestContext.Current.CancellationToken);
 
         walk.Answer(new Answer("walk", Reached: false));
         table.Answer(null!);
@@ -242,7 +242,7 @@ public class RouteRaceTests
     {
         var table = new Route<Answer>();
         var walk = new Route<Answer>();
-        var racing = Race(table, walk);
+        var racing = Race(table, walk, TestContext.Current.CancellationToken);
 
         table.Fail(new InvalidOperationException("the table is broken"));
 
@@ -265,13 +265,13 @@ public class RouteRaceTests
     {
         var table = new Route<Answer>();
         var walk = new Route<Answer>(stopsSlowly: true);
-        var racing = Race(table, walk);
+        var racing = Race(table, walk, TestContext.Current.CancellationToken);
 
         table.Fail(new InvalidOperationException("the table is broken"));
-        await walk.WhenStopped.WaitAsync(TimeSpan.FromSeconds(30));
+        await walk.WhenStopped.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
         // As above: a race that waits for the walk cannot have ended here, whatever the machine's load.
-        await Task.Delay(TimeSpan.FromMilliseconds(100));
+        await Task.Delay(TimeSpan.FromMilliseconds(100), TestContext.Current.CancellationToken);
         Assert.False(racing.IsCompleted, "The race ended with its walk still running.");
 
         walk.LetStop();

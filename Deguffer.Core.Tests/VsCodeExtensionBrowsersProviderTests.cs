@@ -80,8 +80,8 @@ public sealed class VsCodeExtensionBrowsersProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>The resolver creates the cache folder before its first download, so an empty one is no row.</summary>
@@ -90,7 +90,7 @@ public sealed class VsCodeExtensionBrowsersProviderTests : IDisposable
     {
         CreateBuilds(CreateExtension(CreateEditor()));
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -101,9 +101,9 @@ public sealed class VsCodeExtensionBrowsersProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(root, "chromium", "win64-1108766")], plan.TargetedPaths);
     }
@@ -137,8 +137,8 @@ public sealed class VsCodeExtensionBrowsersProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.Empty((await provider.PlanAsync()).TargetedPaths);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Empty((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>
@@ -151,8 +151,8 @@ public sealed class VsCodeExtensionBrowsersProviderTests : IDisposable
         var impostor = Path.Combine(_environment.RoamingAppData, "NotAnEditor");
         CreateBuilds(Path.Combine(impostor, "User", "globalStorage", Cline), @"chromium\win64-1108766");
 
-        Assert.False(await CreateProvider().IsPresentAsync());
-        Assert.Empty((await CreateProvider().PlanAsync()).TargetedPaths);
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Empty((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>
@@ -169,7 +169,7 @@ public sealed class VsCodeExtensionBrowsersProviderTests : IDisposable
         var root = CreateBuilds(CreateExtension(CreateEditor()), relative);
         var declined = Path.Combine(root, declinedRelative);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -193,7 +193,7 @@ public sealed class VsCodeExtensionBrowsersProviderTests : IDisposable
         Directory.CreateDirectory(besidePuppeteer);
         var metadata = CreateFile(Path.Combine(root, "chromium", ".metadata"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(root, "chromium", "win64-1108766")], plan.TargetedPaths);
 
@@ -226,7 +226,7 @@ public sealed class VsCodeExtensionBrowsersProviderTests : IDisposable
         var code = CreateBuilds(CreateExtension(CreateEditor("Code")), @"chromium\win64-1108766");
         var cursor = CreateBuilds(CreateExtension(CreateEditor("Cursor"), "rooveterinaryinc.roo-cline"), @"chromium\win64-1108766");
 
-        var steps = (await CreateProvider().PlanAsync()).Steps
+        var steps = (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps
             .OfType<DeleteStep>()
             .ToDictionary(step => step.Path, StringComparer.OrdinalIgnoreCase);
 
@@ -261,9 +261,9 @@ public sealed class VsCodeExtensionBrowsersProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -285,7 +285,7 @@ public sealed class VsCodeExtensionBrowsersProviderTests : IDisposable
         var liveTrees = FakeLiveTreeInspector.NothingLive
             .WithProgram("chrome", executable: Path.Combine(running, "chrome-win", "chrome.exe"));
 
-        var plan = await CreateProvider(liveTrees).PlanAsync();
+        var plan = await CreateProvider(liveTrees).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([idle], plan.TargetedPaths);
         Assert.NotNull(plan.Steps.OfType<DeleteStep>().Single().UseCheck);
@@ -309,9 +309,9 @@ public sealed class VsCodeExtensionBrowsersProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.HasUnreadableRoot);

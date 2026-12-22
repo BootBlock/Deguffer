@@ -26,7 +26,7 @@ public sealed class DuplicateRejudgingTests : DuplicateMarkingScene
         Assert.Equal([files[0]], group.Standing(marks.Keeping));
 
         _tree.Environment.WithTempPath(Downloads);
-        var confirmation = await RemovalConfirmation.ForAsync(marks, await Protections(), ExploreRemovalMode.RecycleBin, _ => null, BinAnswers.TakesEvery);
+        var confirmation = await RemovalConfirmation.ForAsync(marks, await Protections(), ExploreRemovalMode.RecycleBin, _ => null, BinAnswers.TakesEvery, TestContext.Current.CancellationToken);
 
         Assert.True(group.IsMarked(files[0]));
         Assert.Empty(confirmation.Copies);
@@ -48,7 +48,7 @@ public sealed class DuplicateRejudgingTests : DuplicateMarkingScene
         Assert.Null(group.Mark(files[0], marks.Keeping));
 
         provider.Cleaned = [CleanedPlace.Whole(Downloads)];
-        var confirmation = await RemovalConfirmation.ForAsync(marks, await Protections(provider), ExploreRemovalMode.RecycleBin, _ => null, BinAnswers.TakesEvery);
+        var confirmation = await RemovalConfirmation.ForAsync(marks, await Protections(provider), ExploreRemovalMode.RecycleBin, _ => null, BinAnswers.TakesEvery, TestContext.Current.CancellationToken);
 
         Assert.Empty(confirmation.Copies);
         Assert.Contains("'Old downloads'", marks.Keeping.WhyNotKept(files[1]));
@@ -96,7 +96,7 @@ public sealed class DuplicateRejudgingTests : DuplicateMarkingScene
         var marks = await MarksAsync(Result(files), await Protections());
 
         _tree.Registry.Refusing(InstalledApps.UninstallScope.Machine64);
-        await marks.RejudgeAsync(await Protections());
+        await marks.RejudgeAsync(await Protections(), TestContext.Current.CancellationToken);
 
         Assert.Contains("'Tool' is installed here", marks.Keeping.Refusals.WhyRefused(files[1]));
     }

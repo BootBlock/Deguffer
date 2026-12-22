@@ -43,7 +43,7 @@ public sealed partial class TestProcessIsolationTests
         var environment = new FakeUserEnvironment(temp.Path);
         File.WriteAllBytes(Path.Combine(temp.CreateDirectory("measured"), "file.bin"), new byte[100]);
 
-        var result = await DirectoryScanner.For(environment).MeasureAsync(Path.Combine(temp.Path, "measured"));
+        var result = await DirectoryScanner.For(environment).MeasureAsync(Path.Combine(temp.Path, "measured"), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(100, result.Size.Logical);
     }

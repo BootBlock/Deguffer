@@ -79,7 +79,7 @@ public sealed class MemoryActionPolicyTests
         var snapshot = Snapshot();
         var facts = Allowed() with { ImagePath = @"C:\Program Files\Editor\editor.exe", Critical = Answer.Yes };
 
-        var verdict = Policy(facts).For(snapshot, Process(snapshot, TargetId));
+        var verdict = Policy(facts).For(snapshot, Process(snapshot, TargetId), TestContext.Current.CancellationToken);
 
         Assert.False(verdict.IsAllowed);
         Assert.Equal(@"C:\Program Files\Editor\editor.exe", verdict.ImagePath);
@@ -92,7 +92,7 @@ public sealed class MemoryActionPolicyTests
         var snapshot = Snapshot();
         var facts = Allowed() with { Present = Answer.No, ImagePath = @"C:\Program Files\Editor\editor.exe" };
 
-        Assert.Null(Policy(facts).For(snapshot, Process(snapshot, TargetId)).ImagePath);
+        Assert.Null(Policy(facts).For(snapshot, Process(snapshot, TargetId), TestContext.Current.CancellationToken).ImagePath);
     }
 
     /// <summary>
@@ -379,7 +379,7 @@ public sealed class MemoryActionPolicyTests
         var facts = new FakeProcessFactSource(Allowed());
         var desktop = new FakeDesktopFacts(Shell);
 
-        var verdict = new MemoryActionPolicy(facts, desktop, Own).For(snapshot, Process(snapshot, TargetId));
+        var verdict = new MemoryActionPolicy(facts, desktop, Own).For(snapshot, Process(snapshot, TargetId), TestContext.Current.CancellationToken);
 
         Assert.True(verdict.IsAllowed, verdict.Reason);
         Assert.Equal([(TargetId, 5L)], facts.Asked);

@@ -110,7 +110,7 @@ public sealed class NuGetLocationMemoryTests : IDisposable
     public async Task APassOnceTheAnswerIsConfirmedWithNothingChangedStartsNoLocationQuery()
     {
         var provider = CreateProvider();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.False(_memory.Holds(Key));
         await SecondPassAsync(provider);
         Assert.True(_memory.Holds(Key));
@@ -202,7 +202,7 @@ public sealed class NuGetLocationMemoryTests : IDisposable
         _runner.Responding(_dotnet, "locals all --list", string.Empty, exitCode: 1);
         var provider = CreateProvider();
 
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         await SecondPassAsync(provider);
         await SecondPassAsync(provider);
 
@@ -221,7 +221,7 @@ public sealed class NuGetLocationMemoryTests : IDisposable
         Answering(moved);
         await TrustAsync(CreateProvider());
 
-        var places = await CreateProvider().CleanedPlacesAsync();
+        var places = await CreateProvider().CleanedPlacesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(0, Asked);
         Assert.Contains(places, place => place.Path.Equals(moved.Packages, StringComparison.OrdinalIgnoreCase));
@@ -242,7 +242,7 @@ public sealed class NuGetLocationMemoryTests : IDisposable
         var moved = CreateLocals("moved");
         Answering(moved);
         provider.InvalidateCaches();
-        var claimed = await provider.ClaimedEntriesAsync([_environment.TempPath]);
+        var claimed = await provider.ClaimedEntriesAsync([_environment.TempPath], TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Asked);
         Assert.Equal([moved.Scratch], claimed);
@@ -250,7 +250,7 @@ public sealed class NuGetLocationMemoryTests : IDisposable
         for (var pass = 2; pass <= 3; pass++)
         {
             provider.InvalidateCaches();
-            Assert.Equal([moved.Scratch], await provider.ClaimedEntriesAsync([_environment.TempPath]));
+            Assert.Equal([moved.Scratch], await provider.ClaimedEntriesAsync([_environment.TempPath], TestContext.Current.CancellationToken));
             Assert.Equal(pass, Asked);
         }
     }
@@ -266,8 +266,8 @@ public sealed class NuGetLocationMemoryTests : IDisposable
         await TrustAsync(provider);
         provider.InvalidateCaches();
 
-        await provider.ClaimedEntriesAsync([_environment.TempPath]);
-        await provider.PlanAsync();
+        await provider.ClaimedEntriesAsync([_environment.TempPath], TestContext.Current.CancellationToken);
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Asked);
     }
@@ -288,7 +288,7 @@ public sealed class NuGetLocationMemoryTests : IDisposable
         Write(UserConfig, $"<configuration><config><add key=\"globalPackagesFolder\" value=\"{moved.Packages}\" /></config></configuration>");
         Answering(moved);
         provider.InvalidateCaches();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Asked);
         Assert.Empty(plan.TargetedPaths);

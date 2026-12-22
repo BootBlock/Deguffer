@@ -58,7 +58,7 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
     {
         _claude.HookEnvironment(SessionA, age: Old);
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>One step per session, at Tier 3, and never chosen for the user.</summary>
@@ -69,9 +69,9 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             sessions.Order(StringComparer.OrdinalIgnoreCase),
@@ -81,7 +81,7 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
         Assert.All(plan.Steps.OfType<DeleteStep>(), step => Assert.False(step.IsLeftover, step.Path));
         Assert.False(new Finding(provider, IsPresent: true, plan).IsPreSelectedByDefault);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.All(sessions, session => Assert.False(Directory.Exists(session), $"{session} was not removed"));
         Assert.True(Directory.Exists(_claude.FileHistory), "the snapshot folder itself was removed");
@@ -98,7 +98,7 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
         var session = _claude.RewindSnapshots(SessionA, folderAge: null, snapshotAge: TimeSpan.FromDays(150));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(session, StringComparison.OrdinalIgnoreCase)
@@ -106,7 +106,7 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
             && p.Withheld == Withholding.TooRecent);
         Assert.True(plan.HasRecentContentHeldBack);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(session), "a session written to today was removed");
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -121,7 +121,7 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
     {
         var session = _claude.RewindSnapshots(SessionA, folderAge: Old, snapshotAge: TimeSpan.FromHours(1));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p =>
@@ -140,14 +140,14 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
         var session = OldSession(SessionA);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([session], plan.TargetedPaths);
 
         var resumed = _claude.CreateFile(Path.Combine(session, "fedcba9876543210@v1"), 256);
         File.SetLastWriteTimeUtc(LongPath.Extended(resumed), DateTime.UtcNow.AddDays(-150));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(resumed), "a snapshot taken after the preview was removed");
         Assert.True(Directory.Exists(session), "the folder of a resumed session was removed");
@@ -169,7 +169,7 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
         _claude.Registered(SessionProcess, SessionA);
 
         var provider = CreateProvider(Answering(state));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         if (offered)
         {
@@ -179,7 +179,7 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
 
         AssertKept(plan, session);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(session), "a running session's snapshots were removed");
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -195,7 +195,7 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
         string[] sessions = [OldSession(SessionA), OldSession(SessionB)];
         _claude.WriteText(Path.Combine(_claude.Sessions, $"{SessionProcess}.json"), "{ not an entry");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -220,7 +220,7 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
 
         using var denied = new DeniedDirectory(session);
 
-        AssertKept(await CreateProvider().PlanAsync(), session);
+        AssertKept(await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken), session);
     }
 
     /// <summary>
@@ -252,7 +252,7 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
         }
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(plan.Steps);
         AssertKept(plan, path);
@@ -262,7 +262,7 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(path, StringComparison.OrdinalIgnoreCase)
             && p.Reason == ClaudeCodeClassificationBuilder.UnrecognisedReason);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(path) || Directory.Exists(path), $"{name} was removed");
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -290,11 +290,11 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
         AgeFolder(elsewhere, Old);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([offered], plan.TargetedPaths);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(elsewhere), $"a session-shaped folder in {name} was removed");
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -316,7 +316,7 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
         string[] mustSurvive = [_claude.Home, _claude.FileHistory, running, _claude.RewindSnapshots(SessionC)];
 
         var provider = CreateProvider(Answering(ProcessState.Running));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(plan.Steps);
 
@@ -326,7 +326,7 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
             Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         foreach (var path in mustSurvive)
         {
@@ -354,15 +354,15 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
         var rewind = new ClaudeCodeFileHistoryProvider(
             _environment, sessions, new FakeProcessRunner(), FakeProcessInspector.NothingRunning);
 
-        var leftoverPlan = await leftovers.PlanAsync();
-        var rewindPlan = await rewind.PlanAsync();
+        var leftoverPlan = await leftovers.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var rewindPlan = await rewind.PlanAsync(ct: TestContext.Current.CancellationToken);
         var reach = RunReach.Of([leftoverPlan, rewindPlan]);
 
         Assert.Equal([environmentFolder], leftoverPlan.TargetedPaths);
         Assert.Equal([snapshots], rewindPlan.TargetedPaths);
 
-        var first = await leftovers.ExecuteAsync(leftoverPlan, reach);
-        var second = await rewind.ExecuteAsync(rewindPlan, reach);
+        var first = await leftovers.ExecuteAsync(leftoverPlan, reach, ct: TestContext.Current.CancellationToken);
+        var second = await rewind.ExecuteAsync(rewindPlan, reach, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(environmentFolder));
         Assert.False(Directory.Exists(snapshots));
@@ -385,7 +385,7 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
             _claude.CreateFile(Path.Combine(_claude.FileHistory, "notes", "note.md"), 64))!;
 
         var provider = CreateProvider(Answering(ProcessState.Running));
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var policy = new ExploreActionPolicy([], provider.ToolRoots, new FakeVolumeInventory());
 
@@ -414,7 +414,7 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
         AgeFolder(link, Old);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -425,7 +425,7 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
             && p.Reason == CacheLevelWalk.LinkReason);
         Assert.Contains(plan.Notes, n => n.Message.Contains("link", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(LongPath.IsReparsePoint(link), "the linked session folder was removed");
         Assert.True(File.Exists(bystander), "a snapshot was deleted through a linked session folder");
@@ -448,7 +448,7 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
         using var denied = DeniedDirectory.WithUnreadableAttributes(refuseTheHome ? _claude.Home : _claude.FileHistory);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
 
@@ -470,15 +470,15 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
         Assert.Empty(provider.ToolRoots);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(bystander), "a session's snapshots were deleted through a linked folder");
     }
@@ -490,7 +490,7 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
 
         using var denied = new DeniedDirectory(_claude.FileHistory);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.HasUnreadableRoot);
@@ -508,7 +508,7 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
 
         _environment.WithEnvironmentVariable(ClaudeCodeHome.ConfigDirectoryVariable, moved.Home);
 
-        Assert.Equal([there], (await CreateProvider().PlanAsync()).TargetedPaths);
+        Assert.Equal([there], (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     [Fact]
@@ -517,7 +517,7 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
         OldSession(SessionA);
         _environment.WithEnvironmentVariable(ClaudeCodeHome.ConfigDirectoryVariable, @"relative\claude");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains(ClaudeCodeHome.ConfigDirectoryVariable, StringComparison.Ordinal));
@@ -536,15 +536,15 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
 
         var provider = CreateProvider(Answering(ProcessState.Running));
 
-        Assert.Empty((await provider.PlanAsync()).TargetedPaths);
+        Assert.Empty((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
 
         File.Delete(entry);
 
-        Assert.Empty((await provider.PlanAsync()).TargetedPaths);
+        Assert.Empty((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
 
         provider.InvalidateCaches();
 
-        Assert.Equal([session], (await provider.PlanAsync()).TargetedPaths);
+        Assert.Equal([session], (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>§7.4: the places named without planning hold each ended session's snapshots.</summary>
@@ -589,14 +589,14 @@ public sealed class ClaudeCodeFileHistoryProviderTests : IDisposable
             inspector: FakeProcessInspector.NothingRunning,
             scanner: FakeDirectoryScanner.RemovingOnFirstMeasure(stranger));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(stranger));
         Assert.Equal(
             PathPresence.Present,
             Assert.Single(plan.ProtectedPaths, p => p.Path.Equals(stranger, StringComparison.OrdinalIgnoreCase)).PresenceBefore);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             VerificationOutcome.RemovedFromOutside,

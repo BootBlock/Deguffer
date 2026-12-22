@@ -47,7 +47,7 @@ public sealed class RetrimRunTests
     [Fact]
     public async Task EachVolumeIsRetrimmedByItsNameInOrder()
     {
-        var (retrim, results) = await Run([new(D, NameOfD), new(C, NameOfC)], _ => new VolumeMedia(StorageMedia.Nvme, [0]));
+        var (retrim, results) = await Run([new(D, NameOfD), new(C, NameOfC)], _ => new VolumeMedia(StorageMedia.Nvme, [0]), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([NameOfD, NameOfC], retrim.Asked);
         Assert.Equal([D, C], results.Select(r => r.Root));
@@ -65,7 +65,7 @@ public sealed class RetrimRunTests
             [new(C, NameOfC), new(D, NameOfD)],
             volume => volume.RootPath == C
                 ? new VolumeMedia(StorageMedia.Rotational, [0], ThinlyProvisioned: false)
-                : new VolumeMedia(StorageMedia.SolidState, [1]));
+                : new VolumeMedia(StorageMedia.SolidState, [1]), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([NameOfD], retrim.Asked);
         Assert.Equal(RetrimOutcome.NotOffered, results[0].Answer.Outcome);
@@ -77,7 +77,7 @@ public sealed class RetrimRunTests
     {
         var (retrim, results) = await Run(
             [new(@"Z:\", @"\\?\Volume{99999999-9999-9999-9999-999999999999}\")],
-            _ => new VolumeMedia(StorageMedia.Nvme, [0]));
+            _ => new VolumeMedia(StorageMedia.Nvme, [0]), ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(retrim.Asked);
         Assert.Equal(RetrimOutcome.NotOffered, Assert.Single(results).Answer.Outcome);
@@ -93,7 +93,7 @@ public sealed class RetrimRunTests
     {
         const string Accepted = @"\\?\Volume{44444444-4444-4444-4444-444444444444}\";
 
-        var (retrim, results) = await Run([new(D, Accepted)], _ => new VolumeMedia(StorageMedia.Nvme, [0]));
+        var (retrim, results) = await Run([new(D, Accepted)], _ => new VolumeMedia(StorageMedia.Nvme, [0]), ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(NameOfD, retrim.Asked);
         Assert.Empty(retrim.Asked);
@@ -103,7 +103,7 @@ public sealed class RetrimRunTests
     [Fact]
     public async Task TheAcceptedVolumeIsRetrimmedWhereverItIsMountedNow()
     {
-        var (retrim, results) = await Run([new(@"F:\", NameOfD)], _ => new VolumeMedia(StorageMedia.Nvme, [0]));
+        var (retrim, results) = await Run([new(@"F:\", NameOfD)], _ => new VolumeMedia(StorageMedia.Nvme, [0]), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([NameOfD], retrim.Asked);
         Assert.Equal(@"F:\", Assert.Single(results).Root);
@@ -112,7 +112,7 @@ public sealed class RetrimRunTests
     [Fact]
     public async Task WindowsOwnAnswerIsReported()
     {
-        var (_, results) = await Run([new(C, NameOfC)], _ => new VolumeMedia(StorageMedia.Nvme, [0]), new RetrimAnswer(RetrimOutcome.Failed, 3));
+        var (_, results) = await Run([new(C, NameOfC)], _ => new VolumeMedia(StorageMedia.Nvme, [0]), new RetrimAnswer(RetrimOutcome.Failed, 3), TestContext.Current.CancellationToken);
 
         Assert.Equal(new RetrimAnswer(RetrimOutcome.Failed, 3), Assert.Single(results).Answer);
     }

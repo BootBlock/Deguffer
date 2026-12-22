@@ -18,7 +18,7 @@ public sealed class CleanupPlannerTests
             new StubProvider("medium", bytes: 5_000),
         ]);
 
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(["large", "medium", "small"], findings.Select(f => f.Provider.Id));
     }
@@ -50,7 +50,7 @@ public sealed class CleanupPlannerTests
         });
 
         await new CleanupPlanner([slow, new FakeCleanupProvider("quick")])
-            .PlanAllAsync(MinimumAge.Off, status: null, reporting, ct: CancellationToken.None);
+            .PlanAllAsync(MinimumAge.Off, status: null, reporting, ct: TestContext.Current.CancellationToken);
 
         Assert.True(slowSawIt, "The quick provider's finding was not reported until the slow one had finished.");
         Assert.Equal(["quick", "slow"], found.Reports.Select(f => f.Provider.Id));
@@ -71,7 +71,7 @@ public sealed class CleanupPlannerTests
 
         var found = new ProgressRecorder<Finding>();
 
-        var findings = await planner.PlanAsync([third, first], MinimumAge.Off, status: null, found, ct: CancellationToken.None);
+        var findings = await planner.PlanAsync([third, first], MinimumAge.Off, status: null, found, ct: TestContext.Current.CancellationToken);
 
         // Planned together, so in no fixed order, but each only once its cache had gone and was held,
         // and once every provider being planned had started what its plan waits on.
@@ -90,7 +90,7 @@ public sealed class CleanupPlannerTests
         var planner = new CleanupPlanner(
             [new StubProvider("absent", bytes: 0, present: false)]);
 
-        var finding = Assert.Single(await planner.PlanAllAsync());
+        var finding = Assert.Single(await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.False(finding.IsPresent);
         Assert.Null(finding.Plan);
@@ -111,7 +111,7 @@ public sealed class CleanupPlannerTests
         var empty = new StubProvider("empty", bytes: 0, tier: tier);
         var planner = new CleanupPlanner([empty]);
 
-        var results = await planner.ExecuteAsync(await planner.PlanAllAsync());
+        var results = await planner.ExecuteAsync(await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(results);
         Assert.False(empty.WasExecuted);
@@ -132,7 +132,7 @@ public sealed class CleanupPlannerTests
         var provider = new StubProvider("withheld", bytes: 0, protects: withheld);
         var planner = new CleanupPlanner([provider]);
 
-        var result = Assert.Single(await planner.ExecuteAsync(await planner.PlanAllAsync()));
+        var result = Assert.Single(await planner.ExecuteAsync(await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken));
 
         Assert.True(provider.WasExecuted);
         Assert.NotNull(result.Verification);
@@ -155,9 +155,9 @@ public sealed class CleanupPlannerTests
             new StubProvider("taker", bytes: 1_000, onExecute: () => Directory.Delete(withheld)),
             new StubProvider("withheld", bytes: 0, protects: withheld),
         ]);
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
-        var result = (await planner.ExecuteAsync(findings)).Single(r => r.ProviderId == "withheld");
+        var result = (await planner.ExecuteAsync(findings, ct: TestContext.Current.CancellationToken)).Single(r => r.ProviderId == "withheld");
 
         Assert.False(result.Verification!.Passed);
         Assert.Equal(withheld, Assert.Single(result.Verification.Failures).Subject);
@@ -174,7 +174,7 @@ public sealed class CleanupPlannerTests
         var provider = new StubProvider("absent", bytes: 0, protects: Path.Combine(temp.Path, "never-made"));
         var planner = new CleanupPlanner([provider]);
 
-        var results = await planner.ExecuteAsync(await planner.PlanAllAsync());
+        var results = await planner.ExecuteAsync(await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(results);
         Assert.False(provider.WasExecuted);
@@ -193,7 +193,7 @@ public sealed class CleanupPlannerTests
         var provider = new StubProvider("clear", bytes: 0, protects: temp.Path, protectsByRule: true);
         var planner = new CleanupPlanner([provider]);
 
-        var results = await planner.ExecuteAsync(await planner.PlanAllAsync());
+        var results = await planner.ExecuteAsync(await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(results);
         Assert.False(provider.WasExecuted);
@@ -213,10 +213,10 @@ public sealed class CleanupPlannerTests
             new StubProvider("second", bytes: 0, protects: temp.CreateDirectory("second")),
         ]);
 
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
         var progress = new ProgressRecorder<double>();
 
-        await planner.ExecuteAsync(findings, reporters: new() { Progress = progress });
+        await planner.ExecuteAsync(findings, reporters: new() { Progress = progress }, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([0.5, 1.0], progress.Reports.Select(r => Math.Round(r, 6)));
     }
@@ -236,7 +236,7 @@ public sealed class CleanupPlannerTests
         var provider = new StubProvider("withheld", bytes: 0, tier: tier, protects: temp.Path);
         var planner = new CleanupPlanner([provider]);
 
-        var result = Assert.Single(await planner.ExecuteAsync(await planner.PlanAllAsync()));
+        var result = Assert.Single(await planner.ExecuteAsync(await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken));
 
         Assert.True(provider.WasExecuted);
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -259,12 +259,12 @@ public sealed class CleanupPlannerTests
             new StubProvider("work", bytes: 1_000, journal: journal),
         ]);
 
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
         journal.Clear();
         var progress = new ProgressRecorder<double>();
 
         // Reversed, so the plan with nothing to delete arrives first.
-        await planner.ExecuteAsync([.. findings.OrderBy(f => f.EstimatedBytes)], reporters: new() { Progress = progress });
+        await planner.ExecuteAsync([.. findings.OrderBy(f => f.EstimatedBytes)], reporters: new() { Progress = progress }, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(["execute:work", "execute:withheld"], journal);
         Assert.Equal([1.0, 1.0], progress.Reports.Select(r => Math.Round(r, 6)));
@@ -285,10 +285,10 @@ public sealed class CleanupPlannerTests
             new StubProvider("command", bytes: 0, planStepWithoutEstimate: true),
         ]);
 
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
         var progress = new ProgressRecorder<double>();
 
-        await planner.ExecuteAsync(findings, reporters: new() { Progress = progress });
+        await planner.ExecuteAsync(findings, reporters: new() { Progress = progress }, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([1.0, 1.0], progress.Reports.Select(r => Math.Round(r, 6)));
     }
@@ -303,9 +303,9 @@ public sealed class CleanupPlannerTests
         var provider = new StubProvider("risky", bytes: 5_000, tier: tier);
         var planner = new CleanupPlanner([provider]);
 
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
-        await Assert.ThrowsAsync<ConfirmationRequiredException>(() => planner.ExecuteAsync(findings));
+        await Assert.ThrowsAsync<ConfirmationRequiredException>(() => planner.ExecuteAsync(findings, ct: TestContext.Current.CancellationToken));
         Assert.False(provider.WasExecuted);
     }
 
@@ -314,9 +314,9 @@ public sealed class CleanupPlannerTests
     {
         var provider = new StubProvider("android", bytes: 5_000, tier: SafetyTier.RegenerableWithCost);
         var planner = new CleanupPlanner([provider]);
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
-        var results = await planner.ExecuteAsync(findings, [new Confirmation("android")]);
+        var results = await planner.ExecuteAsync(findings, [new Confirmation("android")], ct: TestContext.Current.CancellationToken);
 
         Assert.Single(results);
         Assert.True(provider.WasExecuted);
@@ -331,10 +331,10 @@ public sealed class CleanupPlannerTests
     {
         var provider = new StubProvider("android", bytes: 5_000, tier: SafetyTier.RegenerableWithCost);
         var planner = new CleanupPlanner([provider]);
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         await Assert.ThrowsAsync<ConfirmationRequiredException>(
-            () => planner.ExecuteAsync(findings, [new Confirmation("platformio")]));
+            () => planner.ExecuteAsync(findings, [new Confirmation("platformio")], ct: TestContext.Current.CancellationToken));
         Assert.False(provider.WasExecuted);
     }
 
@@ -347,15 +347,15 @@ public sealed class CleanupPlannerTests
     {
         var provider = new StubProvider("workspace-state", bytes: 5_000, tier: SafetyTier.UserData);
         var planner = new CleanupPlanner([provider]);
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         await Assert.ThrowsAsync<ConfirmationRequiredException>(
-            () => planner.ExecuteAsync(findings, [new Confirmation("workspace-state")]));
+            () => planner.ExecuteAsync(findings, [new Confirmation("workspace-state")], ct: TestContext.Current.CancellationToken));
         Assert.False(provider.WasExecuted);
 
         // The StubProvider's Name is its id, so that is the phrase the requirement asks for.
         var results = await planner.ExecuteAsync(
-            findings, [new Confirmation("workspace-state", "workspace-state")]);
+            findings, [new Confirmation("workspace-state", "workspace-state")], ct: TestContext.Current.CancellationToken);
 
         Assert.Single(results);
         Assert.True(provider.WasExecuted);
@@ -370,10 +370,10 @@ public sealed class CleanupPlannerTests
     {
         var provider = new StubProvider("credentials", bytes: 5_000, tier: SafetyTier.DoNotTouch);
         var planner = new CleanupPlanner([provider]);
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         await Assert.ThrowsAsync<ConfirmationRequiredException>(
-            () => planner.ExecuteAsync(findings, [new Confirmation("credentials", "credentials")]));
+            () => planner.ExecuteAsync(findings, [new Confirmation("credentials", "credentials")], ct: TestContext.Current.CancellationToken));
         Assert.False(provider.WasExecuted);
     }
 
@@ -384,7 +384,7 @@ public sealed class CleanupPlannerTests
         var provider = new StubProvider("npm", bytes: 5_000);
         var planner = new CleanupPlanner([provider]);
 
-        var results = await planner.ExecuteAsync(await planner.PlanAllAsync());
+        var results = await planner.ExecuteAsync(await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.Single(results);
         Assert.True(provider.WasExecuted);
@@ -538,7 +538,7 @@ public sealed class CleanupPlannerTests
         var planner = new CleanupPlanner(
             [new StubProvider("a", 1, journal: journal), new StubProvider("b", 2, journal: journal)]);
 
-        await planner.PlanAllAsync();
+        await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(["invalidate:a", "invalidate:b", "hold:a", "hold:b", "begin:a", "begin:b"], journal.Take(6));
         Assert.Equal(["plan:a", "plan:b"], journal.Skip(6).Take(2).Order());
@@ -560,7 +560,7 @@ public sealed class CleanupPlannerTests
             new StubProvider("broken", 2, journal: journal, planFails: new InvalidOperationException("The plan failed.")),
         ]);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => planner.PlanAllAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => planner.PlanAllAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.Equal(["release:a", "release:broken"], journal.Where(entry => entry.StartsWith("release:", StringComparison.Ordinal)));
     }
@@ -696,7 +696,7 @@ public sealed class CleanupPlannerTests
                 File.Delete(estimates);
             }
 
-            var result = await scanner.MeasureAsync(measured);
+            var result = await scanner.MeasureAsync(measured, ct: TestContext.Current.CancellationToken);
 
             Assert.True(tables.OpenCount > opened, $"'{id}' measured without asking the environment's tables.");
             Assert.True(
@@ -769,9 +769,9 @@ public sealed class CleanupPlannerTests
     {
         var provider = new StubProvider("workspace-state", bytes: 5_000, tier: SafetyTier.UserData);
         var planner = new CleanupPlanner([provider]);
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
-        await Assert.ThrowsAsync<ConfirmationRequiredException>(() => planner.ExecuteAsync(findings));
+        await Assert.ThrowsAsync<ConfirmationRequiredException>(() => planner.ExecuteAsync(findings, ct: TestContext.Current.CancellationToken));
         Assert.False(provider.WasExecuted);
     }
 
@@ -785,9 +785,9 @@ public sealed class CleanupPlannerTests
     {
         var provider = new StubProvider("workspace-state", bytes: 5_000, tier: SafetyTier.UserData);
         var planner = new CleanupPlanner([provider]);
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
-        var results = await planner.ExecuteAsync(findings, requireTypedPhrase: false);
+        var results = await planner.ExecuteAsync(findings, requireTypedPhrase: false, ct: TestContext.Current.CancellationToken);
 
         Assert.Single(results);
         Assert.True(provider.WasExecuted);
@@ -802,11 +802,11 @@ public sealed class CleanupPlannerTests
     {
         var provider = new StubProvider("credentials", bytes: 5_000, tier: SafetyTier.DoNotTouch);
         var planner = new CleanupPlanner([provider]);
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         await Assert.ThrowsAsync<ConfirmationRequiredException>(
             () => planner.ExecuteAsync(
-                findings, [new Confirmation("credentials", "credentials")], requireTypedPhrase: false));
+                findings, [new Confirmation("credentials", "credentials")], requireTypedPhrase: false, ct: TestContext.Current.CancellationToken));
         Assert.False(provider.WasExecuted);
     }
 
@@ -816,10 +816,10 @@ public sealed class CleanupPlannerTests
     {
         var provider = new StubProvider("android", bytes: 5_000, tier: SafetyTier.RegenerableWithCost);
         var planner = new CleanupPlanner([provider]);
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         await Assert.ThrowsAsync<ConfirmationRequiredException>(
-            () => planner.ExecuteAsync(findings, requireTypedPhrase: false));
+            () => planner.ExecuteAsync(findings, requireTypedPhrase: false, ct: TestContext.Current.CancellationToken));
         Assert.False(provider.WasExecuted);
     }
 
@@ -839,7 +839,7 @@ public sealed class CleanupPlannerTests
         var planner = new CleanupPlanner(
             [new StubProvider("build-output", bytes: 0, present: false, journal: journal, awaitingSourceFolders: true)]);
 
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains("plan:build-output", journal);
 
@@ -859,7 +859,7 @@ public sealed class CleanupPlannerTests
         var journal = new List<string>();
         var planner = new CleanupPlanner([new StubProvider("gone", bytes: 0, present: false, journal: journal)]);
 
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain("plan:gone", journal);
         Assert.Null(Assert.Single(findings).Plan);
@@ -879,10 +879,10 @@ public sealed class CleanupPlannerTests
             new StubProvider("small", bytes: 1_000),
         ]);
 
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
         var progress = new ProgressRecorder<double>();
 
-        await planner.ExecuteAsync(findings, reporters: new() { Progress = progress });
+        await planner.ExecuteAsync(findings, reporters: new() { Progress = progress }, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([0.9, 1.0], progress.Reports.Select(r => Math.Round(r, 6)));
     }
@@ -901,10 +901,10 @@ public sealed class CleanupPlannerTests
             new StubProvider("small", bytes: 1_000, reports: [0.5]),
         ]);
 
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
         var progress = new ProgressRecorder<double>();
 
-        await planner.ExecuteAsync(findings, reporters: new() { Progress = progress });
+        await planner.ExecuteAsync(findings, reporters: new() { Progress = progress }, ct: TestContext.Current.CancellationToken);
 
         // Half way through nine tenths of the run is 45%; half way through the last tenth is 95%.
         Assert.Equal([0.45, 0.9, 0.95, 1.0], progress.Reports.Select(r => Math.Round(r, 6)));
@@ -924,10 +924,10 @@ public sealed class CleanupPlannerTests
             new StubProvider("already-clear", bytes: 0),
         ]);
 
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
         var progress = new ProgressRecorder<double>();
 
-        await planner.ExecuteAsync(findings, reporters: new() { Progress = progress });
+        await planner.ExecuteAsync(findings, reporters: new() { Progress = progress }, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([1.0], progress.Reports.Select(r => Math.Round(r, 6)));
     }
@@ -946,10 +946,10 @@ public sealed class CleanupPlannerTests
             new StubProvider("second", bytes: 0, planStepWithoutEstimate: true),
         ]);
 
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
         var progress = new ProgressRecorder<double>();
 
-        await planner.ExecuteAsync(findings, reporters: new() { Progress = progress });
+        await planner.ExecuteAsync(findings, reporters: new() { Progress = progress }, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([0.5, 1.0], progress.Reports.Select(r => Math.Round(r, 6)));
     }
@@ -965,7 +965,7 @@ public sealed class CleanupPlannerTests
     {
         var progress = new ProgressRecorder<double>();
 
-        var results = await new CleanupPlanner([]).ExecuteAsync([], reporters: new() { Progress = progress });
+        var results = await new CleanupPlanner([]).ExecuteAsync([], reporters: new() { Progress = progress }, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(results);
         Assert.Empty(progress.Reports);
@@ -986,7 +986,7 @@ public sealed class CleanupPlannerTests
             new StubProvider("small", bytes: 1_000, journal: journal),
         ]);
 
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
         journal.Clear();
 
         var reported = new List<CleanupResult>();
@@ -999,7 +999,7 @@ public sealed class CleanupPlannerTests
                     reported.Add(result);
                     journal.Add($"finished:{result.ProviderId}");
                 }),
-            });
+            }, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(["execute:large", "finished:large", "execute:small", "finished:small"], journal);
         Assert.Equal(results, reported);
@@ -1019,7 +1019,7 @@ public sealed class CleanupPlannerTests
             new StubProvider("second", bytes: 1_000),
         ]);
 
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
         var reported = new ProgressRecorder<CleanupResult>();
 
         var results = await planner.ExecuteAsync(findings, reporters: new() { Finished = reported }, ct: new CancellationToken(canceled: true));
@@ -1043,7 +1043,7 @@ public sealed class CleanupPlannerTests
         var evictor = new StubProvider("nuget", bytes: 9_000);
         var planner = new CleanupPlanner([deleter, evictor]);
 
-        await planner.ExecuteAsync(await planner.PlanAllAsync());
+        await planner.ExecuteAsync(await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         // The delete-only provider learns both halves from the run rather than from its own plan:
         // the other provider's paths, and that §5.1's eviction command makes the reach unbounded.
@@ -1071,7 +1071,7 @@ public sealed class CleanupPlannerTests
         var keeping = new StubProvider("keep", bytes: 0, protects: kept);
         var planner = new CleanupPlanner([clearing, keeping]);
 
-        var results = await planner.ExecuteAsync(await planner.PlanAllAsync());
+        var results = await planner.ExecuteAsync(await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.NotNull(clearing.ResidueHandedOver);
         Assert.Same(clearing.ResidueHandedOver, keeping.ResidueHandedOver);
@@ -1094,15 +1094,15 @@ public sealed class CleanupPlannerTests
         var first = new StubProvider("first", bytes: 1_000);
         var second = new StubProvider("second", bytes: 1_000);
         var planner = new CleanupPlanner([first, second]);
-        var plans = await planner.PlanAllAsync();
+        var plans = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
-        await planner.ExecuteAsync(plans);
+        await planner.ExecuteAsync(plans, ct: TestContext.Current.CancellationToken);
         var firstClean = first.ActivityHandedOver;
 
         Assert.NotNull(firstClean);
         Assert.Same(firstClean, second.ActivityHandedOver);
 
-        await planner.ExecuteAsync(plans);
+        await planner.ExecuteAsync(plans, ct: TestContext.Current.CancellationToken);
 
         Assert.NotNull(first.ActivityHandedOver);
         Assert.NotSame(firstClean, first.ActivityHandedOver);
@@ -1122,11 +1122,11 @@ public sealed class CleanupPlannerTests
         var clearing = new StubProvider("clear", bytes: 1_000, deletes: scratch);
         var keeping = new StubProvider("keep", bytes: 0, protects: kept);
         var planner = new CleanupPlanner([clearing, keeping]);
-        var plans = await planner.PlanAllAsync();
+        var plans = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         Directory.Delete(kept);
 
-        var results = await planner.ExecuteAsync(plans);
+        var results = await planner.ExecuteAsync(plans, ct: TestContext.Current.CancellationToken);
 
         var check = Assert.Single(results.Single(r => r.ProviderId == "keep").Verification!.Checks);
 
@@ -1150,7 +1150,7 @@ public sealed class CleanupPlannerTests
         var keeping = new StubProvider("keep", bytes: 0, protects: kept);
         var planner = new CleanupPlanner([clearing, keeping]);
 
-        var results = await planner.ExecuteAsync(await planner.PlanAllAsync());
+        var results = await planner.ExecuteAsync(await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         var check = Assert.Single(results.Single(r => r.ProviderId == "keep").Verification!.Checks);
 

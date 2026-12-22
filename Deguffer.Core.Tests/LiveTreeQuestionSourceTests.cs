@@ -42,11 +42,11 @@ public sealed class LiveTreeQuestionSourceTests : IDisposable
             return finish.Task;
         });
 
-        var first = source.ForAsync(First, CancellationToken.None);
-        var second = source.ForAsync(First, CancellationToken.None);
+        var first = source.ForAsync(First, TestContext.Current.CancellationToken);
+        var second = source.ForAsync(First, TestContext.Current.CancellationToken);
         finish.SetResult(Question());
 
-        Assert.Same(await first.WaitAsync(Patience), await second.WaitAsync(Patience));
+        Assert.Same(await first.WaitAsync(Patience, TestContext.Current.CancellationToken), await second.WaitAsync(Patience, TestContext.Current.CancellationToken));
         Assert.Equal(1, built);
     }
 
@@ -72,15 +72,15 @@ public sealed class LiveTreeQuestionSourceTests : IDisposable
             return Task.FromResult(Question());
         });
 
-        var held = Task.Run(() => source.ForAsync(First, CancellationToken.None));
-        Assert.True(_building.Wait(Patience));
+        var held = Task.Run(() => source.ForAsync(First, TestContext.Current.CancellationToken));
+        Assert.True(_building.Wait(Patience, TestContext.Current.CancellationToken));
 
-        var newer = Task.Run(() => source.ForAsync(Second, CancellationToken.None));
-        var finished = await Task.WhenAny(newer, Task.Delay(Patience));
+        var newer = Task.Run(() => source.ForAsync(Second, TestContext.Current.CancellationToken));
+        var finished = await Task.WhenAny(newer, Task.Delay(Patience, TestContext.Current.CancellationToken));
 
         _release.Set();
         Assert.Same(newer, finished);
-        await held.WaitAsync(Patience);
+        await held.WaitAsync(Patience, TestContext.Current.CancellationToken);
     }
 
     /// <summary>
@@ -95,9 +95,9 @@ public sealed class LiveTreeQuestionSourceTests : IDisposable
             ? Task.FromException<LiveTreeQuestion>(new IOException("The solution could not be read."))
             : Task.FromResult(Question()));
 
-        await Assert.ThrowsAsync<IOException>(() => source.ForAsync(First, CancellationToken.None));
+        await Assert.ThrowsAsync<IOException>(() => source.ForAsync(First, TestContext.Current.CancellationToken));
 
-        Assert.NotNull(await source.ForAsync(First, CancellationToken.None));
+        Assert.NotNull(await source.ForAsync(First, TestContext.Current.CancellationToken));
         Assert.Equal(2, built);
     }
 
@@ -124,12 +124,12 @@ public sealed class LiveTreeQuestionSourceTests : IDisposable
         });
 
         var cancelled = source.ForAsync(First, starter.Token);
-        await started.Task.WaitAsync(Patience);
-        var waiting = source.ForAsync(First, CancellationToken.None);
+        await started.Task.WaitAsync(Patience, TestContext.Current.CancellationToken);
+        var waiting = source.ForAsync(First, TestContext.Current.CancellationToken);
         await starter.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled.WaitAsync(Patience));
-        Assert.NotNull(await waiting.WaitAsync(Patience));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled.WaitAsync(Patience, TestContext.Current.CancellationToken));
+        Assert.NotNull(await waiting.WaitAsync(Patience, TestContext.Current.CancellationToken));
         Assert.Equal(2, built);
     }
 

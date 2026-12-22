@@ -45,7 +45,7 @@ public sealed class StartupReaderTests : IDisposable
 
         var reading = Reader(new PackagedTasksRead(true,
             [new PackagedTask("Pkg_1234567890abc", "AppStartup", "Packaged app", "Contoso", @"C:\Program Files\WindowsApps\Pkg\App.exe", 2)]))
-            .Read(CancellationToken.None);
+            .Read(TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [
@@ -77,7 +77,7 @@ public sealed class StartupReaderTests : IDisposable
             .WithApproval(StartupSource.UserRun, "Enabled", 2);
         _programs.With(Tool);
 
-        var states = Reader().Read(CancellationToken.None).Entries.ToDictionary(e => e.Key.Name, e => e.State);
+        var states = Reader().Read(TestContext.Current.CancellationToken).Entries.ToDictionary(e => e.Key.Name, e => e.State);
 
         Assert.Equal(StartupState.Disabled, states["ByTaskManager"]);
         Assert.Equal(StartupState.Disabled, states["BySettings"]);
@@ -99,7 +99,7 @@ public sealed class StartupReaderTests : IDisposable
             .WithApproval(StartupSource.UserRun, "Alpha", 3);
         _programs.With(Tool);
 
-        var entries = Reader().Read(CancellationToken.None).Entries;
+        var entries = Reader().Read(TestContext.Current.CancellationToken).Entries;
 
         Assert.Equal(["Bravo", "Charlie", "Alpha"], entries.Select(e => e.Key.Name));
         Assert.Equal(entries, entries.Order(StartupRowOrder.Comparer(AppPreferences.Default.StartupOrder, AppPreferences.Default.StartupOrderDirection)));
@@ -118,7 +118,7 @@ public sealed class StartupReaderTests : IDisposable
             .WithApproval(StartupSource.MachineRun, "Tool", 3);
         _programs.With(Tool);
 
-        var entries = Reader().Read(CancellationToken.None).Entries;
+        var entries = Reader().Read(TestContext.Current.CancellationToken).Entries;
 
         Assert.Equal(StartupState.Disabled, entries.Single(e => e.Key.Source is StartupSource.MachineRun).State);
         Assert.Equal(StartupState.Enabled, entries.Single(e => e.Key.Source is StartupSource.MachineRun32).State);
@@ -130,7 +130,7 @@ public sealed class StartupReaderTests : IDisposable
         _registry.WithRun(StartupSource.UserRun, "Gone", @"C:\Program Files\Gone\gone.exe");
         UserShortcut("Gone.lnk", new ShortcutTarget(@"C:\Program Files\Gone\gone.exe", string.Empty));
 
-        var entries = Reader().Read(CancellationToken.None).Entries;
+        var entries = Reader().Read(TestContext.Current.CancellationToken).Entries;
 
         Assert.All(entries, e => Assert.Equal(ProgramStanding.Missing, e.Standing));
         Assert.All(entries, e => Assert.NotNull(StartupMarks.For(e, null, Memory.ProcessFigures.Checked, isElevated: false).Missing));
@@ -143,7 +143,7 @@ public sealed class StartupReaderTests : IDisposable
         _registry.WithRun(StartupSource.UserRun, "Held", Tool);
         _programs.With(Tool, presence: PathPresence.Refused);
 
-        var entry = Assert.Single(Reader().Read(CancellationToken.None).Entries);
+        var entry = Assert.Single(Reader().Read(TestContext.Current.CancellationToken).Entries);
 
         Assert.Equal(ProgramStanding.Unknown, entry.Standing);
         Assert.Null(StartupMarks.For(entry, null, Memory.ProcessFigures.Checked, isElevated: false).Missing);
@@ -155,7 +155,7 @@ public sealed class StartupReaderTests : IDisposable
         File.WriteAllText(Path.Combine(StartupFolder(_user.StartupFolder!), "desktop.ini"), "[.ShellClassInfo]");
         _registry.WithApproval(StartupSource.UserRun, "Uninstalled", 3).WithApproval(StartupSource.UserStartupFolder, "Old.lnk", 3);
 
-        Assert.Empty(Reader().Read(CancellationToken.None).Entries);
+        Assert.Empty(Reader().Read(TestContext.Current.CancellationToken).Entries);
     }
 
     /// <summary>A key nobody could open is not a key with nothing in it, which would read as "starts".</summary>
@@ -165,7 +165,7 @@ public sealed class StartupReaderTests : IDisposable
         _registry.WithRun(StartupSource.MachineRun, "Tool", Tool).RefusingApprovals(StartupSource.MachineRun);
         _programs.With(Tool);
 
-        var reading = Reader().Read(CancellationToken.None);
+        var reading = Reader().Read(TestContext.Current.CancellationToken);
 
         Assert.Equal(StartupState.Unknown, Assert.Single(reading.Entries).State);
         Assert.Contains(reading.Notes, n => n.Contains(StartupSource.MachineRun.ApprovalLocation(), StringComparison.Ordinal));
@@ -176,7 +176,7 @@ public sealed class StartupReaderTests : IDisposable
     {
         _registry.RefusingRun(StartupSource.MachineRun);
 
-        var reading = Reader().Read(CancellationToken.None);
+        var reading = Reader().Read(TestContext.Current.CancellationToken);
 
         Assert.Empty(reading.Entries);
         Assert.Contains(reading.Notes, n => n.Contains(StartupSource.MachineRun.RunLocation(), StringComparison.Ordinal));
@@ -190,7 +190,7 @@ public sealed class StartupReaderTests : IDisposable
         _registry.WithRun(StartupSource.UserRun, "Tool", @"%SystemRoot%\System32\tool.exe /start", RegistryValueKind.ExpandString, expanded: program + " /start");
         _programs.With(program);
 
-        var entry = Assert.Single(Reader().Read(CancellationToken.None).Entries);
+        var entry = Assert.Single(Reader().Read(TestContext.Current.CancellationToken).Entries);
 
         Assert.Equal(program, entry.Program, StringComparer.OrdinalIgnoreCase);
         Assert.Equal(@"%SystemRoot%\System32\tool.exe /start", entry.RunValue!.Text);
@@ -202,7 +202,7 @@ public sealed class StartupReaderTests : IDisposable
         _registry.WithRun(StartupSource.UserRun, "ToolTray", Tool);
         _programs.With(Tool, description: "Tool Tray", company: "Contoso");
 
-        var entry = Assert.Single(Reader().Read(CancellationToken.None).Entries);
+        var entry = Assert.Single(Reader().Read(TestContext.Current.CancellationToken).Entries);
 
         Assert.Equal("Tool Tray", entry.Title);
         Assert.Equal("Contoso", entry.Publisher);
@@ -211,7 +211,7 @@ public sealed class StartupReaderTests : IDisposable
     [Fact]
     public void APackageListWindowsCutShortIsSaidToBeShort()
     {
-        var reading = Reader(PackagedTasksRead.Unreadable).Read(CancellationToken.None);
+        var reading = Reader(PackagedTasksRead.Unreadable).Read(TestContext.Current.CancellationToken);
 
         Assert.Contains("packaged apps' startup tasks may be missing", Assert.Single(reading.Notes), StringComparison.Ordinal);
     }

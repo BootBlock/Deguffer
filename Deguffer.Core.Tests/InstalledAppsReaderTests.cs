@@ -23,7 +23,7 @@ public sealed class InstalledAppsReaderTests
 
     private InstalledAppsReader Reader => new(_registry, _installer, _paths, FixedSystemDirectories.Standard, _dependencies, new FakeVolumeInventory());
 
-    private InstalledAppsReading Read() => Reader.Read(CancellationToken.None);
+    private InstalledAppsReading Read() => Reader.Read(TestContext.Current.CancellationToken);
 
     private InstalledEntry Only() => Assert.Single(Read().Entries);
 
@@ -167,7 +167,7 @@ public sealed class InstalledAppsReaderTests
         _paths.File(uninstaller);
         var key = _registry.With(UninstallScope.CurrentUser, "Tool", ("DisplayName", "Tool"), ("UninstallString", $"\"{uninstaller}\""));
         var reader = Reader;
-        Assert.False(Assert.Single(reader.Read(CancellationToken.None).Entries).IsStale);
+        Assert.False(Assert.Single(reader.Read(TestContext.Current.CancellationToken).Entries).IsStale);
 
         _paths.Remove(uninstaller);
 

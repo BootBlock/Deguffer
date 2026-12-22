@@ -45,9 +45,9 @@ jobs:
           fetch-depth: 0
 
       - name: Set up .NET
-        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 11.0.x
 
       - name: Resolve, check and record the release version
         id: resolve
@@ -107,9 +107,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up .NET
-        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 11.0.x
 
       - name: Build
         run: dotnet build Deguffer.sln --configuration Release
@@ -147,9 +147,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up .NET
-        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 11.0.x
 
       # Published outside !Distribution on purpose. There, the build output and the publish output
       # share one folder, so anything publish forgot to copy would still be present and the package
@@ -299,7 +299,7 @@ jobs:
               echo "> [!WARNING]"
               echo "> Deguffer deletes files and folders, and a removal may not be reversible. Read the [disclaimer](https://github.com/$GITHUB_REPOSITORY#readme) and back up anything you cannot afford to lose before you use it."
               echo
-              echo "Download the zip for your processor, extract it, and run \`Deguffer.App.exe\`. Deguffer needs no installation and includes its own .NET runtime. It runs on Windows 10 (version 1809 or later) and Windows 11."
+              echo "Download the zip for your processor, extract it, and run \`Deguffer.App.exe\`. Deguffer needs no installation and includes its own .NET runtime. It runs on Windows 10 (version 1809 or later) and Windows 11. An Intel or AMD processor must have SSE4.2 and POPCNT."
               echo
               echo "Most Windows PCs need \`win-x64\`. Choose \`win-arm64\` for an ARM processor, and \`win-x86\` only for 32-bit Windows."
               echo

@@ -67,13 +67,13 @@ public sealed class LiveTreeCleanRecheckTests : IDisposable
         var idle = CreateRecognised(toolchain, Path.Combine(root, "Idle"));
 
         var provider = ProviderFor(toolchain);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         AssertOffered(plan, busy, idle);
 
         _liveTrees.WithProgram("editor", workingDirectory: busyProject).PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(busy), "a build directory whose project was opened after the preview was removed");
         Assert.False(Directory.Exists(idle), "a build directory nothing took up was kept");
@@ -99,13 +99,13 @@ public sealed class LiveTreeCleanRecheckTests : IDisposable
         var directory = CreateRecognised(toolchain, Path.Combine(root, "Game"));
 
         var provider = ProviderFor(toolchain);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         AssertOffered(plan, directory);
 
         _liveTrees.CannotTellFromNow().PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(directory), "a build directory was removed on an answer the preview never gave");
         Assert.Contains(
@@ -129,11 +129,11 @@ public sealed class LiveTreeCleanRecheckTests : IDisposable
         _liveTrees.CannotTellFromNow();
 
         var provider = ProviderFor(Toolchain.Unity);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(directory, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(directory), "a build directory nothing could check was removed");
         AssertProvedStanding(result, directory);
@@ -153,13 +153,13 @@ public sealed class LiveTreeCleanRecheckTests : IDisposable
         var idle = CreateRecognised(toolchain, Path.Combine(root, "Idle"));
 
         var provider = ProviderFor(toolchain);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         AssertOffered(plan, busy, idle);
 
         _liveTrees.WithProgram("app", Path.Combine(busy, "app.exe"), _temp.Path).PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(busy), "a build directory a program started running from was removed");
         Assert.False(Directory.Exists(idle), "a build directory nothing took up was kept");
@@ -184,7 +184,7 @@ public sealed class LiveTreeCleanRecheckTests : IDisposable
         var idle = CreateRecognised(toolchain, Path.Combine(root, "Idle"));
 
         var provider = ProviderFor(toolchain);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         AssertOffered(plan, busy, idle);
 
@@ -193,7 +193,7 @@ public sealed class LiveTreeCleanRecheckTests : IDisposable
         File.WriteAllText(log, "LogInit: Display: Running engine for game: Game");
         _liveTrees.WithHeldFile(log, "UnrealEditor");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(busy), "the build directory of a project an editor opened after the preview was removed");
         Assert.False(Directory.Exists(idle), "a build directory nothing took up was kept");
@@ -223,13 +223,13 @@ public sealed class LiveTreeCleanRecheckTests : IDisposable
             FakeProcessInspector.NothingRunning,
             scanner);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         AssertOffered(plan, busy, idle);
 
         _liveTrees.WithProgram("MSBuild", workingDirectory: busyProject).PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(busy), "an obj a build started in after the preview was removed");
         Assert.False(Directory.Exists(idle), "an obj nothing took up was kept");
@@ -260,7 +260,7 @@ public sealed class LiveTreeCleanRecheckTests : IDisposable
             FakeProcessInspector.NothingRunning,
             scanner);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // The clean comes longer after the preview than a check's reading may be old.
         _liveTrees.PassTheReadingLimit();
@@ -269,7 +269,7 @@ public sealed class LiveTreeCleanRecheckTests : IDisposable
 
         _liveTrees.WithProgram("devenv", workingDirectory: solution);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(busy), "an obj whose solution was opened after the preview was removed");
         Assert.False(Directory.Exists(idle), "an obj the solution does not name was kept");
@@ -301,7 +301,7 @@ public sealed class LiveTreeCleanRecheckTests : IDisposable
             FakeProcessInspector.NothingRunning,
             scanner);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // The clean comes longer after the preview than a check's reading may be old.
         _liveTrees.PassTheReadingLimit();
@@ -310,7 +310,7 @@ public sealed class LiveTreeCleanRecheckTests : IDisposable
 
         _liveTrees.WithProgram("devenv", workingDirectory: solution);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(busy), "the check read the preview's machine, where nothing had the solution open");
         AssertProvedStanding(result, busy);
@@ -343,7 +343,7 @@ public sealed class LiveTreeCleanRecheckTests : IDisposable
             FakeProcessInspector.NothingRunning,
             scanner);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // The clean comes longer after the preview than a check's reading may be old.
         _liveTrees.PassTheReadingLimit();
@@ -354,7 +354,7 @@ public sealed class LiveTreeCleanRecheckTests : IDisposable
         ProjectFixture.CreateSolution(
             solution, "Solution", xml: false, openProject, Path.Combine(solution, "Added", "Added.csproj"));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(added), "an obj whose project was added to the open solution after the preview was removed");
         Assert.True(Directory.Exists(open), "an obj the plan held back was removed");
@@ -380,7 +380,7 @@ public sealed class LiveTreeCleanRecheckTests : IDisposable
             runner: new FakeProcessRunner(),
             inspector: FakeProcessInspector.NothingRunning);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         AssertOffered(plan, busy, idle);
 
@@ -391,7 +391,7 @@ public sealed class LiveTreeCleanRecheckTests : IDisposable
         WrittenAt(idle, DateTimeOffset.UtcNow.AddHours(-1));
         _liveTrees.WithProgram("Setup", Path.Combine(busy, "Setup.exe"), _temp.Path, started: DateTimeOffset.UtcNow).PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(busy), "a staging directory an install started running from was removed");
         Assert.False(Directory.Exists(idle), "a staging directory nothing took up was kept");
@@ -422,14 +422,14 @@ public sealed class LiveTreeCleanRecheckTests : IDisposable
             runner: new FakeProcessRunner(),
             inspector: FakeProcessInspector.NothingRunning);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         AssertOffered(plan, busy, idle);
 
         _liveTrees.WithProgram("Update", Path.Combine(application, SquirrelDiscovery.UpdaterName), application, started: started).PassTheReadingLimit();
         Directory.SetLastWriteTimeUtc(busy, started.AddMinutes(1).UtcDateTime);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(busy), "a staging directory an update wrote after the preview was removed");
         Assert.False(Directory.Exists(idle), "a staging directory written before the updater started was kept");
@@ -458,13 +458,13 @@ public sealed class LiveTreeCleanRecheckTests : IDisposable
             runner: new FakeProcessRunner(),
             inspector: FakeProcessInspector.NothingRunning);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         AssertOffered(plan, busy, idle);
 
         _liveTrees.WithProgram("Chatterbox", Path.Combine(running, "app-3.6.4", "Chatterbox.exe"), _temp.Path).PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(busy), "the old build of an application started after the preview was removed");
         Assert.False(Directory.Exists(idle), "the old build of an application that stayed closed was kept");

@@ -78,8 +78,8 @@ public sealed class RedshiftCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>A <c>Textures</c> folder with no numbered folder in it holds nothing this row may take.</summary>
@@ -92,8 +92,8 @@ public sealed class RedshiftCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -107,9 +107,9 @@ public sealed class RedshiftCacheProviderTests : IDisposable
         CreateRedshiftFolder(HostRedshift, 2048);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[]
@@ -143,7 +143,7 @@ public sealed class RedshiftCacheProviderTests : IDisposable
         var hostPreferences = Write(Path.Combine(Host, "prefs", "c4d.prf"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var redshift in new[] { Standalone, HostRedshift })
         {
@@ -165,7 +165,7 @@ public sealed class RedshiftCacheProviderTests : IDisposable
             }
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -199,9 +199,9 @@ public sealed class RedshiftCacheProviderTests : IDisposable
         var (cached, _) = CreateRedshiftFolder(HostRedshift);
 
         var provider = CreateProvider(new FakeProcessInspector(process));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning);
@@ -211,12 +211,12 @@ public sealed class RedshiftCacheProviderTests : IDisposable
             StringComparison.Ordinal);
 
         var policy = new ExploreActionPolicy(
-            [], [], new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync());
+            [], [], new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.False(policy.MayRemove(HostTextures).IsAllowed);
         Assert.False(policy.MayRemove(Path.Combine(HostTextures, "107")).IsAllowed);
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.All(cached, path => Assert.True(File.Exists(path)));
     }
 
@@ -226,7 +226,7 @@ public sealed class RedshiftCacheProviderTests : IDisposable
     {
         CreateRedshiftFolder(HostRedshift);
 
-        var plan = await CreateProvider(new FakeProcessInspector("Cinebench")).PlanAsync();
+        var plan = await CreateProvider(new FakeProcessInspector("Cinebench")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(
             "Close Cinebench",
@@ -242,12 +242,12 @@ public sealed class RedshiftCacheProviderTests : IDisposable
 
         var inspector = FakeProcessInspector.NothingRunning;
         var provider = CreateProvider(inspector);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(plan.Steps);
 
         inspector.WithRunning("Cinema 4D").PassTheReadingLimit();
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.All(cached, path => Assert.True(File.Exists(path), $"{path} was removed under a Cinema 4D started after the preview."));
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -269,7 +269,7 @@ public sealed class RedshiftCacheProviderTests : IDisposable
     {
         CreateRedshiftFolder(HostRedshift);
 
-        var roots = await CreateProvider().DiscoverToolRootsAsync();
+        var roots = await CreateProvider().DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
         var textures = Assert.Single(roots, r => r.Path.Equals(HostTextures, StringComparison.OrdinalIgnoreCase));
         var cache = Assert.Single(roots, r => r.Path.Equals(Path.Combine(HostRedshift, "Cache"), StringComparison.OrdinalIgnoreCase));
         var redshift = Assert.Single(roots, r => r.Path.Equals(HostRedshift, StringComparison.OrdinalIgnoreCase));
@@ -297,13 +297,13 @@ public sealed class RedshiftCacheProviderTests : IDisposable
         _environment.WithEnvironmentVariable(RedshiftCacheLayout.CacheVariable, moved);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(moved, "Textures", "1")], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(moved, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(Path.Combine(moved, "Meshes"), StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
         Assert.False(File.Exists(cached));
@@ -327,16 +327,16 @@ public sealed class RedshiftCacheProviderTests : IDisposable
         _environment.WithEnvironmentVariable(RedshiftCacheLayout.CacheVariable, project);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains(project, StringComparison.OrdinalIgnoreCase)
             && n.Message.Contains("Meshes", StringComparison.Ordinal));
-        Assert.DoesNotContain(await provider.DiscoverToolRootsAsync(), r => LongPath.Contains(project, r.Path));
+        Assert.DoesNotContain(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken), r => LongPath.Contains(project, r.Path));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.All(mine, path => Assert.True(File.Exists(path)));
     }
@@ -348,7 +348,7 @@ public sealed class RedshiftCacheProviderTests : IDisposable
         CreateRedshiftFolder(Standalone);
         _environment.WithEnvironmentVariable(RedshiftCacheLayout.CacheVariable, Path.Combine(Standalone, "Cache") + @"\");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [Path.Combine(StandaloneTextures, "107"), Path.Combine(StandaloneTextures, "25")],
@@ -366,7 +366,7 @@ public sealed class RedshiftCacheProviderTests : IDisposable
         Write(Path.Combine(StandaloneTextures, "107", "202", "16d9054c043cb86.rstexbin"));
         _environment.WithEnvironmentVariable(RedshiftCacheLayout.CacheVariable, Path.Combine(Standalone, "Cache"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(StandaloneTextures, "107")], plan.TargetedPaths);
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains(RedshiftCacheLayout.CacheVariable, StringComparison.Ordinal));
@@ -387,12 +387,12 @@ public sealed class RedshiftCacheProviderTests : IDisposable
         _environment.WithEnvironmentVariable(RedshiftCacheLayout.CacheVariable, nested);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(plan.TargetedPaths, path => LongPath.Contains(nested, path));
         Assert.DoesNotContain(plan.ProtectedPaths, p => LongPath.Contains(nested, p.Path));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
         Assert.False(Directory.Exists(nested));
@@ -410,15 +410,15 @@ public sealed class RedshiftCacheProviderTests : IDisposable
         _environment.WithEnvironmentVariable(RedshiftCacheLayout.CacheVariable, _environment.UserProfile);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains(RedshiftCacheLayout.CacheVariable, StringComparison.Ordinal));
         Assert.True(File.Exists(mine));
         Assert.DoesNotContain(
-            await provider.DiscoverToolRootsAsync(),
+            await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken),
             r => LongPath.Contains(_environment.UserProfile, r.Path) && r.RecognisesFolder("1"));
     }
 
@@ -428,7 +428,7 @@ public sealed class RedshiftCacheProviderTests : IDisposable
     {
         _environment.WithEnvironmentVariable(RedshiftCacheLayout.CacheVariable, @"Redshift\Cache");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -456,11 +456,11 @@ public sealed class RedshiftCacheProviderTests : IDisposable
             """);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.All(plan.TargetedPaths, path => Assert.True(LongPath.Contains(HostTextures, path), path));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(mine));
     }
@@ -474,13 +474,13 @@ public sealed class RedshiftCacheProviderTests : IDisposable
     {
         _volumes.Without(_temp.Path);
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
 
         var (cached, _) = CreateRedshiftFolder(HostRedshift);
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains(Path.Combine(HostRedshift, "Cache"), StringComparison.OrdinalIgnoreCase));
@@ -496,7 +496,7 @@ public sealed class RedshiftCacheProviderTests : IDisposable
         Directory.CreateDirectory(Path.Combine(HostRedshift, "Cache"));
         SymbolicLink.ToDirectory(HostTextures, elsewhere);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -515,12 +515,12 @@ public sealed class RedshiftCacheProviderTests : IDisposable
         SymbolicLink.ToDirectory(link, elsewhere);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(plan.TargetedPaths, path => path.Equals(link, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(link, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
         Assert.All(cached, path => Assert.False(File.Exists(path)));

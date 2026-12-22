@@ -258,7 +258,7 @@ public sealed class TrackedFileCheckGitTests : IDisposable
     private static async Task GitAsync(string repository, string arguments)
     {
         var outcome = await ProcessRunner.Default
-            .RunAsync(Git, $"{Isolated} -C \"{repository}\" {arguments}", ToolRun.Query, CancellationToken.None);
+            .RunAsync(Git, $"{Isolated} -C \"{repository}\" {arguments}", ToolRun.Query, TestContext.Current.CancellationToken);
 
         Assert.True(outcome.Succeeded, $"git {arguments} failed: {outcome.StandardError}");
     }

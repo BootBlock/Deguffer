@@ -60,8 +60,8 @@ public sealed class AutodeskInstallerProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -77,9 +77,9 @@ public sealed class AutodeskInstallerProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.False(plan.WasNotExamined);
@@ -95,9 +95,9 @@ public sealed class AutodeskInstallerProviderTests : IDisposable
         var odis = Populate(Path.Combine(Autodesk, "IM"), Path.Combine("packages", "payload.7z"));
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { product, revision, update, Path.Combine(Autodesk, "WI"), odis }.Order(StringComparer.OrdinalIgnoreCase),
@@ -131,7 +131,7 @@ public sealed class AutodeskInstallerProviderTests : IDisposable
         var provider = CreateProvider();
 
         Assert.Empty(await CleanedPlaceCoverage.UncoveredAsync(provider));
-        Assert.DoesNotContain(await provider.CleanedPlacesAsync(), place => place.Holds(deployments));
+        Assert.DoesNotContain(await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken), place => place.Holds(deployments));
     }
 
     /// <summary>
@@ -160,7 +160,7 @@ public sealed class AutodeskInstallerProviderTests : IDisposable
         var neighbour = Populate(Path.Combine(Drive, "Games"), "save.dat");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { product, webInstaller }.Order(StringComparer.OrdinalIgnoreCase),
@@ -179,7 +179,7 @@ public sealed class AutodeskInstallerProviderTests : IDisposable
                 p.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(product));
@@ -207,7 +207,7 @@ public sealed class AutodeskInstallerProviderTests : IDisposable
         var kept = Populate(Path.Combine(Autodesk, name), "lmgrd.exe");
         var product = Extracted("AutoCAD_2024_English_Win_64bit_dlm");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([product], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(kept, StringComparison.OrdinalIgnoreCase));
@@ -228,7 +228,7 @@ public sealed class AutodeskInstallerProviderTests : IDisposable
     {
         var folder = Populate(Path.Combine(Autodesk, name));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(folder, StringComparison.OrdinalIgnoreCase));
@@ -248,14 +248,14 @@ public sealed class AutodeskInstallerProviderTests : IDisposable
         DirectoryLink.Create(kind, Autodesk, outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n =>
             n.Message.Contains("Autodesk", StringComparison.Ordinal) && n.Message.Contains("link", StringComparison.Ordinal));
         Assert.True(plan.WasNotExamined);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(Path.Combine(bystander, "irreplaceable.bin")), "planning looked through a linked folder");
     }
@@ -270,12 +270,12 @@ public sealed class AutodeskInstallerProviderTests : IDisposable
         SymbolicLink.ToDirectory(link, outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(link, StringComparison.OrdinalIgnoreCase));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(Path.Combine(outside, "irreplaceable.bin")), "a payload was deleted through a link");
     }
@@ -290,9 +290,9 @@ public sealed class AutodeskInstallerProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.HasUnreadableRoot);
@@ -306,7 +306,7 @@ public sealed class AutodeskInstallerProviderTests : IDisposable
     {
         Extracted("AutoCAD_2024_English_Win_64bit_dlm");
 
-        var plan = await CreateProvider(new FakeProcessInspector(process)).PlanAsync();
+        var plan = await CreateProvider(new FakeProcessInspector(process)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning);
     }
@@ -324,7 +324,7 @@ public sealed class AutodeskInstallerProviderTests : IDisposable
         var liveTrees = FakeLiveTreeInspector.NothingLive.WithProgram("Setup", executable: Path.Combine(running, "Setup.exe"));
 
         var provider = CreateProvider(liveTrees: liveTrees);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([idle], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(running, StringComparison.OrdinalIgnoreCase));
@@ -332,7 +332,7 @@ public sealed class AutodeskInstallerProviderTests : IDisposable
             n.Severity == PlanNoteSeverity.Warning
             && n.Message.Contains("Revit_2020_G1_Win_64bit_r1_dlm", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(running), "a payload an installer was running from was removed");
         Assert.False(Directory.Exists(idle));
@@ -348,7 +348,7 @@ public sealed class AutodeskInstallerProviderTests : IDisposable
     {
         var running = Extracted("AutoCAD_2024_English_Win_64bit_dlm");
 
-        var plan = await CreateProvider(liveTrees: new FakeLiveTreeInspector(running)).PlanAsync();
+        var plan = await CreateProvider(liveTrees: new FakeLiveTreeInspector(running)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -367,12 +367,12 @@ public sealed class AutodeskInstallerProviderTests : IDisposable
         var liveTrees = FakeLiveTreeInspector.NothingLive;
 
         var provider = CreateProvider(liveTrees: liveTrees);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([product], plan.TargetedPaths);
 
         liveTrees.WithProgram("Setup", executable: Path.Combine(product, "Setup.exe")).PassTheReadingLimit();
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(product), "a payload an installer started running from was removed");
     }
@@ -388,7 +388,7 @@ public sealed class AutodeskInstallerProviderTests : IDisposable
         var payload = Extracted("AutoCAD_2024_English_Win_64bit_dlm");
 
         var provider = CreateProvider(liveTrees: FakeLiveTreeInspector.CannotTell);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined, "a row holding its only payload back read as already clear");
@@ -396,7 +396,7 @@ public sealed class AutodeskInstallerProviderTests : IDisposable
         Assert.Contains(plan.Notes, n =>
             n.Severity == PlanNoteSeverity.Warning && n.Message.Contains("could not check", StringComparison.Ordinal));
 
-        var declared = Assert.Single(await provider.DiscoverToolRootsAsync());
+        var declared = Assert.Single(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal(payload, declared.Path);
         Assert.Equal(LiveTreeVeto.UncheckedReason, declared.Reason);
@@ -411,7 +411,7 @@ public sealed class AutodeskInstallerProviderTests : IDisposable
 
         var provider = CreateProvider(liveTrees: new FakeLiveTreeInspector(running));
 
-        var refused = Assert.Single(await provider.DiscoverToolRootsAsync());
+        var refused = Assert.Single(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal(running, refused.Path, StringComparer.OrdinalIgnoreCase);
         Assert.False(refused.RecognisesFolder("Setup.exe"));

@@ -102,8 +102,8 @@ public sealed class DropboxCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>A record that outlived the folder it names is not Dropbox on this machine.</summary>
@@ -114,8 +114,8 @@ public sealed class DropboxCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.Empty((await provider.PlanAsync()).Steps);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Empty((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
     }
 
     /// <summary>
@@ -132,9 +132,9 @@ public sealed class DropboxCacheProviderTests : IDisposable
         WriteRecord(LocalRecord, personal: Personal.ToUpperInvariant(), business: Business);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { PersonalCache, Path.Combine(Business, ".dropbox.cache") }.Order(StringComparer.OrdinalIgnoreCase),
@@ -159,7 +159,7 @@ public sealed class DropboxCacheProviderTests : IDisposable
         WriteRecord(LocalRecord, personal: Personal);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var path in new[]
         {
@@ -175,7 +175,7 @@ public sealed class DropboxCacheProviderTests : IDisposable
             AssertProtected(plan, path);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -193,7 +193,7 @@ public sealed class DropboxCacheProviderTests : IDisposable
         CreateDropboxFolder(Personal);
         WriteRecord(RoamingRecord, personal: Personal);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(
             "Your Dropbox folder",
@@ -216,9 +216,9 @@ public sealed class DropboxCacheProviderTests : IDisposable
         WriteRecord(RoamingRecord, personal: Personal);
 
         var provider = CreateProvider(new FakeProcessInspector("Dropbox"));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning);
@@ -227,11 +227,11 @@ public sealed class DropboxCacheProviderTests : IDisposable
             Assert.Single(plan.ProtectedPaths, p => p.Path.Equals(PersonalCache, StringComparison.OrdinalIgnoreCase)).Reason,
             StringComparison.Ordinal);
 
-        var policy = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync());
+        var policy = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.False(policy.MayRemove(cached[0]).IsAllowed);
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.All(cached, path => Assert.True(File.Exists(path)));
     }
 
@@ -244,12 +244,12 @@ public sealed class DropboxCacheProviderTests : IDisposable
 
         var inspector = FakeProcessInspector.NothingRunning;
         var provider = CreateProvider(inspector);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(plan.Steps);
 
         inspector.WithRunning("Dropbox").PassTheReadingLimit();
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.All(cached, path => Assert.True(File.Exists(path), $"{path} was removed under a Dropbox started after the preview."));
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -265,7 +265,7 @@ public sealed class DropboxCacheProviderTests : IDisposable
         var (cached, _) = CreateDropboxFolder(Personal);
         WriteRecord(RoamingRecord, personal: Personal);
 
-        var roots = await CreateProvider().DiscoverToolRootsAsync();
+        var roots = await CreateProvider().DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
         var cache = Assert.Single(roots);
         var policy = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: roots);
 
@@ -286,19 +286,19 @@ public sealed class DropboxCacheProviderTests : IDisposable
         WriteRecord(RoamingRecord, personal: _environment.UserProfile, business: @"Dropbox (Example Ltd)");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("personal Dropbox folder", StringComparison.Ordinal));
         Assert.Contains(plan.Notes, n => n.Message.Contains(ConfiguredFolder.NotAFullPath, StringComparison.Ordinal));
 
-        var policy = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync());
+        var policy = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.False(policy.MayRemove(Path.Combine(_environment.UserProfile, ".dropbox.cache")).IsAllowed);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(mine));
     }
@@ -315,7 +315,7 @@ public sealed class DropboxCacheProviderTests : IDisposable
         Write(RoamingRecord, "{ \"personal\": ");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([PersonalCache], plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("could not read", StringComparison.Ordinal)
@@ -332,9 +332,9 @@ public sealed class DropboxCacheProviderTests : IDisposable
         using (DeniedDirectory.WithUnreadableFile(RoamingRecord))
         {
             var provider = CreateProvider();
-            var plan = await provider.PlanAsync();
+            var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-            Assert.True(await provider.IsPresentAsync());
+            Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
             Assert.Empty(plan.Steps);
             Assert.True(plan.WasNotExamined);
             Assert.Contains(plan.Notes, n => n.Message.Contains("Windows would not say", StringComparison.Ordinal));
@@ -353,7 +353,7 @@ public sealed class DropboxCacheProviderTests : IDisposable
 
         using (new DeniedDirectory(Personal))
         {
-            var plan = await CreateProvider().PlanAsync();
+            var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
             Assert.Equal([PersonalCache], plan.TargetedPaths);
             Assert.True(plan.HasUnreadableRoot);
@@ -372,12 +372,12 @@ public sealed class DropboxCacheProviderTests : IDisposable
         WriteRecord(RoamingRecord, personal: Personal);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(staged));
     }
@@ -390,9 +390,9 @@ public sealed class DropboxCacheProviderTests : IDisposable
         WriteRecord(RoamingRecord, personal: Personal);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(plan.Steps);
         Assert.False(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("holds nothing", StringComparison.Ordinal));
@@ -406,7 +406,7 @@ public sealed class DropboxCacheProviderTests : IDisposable
         CreateDropboxFolder(Business);
         WriteRecord(RoamingRecord, personal: Personal, business: Business);
 
-        var places = await CreateProvider().CleanedPlacesAsync();
+        var places = await CreateProvider().CleanedPlacesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { PersonalCache, Path.Combine(Business, ".dropbox.cache") }.Order(StringComparer.OrdinalIgnoreCase),

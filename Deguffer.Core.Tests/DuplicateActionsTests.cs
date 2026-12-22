@@ -50,17 +50,17 @@ public sealed class DuplicateActionsTests : DuplicateRemovalScene
         var marks = StillAdding(files);
         var protections = await Protections();
 
-        Assert.Throws<InvalidOperationException>(() => marks.Run(new MarkingRule.KeepNewest()));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => marks.RejudgeAsync(protections));
+        Assert.Throws<InvalidOperationException>(() => marks.Run(new MarkingRule.KeepNewest(), TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => marks.RejudgeAsync(protections, TestContext.Current.CancellationToken));
         Assert.Throws<InvalidOperationException>(() => RemovalConfirmation.For(marks, marks.Keeping, ExploreRemovalMode.RecycleBin, _ => null, BinAnswers.TakesEvery));
         // Refused on the calling thread, before the rule goes to another.
-        Assert.Throws<InvalidOperationException>(() => { _ = Actions(new FakeDuplicateConfirmation(true)).RunAsync(marks, new MarkingRule.KeepNewest()); });
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Actions(new FakeDuplicateConfirmation(true)).RemoveAsync(marks, ExploreRemovalMode.RecycleBin, () => null));
+        Assert.Throws<InvalidOperationException>(() => { _ = Actions(new FakeDuplicateConfirmation(true)).RunAsync(marks, new MarkingRule.KeepNewest(), TestContext.Current.CancellationToken); });
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Actions(new FakeDuplicateConfirmation(true)).RemoveAsync(marks, ExploreRemovalMode.RecycleBin, () => null, TestContext.Current.CancellationToken));
 
         marks.Complete();
 
-        Assert.Equal(1, marks.Run(new MarkingRule.KeepNewest()).Marked);
-        Assert.Equal([files[0]], (await RemovalConfirmation.ForAsync(marks, protections, ExploreRemovalMode.RecycleBin, _ => null, BinAnswers.TakesEvery)).Copies);
+        Assert.Equal(1, marks.Run(new MarkingRule.KeepNewest(), TestContext.Current.CancellationToken).Marked);
+        Assert.Equal([files[0]], (await RemovalConfirmation.ForAsync(marks, protections, ExploreRemovalMode.RecycleBin, _ => null, BinAnswers.TakesEvery, TestContext.Current.CancellationToken)).Copies);
     }
 
     /// <summary>Once the search has said it ended, a group arriving after it is a broken contract, never a group added under a rule's feet.</summary>
@@ -93,13 +93,13 @@ public sealed class DuplicateActionsTests : DuplicateRemovalScene
         List<ProtectionScope> scopes = [];
 
         var answer = await Actions(new FakeDuplicateConfirmation(true), scopes: scopes)
-            .RemoveAsync(marks, ExploreRemovalMode.RecycleBin, () => null);
+            .RemoveAsync(marks, ExploreRemovalMode.RecycleBin, () => null, TestContext.Current.CancellationToken);
 
         Assert.NotNull(answer.Report);
         Assert.Equal(2, scopes.Count);
         Assert.All(scopes, scope => Assert.Same(marks.Searched, scope));
-        Assert.Equal(FolderReach.Reached, (await marks.Searched.ReachAsync(Downloads)).Reach);
-        Assert.Equal(FolderReach.Outside, (await marks.Searched.ReachAsync(_tree.Folder("Elsewhere"))).Reach);
+        Assert.Equal(FolderReach.Reached, (await marks.Searched.ReachAsync(Downloads, TestContext.Current.CancellationToken)).Reach);
+        Assert.Equal(FolderReach.Outside, (await marks.Searched.ReachAsync(_tree.Folder("Elsewhere"), TestContext.Current.CancellationToken)).Reach);
     }
 
     /// <summary>
@@ -117,7 +117,7 @@ public sealed class DuplicateActionsTests : DuplicateRemovalScene
 
         // The copy that would stay is in the temporary folder by the time the removal is asked for.
         _tree.Environment.WithTempPath(Documents);
-        var answer = await Actions(prompt).RemoveAsync(marks, ExploreRemovalMode.RecycleBin, () => null);
+        var answer = await Actions(prompt).RemoveAsync(marks, ExploreRemovalMode.RecycleBin, () => null, TestContext.Current.CancellationToken);
 
         Assert.Empty(prompt.Asked);
         Assert.Null(answer.Report);
@@ -150,7 +150,7 @@ public sealed class DuplicateActionsTests : DuplicateRemovalScene
             new RecycleBinReach(_tree.Volumes, new RecycleBinRooms(_ => null, _tree.Environment), WindowsFileSystem.Default, WalkTuning.Default));
         var prompt = new FakeDuplicateConfirmation(true);
 
-        var answer = await Actions(prompt, bin).RemoveAsync(marks, ExploreRemovalMode.RecycleBin, () => null);
+        var answer = await Actions(prompt, bin).RemoveAsync(marks, ExploreRemovalMode.RecycleBin, () => null, TestContext.Current.CancellationToken);
 
         Assert.Empty(prompt.Asked);
         Assert.Empty(handed);
@@ -182,7 +182,7 @@ public sealed class DuplicateActionsTests : DuplicateRemovalScene
         bin.CannotTake = path => path.StartsWith(usb, StringComparison.OrdinalIgnoreCase) ? "This drive has no Recycle Bin." : null;
         var prompt = new FakeDuplicateConfirmation(true);
 
-        var answer = await Actions(prompt, bin).RemoveAsync(marks, ExploreRemovalMode.RecycleBin, () => null);
+        var answer = await Actions(prompt, bin).RemoveAsync(marks, ExploreRemovalMode.RecycleBin, () => null, TestContext.Current.CancellationToken);
 
         Assert.Equal([going], Assert.Single(prompt.Asked).Copies);
         Assert.Equal(staying, Assert.Single(answer.Confirmation.Staying).Copy);
@@ -210,7 +210,7 @@ public sealed class DuplicateActionsTests : DuplicateRemovalScene
         Mark(marks, copy);
         var prompt = new FakeDuplicateConfirmation(false);
 
-        var answer = await Actions(prompt).RemoveAsync(marks, ExploreRemovalMode.Permanent, () => null);
+        var answer = await Actions(prompt).RemoveAsync(marks, ExploreRemovalMode.Permanent, () => null, TestContext.Current.CancellationToken);
 
         Assert.Equal([copy], Assert.Single(prompt.Asked).Copies);
         Assert.Equal(ExploreRemovalMode.Permanent, prompt.Asked[0].Mode);
@@ -235,7 +235,7 @@ public sealed class DuplicateActionsTests : DuplicateRemovalScene
 
         var answer = await Actions(
             new FakeDuplicateConfirmation(true),
-            FakeRecycleBin.MovingTo(Bin, _ => mayEndWhileRemoving = _running.MayEndProcess)).RemoveAsync(marks, ExploreRemovalMode.RecycleBin, () => null);
+            FakeRecycleBin.MovingTo(Bin, _ => mayEndWhileRemoving = _running.MayEndProcess)).RemoveAsync(marks, ExploreRemovalMode.RecycleBin, () => null, TestContext.Current.CancellationToken);
 
         Assert.False(mayEndWhileRemoving);
         Assert.True(_running.MayEndProcess);
@@ -263,7 +263,7 @@ public sealed class DuplicateActionsTests : DuplicateRemovalScene
         var asked = 0;
 
         var answer = await Actions(prompt).RemoveAsync(
-            marks, ExploreRemovalMode.Permanent, () => ++asked >= staleFromQuestion ? "The locations changed." : null);
+            marks, ExploreRemovalMode.Permanent, () => ++asked >= staleFromQuestion ? "The locations changed." : null, TestContext.Current.CancellationToken);
 
         Assert.Equal(staleFromQuestion, asked);
         Assert.Equal(staleFromQuestion - 1, prompt.Asked.Count);
@@ -287,11 +287,11 @@ public sealed class DuplicateActionsTests : DuplicateRemovalScene
         Mark(marks, copy);
         var actions = Actions(new FakeDuplicateConfirmation(true));
 
-        await actions.RemoveAsync(marks, ExploreRemovalMode.RecycleBin, () => null);
+        await actions.RemoveAsync(marks, ExploreRemovalMode.RecycleBin, () => null, TestContext.Current.CancellationToken);
 
         Assert.True(marks.WasRemovedFrom);
-        Assert.Throws<InvalidOperationException>(() => marks.Run(new MarkingRule.KeepNewest()));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => actions.RemoveAsync(marks, ExploreRemovalMode.RecycleBin, () => null));
+        Assert.Throws<InvalidOperationException>(() => marks.Run(new MarkingRule.KeepNewest(), TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => actions.RemoveAsync(marks, ExploreRemovalMode.RecycleBin, () => null, TestContext.Current.CancellationToken));
         Assert.True(File.Exists(other.Path));
     }
 

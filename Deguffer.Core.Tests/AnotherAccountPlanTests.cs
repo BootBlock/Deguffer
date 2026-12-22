@@ -225,10 +225,10 @@ public sealed class AnotherAccountPlanTests : IDisposable
         _environment.ElevatedAsAnotherAccount();
         var (provider, emptier, running, signedIn) = BinsOnOneVolume();
 
-        Assert.NotEmpty((await provider.PlanAsync()).Steps);
+        Assert.NotEmpty((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
 
         var planner = new CleanupPlanner([provider], volumes: _volumes, account: RunningAccount.Of(_environment));
-        var row = Assert.Single(await planner.PlanAsync([provider]));
+        var row = Assert.Single(await planner.PlanAsync([provider], ct: TestContext.Current.CancellationToken));
 
         Assert.Empty(row.Plan!.Steps);
         Assert.Equal(FindingStatus.AnotherAccountKept, row.ToStatus(isElevated: true));
@@ -236,7 +236,7 @@ public sealed class AnotherAccountPlanTests : IDisposable
             row.Plan.ProtectedPaths,
             p => p.Path == running && p.Withheld == Withholding.AnotherAccount && p.HeldContentBefore);
 
-        var result = Assert.Single(await planner.ExecuteAsync([row]));
+        var result = Assert.Single(await planner.ExecuteAsync([row], ct: TestContext.Current.CancellationToken));
 
         Assert.Empty(emptier.VolumeRoots);
         Assert.NotEmpty(Directory.EnumerateFiles(running));
@@ -263,7 +263,7 @@ public sealed class AnotherAccountPlanTests : IDisposable
         var (provider, _, running, _) = BinsOnOneVolume();
 
         var planner = new CleanupPlanner([provider], volumes: _volumes, account: RunningAccount.Of(_environment));
-        var row = Assert.Single(await planner.PlanAsync([provider]));
+        var row = Assert.Single(await planner.PlanAsync([provider], ct: TestContext.Current.CancellationToken));
 
         var owed = Assert.Single(StandingProof.For([row], running: []));
 
@@ -283,14 +283,14 @@ public sealed class AnotherAccountPlanTests : IDisposable
         var (provider, _, running, _) = BinsOnOneVolume();
 
         var planner = new CleanupPlanner([provider], volumes: _volumes, account: RunningAccount.Of(_environment));
-        var plan = Assert.Single(await planner.PlanAsync([provider])).Plan!;
+        var plan = Assert.Single(await planner.PlanAsync([provider], ct: TestContext.Current.CancellationToken)).Plan!;
 
         foreach (var file in Directory.EnumerateFiles(running))
         {
             File.Delete(file);
         }
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(

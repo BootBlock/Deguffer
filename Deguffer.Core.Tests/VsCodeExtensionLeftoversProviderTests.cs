@@ -108,8 +108,8 @@ public sealed class VsCodeExtensionLeftoversProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.Empty((await provider.PlanAsync()).Steps);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Empty((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
     }
 
     /// <summary>
@@ -129,9 +129,9 @@ public sealed class VsCodeExtensionLeftoversProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([old, setAside], plan.TargetedPaths.Order(StringComparer.Ordinal));
     }
@@ -161,7 +161,7 @@ public sealed class VsCodeExtensionLeftoversProviderTests : IDisposable
 
         WriteList(folder, [entry]);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == listed && p.PresenceBefore is PathPresence.Present);
@@ -177,7 +177,7 @@ public sealed class VsCodeExtensionLeftoversProviderTests : IDisposable
         var unrecognised = CreateLeftover(folder, ".not-a-uuid", Old);
         var provider = CreateProvider();
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         string[] survivors =
         [
@@ -194,7 +194,7 @@ public sealed class VsCodeExtensionLeftoversProviderTests : IDisposable
             Assert.Contains(plan.ProtectedPaths, p => p.Path == survivor && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(old));
         Assert.False(Directory.Exists(setAside));
@@ -215,13 +215,13 @@ public sealed class VsCodeExtensionLeftoversProviderTests : IDisposable
         Junction.ToDirectory(link, elsewhere);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == link);
         Assert.Contains(plan.Notes, n => n.Message.Contains(OldInstall, StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(Path.Combine(elsewhere, "dist", "extension.js")));
     }
@@ -243,12 +243,12 @@ public sealed class VsCodeExtensionLeftoversProviderTests : IDisposable
         TempDirectory.Age(leftover, Old);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("Left one folder alone", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(Path.Combine(leftover, "package.json")));
     }
@@ -263,7 +263,7 @@ public sealed class VsCodeExtensionLeftoversProviderTests : IDisposable
         var folder = CreateEditorFolder(Extensions(), Installed);
         Directory.CreateDirectory(Path.Combine(folder, FreshInstall));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
     }
@@ -279,12 +279,12 @@ public sealed class VsCodeExtensionLeftoversProviderTests : IDisposable
         var leftover = CreateLeftover(folder, OldInstall, Old);
         var provider = CreateProvider();
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Equal([leftover], plan.TargetedPaths);
 
         var arrived = CreateFile(Path.Combine(leftover, "dist", "arrived.js"));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(arrived));
         Assert.True(File.Exists(Path.Combine(leftover, "package.json")));
@@ -298,7 +298,7 @@ public sealed class VsCodeExtensionLeftoversProviderTests : IDisposable
         var folder = CreateEditorFolder(Extensions(), Installed);
         var leftover = CreateLeftover(folder, OldInstall, Old);
 
-        var plan = await CreateProvider(new FakeLiveTreeInspector(leftover)).PlanAsync();
+        var plan = await CreateProvider(new FakeLiveTreeInspector(leftover)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == leftover);
@@ -325,8 +325,8 @@ public sealed class VsCodeExtensionLeftoversProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.Empty((await provider.PlanAsync()).TargetedPaths);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Empty((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>Every dot-folder is asked, so an editor Deguffer has never heard of is reached as VS Code is.</summary>
@@ -336,7 +336,7 @@ public sealed class VsCodeExtensionLeftoversProviderTests : IDisposable
         var code = CreateLeftover(CreateEditorFolder(Extensions(), Installed), OldInstall, Old);
         var oss = CreateLeftover(CreateEditorFolder(Extensions(".some-other-editor"), Installed), OldInstall, Old);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([oss, code], plan.TargetedPaths.Order(StringComparer.Ordinal));
         Assert.Contains(plan.Steps.OfType<DeleteDirectoryStep>(), s => s.Path == oss && s.Group == ".some-other-editor");
@@ -349,7 +349,7 @@ public sealed class VsCodeExtensionLeftoversProviderTests : IDisposable
         var leftover = CreateLeftover(moved, OldInstall, Old);
         _environment.WithEnvironmentVariable("VSCODE_EXTENSIONS", moved);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([leftover], plan.TargetedPaths);
         Assert.Equal("VSCODE_EXTENSIONS", Assert.Single(plan.Steps).Group);
@@ -365,8 +365,8 @@ public sealed class VsCodeExtensionLeftoversProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.Empty((await provider.PlanAsync()).TargetedPaths);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Empty((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     [Fact]
@@ -374,7 +374,7 @@ public sealed class VsCodeExtensionLeftoversProviderTests : IDisposable
     {
         _environment.WithEnvironmentVariable("VSCODE_EXTENSIONS", @"moved\extensions");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("not a full path", StringComparison.Ordinal));
@@ -392,12 +392,12 @@ public sealed class VsCodeExtensionLeftoversProviderTests : IDisposable
         _environment.WithEnvironmentVariable("VSCODE_EXTENSIONS", _environment.UserProfile);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(leftover, plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("VSCODE_EXTENSIONS", StringComparison.Ordinal));
 
-        var root = Assert.Single(await provider.DiscoverToolRootsAsync());
+        var root = Assert.Single(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
         Assert.Equal(_environment.UserProfile, root.Path);
         Assert.Equal(ToolRootClaim.NamedEntries, root.Claim);
         Assert.False(root.Recognises(new ToolRootChild("extensions.json", ChildKind.File)));
@@ -413,7 +413,7 @@ public sealed class VsCodeExtensionLeftoversProviderTests : IDisposable
         var leftover = CreateLeftover(folder, OldInstall, Old);
         _environment.WithEnvironmentVariable("VSCODE_EXTENSIONS", folder);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([leftover], plan.TargetedPaths);
     }
@@ -431,13 +431,13 @@ public sealed class VsCodeExtensionLeftoversProviderTests : IDisposable
         Junction.ToDirectory(Extensions(), real);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == Extensions());
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(leftover));
     }
@@ -456,7 +456,7 @@ public sealed class VsCodeExtensionLeftoversProviderTests : IDisposable
     {
         CreateLeftover(CreateEditorFolder(Extensions(), Installed), OldInstall, Old);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.IsType<DeleteDirectoryStep>(Assert.Single(plan.Steps));
         Assert.False(step.Path.StartsWith(@"\\?\", StringComparison.Ordinal), step.Path);

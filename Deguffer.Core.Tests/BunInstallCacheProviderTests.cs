@@ -105,8 +105,8 @@ public sealed class BunInstallCacheProviderTests : IDisposable
     {
         var provider = CreateProvider(new FakeProcessRunner());
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -135,7 +135,7 @@ public sealed class BunInstallCacheProviderTests : IDisposable
     {
         var (packages, _) = PopulateCache();
 
-        var plan = await CreateProvider(BunAnswering()).PlanAsync();
+        var plan = await CreateProvider(BunAnswering()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         var command = Assert.IsType<RunCommandStep>(Assert.Single(plan.Steps));
@@ -159,7 +159,7 @@ public sealed class BunInstallCacheProviderTests : IDisposable
         PopulateCache();
         var runner = BunAnswering(version);
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, n => n.Message.Contains("1.4.4", StringComparison.Ordinal));
@@ -173,7 +173,7 @@ public sealed class BunInstallCacheProviderTests : IDisposable
     {
         PopulateCache();
 
-        var plan = await CreateProvider(BunAnswering(version)).PlanAsync();
+        var plan = await CreateProvider(BunAnswering(version)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.IsType<RunCommandStep>(Assert.Single(plan.Steps));
     }
@@ -184,7 +184,7 @@ public sealed class BunInstallCacheProviderTests : IDisposable
     [InlineData("bun 1.4.4")]
     public async Task OffersNothingWhereBunWillNotSayItsVersion(string version)
     {
-        var plan = await CreateProvider(BunAnswering(version)).PlanAsync();
+        var plan = await CreateProvider(BunAnswering(version)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.WasNotExamined);
         Assert.Empty(plan.Steps);
@@ -195,7 +195,7 @@ public sealed class BunInstallCacheProviderTests : IDisposable
     {
         Write(2048, "links", "left-pad@1.3.0-abc", "index.js");
 
-        var plan = await CreateProvider(BunAnswering()).PlanAsync();
+        var plan = await CreateProvider(BunAnswering()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Empty(plan.Steps);
@@ -212,7 +212,7 @@ public sealed class BunInstallCacheProviderTests : IDisposable
         PopulateCache();
         Directory.Move(Cache, temp);
 
-        var plan = await CreateProvider(BunAnswering(cache: temp)).PlanAsync();
+        var plan = await CreateProvider(BunAnswering(cache: temp)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, n => n.Message.Contains("temporary", StringComparison.Ordinal));
@@ -228,7 +228,7 @@ public sealed class BunInstallCacheProviderTests : IDisposable
         var (packages, kept) = PopulateCache();
         var provider = CreateProvider(BunAnswering(removes: packages));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(Path.Combine(Cache, "links"), StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
@@ -239,8 +239,8 @@ public sealed class BunInstallCacheProviderTests : IDisposable
             && (p.Path.Equals(entry, StringComparison.OrdinalIgnoreCase)
                 || entry.StartsWith(p.Path + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))));
 
-        var result = await provider.ExecuteAsync(plan);
-        var verification = await provider.VerifyAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(8192, result.BytesReclaimed);
         Assert.True(verification.Passed);
@@ -256,7 +256,7 @@ public sealed class BunInstallCacheProviderTests : IDisposable
         var elsewhere = _temp.CreateDirectory("elsewhere");
         Junction.ToDirectory(Path.Combine(Cache, "linked@1.0.0@@@1"), elsewhere);
 
-        var plan = await CreateProvider(BunAnswering()).PlanAsync();
+        var plan = await CreateProvider(BunAnswering()).PlanAsync(ct: TestContext.Current.CancellationToken);
         var command = Assert.IsType<RunCommandStep>(Assert.Single(plan.Steps));
 
         Assert.Equal(packages.Order(StringComparer.OrdinalIgnoreCase), command.MeasuredPaths.Order(StringComparer.OrdinalIgnoreCase));
@@ -273,10 +273,10 @@ public sealed class BunInstallCacheProviderTests : IDisposable
         var clone = Path.Combine(Cache, "0123456789abcdef.git");
         var provider = CreateProvider(BunAnswering(removes: [.. packages, clone]));
 
-        var plan = await provider.PlanAsync();
-        await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
-        Assert.False((await provider.VerifyAsync(plan)).Passed);
+        Assert.False((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>
@@ -291,7 +291,7 @@ public sealed class BunInstallCacheProviderTests : IDisposable
         PopulateCache();
         Write(16, folder, file);
 
-        var plan = await CreateProvider(BunAnswering()).PlanAsync();
+        var plan = await CreateProvider(BunAnswering()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, n => n.Message.Contains(folder, StringComparison.Ordinal));

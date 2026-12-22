@@ -38,7 +38,7 @@ public sealed class WalkListingAllocationTests
         var scanner = new ParallelEnumerationScanner(OneThread(), counter.Wrap(FakeTree(root)), TimeProvider.System);
 
         // Once first, so what is counted is the walk rather than the first call's compilation.
-        await scanner.MeasureAsync(root);
+        await scanner.MeasureAsync(root, ct: TestContext.Current.CancellationToken);
 
         // The least of three walks, so a one-off cost a walk pays, spread over 1,000 directories, cannot
         // pass for a cost of each.
@@ -48,7 +48,7 @@ public sealed class WalkListingAllocationTests
         {
             counter.Reset();
 
-            var result = await scanner.MeasureAsync(root);
+            var result = await scanner.MeasureAsync(root, ct: TestContext.Current.CancellationToken);
 
             Assert.Equal(Folders * FilesInEach * FileLength, result.Size.Reclaimable);
 

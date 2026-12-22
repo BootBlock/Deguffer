@@ -173,7 +173,7 @@ public sealed class UseRecheckTests : IDisposable
                 activity: null,
                 progress: null,
                 underway: null,
-                ct: CancellationToken.None);
+                ct: TestContext.Current.CancellationToken);
 
     private sealed class FakeUseCheck(Func<DeleteStep, IReadOnlyList<InUseNow>> answer) : IUseCheck
     {

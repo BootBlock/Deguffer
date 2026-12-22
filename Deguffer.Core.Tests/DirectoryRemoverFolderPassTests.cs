@@ -31,7 +31,7 @@ public sealed class DirectoryRemoverFolderPassTests : IDisposable
             WindowsFileSystem.Default,
             hold: path => TimeSpan.FromMilliseconds(path.EndsWith(@"\l0", StringComparison.Ordinal) ? 1 : 40));
 
-        var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.Off, progress: null, default, watched);
+        var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.Off, progress: null, TestContext.Current.CancellationToken, watched);
 
         Assert.Empty(watched.TriedEarly);
         Assert.True(outcome.RootRemoved);
@@ -53,7 +53,7 @@ public sealed class DirectoryRemoverFolderPassTests : IDisposable
         var (root, _) = CreateTree();
         var watched = new WatchedDirectoryRemovals(WindowsFileSystem.Default);
 
-        var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.Off, progress: null, default, watched);
+        var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.Off, progress: null, TestContext.Current.CancellationToken, watched);
 
         Assert.True(outcome.RootRemoved);
         Assert.True(watched.MostAtOnce > 1, $"at most {watched.MostAtOnce} folder removal ran at once");
@@ -77,7 +77,7 @@ public sealed class DirectoryRemoverFolderPassTests : IDisposable
             waiting,
             () => goneFirst = SpinWait.SpinUntil(() => !Directory.Exists(done), TimeSpan.FromSeconds(10)));
 
-        var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.Off, progress: null, default, fs);
+        var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.Off, progress: null, TestContext.Current.CancellationToken, fs);
 
         Assert.True(goneFirst, "no folder was removed until every file in the tree had been tried");
         Assert.True(outcome.RootRemoved);
@@ -100,7 +100,7 @@ public sealed class DirectoryRemoverFolderPassTests : IDisposable
 
         var watched = new WatchedDeletions(WindowsFileSystem.Default, TimeSpan.FromMilliseconds(20));
 
-        var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.Off, progress: null, default, watched);
+        var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.Off, progress: null, TestContext.Current.CancellationToken, watched);
 
         Assert.True(outcome.RootRemoved);
         Assert.InRange(watched.MostAtOnce, 2, DirectoryRemover.MostAtOnce);
@@ -129,7 +129,7 @@ public sealed class DirectoryRemoverFolderPassTests : IDisposable
 
         try
         {
-            var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.Off, progress: null, default, watched);
+            var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.Off, progress: null, TestContext.Current.CancellationToken, watched);
 
             Assert.True(outcome.RootRemoved);
         }

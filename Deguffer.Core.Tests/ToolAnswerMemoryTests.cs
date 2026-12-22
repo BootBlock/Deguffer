@@ -224,7 +224,7 @@ public sealed class ToolAnswerMemoryTests : IDisposable
             File.Delete(transient);
         });
 
-        await _memory.AskAsync(question, CancellationToken.None);
+        await _memory.AskAsync(question, TestContext.Current.CancellationToken);
 
         Assert.True(_memory.Holds(Key));
     }
@@ -342,7 +342,7 @@ public sealed class ToolAnswerMemoryTests : IDisposable
             File.SetLastWriteTimeUtc(_config, _clock.GetUtcNow().UtcDateTime);
         });
 
-        await _memory.AskAsync(question, CancellationToken.None);
+        await _memory.AskAsync(question, TestContext.Current.CancellationToken);
 
         Assert.False(_memory.Holds(Key));
     }
@@ -353,7 +353,7 @@ public sealed class ToolAnswerMemoryTests : IDisposable
         await AskAsync();
 
         // A deleted file leaves no time to compare, so only the reading from before the start shows it.
-        await _memory.AskAsync(Question(Inputs(), isAnswer: true, during: () => File.Delete(_config)), CancellationToken.None);
+        await _memory.AskAsync(Question(Inputs(), isAnswer: true, during: () => File.Delete(_config)), TestContext.Current.CancellationToken);
 
         Assert.False(_memory.Holds(Key));
     }
@@ -367,7 +367,7 @@ public sealed class ToolAnswerMemoryTests : IDisposable
         await AskAsync();
 
         // A rename keeps the file's own old times, so only the reading from before the start shows it.
-        await _memory.AskAsync(Question(Inputs(), isAnswer: true, during: () => File.Move(staged, _absent)), CancellationToken.None);
+        await _memory.AskAsync(Question(Inputs(), isAnswer: true, during: () => File.Move(staged, _absent)), TestContext.Current.CancellationToken);
 
         Assert.True(InputStamp.Of(_absent).Newest < _clock.GetUtcNow().ToFileTime());
         Assert.False(_memory.Holds(Key));
@@ -385,7 +385,7 @@ public sealed class ToolAnswerMemoryTests : IDisposable
 
         await _memory.AskAsync(
             Question(inputs, isAnswer: true, during: () => Directory.Delete(folder, recursive: true)),
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         Assert.False(_memory.Holds(Key));
     }
@@ -403,7 +403,7 @@ public sealed class ToolAnswerMemoryTests : IDisposable
         // A move keeps the folder's times and the file's.
         await _memory.AskAsync(
             Question(inputs, isAnswer: true, during: () => Directory.Move(staged, Path.GetDirectoryName(file)!)),
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         Assert.True(InputStamp.Of(file).Newest < _clock.GetUtcNow().ToFileTime());
         Assert.False(_memory.Holds(Key));
@@ -461,7 +461,7 @@ public sealed class ToolAnswerMemoryTests : IDisposable
             throw new InvalidOperationException("the tool crashed");
         });
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _memory.AskAsync(failing, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _memory.AskAsync(failing, TestContext.Current.CancellationToken));
         Assert.Equal(@"C:\cache\one", await AskAsync());
 
         Assert.Equal(2, _asked);
@@ -485,7 +485,7 @@ public sealed class ToolAnswerMemoryTests : IDisposable
         _answer = @"C:\cache\two";
 
         // A different answer with every input unchanged is held, not trusted, so the next ask confirms it.
-        Assert.Equal(@"C:\cache\two", await _memory.AskAfreshAsync(Question(Inputs()), CancellationToken.None));
+        Assert.Equal(@"C:\cache\two", await _memory.AskAfreshAsync(Question(Inputs()), TestContext.Current.CancellationToken));
         Assert.False(_memory.Holds(Key));
         Assert.Equal(@"C:\cache\two", await AskAsync());
         Assert.True(_memory.Holds(Key));
@@ -498,7 +498,7 @@ public sealed class ToolAnswerMemoryTests : IDisposable
     {
         await TrustAsync();
 
-        await _memory.AskAsync(Question(Inputs()) with { Key = "tool where|D:\\tools\\tool.exe" }, CancellationToken.None);
+        await _memory.AskAsync(Question(Inputs()) with { Key = "tool where|D:\\tools\\tool.exe" }, TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _asked);
     }
@@ -534,12 +534,12 @@ public sealed class ToolAnswerMemoryTests : IDisposable
     private Task<string> AskAsync(bool isAnswer = true) => AskAsync(Inputs(), isAnswer);
 
     private Task<string> AskAsync(ToolInputs inputs, bool isAnswer = true) =>
-        _memory.AskAsync(Question(inputs, isAnswer), CancellationToken.None);
+        _memory.AskAsync(Question(inputs, isAnswer), TestContext.Current.CancellationToken);
 
     private Task<string> AskAsync(Func<string, ToolInputs> inputsOf) =>
         _memory.AskAsync(
             new ToolQuestion<string>(Key, _environment.ToDictionary(StringComparer.OrdinalIgnoreCase), inputsOf, static _ => true, AnswerAsync),
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
     private ToolQuestion<string> Question(ToolInputs inputs, bool isAnswer = true, Action? during = null) => new(
         Key,

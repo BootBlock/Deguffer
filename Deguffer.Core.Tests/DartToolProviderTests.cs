@@ -33,7 +33,7 @@ public sealed class DartToolProviderTests : IDisposable
     {
         var tool = BuildDirectoryFixture.CreateDartPackage(Path.Combine(ApproveRoot(), "app"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([tool], plan.TargetedPaths);
         Assert.True(plan.EstimatedBytes > 0);
@@ -73,7 +73,7 @@ public sealed class DartToolProviderTests : IDisposable
             _ => throw new ArgumentOutOfRangeException(nameof(missing), missing, null),
         };
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == tool);
@@ -87,7 +87,7 @@ public sealed class DartToolProviderTests : IDisposable
         var tool = BuildDirectoryFixture.CreateDartPackage(Path.Combine(ApproveRoot(), "app"));
         File.WriteAllText(Path.Combine(tool, "package_config.json"), "generator: pub");
 
-        Assert.Empty((await CreateProvider().PlanAsync()).TargetedPaths);
+        Assert.Empty((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>
@@ -107,19 +107,19 @@ public sealed class DartToolProviderTests : IDisposable
         var runner = new FakeProcessRunner().Responding(Git, "ls-files", "fixtures/committed/.dart_tool/package_config.json\0");
 
         var provider = CreateProvider(runner);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([ignored], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(committed, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains("tracked in git", StringComparison.Ordinal));
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("could not be confirmed", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(LongPath.DirectoryExists(ignored));
         Assert.True(LongPath.FileExists(Path.Combine(committed, "package_config.json")));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>Git present and unable to answer declines, as it does for <c>obj</c>.</summary>
@@ -133,7 +133,7 @@ public sealed class DartToolProviderTests : IDisposable
         _environment.WithExecutable("git");
         var runner = new FakeProcessRunner().Responding(Git, "ls-files", string.Empty, exitCode: 128);
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(tool, StringComparison.OrdinalIgnoreCase));
@@ -157,7 +157,7 @@ public sealed class DartToolProviderTests : IDisposable
 
         var plan = await new CargoTargetProvider(
             _roots, new SourceDirectoryDiscovery(scanner, new FakeVolumeInventory()), FakeLiveTreeInspector.NothingLive,
-            _environment, runner, FakeProcessInspector.NothingRunning, scanner).PlanAsync();
+            _environment, runner, FakeProcessInspector.NothingRunning, scanner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(target, "debug")], plan.TargetedPaths);
         Assert.Empty(runner.Invocations);
@@ -171,21 +171,21 @@ public sealed class DartToolProviderTests : IDisposable
         var tool = BuildDirectoryFixture.CreateDartPackage(project);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p => p.Path == project && p.PresenceBefore is PathPresence.Present);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == Path.Combine(project, "pubspec.yaml") && p.PresenceBefore is PathPresence.Present);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == Path.Combine(project, "pubspec.lock") && p.PresenceBefore is PathPresence.Present);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == Path.Combine(project, "lib") && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(LongPath.DirectoryExists(tool));
         Assert.True(LongPath.FileExists(Path.Combine(project, "pubspec.yaml")));
         Assert.True(LongPath.FileExists(Path.Combine(project, "pubspec.lock")));
         Assert.True(LongPath.FileExists(Path.Combine(project, "lib", "main.dart")));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     [Fact]

@@ -25,8 +25,8 @@ public sealed class CleanRouteTests : IDisposable
 
         for (var run = 0; run < 2; run++)
         {
-            await route.Before!(CancellationToken.None);
-            var tally = await route.Run(CancellationToken.None);
+            await route.Before!(TestContext.Current.CancellationToken);
+            var tally = await route.Run(TestContext.Current.CancellationToken);
             await route.After!();
 
             for (var i = 0; i < Trees; i++)
@@ -54,8 +54,8 @@ public sealed class CleanRouteTests : IDisposable
         var site = RemovalSite.Create(Path.Combine(_temp.Path, "site"), out _)!;
         var route = Timed(site);
 
-        await route.Before!(CancellationToken.None);
-        var tally = await route.Run(CancellationToken.None);
+        await route.Before!(TestContext.Current.CancellationToken);
+        var tally = await route.Run(TestContext.Current.CancellationToken);
 
         var steps = tally.Steps!;
         Assert.Equal(Trees, steps.Count);
@@ -76,8 +76,8 @@ public sealed class CleanRouteTests : IDisposable
         var site = RemovalSite.Create(Path.Combine(_temp.Path, "site"), out _)!;
         var route = Timed(site);
 
-        await route.Before!(CancellationToken.None);
-        await route.Run(CancellationToken.None);
+        await route.Before!(TestContext.Current.CancellationToken);
+        await route.Run(TestContext.Current.CancellationToken);
         File.Delete(Path.Combine(site.Place("p1"), "p1.csproj"));
 
         var thrown = await Assert.ThrowsAsync<InvalidOperationException>(async () => await route.After!());

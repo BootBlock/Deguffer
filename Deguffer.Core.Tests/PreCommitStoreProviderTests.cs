@@ -78,8 +78,8 @@ public sealed class PreCommitStoreProviderTests : IDisposable
         _environment.WithExecutable("pre-commit");
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>A store holding only stashed changes has nothing <c>gc</c> could remove, so the row is not shown.</summary>
@@ -92,9 +92,9 @@ public sealed class PreCommitStoreProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains("no hook environments", StringComparison.Ordinal));
     }
@@ -109,9 +109,9 @@ public sealed class PreCommitStoreProviderTests : IDisposable
         CreateLayout(Store);
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.True(plan.WasNotExamined);
@@ -125,7 +125,7 @@ public sealed class PreCommitStoreProviderTests : IDisposable
         _environment.WithExecutable("pre-commit");
         CreateLayout(Store);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // §5.1: nothing is targeted for deletion, and the tool's own gc decides what goes.
         Assert.Empty(plan.TargetedPaths);
@@ -145,7 +145,7 @@ public sealed class PreCommitStoreProviderTests : IDisposable
         _environment.WithExecutable("pre-commit");
         var (repositories, _) = CreateLayout(Store);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<RunCommandStep>());
         Assert.True(step.Estimated.IsCeiling);
@@ -166,7 +166,7 @@ public sealed class PreCommitStoreProviderTests : IDisposable
         _environment.WithExecutable("pre-commit");
         var (repositories, kept) = CreateLayout(Store);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var path in kept.Append(Store))
         {
@@ -193,7 +193,7 @@ public sealed class PreCommitStoreProviderTests : IDisposable
         });
 
         var provider = CreateProvider(runner);
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal("gc", Assert.Single(runner.Invocations).Arguments);
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -217,7 +217,7 @@ public sealed class PreCommitStoreProviderTests : IDisposable
         });
 
         var provider = CreateProvider(runner);
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.Verification!.Passed);
         Assert.Contains(result.Verification.Failures, f => f.Subject.Equals(patch, StringComparison.OrdinalIgnoreCase));
@@ -232,7 +232,7 @@ public sealed class PreCommitStoreProviderTests : IDisposable
         CreateLayout(Store);
         _environment.WithEnvironmentVariable(PreCommitStoreProvider.HomeVariable, moved);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<RunCommandStep>());
         Assert.Equal(repositories.Count, step.MeasuredPaths.Count);
@@ -248,7 +248,7 @@ public sealed class PreCommitStoreProviderTests : IDisposable
         CreateLayout(Path.Combine(home, "pre-commit"));
         _environment.WithEnvironmentVariable(PreCommitStoreProvider.XdgCacheVariable, home);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<RunCommandStep>());
         Assert.All(step.MeasuredPaths, path =>
@@ -287,9 +287,9 @@ public sealed class PreCommitStoreProviderTests : IDisposable
         var provider = CreateProvider();
 
         Assert.Null(provider.ResolveStore());
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.StartsWith($"{variable} is set to '  '", StringComparison.Ordinal)
             && n.Message.Contains("not a full path", StringComparison.Ordinal));
@@ -308,7 +308,7 @@ public sealed class PreCommitStoreProviderTests : IDisposable
         CreateLayout(Store);
         _environment.WithToolEnvironmentVariable(PreCommitStoreProvider.HomeVariable, moved);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<RunCommandStep>());
         Assert.All(step.MeasuredPaths, path => Assert.StartsWith(moved, path, StringComparison.OrdinalIgnoreCase));
@@ -336,12 +336,12 @@ public sealed class PreCommitStoreProviderTests : IDisposable
             new[] { started, moved }.Order(StringComparer.OrdinalIgnoreCase),
             provider.ToolRoots.Select(root => root.Path).Order(StringComparer.OrdinalIgnoreCase),
             StringComparer.OrdinalIgnoreCase);
-        Assert.Contains(await provider.CleanedPlacesAsync(), place => place.Path.Equals(moved, StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken), place => place.Path.Equals(moved, StringComparison.OrdinalIgnoreCase));
 
-        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider]);
+        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
         Assert.False(policy.MayRemove(repositories[0]).IsAllowed);
 
-        var step = Assert.Single((await provider.PlanAsync()).Steps.OfType<RunCommandStep>());
+        var step = Assert.Single((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).Steps.OfType<RunCommandStep>());
         Assert.All(step.MeasuredPaths, path => Assert.StartsWith(started, path, StringComparison.OrdinalIgnoreCase));
     }
 
@@ -355,7 +355,7 @@ public sealed class PreCommitStoreProviderTests : IDisposable
         _environment.WithEnvironmentVariable(PreCommitStoreProvider.HomeVariable, _environment.UserProfile);
         _environment.WithToolEnvironmentVariable(PreCommitStoreProvider.HomeVariable, started);
 
-        var root = Assert.Single(await CreateProvider().DiscoverToolRootsAsync());
+        var root = Assert.Single(await CreateProvider().DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal(_environment.UserProfile, root.Path, StringComparer.OrdinalIgnoreCase);
         Assert.False(root.Recognises(new ToolRootChild("db.db", ChildKind.File)));
@@ -374,10 +374,10 @@ public sealed class PreCommitStoreProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(provider.ToolRoots);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains("not a full path", StringComparison.Ordinal)
             && n.Message.StartsWith($@"{variable} is set to '..\cache'", StringComparison.Ordinal));
@@ -396,9 +396,9 @@ public sealed class PreCommitStoreProviderTests : IDisposable
         var provider = CreateProvider();
 
         Assert.Empty(provider.ToolRoots);
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
 
-        var root = Assert.Single(await provider.DiscoverToolRootsAsync());
+        var root = Assert.Single(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
         Assert.Equal(_environment.UserProfile, root.Path, StringComparer.OrdinalIgnoreCase);
         Assert.Equal(ToolRootClaim.NamedEntries, root.Claim);
         Assert.False(root.Recognises(new ToolRootChild("db.db", ChildKind.File)));
@@ -438,7 +438,7 @@ public sealed class PreCommitStoreProviderTests : IDisposable
         CreateFolder(Path.Combine(Store, "repoab12cd_3"));
         var other = CreateFolder(Path.Combine(Store, name));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<RunCommandStep>());
         Assert.DoesNotContain(other, step.MeasuredPaths, StringComparer.OrdinalIgnoreCase);
@@ -457,9 +457,9 @@ public sealed class PreCommitStoreProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("it is a link to somewhere else", StringComparison.Ordinal));
@@ -475,9 +475,9 @@ public sealed class PreCommitStoreProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.True(plan.HasUnreadableRoot);
     }
@@ -489,7 +489,7 @@ public sealed class PreCommitStoreProviderTests : IDisposable
         CreateLayout(Store);
         CreateFile(Path.Combine(Store, "patch1761000100-4343"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Message.Contains("holds 2 copies of unstaged changes", StringComparison.Ordinal));
     }
@@ -500,7 +500,7 @@ public sealed class PreCommitStoreProviderTests : IDisposable
         _environment.WithExecutable("pre-commit");
         CreateLayout(Store);
 
-        var plan = await CreateProvider(inspector: new FakeProcessInspector("pre-commit")).PlanAsync();
+        var plan = await CreateProvider(inspector: new FakeProcessInspector("pre-commit")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning
             && n.Message.Contains("pre-commit", StringComparison.OrdinalIgnoreCase));
@@ -522,7 +522,7 @@ public sealed class PreCommitStoreProviderTests : IDisposable
         _environment.WithExecutable("pre-commit");
         CreateLayout(Store);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var paths = plan.Steps.OfType<RunCommandStep>().SelectMany(s => s.MeasuredPaths)
             .Concat(plan.ProtectedPaths.Select(p => p.Path))

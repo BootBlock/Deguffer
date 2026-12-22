@@ -34,7 +34,7 @@ public sealed class SourceDirectoryDiscoveryTests : IDisposable
     {
         var root = Project();
 
-        var found = await Discovery(CloudMount).FindAsync([new SourceRoot(root)]);
+        var found = await Discovery(CloudMount).FindAsync([new SourceRoot(root)], TestContext.Current.CancellationToken);
 
         Assert.Empty(found.Candidates);
         Assert.Equal([root], found.RefusedRoots);
@@ -51,7 +51,7 @@ public sealed class SourceDirectoryDiscoveryTests : IDisposable
         var root = Project();
 
         var found = await Discovery(CloudMount).FindAsync(
-            [new SourceRoot(root, RemoteStorageApproved: true)]);
+            [new SourceRoot(root, RemoteStorageApproved: true)], TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(root, "Example", "obj")], found.Candidates);
         Assert.Empty(found.RefusedRoots);
@@ -62,7 +62,7 @@ public sealed class SourceDirectoryDiscoveryTests : IDisposable
     {
         var root = Project();
 
-        var found = await Discovery(LocalDisk).FindAsync([new SourceRoot(root)]);
+        var found = await Discovery(LocalDisk).FindAsync([new SourceRoot(root)], TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(root, "Example", "obj")], found.Candidates);
         Assert.Empty(found.RefusedRoots);
@@ -78,7 +78,7 @@ public sealed class SourceDirectoryDiscoveryTests : IDisposable
     {
         var root = Project();
 
-        var found = await Discovery(volumes: new FakeVolumeInventory()).FindAsync([new SourceRoot(root)]);
+        var found = await Discovery(volumes: new FakeVolumeInventory()).FindAsync([new SourceRoot(root)], TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(root, "Example", "obj")], found.Candidates);
         Assert.Empty(found.RefusedRoots);
@@ -103,7 +103,7 @@ public sealed class SourceDirectoryDiscoveryTests : IDisposable
             .With(@"V:\", features: CloudMount);
 
         var found = await Discovery(volumes: volumes).FindAsync(
-            [new SourceRoot(@"V:\work"), new SourceRoot(local)]);
+            [new SourceRoot(@"V:\work"), new SourceRoot(local)], TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(local, "Example", "obj")], found.Candidates);
         Assert.Equal([@"V:\work"], found.RefusedRoots);
@@ -136,8 +136,8 @@ public sealed class SourceDirectoryDiscoveryTests : IDisposable
         var root = Project();
         var discovery = Discovery(CloudMount);
 
-        var refused = await discovery.FindAsync([new SourceRoot(root)]);
-        var searched = await discovery.FindAsync([new SourceRoot(root, RemoteStorageApproved: true)]);
+        var refused = await discovery.FindAsync([new SourceRoot(root)], TestContext.Current.CancellationToken);
+        var searched = await discovery.FindAsync([new SourceRoot(root, RemoteStorageApproved: true)], TestContext.Current.CancellationToken);
 
         Assert.Empty(refused.Candidates);
         Assert.Equal([Path.Combine(root, "Example", "obj")], searched.Candidates);
@@ -176,7 +176,7 @@ public sealed class SourceDirectoryDiscoveryTests : IDisposable
         discovery.Include(["obj", "bin"]);
         discovery.Include(["target"]);
 
-        var found = await discovery.FindAsync([new SourceRoot(root)]);
+        var found = await discovery.FindAsync([new SourceRoot(root)], TestContext.Current.CancellationToken);
 
         Assert.Equal(1, scanner.FindCalls);
         Assert.False(found.FellBack);
@@ -202,7 +202,7 @@ public sealed class SourceDirectoryDiscoveryTests : IDisposable
 
         discovery.Include(["obj"]);
 
-        var found = await discovery.FindAsync([new SourceRoot(child), new SourceRoot(parent + Path.DirectorySeparatorChar)]);
+        var found = await discovery.FindAsync([new SourceRoot(child), new SourceRoot(parent + Path.DirectorySeparatorChar)], TestContext.Current.CancellationToken);
 
         Assert.Equal([inner, outer], found.Candidates);
         Assert.Equal([child, parent + Path.DirectorySeparatorChar], scanner.Asked.Select(asked => asked.Root));
@@ -226,7 +226,7 @@ public sealed class SourceDirectoryDiscoveryTests : IDisposable
         _temp.CreateDirectory("parent", "work", "App", "obj", "Debug", "obj");
         _temp.CreateDirectory("outside", "obj");
 
-        var found = await Discovery().FindAsync([new SourceRoot(parent), new SourceRoot(child)]);
+        var found = await Discovery().FindAsync([new SourceRoot(parent), new SourceRoot(child)], TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(parent, "Example", "obj"), inner], found.Candidates);
         Assert.Empty(found.UnreadableDirectories);
@@ -246,7 +246,7 @@ public sealed class SourceDirectoryDiscoveryTests : IDisposable
         Junction.ToDirectory(Path.Combine(parent, "linked"), elsewhere);
         var child = Path.Combine(parent, "linked");
 
-        var found = await Discovery().FindAsync([new SourceRoot(parent), new SourceRoot(child)]);
+        var found = await Discovery().FindAsync([new SourceRoot(parent), new SourceRoot(child)], TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(parent, "Example", "obj"), Path.Combine(child, "App", "obj")], found.Candidates);
     }
@@ -264,7 +264,7 @@ public sealed class SourceDirectoryDiscoveryTests : IDisposable
 
         discovery.Include(["obj"]);
 
-        var found = await discovery.FindAsync([new SourceRoot(root), new SourceRoot(root + Path.DirectorySeparatorChar)]);
+        var found = await discovery.FindAsync([new SourceRoot(root), new SourceRoot(root + Path.DirectorySeparatorChar)], TestContext.Current.CancellationToken);
 
         Assert.Equal(1, scanner.FindCalls);
         Assert.Equal([obj], found.Candidates);
@@ -285,7 +285,7 @@ public sealed class SourceDirectoryDiscoveryTests : IDisposable
 
         discovery.Include(["obj"]);
 
-        await discovery.FindAsync([new SourceRoot(parent), new SourceRoot(Path.Combine(parent, "gone"))]);
+        await discovery.FindAsync([new SourceRoot(parent), new SourceRoot(Path.Combine(parent, "gone"))], TestContext.Current.CancellationToken);
 
         Assert.Empty(Assert.Single(scanner.Asked).Search.HandedOff);
     }

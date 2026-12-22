@@ -33,12 +33,12 @@ public sealed class WorkerThreadsTests
             });
         }
 
-        var reached = allRunning.Wait(Patience);
+        var reached = allRunning.Wait(Patience, TestContext.Current.CancellationToken);
         var running = Pieces - allRunning.CurrentCount;
         released.Set();
 
         Assert.True(reached, $"{running} of {Pieces} pieces of work were running at once.");
-        Assert.True(allEnded.Wait(Patience));
+        Assert.True(allEnded.Wait(Patience, TestContext.Current.CancellationToken));
         Assert.Equal(Pieces, set.Count);
     }
 
@@ -55,7 +55,7 @@ public sealed class WorkerThreadsTests
 
         var held = HandOver(set, ran);
 
-        Assert.True(ran.Wait(Patience));
+        Assert.True(ran.Wait(Patience, TestContext.Current.CancellationToken));
         Assert.True(SpinWait.SpinUntil(() => set.Idle == 1, Patience));
 
         GC.Collect();
@@ -182,14 +182,14 @@ public sealed class WorkerThreadsTests
                 released.Wait();
                 return 0;
             },
-            CancellationToken.None)).ToArray();
+            TestContext.Current.CancellationToken)).ToArray();
 
-        var reached = allRunning.Wait(Patience);
+        var reached = allRunning.Wait(Patience, TestContext.Current.CancellationToken);
         var started = passes - allRunning.CurrentCount;
         released.Set();
 
         Assert.True(reached, $"{started} of {passes} passes were running at once.");
-        await Task.WhenAll(running).WaitAsync(Patience);
+        await Task.WhenAll(running).WaitAsync(Patience, TestContext.Current.CancellationToken);
     }
 
     /// <summary>A failure reaches whoever awaits the pass, and never the thread, where it would end the process.</summary>
@@ -198,7 +198,7 @@ public sealed class WorkerThreadsTests
     {
         var set = new WorkerThreads(WorkerThreads.IdleLifetime);
 
-        var pass = set.RunAsync<int>(() => throw new IOException("the volume went away"), CancellationToken.None);
+        var pass = set.RunAsync<int>(() => throw new IOException("the volume went away"), TestContext.Current.CancellationToken);
 
         var failure = await Assert.ThrowsAsync<IOException>(() => pass);
         Assert.Equal("the volume went away", failure.Message);
@@ -273,7 +273,7 @@ public sealed class WorkerThreadsTests
         var set = new WorkerThreads(WorkerThreads.IdleLifetime);
         var ambient = new AsyncLocal<string?> { Value = "the caller's" };
 
-        var seen = await set.RunAsync(() => (ambient.Value, Environment.CurrentManagedThreadId), CancellationToken.None);
+        var seen = await set.RunAsync(() => (ambient.Value, Environment.CurrentManagedThreadId), TestContext.Current.CancellationToken);
 
         Assert.Equal("the caller's", seen.Value);
         Assert.True(SpinWait.SpinUntil(() => set.Idle == 1, Patience));
@@ -301,15 +301,15 @@ public sealed class WorkerThreadsTests
                     followed.Wait();
                     return Environment.CurrentManagedThreadId;
                 },
-                CancellationToken.None)
+                TestContext.Current.CancellationToken)
             .ContinueWith(
                 ended => (Pass: ended.Result, Next: Environment.CurrentManagedThreadId),
-                CancellationToken.None,
+                TestContext.Current.CancellationToken,
                 TaskContinuationOptions.ExecuteSynchronously,
                 TaskScheduler.Default);
         followed.Set();
 
-        var (pass, next) = await threads.WaitAsync(Patience);
+        var (pass, next) = await threads.WaitAsync(Patience, TestContext.Current.CancellationToken);
         Assert.NotEqual(pass, next);
     }
 
@@ -325,7 +325,7 @@ public sealed class WorkerThreadsTests
         var pass = WorkerThreads.RunAsync(
             static _ => throw new OutOfMemoryException("no thread"),
             () => ran = true,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         await Assert.ThrowsAsync<OutOfMemoryException>(() => pass);
         Assert.True(pass.IsFaulted);

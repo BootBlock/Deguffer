@@ -95,7 +95,7 @@ public sealed class WholeTreeLookTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(link)!);
         DirectoryLink.Create(kind, link, elsewhere);
 
-        var look = WholeTreeLook.Take([root], MinimumAge.Off, WindowsFileSystem.Default, default);
+        var look = WholeTreeLook.Take([root], MinimumAge.Off, WindowsFileSystem.Default, TestContext.Current.CancellationToken);
 
         Assert.Equal([link], look.Links);
         Assert.Null(look.WhyNot("Not run", "The tool cannot be told to leave anything", MinimumAge.Off));
@@ -108,7 +108,7 @@ public sealed class WholeTreeLookTests : IDisposable
         var root = _temp.CreateDirectory("cache");
         _temp.CreateFile(16, "cache", "a", "blob.bin");
 
-        var look = WholeTreeLook.Take([root], MinimumAge.Off, WindowsFileSystem.Default, default);
+        var look = WholeTreeLook.Take([root], MinimumAge.Off, WindowsFileSystem.Default, TestContext.Current.CancellationToken);
 
         Assert.Empty(look.Links);
         Assert.Null(look.WhyNotThroughLinks("Not run"));
@@ -123,7 +123,7 @@ public sealed class WholeTreeLookTests : IDisposable
 
         var recorder = new RecordingFileSystem(WindowsFileSystem.Default);
 
-        WholeTreeLook.Take([root], MinimumAge.Off, recorder, default);
+        WholeTreeLook.Take([root], MinimumAge.Off, recorder, TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(recorder.Paths);
         Assert.All(recorder.Paths, p => Assert.StartsWith(@"\\?\", p, StringComparison.Ordinal));
@@ -143,7 +143,7 @@ public sealed class WholeTreeLookTests : IDisposable
         var found = _temp.CreateFile(16, "cache", "b", "mail.ost");
 
         var look = WholeTreeLook.Take(
-            [root], MinimumAge.Off, new UnlistableFileSystem(WindowsFileSystem.Default, locked), default);
+            [root], MinimumAge.Off, new UnlistableFileSystem(WindowsFileSystem.Default, locked), TestContext.Current.CancellationToken);
 
         Assert.Equal([found], look.Stores);
         Assert.Equal([locked], look.Unlisted);
@@ -161,7 +161,7 @@ public sealed class WholeTreeLookTests : IDisposable
 
         using var denied = new DeniedDirectory(root);
 
-        var look = WholeTreeLook.Take([root], MinimumAge.Off, WindowsFileSystem.Default, default);
+        var look = WholeTreeLook.Take([root], MinimumAge.Off, WindowsFileSystem.Default, TestContext.Current.CancellationToken);
 
         Assert.Empty(look.Stores);
         Assert.Equal([root], look.Unlisted);
@@ -184,13 +184,13 @@ public sealed class WholeTreeLookTests : IDisposable
         var locked = _temp.CreateDirectory("other", "locked");
 
         var look = WholeTreeLook.Take(
-            [file, other], MinimumAge.Off, new UnlistableFileSystem(WindowsFileSystem.Default, locked), default);
+            [file, other], MinimumAge.Off, new UnlistableFileSystem(WindowsFileSystem.Default, locked), TestContext.Current.CancellationToken);
 
         Assert.Empty(look.Stores);
         Assert.Equal([file], look.NotFolders);
         Assert.Equal([locked], look.Unlisted);
 
-        var alone = WholeTreeLook.Take([file], MinimumAge.Off, WindowsFileSystem.Default, default);
+        var alone = WholeTreeLook.Take([file], MinimumAge.Off, WindowsFileSystem.Default, TestContext.Current.CancellationToken);
 
         Assert.Empty(alone.Unlisted);
         Assert.Equal(
@@ -211,7 +211,7 @@ public sealed class WholeTreeLookTests : IDisposable
         var store = _temp.CreateFile(16, "cache", "a", "archive.pst");
         var recorder = new RecordingFileSystem(WindowsFileSystem.Default);
 
-        var look = WholeTreeLook.Take([nested, root], MinimumAge.Off, recorder, default);
+        var look = WholeTreeLook.Take([nested, root], MinimumAge.Off, recorder, TestContext.Current.CancellationToken);
 
         Assert.Equal([store], look.Stores);
         Assert.Single(recorder.Paths, path => path.Equals(LongPath.Extended(nested), StringComparison.OrdinalIgnoreCase));
@@ -233,7 +233,7 @@ public sealed class WholeTreeLookTests : IDisposable
 
         DirectoryLink.Create(kind, linked, elsewhere);
 
-        var look = WholeTreeLook.Take([root, linked], MinimumAge.Off, WindowsFileSystem.Default, default);
+        var look = WholeTreeLook.Take([root, linked], MinimumAge.Off, WindowsFileSystem.Default, TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(linked, "archive.pst")], look.Stores);
     }
@@ -264,7 +264,7 @@ public sealed class WholeTreeLookTests : IDisposable
         _temp.CreateDirectory("cache", "npm");
         var store = _temp.CreateFile(16, "cache", "npm", "archive.pst");
 
-        var look = WholeTreeLook.Take([root, Path.Combine(root, "NPM")], MinimumAge.Off, WindowsFileSystem.Default, default);
+        var look = WholeTreeLook.Take([root, Path.Combine(root, "NPM")], MinimumAge.Off, WindowsFileSystem.Default, TestContext.Current.CancellationToken);
 
         Assert.Equal(store, Assert.Single(look.Stores), ignoreCase: true);
     }
@@ -318,7 +318,7 @@ public sealed class WholeTreeLookTests : IDisposable
         using var denied = new DeniedDirectory(locked);
 
         var keep = MinimumAge.Within(TimeSpan.FromDays(1), DateTime.UtcNow);
-        var one = WholeTreeLook.Take([nested, root], keep, WindowsFileSystem.Default, new WalkTuning(1, WalkTuning.MinimumListingBuffer), default);
+        var one = WholeTreeLook.Take([nested, root], keep, WindowsFileSystem.Default, new WalkTuning(1, WalkTuning.MinimumListingBuffer), TestContext.Current.CancellationToken);
 
         Assert.Equal(8, one.Stores.Count);
         Assert.Equal([locked], one.Unlisted);
@@ -330,7 +330,7 @@ public sealed class WholeTreeLookTests : IDisposable
             new WalkTuning(WalkTuning.MaximumThreads, WalkTuning.MaximumListingBuffer),
         })
         {
-            var many = WholeTreeLook.Take([nested, root], keep, WindowsFileSystem.Default, tuning, default);
+            var many = WholeTreeLook.Take([nested, root], keep, WindowsFileSystem.Default, tuning, TestContext.Current.CancellationToken);
 
             Assert.Equal(one.Stores, many.Stores);
             Assert.Equal(one.Unlisted, many.Unlisted);

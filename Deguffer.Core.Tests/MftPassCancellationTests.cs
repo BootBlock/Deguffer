@@ -76,7 +76,7 @@ public sealed class MftPassCancellationTests
     [Fact]
     public void AnUncancelledMeasurementTotalsEveryFile()
     {
-        var measured = FlatCache().TryMeasure(CachePath, [MinimumAge.Off], keepRoot: false, MftVolumeIndex.NothingLeftOut, CancellationToken.None);
+        var measured = FlatCache().TryMeasure(CachePath, [MinimumAge.Off], keepRoot: false, MftVolumeIndex.NothingLeftOut, TestContext.Current.CancellationToken);
 
         Assert.NotNull(measured);
         Assert.Equal(new ScanSize(Files * Allocated, Files * Logical, Entries: Files + 1), measured.Readings[0].Size);

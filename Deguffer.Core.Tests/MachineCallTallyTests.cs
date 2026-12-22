@@ -39,8 +39,8 @@ public sealed class MachineCallTallyTests
             await Planner(
                 new FakeCleanupProvider("first") { WhilePlanning = () => Follow(windows, "first") },
                 new FakeCleanupProvider("second") { WhilePlanning = () => Follow(windows, "second") })
-                .PlanAllAsync()
-                .WaitAsync(Deadline);
+                .PlanAllAsync(ct: TestContext.Current.CancellationToken)
+                .WaitAsync(Deadline, TestContext.Current.CancellationToken);
         }
 
         var counted = tally.Of(MachineCall.VolumePathName);
@@ -84,8 +84,8 @@ public sealed class MachineCallTallyTests
         using (tally.CountIn())
         {
             await Planner(new FakeCleanupProvider("row") { AwaitWhilePlanning = ct => inspector.FindLiveAsync([], ct) })
-                .PlanAllAsync()
-                .WaitAsync(Deadline);
+                .PlanAllAsync(ct: TestContext.Current.CancellationToken)
+                .WaitAsync(Deadline, TestContext.Current.CancellationToken);
         }
 
         Assert.Equal(0, tally.Of(MachineCall.RestartManagerSession).Calls);
@@ -110,8 +110,8 @@ public sealed class MachineCallTallyTests
         using (tally.CountIn())
         {
             await Planner(new FakeCleanupProvider("row") { AwaitWhilePlanning = ct => inspector.FindLiveAsync(queries, ct) })
-                .PlanAllAsync()
-                .WaitAsync(Deadline);
+                .PlanAllAsync(ct: TestContext.Current.CancellationToken)
+                .WaitAsync(Deadline, TestContext.Current.CancellationToken);
         }
 
         Assert.Equal(4, holders.Sessions.Count);
@@ -140,7 +140,7 @@ public sealed class MachineCallTallyTests
         await Task.WhenAll(
             Plan(first, () => Meet("first", paths: 2)),
             Plan(second, () => Meet("second", paths: 5)))
-            .WaitAsync(Deadline * 2);
+            .WaitAsync(Deadline * 2, TestContext.Current.CancellationToken);
 
         Assert.Equal(2, first.Of(MachineCall.VolumePathName).Calls);
         Assert.Equal(5, second.Of(MachineCall.VolumePathName).Calls);
@@ -264,7 +264,7 @@ public sealed class MachineCallTallyTests
 
                 Assert.True(crew.TryStartHelper());
                 crew.Finish();
-            }).WaitAsync(Deadline);
+            }, TestContext.Current.CancellationToken).WaitAsync(Deadline, TestContext.Current.CancellationToken);
         }
 
         Assert.NotNull(helperThread);

@@ -77,7 +77,7 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
 
         using (DeniedDirectory.WithUnreadableAttributes(logFiles))
         {
-            plan = await provider.PlanAsync();
+            plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         }
 
         Assert.Contains(plan.ProtectedPaths, p =>
@@ -88,7 +88,7 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
         var residue = await RunResidue.BeginAsync([plan], ScanTuner.Shipped);
         Directory.Delete(logFiles, recursive: true);
 
-        var result = await provider.ExecuteAsync(plan, residue: residue);
+        var result = await provider.ExecuteAsync(plan, residue: residue, ct: TestContext.Current.CancellationToken);
         var check = Assert.Single(
             result.Verification!.Checks,
             c => c.Subject.Equals(logFiles, StringComparison.OrdinalIgnoreCase));
@@ -113,7 +113,7 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
         using var denied = DeniedDirectory.WithUnreadableAttributes(logFiles);
 
         var provider = CreateProvider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
         var verification = result.Verification!;
 
         Assert.True(
@@ -130,8 +130,8 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>The Windows directory is on every machine, so its existence cannot be presence.</summary>
@@ -141,7 +141,7 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
         Populate("WinSxS", file: "component.manifest");
         Populate(Path.Combine("Logs", "DISM"), file: "dism.log");
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -153,9 +153,9 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
         var rtBackup = Populate(Path.Combine("System32", "LogFiles", "WMI", "RtBackup"), file: "EtwRT.etl");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { cbs, windowsUpdate, panther, rtBackup }.Order(StringComparer.OrdinalIgnoreCase),
@@ -177,7 +177,7 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
         Populate(Path.Combine("System32", "LogFiles", "WMI", "RtBackup"), file: "EtwRT.etl");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         string[] containers =
         [
@@ -195,7 +195,7 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
                 p.Path.Equals(container, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.All(containers, c => Assert.True(Directory.Exists(c), $"{c} was removed"));
@@ -224,7 +224,7 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
         var config = Populate(Path.Combine("System32", "config"), file: "SOFTWARE");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         string[] mustSurvive = [Windows, winSxS, installer, dism, config];
 
@@ -236,7 +236,7 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
                 p.Path.Equals(asserted, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(cbs));
@@ -261,7 +261,7 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
         EntryTime.Set(Path.Combine(cbs, "CBS.log"), appended);
         EntryTime.Set(cbs, DateTime.UtcNow.AddDays(-240));
 
-        var step = Assert.Single((await CreateProvider().PlanAsync()).Steps);
+        var step = Assert.Single((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
 
         Assert.NotNull(step.LastWritten);
         Assert.Equal(appended, step.LastWritten!.Value, TimeSpan.FromSeconds(1));
@@ -278,7 +278,7 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
         Populate("Panther", file: "setupact.log");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.RequiresElevation);
         Assert.All(plan.Steps, s => Assert.True(s.RequiresElevation));
@@ -298,7 +298,7 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
     {
         Populate(Path.Combine("System32", "LogFiles", "WMI", "RtBackup"), file: "EtwRT.etl");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Message.Contains("held open", StringComparison.OrdinalIgnoreCase));
     }
@@ -314,12 +314,12 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
         File.WriteAllBytes(Path.Combine(cbs, "CbsPersist.log"), new byte[2048]);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         using var held = new FileStream(
             Path.Combine(cbs, "CBS.log"), FileMode.Open, FileAccess.Read, FileShare.Read);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, result.Refused.InUse.Files);
         Assert.True(result.Refused.Denied.Files == 0, "a log another process held open was reported as denied");
@@ -344,12 +344,12 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
         var cbs = Populate(Path.Combine("Logs", "CBS"), file: "CBS.log");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         using var held = new FileStream(
             Path.Combine(cbs, "CBS.log"), FileMode.Open, FileAccess.Read, FileShare.Read);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         var outcome = Assert.Single(result.Steps);
 
@@ -373,11 +373,11 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
         var cbs = Populate(Path.Combine("Logs", "CBS"), file: "CBS.log");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         using var denied = new UndeletableFile(Path.Combine(cbs, "CBS.log"));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         var outcome = Assert.Single(result.Steps);
 
         Assert.False(outcome.Succeeded);
@@ -405,7 +405,7 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
         DirectoryLink.Create(kind, Path.Combine(Windows, "Logs"), outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
 
@@ -422,7 +422,7 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
         // Nothing targeted and something declined, so the row must not read "Already clear".
         Assert.True(plan.WasNotExamined);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(bystander), "planning looked through a linked container");
     }
@@ -437,7 +437,7 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
         Populate("Panther", file: "setupact.log");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.False(new Finding(provider, IsPresent: true, plan).IsPreSelectedByDefault);
 
@@ -475,12 +475,12 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
         File.WriteAllBytes(LongPath.Extended(file), new byte[8192]);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(panther, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.True(plan.EstimatedBytes > 0, "a setup log past MAX_PATH was not measured.");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(LongPath.FileExists(file), "a file past MAX_PATH survived the removal.");
@@ -504,7 +504,7 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
             new FakeProcessInspector("TiWorker"),
             system: _system);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n =>
             n.Severity == PlanNoteSeverity.Warning &&
@@ -572,9 +572,9 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
         var handlers = FakeDiskCleanupHandlers.Windows();
         var provider = CreateProvider(handlers);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.IsType<DiskCleanupStep>(Assert.Single(plan.Steps));
         Assert.Equal(WindowsServicingLogProvider.ResetLogsHandler, step.Handler);
@@ -583,7 +583,7 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
         Assert.Equal([logs, oldLogs, pbr], plan.TargetedPaths);
         Assert.Equal([(WindowsServicingLogProvider.ResetLogsHandler, DiskCleanupQuestion.Starts)], handlers.Surveyed);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         var (handler, volume) = Assert.Single(handlers.Calls);
         Assert.Equal(WindowsServicingLogProvider.ResetLogsHandler, handler);
@@ -622,7 +622,7 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
 
         EntryTime.Set(Path.Combine(oldLogs, "setupact.log"), appended);
 
-        var plan = await CreateProvider(FakeDiskCleanupHandlers.Windows()).PlanAsync();
+        var plan = await CreateProvider(FakeDiskCleanupHandlers.Windows()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.IsType<DiskCleanupStep>(Assert.Single(plan.Steps));
         Assert.NotNull(step.LastWritten);
@@ -641,12 +641,12 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
         var handlers = FakeDiskCleanupHandlers.NoneRegistered();
         var provider = CreateProvider(handlers);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([cbs], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(logs, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(handlers.Calls);
         Assert.True(File.Exists(Path.Combine(logs, "setupact.log")));
@@ -664,12 +664,12 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
         var handlers = FakeDiskCleanupHandlers.FindingNothing();
         var provider = CreateProvider(handlers);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(handlers.Calls);
         Assert.True(File.Exists(Path.Combine(logs, "setupact.log")));
@@ -692,7 +692,7 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
         var provider = new WindowsServicingLogProvider(
             handlers, _environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning, scanner, _system);
 
-        var plan = await provider.PlanAsync().WaitAsync(TimeSpan.FromSeconds(30));
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
         Assert.True(scanner.MetTheQuestion);
         Assert.Equal([cbs, logs], plan.TargetedPaths);
@@ -716,7 +716,7 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
         var provider = new WindowsServicingLogProvider(
             handlers, _environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning, scanner, _system);
 
-        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => provider.PlanAsync().WaitAsync(TimeSpan.FromSeconds(30)));
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => provider.PlanAsync(ct: TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
 
         Assert.Same(failure, thrown);
         Assert.Equal([(WindowsServicingLogProvider.ResetLogsHandler, true)], handlers.Returned);
@@ -756,7 +756,7 @@ public sealed class WindowsServicingLogProviderTests : IDisposable
             new DirectoryScanner(FakeMftSourceFactory.Unavailable(FallbackReason.NotElevated)),
             system: _system);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(plan.Steps);
         Assert.Equal(FallbackReason.NotElevated, plan.Fallback);

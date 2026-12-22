@@ -132,9 +132,9 @@ public sealed class VirtualDiskProviderTests : IDisposable
         Register(Ubuntu, "Ubuntu", folder);
 
         var provider = Provider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Contains(disk, Text(plan), StringComparison.Ordinal);
         Assert.DoesNotContain(stray, Text(plan), StringComparison.Ordinal);
         Assert.Contains("The WSL distribution 'Ubuntu'", Text(plan), StringComparison.Ordinal);
@@ -151,7 +151,7 @@ public sealed class VirtualDiskProviderTests : IDisposable
         Disk(Path.Combine(_temp.Path, "wsl", "Ubuntu"));
 
         var provider = Provider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Empty(plan.TargetedPaths);
@@ -172,7 +172,7 @@ public sealed class VirtualDiskProviderTests : IDisposable
         Register(Ubuntu, "Ubuntu", Folder("wsl", "Ubuntu"));
         Disk(Path.Combine(_temp.Path, "wsl", "Ubuntu"));
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(plan.Notes);
         Assert.Empty(CleanedPlaceCoverage.Cleaned(plan));
@@ -185,10 +185,10 @@ public sealed class VirtualDiskProviderTests : IDisposable
         Register(Ubuntu, "Ubuntu", folder);
 
         var provider = Provider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var missing = Assert.Single(plan.Notes, note => note.Severity == PlanNoteSeverity.Warning);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Contains("missing", missing.Message, StringComparison.Ordinal);
         Assert.Contains(Path.Combine(folder, WslRegistrations.DefaultDiskName), missing.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("0 B", Text(plan), StringComparison.Ordinal);
@@ -205,7 +205,7 @@ public sealed class VirtualDiskProviderTests : IDisposable
 
         using var denied = DeniedDirectory.WithUnreadableFile(disk);
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains("would not let Deguffer read", Text(plan), StringComparison.Ordinal);
         Assert.DoesNotContain("missing", Text(plan), StringComparison.Ordinal);
@@ -218,7 +218,7 @@ public sealed class VirtualDiskProviderTests : IDisposable
         Disk(folder);
         Register(Ubuntu, "Legacy", folder, flags: Wsl1);
 
-        Assert.False(await Provider().IsPresentAsync());
+        Assert.False(await Provider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>A distribution WSL is still installing or already removing has no settled disk.</summary>
@@ -330,8 +330,8 @@ public sealed class VirtualDiskProviderTests : IDisposable
 
         var provider = Provider();
 
-        Assert.True(await provider.IsPresentAsync());
-        Assert.Contains("Docker Desktop's settings", Text(await provider.PlanAsync()), StringComparison.Ordinal);
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Contains("Docker Desktop's settings", Text(await provider.PlanAsync(ct: TestContext.Current.CancellationToken)), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -342,7 +342,7 @@ public sealed class VirtualDiskProviderTests : IDisposable
         _environment.WithExecutable("docker");
         var runner = new FakeProcessRunner();
 
-        var plan = await Provider(runner).PlanAsync();
+        var plan = await Provider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains($"{FreeSpace.Format(8192)} on the drive", Text(plan), StringComparison.Ordinal);
         Assert.Contains("Docker Desktop is not running", Text(plan), StringComparison.Ordinal);
@@ -359,7 +359,7 @@ public sealed class VirtualDiskProviderTests : IDisposable
         var docker = _environment.FindExecutable("docker")!;
         var runner = new FakeProcessRunner().Responding(docker, "system df", DockerUsage);
 
-        var plan = await Provider(runner, new FakeProcessInspector(DockerInsideFigure.EngineProcess)).PlanAsync();
+        var plan = await Provider(runner, new FakeProcessInspector(DockerInsideFigure.EngineProcess)).PlanAsync(ct: TestContext.Current.CancellationToken);
         var inside = Assert.Single(plan.Notes, note => note.Message.StartsWith("Inside Docker's data disk", StringComparison.Ordinal));
 
         Assert.Contains($"{FreeSpace.Format(3_550_000_000)} in use", inside.Message, StringComparison.Ordinal);
@@ -423,11 +423,11 @@ public sealed class VirtualDiskProviderTests : IDisposable
         var runner = new FakeProcessRunner().Responding(docker, "system df", DockerUsage);
 
         var provider = Provider(runner, new FakeProcessInspector(DockerInsideFigure.EngineProcess));
-        await provider.IsPresentAsync();
-        await provider.DiscoverToolRootsAsync();
-        var plan = await provider.PlanAsync();
-        await provider.ExecuteAsync(plan);
-        await provider.VerifyAsync(plan);
+        await provider.IsPresentAsync(TestContext.Current.CancellationToken);
+        await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
+        await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         var call = Assert.Single(runner.Invocations);
         Assert.Equal(docker, call.FileName);
@@ -443,7 +443,7 @@ public sealed class VirtualDiskProviderTests : IDisposable
         Register(Ubuntu, "Ubuntu", folder);
 
         var size = VirtualDiskFile.Measure(disk);
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(size.IsSparse);
         Assert.Equal(1_000_000_000, size.Length);
@@ -461,7 +461,7 @@ public sealed class VirtualDiskProviderTests : IDisposable
         Disk(folder);
         Register(Ubuntu, "Ubuntu", folder);
 
-        var text = Text(await Provider().PlanAsync());
+        var text = Text(await Provider().PlanAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.False(VirtualDiskFile.Measure(Path.Combine(folder, WslRegistrations.DefaultDiskName)).IsSparse);
         Assert.Contains("wsl --manage Ubuntu --compact", text, StringComparison.Ordinal);
@@ -488,9 +488,9 @@ public sealed class VirtualDiskProviderTests : IDisposable
         Register(Ubuntu, "Ubuntu", folder);
 
         var provider = Provider();
-        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider]);
+        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
-        Assert.Empty(await provider.DiscoverToolRootsAsync());
+        Assert.Empty(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         var refused = policy.MayRemove(disk);
         Assert.False(refused.IsAllowed);
@@ -546,7 +546,7 @@ public sealed class VirtualDiskProviderTests : IDisposable
         Disk(engine);
         Register(DockerData, "rancher-desktop", engine);
 
-        var text = Text(await Provider().PlanAsync());
+        var text = Text(await Provider().PlanAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.Contains("'podman system prune'", text, StringComparison.Ordinal);
         Assert.True(
@@ -574,7 +574,7 @@ public sealed class VirtualDiskProviderTests : IDisposable
         Disk(folder);
         Register(Ubuntu, "Ubuntu", folder);
 
-        var text = Text(await Provider().PlanAsync());
+        var text = Text(await Provider().PlanAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.Contains("Optimize-VHD", text, StringComparison.Ordinal);
         Assert.Contains("elevated PowerShell or membership of the Hyper-V Administrators group", text, StringComparison.Ordinal);
@@ -609,18 +609,18 @@ public sealed class VirtualDiskProviderTests : IDisposable
     {
         var (gradle, disk) = DiskInsideGradlesCaches();
 
-        Assert.Contains((await gradle.PlanAsync()).TargetedPaths, path => LongPath.Contains(path, disk));
+        Assert.Contains((await gradle.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths, path => LongPath.Contains(path, disk));
 
         var report = Provider();
         var planner = new CleanupPlanner([gradle, report], volumes: new FakeVolumeInventory());
-        var cache = Assert.Single(await planner.PlanAsync([gradle]));
+        var cache = Assert.Single(await planner.PlanAsync([gradle], ct: TestContext.Current.CancellationToken));
 
         Assert.DoesNotContain(cache.Plan!.TargetedPaths, path => LongPath.Contains(path, disk));
         Assert.Contains(
             cache.Plan.ProtectedPaths,
             p => p.Path == disk && p.Withheld == Withholding.VirtualMachineStorage);
 
-        var results = await planner.ExecuteAsync([cache]);
+        var results = await planner.ExecuteAsync([cache], ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(disk), "a row whose location held a registered disk deleted it");
         Assert.All(results, result => Assert.True(result.Verification!.Passed, result.Verification.Summary));
@@ -651,7 +651,7 @@ public sealed class VirtualDiskProviderTests : IDisposable
             Steps = [new DeleteDirectoryStep(Path.GetDirectoryName(disk)!, "Over-reaching")],
         };
 
-        var results = await planner.ExecuteAsync([new Finding(gradle, IsPresent: true, overReaching)]);
+        var results = await planner.ExecuteAsync([new Finding(gradle, IsPresent: true, overReaching)], ct: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(disk));
         var proof = Assert.Single(results, result => result.ProviderId == "virtual-disks");
@@ -673,7 +673,7 @@ public sealed class VirtualDiskProviderTests : IDisposable
     [Fact]
     public async Task NoRecordMeansNoRow()
     {
-        Assert.False(await Provider().IsPresentAsync());
+        Assert.False(await Provider().IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(VirtualDiskInventory.Read(_environment, _system).Disks);
     }
 }

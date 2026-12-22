@@ -32,8 +32,8 @@ public sealed class NetworkReadingsTests : IDisposable
     {
         _network.Computer("nas.test", new ListedShare("media", ShareKind.Disk, false));
 
-        await _readings.SharesAsync("nas.test", CancellationToken.None);
-        await _readings.SharesAsync("NAS.test", CancellationToken.None);
+        await _readings.SharesAsync("nas.test", TestContext.Current.CancellationToken);
+        await _readings.SharesAsync("NAS.test", TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _network.Asked("nas.test"));
     }
@@ -44,15 +44,15 @@ public sealed class NetworkReadingsTests : IDisposable
     {
         _network.Computer("nas.test").Computer("files.test").Folder(@"\\nas.test\media", "Photos");
 
-        await _readings.SharesAsync("nas.test", CancellationToken.None);
-        await _readings.SharesAsync("files.test", CancellationToken.None);
-        await _readings.FoldersAsync(@"\\nas.test\media", CancellationToken.None);
+        await _readings.SharesAsync("nas.test", TestContext.Current.CancellationToken);
+        await _readings.SharesAsync("files.test", TestContext.Current.CancellationToken);
+        await _readings.FoldersAsync(@"\\nas.test\media", TestContext.Current.CancellationToken);
 
         _readings.Forget(@"\\nas.test");
 
-        await _readings.SharesAsync("nas.test", CancellationToken.None);
-        await _readings.SharesAsync("files.test", CancellationToken.None);
-        await _readings.FoldersAsync(@"\\nas.test\media\", CancellationToken.None);
+        await _readings.SharesAsync("nas.test", TestContext.Current.CancellationToken);
+        await _readings.SharesAsync("files.test", TestContext.Current.CancellationToken);
+        await _readings.FoldersAsync(@"\\nas.test\media\", TestContext.Current.CancellationToken);
 
         Assert.Equal(2, _network.Asked("nas.test"));
         Assert.Equal(1, _network.Asked("files.test"));
@@ -69,16 +69,16 @@ public sealed class NetworkReadingsTests : IDisposable
         _network.Computer("slow.test", new ListedShare("media", ShareKind.Disk, false));
         _network.Hold("slow.test");
 
-        var asked = _readings.SharesAsync("slow.test", CancellationToken.None);
+        var asked = _readings.SharesAsync("slow.test", TestContext.Current.CancellationToken);
 
         await _time.WhenWaitingAsync(Patience);
         _time.Advance(NetworkReadings.Limit);
 
-        Assert.Equal(NetworkFailure.NoAnswer, (await asked.WaitAsync(Patience)).Failure);
+        Assert.Equal(NetworkFailure.NoAnswer, (await asked.WaitAsync(Patience, TestContext.Current.CancellationToken)).Failure);
 
         _network.Release("slow.test");
 
-        var later = await AnswerAsync(() => _readings.SharesAsync("slow.test", CancellationToken.None));
+        var later = await AnswerAsync(() => _readings.SharesAsync("slow.test", TestContext.Current.CancellationToken));
 
         Assert.Null(later.Failure);
         Assert.Single(later.Entries);
@@ -96,10 +96,10 @@ public sealed class NetworkReadingsTests : IDisposable
         var asked = _readings.SharesAsync("slow.test", stop.Token);
         stop.Cancel();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asked.WaitAsync(Patience));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asked.WaitAsync(Patience, TestContext.Current.CancellationToken));
 
         _network.Release("slow.test");
-        var later = await AnswerAsync(() => _readings.SharesAsync("slow.test", CancellationToken.None));
+        var later = await AnswerAsync(() => _readings.SharesAsync("slow.test", TestContext.Current.CancellationToken));
 
         Assert.Single(later.Entries);
         Assert.Equal(1, _network.Asked("slow.test"));
@@ -120,18 +120,18 @@ public sealed class NetworkReadingsTests : IDisposable
             _network.Hold(server);
         }
 
-        var asked = servers.Select(server => _readings.SharesAsync(server, CancellationToken.None)).ToList();
+        var asked = servers.Select(server => _readings.SharesAsync(server, TestContext.Current.CancellationToken)).ToList();
 
         await WaitUntilAsync(() => servers.Count(server => _network.Asked(server) > 0) == 4);
 
         // Every wait runs out of time while the four calls still hang: the callers are told there
         // was no answer, and the calls keep their slots.
         _time.Advance(NetworkReadings.Limit);
-        var answers = await Task.WhenAll(asked).WaitAsync(Patience);
+        var answers = await Task.WhenAll(asked).WaitAsync(Patience, TestContext.Current.CancellationToken);
 
         Assert.All(answers, answer => Assert.Equal(NetworkFailure.NoAnswer, answer.Failure));
 
-        await Task.Delay(100);
+        await Task.Delay(100, TestContext.Current.CancellationToken);
 
         Assert.Equal(4, servers.Count(server => _network.Asked(server) > 0));
 
@@ -155,16 +155,16 @@ public sealed class NetworkReadingsTests : IDisposable
         _network.Computer("slow.test", new ListedShare("media", ShareKind.Disk, false));
         _network.Hold("slow.test");
 
-        var first = _readings.SharesAsync("slow.test", CancellationToken.None);
+        var first = _readings.SharesAsync("slow.test", TestContext.Current.CancellationToken);
         await WaitUntilAsync(() => _network.Asked("slow.test") == 1);
 
         _readings.Forget(@"\\slow.test");
         _readings.ForgetAll();
-        var second = _readings.SharesAsync("slow.test", CancellationToken.None);
+        var second = _readings.SharesAsync("slow.test", TestContext.Current.CancellationToken);
         _network.Release("slow.test");
 
-        Assert.Single((await first.WaitAsync(Patience)).Entries);
-        Assert.Single((await second.WaitAsync(Patience)).Entries);
+        Assert.Single((await first.WaitAsync(Patience, TestContext.Current.CancellationToken)).Entries);
+        Assert.Single((await second.WaitAsync(Patience, TestContext.Current.CancellationToken)).Entries);
         Assert.Equal(1, _network.Asked("slow.test"));
     }
 
@@ -174,14 +174,14 @@ public sealed class NetworkReadingsTests : IDisposable
     {
         _network.Refusing("nas.test", NetworkFailure.NeedsSignIn);
 
-        Assert.Equal(NetworkFailure.NeedsSignIn, (await _readings.SharesAsync("nas.test", CancellationToken.None)).Failure);
+        Assert.Equal(NetworkFailure.NeedsSignIn, (await _readings.SharesAsync("nas.test", TestContext.Current.CancellationToken)).Failure);
 
         _network.Computer("nas.test", new ListedShare("media", ShareKind.Disk, false));
-        var signIn = await _readings.SignInAsync(@"\\nas.test\IPC$", 42, CancellationToken.None);
+        var signIn = await _readings.SignInAsync(@"\\nas.test\IPC$", 42, TestContext.Current.CancellationToken);
 
         Assert.Equal(SignInOutcome.Connected, signIn.Outcome);
         Assert.Equal([(@"\\nas.test\IPC$", (nint)42)], _network.SignIns);
-        Assert.Null((await _readings.SharesAsync("nas.test", CancellationToken.None)).Failure);
+        Assert.Null((await _readings.SharesAsync("nas.test", TestContext.Current.CancellationToken)).Failure);
     }
 
     /// <summary>A sign-in the reader cancelled leaves what was kept as it was.</summary>
@@ -191,9 +191,9 @@ public sealed class NetworkReadingsTests : IDisposable
         _network.Refusing("nas.test", NetworkFailure.NeedsSignIn);
         _network.SignInAnswer = NetworkSignIn.Cancelled;
 
-        await _readings.SharesAsync("nas.test", CancellationToken.None);
-        await _readings.SignInAsync(@"\\nas.test\IPC$", 0, CancellationToken.None);
-        await _readings.SharesAsync("nas.test", CancellationToken.None);
+        await _readings.SharesAsync("nas.test", TestContext.Current.CancellationToken);
+        await _readings.SignInAsync(@"\\nas.test\IPC$", 0, TestContext.Current.CancellationToken);
+        await _readings.SharesAsync("nas.test", TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _network.Asked("nas.test"));
     }

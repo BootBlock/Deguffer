@@ -72,8 +72,8 @@ public sealed class UnityGiCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -89,8 +89,8 @@ public sealed class UnityGiCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>§3. The refill is a lighting bake, so the row is Tier 2 and is not ticked for the user.</summary>
@@ -100,9 +100,9 @@ public sealed class UnityGiCacheProviderTests : IDisposable
         CreateLayout();
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(Cache, Assert.Single(plan.TargetedPaths));
         Assert.Equal(SafetyTier.RegenerableWithCost, plan.Tier);
@@ -123,7 +123,7 @@ public sealed class UnityGiCacheProviderTests : IDisposable
         var unnamed = Populate(Path.Combine(Caches, "SomethingNew"), "state.bin");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var path in new[] { Unity, Caches, BuildCache, CurlDatabase, Path.Combine(Unity, "cache"), Path.Combine(Unity, "Editor"), Licences })
         {
@@ -131,7 +131,7 @@ public sealed class UnityGiCacheProviderTests : IDisposable
                 p.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(Cache));
@@ -149,11 +149,11 @@ public sealed class UnityGiCacheProviderTests : IDisposable
         CreateLayout();
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Directory.Delete(BuildCache, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(BuildCache, StringComparison.OrdinalIgnoreCase));
@@ -170,13 +170,13 @@ public sealed class UnityGiCacheProviderTests : IDisposable
         DirectoryLink.Create(kind, Cache, outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("link", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(Path.Combine(outside, "irreplaceable.bin")), "a linked GI cache was deleted through.");
     }
@@ -191,20 +191,20 @@ public sealed class UnityGiCacheProviderTests : IDisposable
         CreateLayout();
 
         var provider = CreateProvider(new FakeProcessInspector("Unity"));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains("Unity Editor is running", StringComparison.Ordinal));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(Cache, StringComparison.OrdinalIgnoreCase));
 
-        var held = Assert.Single(await provider.DiscoverToolRootsAsync());
+        var held = Assert.Single(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
         Assert.Equal(Cache, held.Path);
         Assert.False(new ExploreActionPolicy([], [.. provider.ToolRoots, held], new FakeVolumeInventory()).MayRemove(Cache).IsAllowed);
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(Directory.Exists(Cache));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>The clean asks again, so an Editor opened while the preview was on screen holds the cache back.</summary>
@@ -215,12 +215,12 @@ public sealed class UnityGiCacheProviderTests : IDisposable
 
         var inspector = FakeProcessInspector.NothingRunning;
         var provider = CreateProvider(inspector);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Cache], plan.TargetedPaths);
 
         inspector.WithRunning("Unity").PassTheReadingLimit();
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(Cache), "the GI cache was removed under an Editor started after the preview");
         Assert.Equal("Nothing was removed: Unity is running now.", Assert.Single(result.Steps).Message);
@@ -233,7 +233,7 @@ public sealed class UnityGiCacheProviderTests : IDisposable
     {
         CreateLayout();
 
-        var plan = await CreateProvider(new FakeProcessInspector("Unity Hub")).PlanAsync();
+        var plan = await CreateProvider(new FakeProcessInspector("Unity Hub")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Cache], plan.TargetedPaths);
     }
@@ -251,13 +251,13 @@ public sealed class UnityGiCacheProviderTests : IDisposable
         MoveCacheTo(moved);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Cache], plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains(moved, StringComparison.OrdinalIgnoreCase) && n.Message.Contains("Clean Cache", StringComparison.Ordinal));
-        Assert.DoesNotContain(await provider.CleanedPlacesAsync(), place => place.Path.StartsWith(moved, StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken), place => place.Path.StartsWith(moved, StringComparison.OrdinalIgnoreCase));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(File.Exists(Path.Combine(moved, "3f9a0c1e2b4d5f60.lz4")), "a moved GI cache was reached.");
         Assert.True(Directory.Exists(mine));
     }
@@ -270,9 +270,9 @@ public sealed class UnityGiCacheProviderTests : IDisposable
         MoveCacheTo(moved);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -286,7 +286,7 @@ public sealed class UnityGiCacheProviderTests : IDisposable
         CreateLayout();
         _environment.WithRegistryNumber(UnityEditorPreferences.Key, LocationValue, 1);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Cache], plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("could not read which folder", StringComparison.Ordinal));
@@ -302,7 +302,7 @@ public sealed class UnityGiCacheProviderTests : IDisposable
         CreateLayout();
         MoveCacheTo("Lighting");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Message.Contains("could not read which folder", StringComparison.Ordinal));
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("'Lighting'", StringComparison.Ordinal));
@@ -315,7 +315,7 @@ public sealed class UnityGiCacheProviderTests : IDisposable
         CreateLayout();
         MoveCacheTo(Path.Combine(Caches, "bee", "..", "GiCache") + @"\");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Cache], plan.TargetedPaths);
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("GI Cache preferences", StringComparison.Ordinal));
@@ -338,7 +338,7 @@ public sealed class UnityGiCacheProviderTests : IDisposable
             _environment.WithRegistryNumber(UnityEditorPreferences.Key, LocationValue, 0);
         }
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Cache], plan.TargetedPaths);
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("GI Cache preferences", StringComparison.Ordinal));
@@ -352,7 +352,7 @@ public sealed class UnityGiCacheProviderTests : IDisposable
         MoveCacheTo(Path.Combine(_temp.Path, "D", "Lighting"));
 
         var provider = CreateProvider();
-        var discovered = await provider.DiscoverToolRootsAsync();
+        var discovered = await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         Assert.Empty(discovered);
         Assert.True(new ExploreActionPolicy([], [.. provider.ToolRoots, .. discovered], new FakeVolumeInventory()).MayRemove(Cache).IsAllowed);
@@ -366,7 +366,7 @@ public sealed class UnityGiCacheProviderTests : IDisposable
         MoveCacheTo(moved);
 
         var provider = CreateProvider(new FakeProcessInspector("Unity"));
-        var roots = await provider.DiscoverToolRootsAsync();
+        var roots = await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal([Cache, moved], roots.Select(root => root.Path));
         Assert.All(roots, root => Assert.False(root.RecognisesFolder("3f")));

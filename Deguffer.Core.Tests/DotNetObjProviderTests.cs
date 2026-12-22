@@ -114,7 +114,7 @@ public sealed class DotNetObjProviderTests : IDisposable
     [Fact]
     public async Task ReportsNotPresentWithoutTheSdkOrAnApprovedFolder()
     {
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -129,9 +129,9 @@ public sealed class DotNetObjProviderTests : IDisposable
         _environment.WithExecutable("dotnet");
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains("Settings", StringComparison.Ordinal));
@@ -146,7 +146,7 @@ public sealed class DotNetObjProviderTests : IDisposable
     {
         ApproveRoot();
 
-        Assert.True(await CreateProvider().IsPresentAsync());
+        Assert.True(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public sealed class DotNetObjProviderTests : IDisposable
         var root = ApproveRoot();
         var obj = ProjectFixture.CreateProject(Path.Combine(root, "Example"), "Example");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([obj], plan.TargetedPaths);
         Assert.True(plan.EstimatedBytes > 0);
@@ -170,7 +170,7 @@ public sealed class DotNetObjProviderTests : IDisposable
         var root = ApproveRoot();
         var obj = ProjectFixture.CreateProject(Path.Combine(root, "Example"), "Example");
 
-        var step = Assert.Single((await CreateProvider().PlanAsync()).Steps.OfType<DeleteStep>());
+        var step = Assert.Single((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps.OfType<DeleteStep>());
 
         Assert.Equal(obj, step.Path);
         Assert.Equal(root, step.Group);
@@ -205,7 +205,7 @@ public sealed class DotNetObjProviderTests : IDisposable
             _temp.CreateDirectory("elsewhere", "Unapproved"), "Unapproved");
 
         // The index offers both; narrowing to the approved root is what excludes the second.
-        var plan = await CreateProvider(new FakeDirectoryScanner([inside, outside])).PlanAsync();
+        var plan = await CreateProvider(new FakeDirectoryScanner([inside, outside])).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([inside], plan.TargetedPaths);
         Assert.DoesNotContain(outside, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -224,7 +224,7 @@ public sealed class DotNetObjProviderTests : IDisposable
         var obj = ProjectFixture.CreateProject(Path.Combine(root, "nested", "Example"), "Example");
 
         var scanner = new FakeDirectoryScanner(indexed: null);
-        var plan = await CreateProvider(scanner).PlanAsync();
+        var plan = await CreateProvider(scanner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, scanner.FindCalls);
         Assert.Equal([obj], plan.TargetedPaths);
@@ -237,7 +237,7 @@ public sealed class DotNetObjProviderTests : IDisposable
         var root = ApproveRoot();
         var obj = ProjectFixture.CreateProject(Path.Combine(root, "Example"), "Example");
 
-        var plan = await CreateProvider(new FakeDirectoryScanner([obj])).PlanAsync();
+        var plan = await CreateProvider(new FakeDirectoryScanner([obj])).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([obj], plan.TargetedPaths);
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("administrator", StringComparison.Ordinal));
@@ -255,7 +255,7 @@ public sealed class DotNetObjProviderTests : IDisposable
         ProjectFixture.CreateProject(Path.Combine(root, "Example"), "Example");
         var art = ProjectFixture.CreateArtAssets(Path.Combine(root, "game", "addons", "Assets"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(art, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(art, StringComparison.OrdinalIgnoreCase));
@@ -281,7 +281,7 @@ public sealed class DotNetObjProviderTests : IDisposable
             ProjectFixture.CreateArtAssets(Path.Combine(root, "game", $"pack{i}"));
         }
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Message.StartsWith(expected, StringComparison.Ordinal));
     }
@@ -298,7 +298,7 @@ public sealed class DotNetObjProviderTests : IDisposable
         ProjectFixture.CreateProject(directory, "Example");
         Directory.CreateDirectory(Path.Combine(directory, "bin"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(directory, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.ProtectedPaths, p =>
@@ -327,8 +327,8 @@ public sealed class DotNetObjProviderTests : IDisposable
         var art = ProjectFixture.CreateArtAssets(Path.Combine(root, "game", "Assets"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(obj));
@@ -393,7 +393,7 @@ public sealed class DotNetObjProviderTests : IDisposable
         }
 
         var provider = CreateProvider(new FakeDirectoryScanner([.. recognised, .. declined]));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             recognised.Order(StringComparer.OrdinalIgnoreCase),
@@ -409,7 +409,7 @@ public sealed class DotNetObjProviderTests : IDisposable
             $"Left {declined.Count} directories named 'obj' alone because they could not be confirmed",
             StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -437,7 +437,7 @@ public sealed class DotNetObjProviderTests : IDisposable
         var art = ProjectFixture.CreateArtAssets(Path.Combine(root, "Models"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<DeleteStep>());
         Assert.Equal(obj, step.Path);
@@ -451,7 +451,7 @@ public sealed class DotNetObjProviderTests : IDisposable
 
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(art, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(LongPath.DirectoryExists(obj));
@@ -484,13 +484,13 @@ public sealed class DotNetObjProviderTests : IDisposable
         var runner = new FakeProcessRunner().Responding(Git, "ls-files", "Tracked/obj/Debug/committed.resources\0");
 
         var provider = CreateProvider(runner: runner, liveTrees: new FakeLiveTreeInspector(busy));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([idle], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(tracked, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(busy, StringComparison.OrdinalIgnoreCase));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(LongPath.DirectoryExists(tracked));
         Assert.True(LongPath.DirectoryExists(busy));
         Assert.False(LongPath.DirectoryExists(idle));
@@ -513,7 +513,7 @@ public sealed class DotNetObjProviderTests : IDisposable
         File.WriteAllBytes(Path.Combine(output, "Example.dll"), new byte[2048]);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(bin, StringComparison.OrdinalIgnoreCase) && p.HeldContentBefore);
@@ -521,7 +521,7 @@ public sealed class DotNetObjProviderTests : IDisposable
         // The Clean: the output file goes, and the folders that held it stay.
         File.Delete(Path.Combine(output, "Example.dll"));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(obj));
         Assert.True(Directory.Exists(output));
@@ -544,7 +544,7 @@ public sealed class DotNetObjProviderTests : IDisposable
         _environment.WithExecutable("git");
         var runner = new FakeProcessRunner().Responding(Git, "ls-files", "Example/obj/committed.props\0");
 
-        var plan = await CreateProvider(runner: runner).PlanAsync();
+        var plan = await CreateProvider(runner: runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(obj, StringComparison.OrdinalIgnoreCase));
@@ -576,7 +576,7 @@ public sealed class DotNetObjProviderTests : IDisposable
         _environment.WithExecutable("git");
         var runner = new FakeProcessRunner().Responding(Git, "ls-files", string.Empty);
 
-        var plan = await CreateProvider(runner: runner).PlanAsync();
+        var plan = await CreateProvider(runner: runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(3, plan.TargetedPaths.Count);
         Assert.Single(runner.Invocations);
@@ -601,7 +601,7 @@ public sealed class DotNetObjProviderTests : IDisposable
         _environment.WithExecutable("git");
         var runner = new FakeProcessRunner().Responding(Git, "ls-files", string.Empty, exitCode: 128);
 
-        var plan = await CreateProvider(runner: runner).PlanAsync();
+        var plan = await CreateProvider(runner: runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(obj, StringComparison.OrdinalIgnoreCase));
@@ -637,7 +637,7 @@ public sealed class DotNetObjProviderTests : IDisposable
         var runner = new FakeProcessRunner();
 
         var provider = CreateProvider(runner: runner);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([obj], plan.TargetedPaths);
         Assert.Empty(runner.Invocations);
@@ -649,7 +649,7 @@ public sealed class DotNetObjProviderTests : IDisposable
 
         // §5.6: the project directory and its source survive the clean the plan still offers.
         var project = Path.GetDirectoryName(obj)!;
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
         Assert.False(LongPath.DirectoryExists(obj));
@@ -666,7 +666,7 @@ public sealed class DotNetObjProviderTests : IDisposable
         var root = ApproveRoot();
         var obj = ProjectFixture.CreateProject(Path.Combine(root, "Example"), "Example");
 
-        var plan = await CreateProvider(runner: new FakeProcessRunner()).PlanAsync();
+        var plan = await CreateProvider(runner: new FakeProcessRunner()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([obj], plan.TargetedPaths);
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("Git", StringComparison.Ordinal));
@@ -699,7 +699,7 @@ public sealed class DotNetObjProviderTests : IDisposable
         var rebuilt = DateTime.UtcNow.AddDays(-30);
         EntryTime.Set(Path.Combine(obj, "project.assets.json"), rebuilt);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
         var step = Assert.Single(plan.Steps.OfType<DeleteDirectoryStep>());
 
         Assert.NotNull(step.LastWritten);
@@ -736,12 +736,12 @@ public sealed class DotNetObjProviderTests : IDisposable
         Assert.True(payload.Length > 260, $"Path was only {payload.Length} characters.");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([obj], plan.TargetedPaths);
         Assert.True(plan.EstimatedBytes >= 8192, $"Deep content was not measured: {plan.EstimatedBytes} bytes.");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(LongPath.DirectoryExists(obj));
@@ -761,13 +761,13 @@ public sealed class DotNetObjProviderTests : IDisposable
         var deselected = ProjectFixture.CreateProject(Path.Combine(root, "Deselected"), "Deselected");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var keep = plan.Steps.OfType<DeleteDirectoryStep>()
             .Where(s => s.Path.Equals(chosen, StringComparison.OrdinalIgnoreCase))
             .ToList();
 
-        var result = await provider.ExecuteAsync(await plan.NarrowedToAsync(keep));
+        var result = await provider.ExecuteAsync(await plan.NarrowedToAsync(keep), ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(chosen));
@@ -786,7 +786,7 @@ public sealed class DotNetObjProviderTests : IDisposable
         ProjectFixture.CreateProject(Path.Combine(root, "Example"), "Example");
         _roots.Save([new SourceRoot(root), new SourceRoot(Path.Combine(_temp.Path, "not-attached"))]);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(plan.TargetedPaths);
     }
@@ -795,15 +795,15 @@ public sealed class DotNetObjProviderTests : IDisposable
     public async Task RereadsApprovedRootsAfterInvalidationSoASettingsChangeTakesEffect()
     {
         var provider = CreateProvider();
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
         var root = ApproveRoot();
         ProjectFixture.CreateProject(Path.Combine(root, "Example"), "Example");
 
         provider.InvalidateCaches();
 
-        Assert.True(await provider.IsPresentAsync());
-        Assert.Single((await provider.PlanAsync()).TargetedPaths);
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Single((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>
@@ -823,7 +823,7 @@ public sealed class DotNetObjProviderTests : IDisposable
         var idle = ProjectFixture.CreateProject(Path.Combine(root, "Dormant"), "Dormant");
 
         var provider = CreateProvider(liveTrees: new FakeLiveTreeInspector(busy));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([idle], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == busy);
@@ -831,10 +831,10 @@ public sealed class DotNetObjProviderTests : IDisposable
 
         // §5.6's negative on the case that matters: the two are the same shape, in the same tree,
         // separated only by whether something is using them.
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.False(LongPath.DirectoryExists(idle));
         Assert.True(LongPath.DirectoryExists(busy));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>
@@ -848,7 +848,7 @@ public sealed class DotNetObjProviderTests : IDisposable
         var root = ApproveRoot();
         var obj = ProjectFixture.CreateProject(Path.Combine(root, "Example"), "Example");
 
-        var plan = await CreateProvider(liveTrees: FakeLiveTreeInspector.CannotTell).PlanAsync();
+        var plan = await CreateProvider(liveTrees: FakeLiveTreeInspector.CannotTell).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == obj && p.Reason == LiveTreeVeto.UncheckedReason);
@@ -870,17 +870,17 @@ public sealed class DotNetObjProviderTests : IDisposable
         var idle = ProjectFixture.CreateProject(Path.Combine(root, "Dormant"), "Dormant");
 
         var provider = CreateProvider(liveTrees: new FakeLiveTreeInspector().WithUnanswered(unsure));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([idle], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == unsure && p.Reason == LiveTreeVeto.UncheckedReason);
 
         // §5.6's negative: the two are the same shape, in the same tree, separated only by whether
         // the question about them could be asked.
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.False(LongPath.DirectoryExists(idle));
         Assert.True(LongPath.DirectoryExists(unsure));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>
@@ -910,7 +910,7 @@ public sealed class DotNetObjProviderTests : IDisposable
             FakeProcessInspector.NothingRunning,
             new FakeDirectoryScanner());
 
-        Assert.Equal([reachable], (await provider.PlanAsync()).TargetedPaths);
+        Assert.Equal([reachable], (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
         Assert.True(LongPath.DirectoryExists(below));
     }
 
@@ -935,16 +935,16 @@ public sealed class DotNetObjProviderTests : IDisposable
 
         var provider = CreateProvider(
             liveTrees: new FakeLiveTreeInspector().WithProgram("devenv", workingDirectory: solution));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([unnamed], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == named);
         Assert.Contains(plan.Notes, n => n.Message.Contains("devenv is working in Solution", StringComparison.Ordinal));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(LongPath.DirectoryExists(named));
         Assert.False(LongPath.DirectoryExists(unnamed));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>
@@ -978,16 +978,16 @@ public sealed class DotNetObjProviderTests : IDisposable
         });
 
         var provider = CreateProvider(liveTrees: new LiveTreeInspector(calls, new FakeVolumeInventory()));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(objs[..4].Order(StringComparer.OrdinalIgnoreCase), plan.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
         Assert.Contains(plan.ProtectedPaths, p => p.Path == objs[4]);
         Assert.Contains(plan.Notes, n => n.Message.Contains("pwsh is working in Project4", StringComparison.Ordinal));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(LongPath.DirectoryExists(objs[4]));
         Assert.All(objs[..4], obj => Assert.False(LongPath.DirectoryExists(obj)));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>
@@ -1003,7 +1003,7 @@ public sealed class DotNetObjProviderTests : IDisposable
         var obj = ProjectFixture.CreateProject(Path.Combine(repository, "ProjectA"), "ProjectA");
 
         var plan = await CreateProvider(
-            liveTrees: new FakeLiveTreeInspector().WithProgram("pwsh", workingDirectory: repository)).PlanAsync();
+            liveTrees: new FakeLiveTreeInspector().WithProgram("pwsh", workingDirectory: repository)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([obj], plan.TargetedPaths);
     }
@@ -1030,7 +1030,7 @@ public sealed class DotNetObjProviderTests : IDisposable
             Path.Combine(solution, "ProjectB", "ProjectB.csproj"));
 
         var plan = await CreateProvider(
-            liveTrees: new FakeLiveTreeInspector().WithProgram("MSBuild", workingDirectory: building)).PlanAsync();
+            liveTrees: new FakeLiveTreeInspector().WithProgram("MSBuild", workingDirectory: building)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([idle], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == busy);
@@ -1052,16 +1052,16 @@ public sealed class DotNetObjProviderTests : IDisposable
 
         var provider = CreateProvider(
             liveTrees: new FakeLiveTreeInspector().WithProgram("devenv", workingDirectory: solution));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([outside], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == first);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == second);
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(LongPath.DirectoryExists(first));
         Assert.True(LongPath.DirectoryExists(second));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>
@@ -1078,7 +1078,7 @@ public sealed class DotNetObjProviderTests : IDisposable
         _roots.Save([new SourceRoot(project)]);
 
         var plan = await CreateProvider(
-            liveTrees: new FakeLiveTreeInspector().WithProgram("devenv", workingDirectory: solution)).PlanAsync();
+            liveTrees: new FakeLiveTreeInspector().WithProgram("devenv", workingDirectory: solution)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([obj], plan.TargetedPaths);
     }
@@ -1104,7 +1104,7 @@ public sealed class DotNetObjProviderTests : IDisposable
         var provider = CreateProvider(
             liveTrees: new FakeLiveTreeInspector().WithProgram("dotnet", workingDirectory: properties));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var policy = await ExplorePolicy(provider);
 
         // The premise: this is the directory the plan holds back, and the other is one it offers.
@@ -1173,16 +1173,16 @@ public sealed class DotNetObjProviderTests : IDisposable
         var provider = CreateProvider(
             liveTrees: new FakeLiveTreeInspector().WithVolumes(volumes).WithProgram("devenv", workingDirectory: @"S:\Solution\"),
             volumes: volumes);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([unnamed], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == named);
         Assert.Contains(plan.Notes, n => n.Message.Contains("devenv is working in Solution", StringComparison.Ordinal));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(LongPath.DirectoryExists(named));
         Assert.False(LongPath.DirectoryExists(unnamed));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>
@@ -1275,7 +1275,7 @@ public sealed class DotNetObjProviderTests : IDisposable
         var provider = CreateProvider(
             liveTrees: new FakeLiveTreeInspector().WithProgram("modeller", workingDirectory: pack));
 
-        Assert.Empty((await provider.PlanAsync()).TargetedPaths);
+        Assert.Empty((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
         Assert.True((await ExplorePolicy(provider)).MayRemove(art).IsAllowed);
     }
 
@@ -1301,7 +1301,7 @@ public sealed class DotNetObjProviderTests : IDisposable
             FakeProcessInspector.NothingRunning,
             new FakeDirectoryScanner());
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(plan.ProtectedPaths, p => p.Path.Equals(below, StringComparison.OrdinalIgnoreCase));
         Assert.True((await ExplorePolicy(provider)).MayRemove(below).IsAllowed);

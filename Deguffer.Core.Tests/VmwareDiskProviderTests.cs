@@ -94,7 +94,7 @@ public sealed class VmwareDiskProviderTests : IDisposable
     [Fact]
     public async Task NoRecordsMeansNoRow()
     {
-        Assert.False(await Provider().IsPresentAsync());
+        Assert.False(await Provider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -122,7 +122,7 @@ public sealed class VmwareDiskProviderTests : IDisposable
         Assert.Equal("the VMware Workstation virtual machine 'Dev \"box\"'", inventory.Disks[0].Whose);
         Assert.Empty(inventory.Problems);
         Assert.Contains(inventory.Storage(), storage => storage.Path == devVmx);
-        Assert.True(await Provider().IsPresentAsync());
+        Assert.True(await Provider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>The survey's workstation had a recent entry naming a .vmx that no longer existed.</summary>
@@ -132,7 +132,7 @@ public sealed class VmwareDiskProviderTests : IDisposable
         var gone = Path.Combine(MachineFolder("Gone"), "Gone.vmx");
         Recent(gone);
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
         var missing = Assert.Single(plan.Notes, note => note.Severity == PlanNoteSeverity.Warning);
 
         Assert.Contains(gone, missing.Message, StringComparison.Ordinal);
@@ -174,7 +174,7 @@ public sealed class VmwareDiskProviderTests : IDisposable
         Assert.Contains(inventory.Storage(), storage => storage.Path == Path.Combine(dev, "Dev-Snapshot2.vmsn"));
         Assert.Contains(inventory.Storage(), storage => storage.Path == Path.Combine(dev, "Dev.vmsd"));
 
-        var text = Text(await Provider().PlanAsync());
+        var text = Text(await Provider().PlanAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.Contains("A snapshot of the VMware Workstation virtual machine 'Dev': " + base_, text, StringComparison.Ordinal);
         Assert.Contains("The machine has 2 snapshots", text, StringComparison.Ordinal);
@@ -197,12 +197,12 @@ public sealed class VmwareDiskProviderTests : IDisposable
         Inventory(Vmx(dev, "Dev", "scsi0:0.fileName = \"Dev.vmdk\""));
 
         var provider = Provider();
-        var text = Text(await provider.PlanAsync());
+        var text = Text(await provider.PlanAsync(ct: TestContext.Current.CancellationToken));
         var expected = new FileInfo(descriptor).Length + 8192 + 16384;
 
         Assert.Contains($"1 virtual disk takes {FreeSpace.Format(expected)} on this drive.", text, StringComparison.Ordinal);
 
-        var registered = (await provider.RegisteredStorageAsync()).Select(storage => storage.Path).ToList();
+        var registered = (await provider.RegisteredStorageAsync(TestContext.Current.CancellationToken)).Select(storage => storage.Path).ToList();
         Assert.Contains(first, registered);
         Assert.Contains(second, registered);
         Assert.Contains(descriptor, registered);
@@ -217,7 +217,7 @@ public sealed class VmwareDiskProviderTests : IDisposable
         File_(dev, "Dev-s001.vmdk");
         Inventory(Vmx(dev, "Dev", "scsi0:0.fileName = \"Dev.vmdk\""));
 
-        var missing = Assert.Single((await Provider().PlanAsync()).Notes, note => note.Severity == PlanNoteSeverity.Warning);
+        var missing = Assert.Single((await Provider().PlanAsync(ct: TestContext.Current.CancellationToken)).Notes, note => note.Severity == PlanNoteSeverity.Warning);
 
         Assert.Contains(Path.Combine(dev, "Dev-s002.vmdk"), missing.Message, StringComparison.Ordinal);
         Assert.Contains("missing", missing.Message, StringComparison.Ordinal);
@@ -237,7 +237,7 @@ public sealed class VmwareDiskProviderTests : IDisposable
 
         using var denied = DeniedDirectory.WithUnreadableFile(refused);
 
-        var warning = Assert.Single((await Provider().PlanAsync()).Notes, note => note.Severity == PlanNoteSeverity.Warning);
+        var warning = Assert.Single((await Provider().PlanAsync(ct: TestContext.Current.CancellationToken)).Notes, note => note.Severity == PlanNoteSeverity.Warning);
 
         Assert.Contains($"Windows would not let Deguffer read {refused}", warning.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("missing", warning.Message, StringComparison.Ordinal);
@@ -257,7 +257,7 @@ public sealed class VmwareDiskProviderTests : IDisposable
 
         using var denied = DeniedDirectory.WithUnreadableContent(descriptor);
 
-        var text = Text(await Provider().PlanAsync());
+        var text = Text(await Provider().PlanAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.Contains($"Windows would not let Deguffer read {descriptor}", text, StringComparison.Ordinal);
         Assert.DoesNotContain("missing", text, StringComparison.Ordinal);
@@ -336,8 +336,8 @@ public sealed class VmwareDiskProviderTests : IDisposable
 
         var provider = Provider();
 
-        Assert.Contains("The machine is suspended", Text(await provider.PlanAsync()), StringComparison.Ordinal);
-        Assert.Contains(await provider.RegisteredStorageAsync(), storage => storage.Path == vmss);
+        Assert.Contains("The machine is suspended", Text(await provider.PlanAsync(ct: TestContext.Current.CancellationToken)), StringComparison.Ordinal);
+        Assert.Contains(await provider.RegisteredStorageAsync(TestContext.Current.CancellationToken), storage => storage.Path == vmss);
     }
 
     /// <summary>Snapshot records that will not be read are unknown, never none: the route still deletes snapshots first.</summary>
@@ -351,7 +351,7 @@ public sealed class VmwareDiskProviderTests : IDisposable
 
         using var denied = DeniedDirectory.WithUnreadableContent(vmsd);
 
-        var text = Text(await Provider().PlanAsync());
+        var text = Text(await Provider().PlanAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.Contains("Whether the machine has snapshots could not be read", text, StringComparison.Ordinal);
         Assert.Contains("whether it has snapshots is not known", text, StringComparison.Ordinal);
@@ -365,8 +365,8 @@ public sealed class VmwareDiskProviderTests : IDisposable
 
         var provider = Provider();
 
-        Assert.True(await provider.IsPresentAsync());
-        Assert.Contains("would not let Deguffer read VMware Workstation's library", Text(await provider.PlanAsync()), StringComparison.Ordinal);
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Contains("would not let Deguffer read VMware Workstation's library", Text(await provider.PlanAsync(ct: TestContext.Current.CancellationToken)), StringComparison.Ordinal);
     }
 
     /// <summary>An older library in Windows-1252, as community copies show, is read in that encoding.</summary>
@@ -396,7 +396,7 @@ public sealed class VmwareDiskProviderTests : IDisposable
         Assert.Contains("VMware Workstation virtual machine 'Dev'", item.Summary, StringComparison.Ordinal);
         Assert.Contains("Clean up Disks", item.Removal, StringComparison.Ordinal);
 
-        var policy = await ExploreActionPolicy.ForAsync(system, _environment, new FakeVolumeInventory(), [Provider()]);
+        var policy = await ExploreActionPolicy.ForAsync(system, _environment, new FakeVolumeInventory(), [Provider()], TestContext.Current.CancellationToken);
 
         Assert.False(policy.MayRemove(disk).IsAllowed);
         Assert.False(policy.MayRemove(vmx).IsAllowed);
@@ -420,12 +420,12 @@ public sealed class VmwareDiskProviderTests : IDisposable
         Inventory(vmx);
 
         var gradle = new GradleCacheProvider(_environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning);
-        Assert.Contains((await gradle.PlanAsync()).TargetedPaths, path => LongPath.Contains(path, extent));
+        Assert.Contains((await gradle.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths, path => LongPath.Contains(path, extent));
 
         var report = Provider();
         var planner = new CleanupPlanner([gradle, report], volumes: new FakeVolumeInventory());
-        var cache = Assert.Single(await planner.PlanAsync([gradle]));
-        var results = await planner.ExecuteAsync([cache]);
+        var cache = Assert.Single(await planner.PlanAsync([gradle], ct: TestContext.Current.CancellationToken));
+        var results = await planner.ExecuteAsync([cache], ct: TestContext.Current.CancellationToken);
 
         Assert.All(results, result => Assert.True(result.Verification!.Passed, result.Verification.Summary));
 

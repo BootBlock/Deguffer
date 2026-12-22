@@ -933,7 +933,7 @@ public sealed partial class CleanViewModel : ObservableObject
             }
 
             work = _work.Begin();
-            await ReplanAsync(SourceFolderChanges.Stale([.. Findings.Select(row => row.Finding)]), ct);
+            await ReplanAsync(SourceFolderChanges.Stale((Finding[])[.. Findings.Select(row => row.Finding)]), ct);
             ReportPreviewSummary();
         }
         catch (OperationCanceledException) when (work is not null)

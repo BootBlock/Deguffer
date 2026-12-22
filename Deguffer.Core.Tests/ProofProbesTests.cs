@@ -157,7 +157,7 @@ public sealed class ProofProbesTests : IDisposable
     }
 
     private static IReadOnlyList<VerificationCheck> Verify(CleanupPlan plan, ScanTuner tuning, Func<string, PathPresence> probe) =>
-        PlanVerifier.Verify(plan, null, null, new VerificationSources(Volumes: new FakeVolumeInventory(), Tuning: tuning), probe, CancellationToken.None).Checks;
+        PlanVerifier.Verify(plan, null, null, new VerificationSources(Volumes: new FakeVolumeInventory(), Tuning: tuning), probe, TestContext.Current.CancellationToken).Checks;
 
     private static CleanupPlan Plan(params ProtectedPath[] protectedPaths) => new()
     {

@@ -60,7 +60,7 @@ public sealed class EntryCountTests : IDisposable
         _temp.CreateFile(0, "cache", "nested", "deeper", "empty.tmp");
         _temp.CreateDirectory("cache", "nothing-in-here");
 
-        var result = await Walk.MeasureAsync(Path.Combine(_temp.Path, "cache"));
+        var result = await Walk.MeasureAsync(Path.Combine(_temp.Path, "cache"), ct: TestContext.Current.CancellationToken);
 
         // cache, nested, deeper and nothing-in-here, and the three files.
         Assert.Equal(7, result.Size.Entries);
@@ -73,7 +73,7 @@ public sealed class EntryCountTests : IDisposable
     {
         var empty = _temp.CreateDirectory("session");
 
-        var result = await Walk.MeasureAsync(empty);
+        var result = await Walk.MeasureAsync(empty, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result.Size.Reclaimable);
         Assert.Equal(1, result.Size.Entries);
@@ -86,14 +86,14 @@ public sealed class EntryCountTests : IDisposable
         var recent = _temp.CreateFile(64, "recent.lock");
         var guard = MinimumAge.WithinHours(8, DateTime.UtcNow);
 
-        Assert.Equal(1, (await Walk.MeasureAsync(old, guard)).Size.Entries);
-        Assert.Equal(0, (await Walk.MeasureAsync(recent, guard)).Size.Entries);
+        Assert.Equal(1, (await Walk.MeasureAsync(old, guard, ct: TestContext.Current.CancellationToken)).Size.Entries);
+        Assert.Equal(0, (await Walk.MeasureAsync(recent, guard, ct: TestContext.Current.CancellationToken)).Size.Entries);
     }
 
     [Fact]
     public async Task AnAbsentPathIsNoEntries()
     {
-        var result = await Walk.MeasureAsync(Path.Combine(_temp.Path, "never-created"));
+        var result = await Walk.MeasureAsync(Path.Combine(_temp.Path, "never-created"), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result.Size.Entries);
     }
@@ -113,7 +113,7 @@ public sealed class EntryCountTests : IDisposable
         _temp.CreateDirectory("cache", "gone");
 
         var result = await Walk.MeasureAsync(
-            Path.Combine(_temp.Path, "cache"), MinimumAge.WithinHours(8, DateTime.UtcNow));
+            Path.Combine(_temp.Path, "cache"), MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         // Taken: old.bin, live\stale.bin and gone. Left: recent.bin, and inner, live and cache above it.
         Assert.Equal(3, result.Size.Entries);
@@ -134,7 +134,7 @@ public sealed class EntryCountTests : IDisposable
         var cache = _temp.CreateDirectory("cache");
         SymbolicLink.ToDirectory(Path.Combine(cache, "linked"), outside);
 
-        var result = await Walk.MeasureAsync(cache);
+        var result = await Walk.MeasureAsync(cache, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, result.Size.Entries);
         Assert.Equal(0, result.Size.Logical);
@@ -151,7 +151,7 @@ public sealed class EntryCountTests : IDisposable
         var cache = _temp.CreateDirectory("cache");
         SymbolicLink.ToDirectory(Path.Combine(cache, "linked"), outside);
 
-        var result = await Walk.MeasureAsync(cache, MinimumAge.WithinHours(8, DateTime.UtcNow));
+        var result = await Walk.MeasureAsync(cache, MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result.Size.Entries);
         Assert.True(result.WithheldRecent);
@@ -228,8 +228,8 @@ public sealed class EntryCountTests : IDisposable
                 new TreeDirectory("no-entries")),
             new TreeDirectory("sha512", new TreeFile("c.tgz", 1234))));
 
-        var walked = await Walking().MeasureAsync(path);
-        var indexed = await Indexing(path, fixture).MeasureAsync(path);
+        var walked = await Walking().MeasureAsync(path, ct: TestContext.Current.CancellationToken);
+        var indexed = await Indexing(path, fixture).MeasureAsync(path, ct: TestContext.Current.CancellationToken);
 
         // The routes have to have been different ones, or this compares a number with itself.
         Assert.Equal(ScanStrategy.ParallelEnumeration, walked.Strategy);
@@ -257,8 +257,8 @@ public sealed class EntryCountTests : IDisposable
 
         var guard = MinimumAge.WithinHours(8, now);
 
-        var walked = await Walking().MeasureAsync(path, guard);
-        var indexed = await Indexing(path, fixture).MeasureAsync(path, guard);
+        var walked = await Walking().MeasureAsync(path, guard, ct: TestContext.Current.CancellationToken);
+        var indexed = await Indexing(path, fixture).MeasureAsync(path, guard, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.MasterFileTable, indexed.Strategy);
         Assert.Equal(3, walked.Size.Entries);
@@ -277,10 +277,10 @@ public sealed class EntryCountTests : IDisposable
         DirectoryScanner Reopen() =>
             new(FakeMftSourceFactory.Unavailable(FallbackReason.NotElevated), new ScanEstimateCache(environment));
 
-        await Reopen().MeasureAsync(cache);
+        await Reopen().MeasureAsync(cache, ct: TestContext.Current.CancellationToken);
 
         var progress = new ProgressRecorder<ScanSize>();
-        await Reopen().MeasureAsync(cache, MinimumAge.Off, progress: progress);
+        await Reopen().MeasureAsync(cache, MinimumAge.Off, progress: progress, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, progress.Reports[0].Entries);
     }

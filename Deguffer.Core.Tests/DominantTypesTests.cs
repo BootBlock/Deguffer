@@ -25,7 +25,7 @@ public sealed class DominantTypesTests
         builder.AddChildren(old, [File("game.iso", 1_000)]);
         var tree = builder.Build(ExploreChildOrder.BySize);
 
-        var types = DominantTypes.Measure(tree);
+        var types = DominantTypes.Measure(tree, TestContext.Current.CancellationToken);
 
         Assert.Equal(FileCategory.DiskImages, types.Of(games));
         Assert.Equal(FileCategory.DiskImages, types.Of(old));
@@ -44,7 +44,7 @@ public sealed class DominantTypesTests
     {
         var tree = TypeBreakdownTests.Flat((first, 50), (second, 50));
 
-        Assert.Equal(FileCategory.Audio, DominantTypes.Measure(tree).Of(tree.RootNode));
+        Assert.Equal(FileCategory.Audio, DominantTypes.Measure(tree, TestContext.Current.CancellationToken).Of(tree.RootNode));
     }
 
     /// <summary>
@@ -59,7 +59,7 @@ public sealed class DominantTypesTests
         builder.AddChildren(empty + 1, [File("empty.mp4", 0)]);
         var tree = builder.Build(ExploreChildOrder.BySize);
 
-        var types = DominantTypes.Measure(tree);
+        var types = DominantTypes.Measure(tree, TestContext.Current.CancellationToken);
 
         Assert.Equal(FileCategory.Other, types.Of(TypeBreakdownTests.Child(tree, tree.RootNode, "Empty")));
         Assert.Equal(FileCategory.Other, types.Of(TypeBreakdownTests.Child(tree, tree.RootNode, "Placeholders")));
@@ -80,7 +80,7 @@ public sealed class DominantTypesTests
         builder.AddChildren(inner, [File("e.iso", 100), File("f.mkv", 99)]);
         builder.AddChildren(mixed + 1, [File("empty.mp4", 0)]);
         var tree = builder.Build(ExploreChildOrder.BySize);
-        var types = DominantTypes.Measure(tree);
+        var types = DominantTypes.Measure(tree, TestContext.Current.CancellationToken);
         var waiting = new Stack<int>([tree.RootNode]);
         var folders = 0;
 
@@ -94,7 +94,7 @@ public sealed class DominantTypesTests
             if (tree.SizeOf(node) > 0)
             {
                 folders++;
-                Assert.Equal(TypeBreakdown.Measure(tree, node).Shares[0].Category, types.Of(node));
+                Assert.Equal(TypeBreakdown.Measure(tree, node, TestContext.Current.CancellationToken).Shares[0].Category, types.Of(node));
             }
 
             foreach (var child in tree.ChildrenOf(node))
@@ -118,9 +118,9 @@ public sealed class DominantTypesTests
         var videos = TypeBreakdownTests.Child(tree, tree.RootNode, "Videos");
         var notes = TypeBreakdownTests.Child(tree, tree.RootNode, "notes.txt");
 
-        Assert.Equal(FileCategory.Video, DominantTypes.KindOf(tree, videos, DominantTypes.Measure(tree)));
+        Assert.Equal(FileCategory.Video, DominantTypes.KindOf(tree, videos, DominantTypes.Measure(tree, TestContext.Current.CancellationToken)));
 
-        foreach (var unmeasured in new[] { null, DominantTypes.Measure(another) })
+        foreach (var unmeasured in new[] { null, DominantTypes.Measure(another, TestContext.Current.CancellationToken) })
         {
             Assert.Null(DominantTypes.KindOf(tree, videos, unmeasured));
             Assert.Equal(FileCategory.Documents, DominantTypes.KindOf(tree, notes, unmeasured));

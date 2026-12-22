@@ -45,7 +45,7 @@ public sealed class PythonToolCacheProviderTests : IDisposable
     {
         var cache = PythonToolCacheFixture.Create(Path.Combine(ApproveRoot(), "project"), tool);
 
-        var plan = await ProviderFor(tool).PlanAsync();
+        var plan = await ProviderFor(tool).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([cache], plan.TargetedPaths);
         Assert.True(plan.EstimatedBytes > 0);
@@ -67,7 +67,7 @@ public sealed class PythonToolCacheProviderTests : IDisposable
         var swappedGitignore = gitignore.Contains("\r\n", StringComparison.Ordinal) ? gitignore.Replace("\r\n", "\n", StringComparison.Ordinal) : gitignore.Replace("\n", "\r\n", StringComparison.Ordinal);
         var cache = PythonToolCacheFixture.Create(Path.Combine(ApproveRoot(), "project"), tool, swapped, swappedGitignore);
 
-        Assert.Equal([cache], (await ProviderFor(tool).PlanAsync()).TargetedPaths);
+        Assert.Equal([cache], (await ProviderFor(tool).PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     [Theory]
@@ -146,7 +146,7 @@ public sealed class PythonToolCacheProviderTests : IDisposable
         var cache = PythonToolCacheFixture.Create(
             Path.Combine(ApproveRoot(), "project"), tool, PythonToolCacheFixture.Tag(tool), PythonToolCacheFixture.Gitignore(tool), writeManifest: false);
 
-        var plan = await ProviderFor(tool).PlanAsync();
+        var plan = await ProviderFor(tool).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == cache);
@@ -167,21 +167,21 @@ public sealed class PythonToolCacheProviderTests : IDisposable
         var manifest = Path.Combine(project, PythonToolCacheFixture.Manifest(tool));
 
         var provider = ProviderFor(tool);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([cache], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == project && p.PresenceBefore is PathPresence.Present);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == manifest && p.PresenceBefore is PathPresence.Present);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == declined && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(LongPath.DirectoryExists(cache));
         Assert.True(LongPath.FileExists(manifest));
         Assert.True(LongPath.FileExists(Path.Combine(project, "src", "module.py")));
         Assert.True(LongPath.DirectoryExists(declined));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     [Theory]

@@ -26,10 +26,10 @@ public class ScanEstimateCacheTests
         var cache = temp.CreateDirectory("npm-cache");
         File.WriteAllBytes(Path.Combine(cache, "a.bin"), new byte[1000]);
 
-        await Reopen(environment).MeasureAsync(cache);
+        await Reopen(environment).MeasureAsync(cache, ct: TestContext.Current.CancellationToken);
 
         var progress = new ProgressRecorder<ScanSize>();
-        await Reopen(environment).MeasureAsync(cache, MinimumAge.Off, progress: progress);
+        await Reopen(environment).MeasureAsync(cache, MinimumAge.Off, progress: progress, ct: TestContext.Current.CancellationToken);
 
         // The first thing the second run reports is last run's number, before any walking.
         Assert.Equal(1000, progress.Reports[0].Logical);
@@ -47,13 +47,13 @@ public class ScanEstimateCacheTests
         var cache = temp.CreateDirectory("npm-cache");
         File.WriteAllBytes(Path.Combine(cache, "a.bin"), new byte[1000]);
 
-        await Reopen(environment).MeasureAsync(cache);
+        await Reopen(environment).MeasureAsync(cache, ct: TestContext.Current.CancellationToken);
 
         // The cache grows while the tool is closed.
         File.WriteAllBytes(Path.Combine(cache, "b.bin"), new byte[5000]);
 
         var progress = new ProgressRecorder<ScanSize>();
-        var result = await Reopen(environment).MeasureAsync(cache, MinimumAge.Off, progress: progress);
+        var result = await Reopen(environment).MeasureAsync(cache, MinimumAge.Off, progress: progress, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(6000, result.Size.Logical);
         Assert.Equal(1000, progress.Reports[0].Logical);
@@ -73,12 +73,12 @@ public class ScanEstimateCacheTests
         File.WriteAllBytes(Path.Combine(cache, "a.bin"), new byte[2048]);
 
         var scanner = Reopen(environment);
-        await scanner.MeasureAsync(cache);
+        await scanner.MeasureAsync(cache, ct: TestContext.Current.CancellationToken);
 
         scanner.Invalidate();
 
         var progress = new ProgressRecorder<ScanSize>();
-        await scanner.MeasureAsync(cache, MinimumAge.Off, progress: progress);
+        await scanner.MeasureAsync(cache, MinimumAge.Off, progress: progress, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2048, progress.Reports[0].Logical);
     }
@@ -92,7 +92,7 @@ public class ScanEstimateCacheTests
         File.WriteAllBytes(Path.Combine(cache, "a.bin"), new byte[512]);
 
         var progress = new ProgressRecorder<ScanSize>();
-        var result = await Reopen(environment).MeasureAsync(cache, MinimumAge.Off, progress: progress);
+        var result = await Reopen(environment).MeasureAsync(cache, MinimumAge.Off, progress: progress, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(512, result.Size.Logical);
         Assert.Equal(512, progress.Reports[0].Logical);
@@ -130,13 +130,13 @@ public class ScanEstimateCacheTests
         var cache = temp.CreateDirectory("npm-cache");
         File.WriteAllBytes(Path.Combine(cache, "a.bin"), new byte[4096]);
 
-        await Reopen(environment).MeasureAsync(cache);
+        await Reopen(environment).MeasureAsync(cache, ct: TestContext.Current.CancellationToken);
 
         var file = Path.Combine(environment.LocalAppData, "Deguffer", "scan-estimates.json");
         Assert.True(LongPath.FileExists(file));
         File.WriteAllText(file, "{ not json");
 
-        var result = await Reopen(environment).MeasureAsync(cache);
+        var result = await Reopen(environment).MeasureAsync(cache, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(4096, result.Size.Logical);
     }
@@ -160,7 +160,7 @@ public class ScanEstimateCacheTests
             $$$"""{"C:\\Users\\testuser\\.nuget\\packages":null,"{{{cache.Replace(@"\", @"\\")}}}":{"Allocated":8192,"Logical":5000,"IsApproximate":false,"MeasuredAt":"{{{measuredAt}}}","Entries":7}}""");
 
         var progress = new ProgressRecorder<ScanSize>();
-        var result = await Reopen(environment).MeasureAsync(cache, MinimumAge.Off, progress: progress);
+        var result = await Reopen(environment).MeasureAsync(cache, MinimumAge.Off, progress: progress, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(5000, progress.Reports[0].Logical);
         Assert.Equal(3000, result.Size.Logical);
@@ -185,18 +185,18 @@ public class ScanEstimateCacheTests
         temp.CreateFile(5000, "npm-cache", "written-just-now.bin");
 
         // An ordinary run, which remembers the whole tree: 6000 bytes.
-        await Reopen(environment).MeasureAsync(cache);
+        await Reopen(environment).MeasureAsync(cache, ct: TestContext.Current.CancellationToken);
 
         var guarded = new ProgressRecorder<ScanSize>();
         var result = await Reopen(environment)
-            .MeasureAsync(cache, MinimumAge.WithinHours(8, DateTime.UtcNow), progress: guarded);
+            .MeasureAsync(cache, MinimumAge.WithinHours(8, DateTime.UtcNow), progress: guarded, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1000, result.Size.Logical);
         Assert.DoesNotContain(guarded.Reports, r => r.Logical == 6000);
 
         // And the run after it still opens on the full measurement rather than on the guarded one.
         var unguarded = new ProgressRecorder<ScanSize>();
-        await Reopen(environment).MeasureAsync(cache, MinimumAge.Off, progress: unguarded);
+        await Reopen(environment).MeasureAsync(cache, MinimumAge.Off, progress: unguarded, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(6000, unguarded.Reports[0].Logical);
     }
@@ -215,20 +215,20 @@ public class ScanEstimateCacheTests
         temp.CreateFile(1000, "temp", "abandoned.tmp");
         temp.CreateFile(5000, "temp", "live-session", "working.txt");
 
-        await Reopen(environment).MeasureAsync(cache);
+        await Reopen(environment).MeasureAsync(cache, ct: TestContext.Current.CancellationToken);
 
         var bounded = new ProgressRecorder<ScanSize>();
         var result = await Reopen(environment).MeasureAsync(
             cache,
             MinimumAge.Off,
             new ScanBounds(KeepRoot: true, [Path.Combine(cache, "live-session")]),
-            bounded);
+            bounded, TestContext.Current.CancellationToken);
 
         Assert.Equal(1000, result.Size.Logical);
         Assert.DoesNotContain(bounded.Reports, r => r.Logical == 6000);
 
         var whole = new ProgressRecorder<ScanSize>();
-        await Reopen(environment).MeasureAsync(cache, MinimumAge.Off, progress: whole);
+        await Reopen(environment).MeasureAsync(cache, MinimumAge.Off, progress: whole, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(6000, whole.Reports[0].Logical);
     }
@@ -246,14 +246,14 @@ public class ScanEstimateCacheTests
         var bin = temp.CreateDirectory("bin");
         temp.CreateFile(1000, "bin", "a.tmp");
 
-        await Reopen(environment).MeasureAsync(bin);
-        await Reopen(environment).MeasureAsync(bin, MinimumAge.Off, ScanBounds.Contents);
+        await Reopen(environment).MeasureAsync(bin, ct: TestContext.Current.CancellationToken);
+        await Reopen(environment).MeasureAsync(bin, MinimumAge.Off, ScanBounds.Contents, ct: TestContext.Current.CancellationToken);
 
         var whole = new ProgressRecorder<ScanSize>();
-        await Reopen(environment).MeasureAsync(bin, MinimumAge.Off, progress: whole);
+        await Reopen(environment).MeasureAsync(bin, MinimumAge.Off, progress: whole, ct: TestContext.Current.CancellationToken);
 
         var contents = new ProgressRecorder<ScanSize>();
-        await Reopen(environment).MeasureAsync(bin, MinimumAge.Off, ScanBounds.Contents, contents);
+        await Reopen(environment).MeasureAsync(bin, MinimumAge.Off, ScanBounds.Contents, contents, TestContext.Current.CancellationToken);
 
         Assert.Equal(2, whole.Reports[0].Entries);
         Assert.Equal(1, contents.Reports[0].Entries);
@@ -278,12 +278,12 @@ public class ScanEstimateCacheTests
         temp.CreateFile(1000, "temp", "abandoned.tmp");
         temp.CreateFile(5000, "temp", "live-session", "working.txt");
 
-        await Reopen(environment).MeasureManyAsync([new(npm), new(pip), new(bounded)]);
+        await Reopen(environment).MeasureManyAsync([new(npm), new(pip), new(bounded)], ct: TestContext.Current.CancellationToken);
 
         File.Delete(evicted);
 
         var fresh = await Reopen(environment).MeasureFromDiskAsync(
-            [new(npm), new(pip), new(bounded, new ScanBounds(KeepRoot: false, [Path.Combine(bounded, "live-session")]))]);
+            [new(npm), new(pip), new(bounded, new ScanBounds(KeepRoot: false, [Path.Combine(bounded, "live-session")]))], TestContext.Current.CancellationToken);
 
         Assert.Equal([300, 2000, 1000], fresh.Select(result => result.Size.Logical));
 
@@ -292,7 +292,7 @@ public class ScanEstimateCacheTests
         foreach (var path in new[] { npm, pip, bounded })
         {
             var progress = new ProgressRecorder<ScanSize>();
-            await Reopen(environment).MeasureAsync(path, MinimumAge.Off, progress: progress);
+            await Reopen(environment).MeasureAsync(path, MinimumAge.Off, progress: progress, ct: TestContext.Current.CancellationToken);
             opened.Add(progress.Reports[0].Logical);
         }
 

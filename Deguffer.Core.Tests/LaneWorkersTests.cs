@@ -30,7 +30,7 @@ public sealed class LaneWorkersTests
                 {
                     workers.Add((item.Step + 1) % 2, (item.Step + 1, item.Index), 0);
                 }
-            }).WaitAsync(Patience);
+            }).WaitAsync(Patience, TestContext.Current.CancellationToken);
 
         Assert.All(worked.Cast<int>(), count => Assert.Equal(1, count));
     }
@@ -55,7 +55,7 @@ public sealed class LaneWorkersTests
                 {
                     workers.Add(0, "high, queued late", 9);
                 }
-            }).WaitAsync(Patience);
+            }).WaitAsync(Patience, TestContext.Current.CancellationToken);
 
         Assert.Equal(["first of the middle", "high, queued late", "second of the middle", "low"], order);
     }
@@ -86,7 +86,7 @@ public sealed class LaneWorkersTests
                 InterlockedMax(ref peak, now);
                 Thread.Sleep(5);
                 Interlocked.Decrement(ref running);
-            }).WaitAsync(Patience);
+            }).WaitAsync(Patience, TestContext.Current.CancellationToken);
 
         Assert.Equal(1, peak);
     }
@@ -109,7 +109,7 @@ public sealed class LaneWorkersTests
                     Thread.Sleep(50);
                     throw new IOException("the disk went away");
                 }
-            }).WaitAsync(Patience));
+            }).WaitAsync(Patience, TestContext.Current.CancellationToken));
 
         Assert.Equal("the disk went away", failure.Message);
     }
@@ -139,7 +139,7 @@ public sealed class LaneWorkersTests
                 {
                     stop.Cancel();
                 }
-            }).WaitAsync(Patience));
+            }).WaitAsync(Patience, TestContext.Current.CancellationToken));
 
         Assert.Equal(0, startedAfterTheStop);
     }
@@ -167,7 +167,7 @@ public sealed class LaneWorkersTests
 
         var run = workers.RunAsync([(0, 0, 0), (1, 1, 0)], _ => { });
 
-        await Assert.ThrowsAsync<OutOfMemoryException>(() => run.WaitAsync(Patience));
+        await Assert.ThrowsAsync<OutOfMemoryException>(() => run.WaitAsync(Patience, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -217,7 +217,7 @@ public sealed class LaneWorkersTests
                 {
                     Interlocked.Increment(ref workedBeforeItsLaneRan);
                 }
-            }).WaitAsync(Patience);
+            }).WaitAsync(Patience, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, workedBeforeItsLaneRan);
     }
@@ -227,7 +227,7 @@ public sealed class LaneWorkersTests
     {
         var workers = new LaneWorkers<int>([1, 4], default);
 
-        await workers.RunAsync([], _ => throw new InvalidOperationException("nothing was queued")).WaitAsync(Patience);
+        await workers.RunAsync([], _ => throw new InvalidOperationException("nothing was queued")).WaitAsync(Patience, TestContext.Current.CancellationToken);
     }
 
     private static void InterlockedMax(ref int peak, int value)

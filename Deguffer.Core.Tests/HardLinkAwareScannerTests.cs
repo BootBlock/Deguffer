@@ -188,7 +188,7 @@ public sealed class HardLinkAwareScannerTests : IDisposable
         await HardLinkAwareScanner.Default.MeasureManyAsync(
             [.. new[] { "a", "b", "c" }.Select(name => new ScanRequest(Path.Combine(_temp.Path, name)))],
             MinimumAge.Off,
-            progress);
+            progress, TestContext.Current.CancellationToken);
 
         Assert.Equal(7000, progress.Reports[^1].Logical);
     }
@@ -208,7 +208,7 @@ public sealed class HardLinkAwareScannerTests : IDisposable
         await HardLinkAwareScanner.Default.MeasureManyAsync(
             [.. files.Select(file => new ScanRequest(file)), new ScanRequest(Path.Combine(_temp.Path, "never-created"))],
             MinimumAge.Off,
-            progress);
+            progress, TestContext.Current.CancellationToken);
 
         Assert.Equal(Enumerable.Range(0, 40).Sum(i => 100L + i), Assert.Single(progress.Reports).Logical);
     }
@@ -247,7 +247,7 @@ public sealed class HardLinkAwareScannerTests : IDisposable
         var store = _temp.CreateDirectory("store");
         _temp.CreateFile(4096, "store", "sole.bin");
 
-        var result = await HardLinkAwareScanner.Default.MeasureAsync(store);
+        var result = await HardLinkAwareScanner.Default.MeasureAsync(store, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(FallbackReason.None, result.Fallback);
     }
@@ -266,9 +266,9 @@ public sealed class HardLinkAwareScannerTests : IDisposable
 
         var store = Path.Combine(temp.Path, "store");
 
-        var unguarded = await HardLinkAwareScanner.Default.MeasureAsync(store);
+        var unguarded = await HardLinkAwareScanner.Default.MeasureAsync(store, ct: TestContext.Current.CancellationToken);
         var guarded = await HardLinkAwareScanner.Default
-            .MeasureAsync(store, MinimumAge.WithinHours(8, DateTime.UtcNow));
+            .MeasureAsync(store, MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1_004_096, unguarded.Size.Reclaimable);
         Assert.Equal(new FileInfo(stale).Length, guarded.Size.Reclaimable);
@@ -285,10 +285,10 @@ public sealed class HardLinkAwareScannerTests : IDisposable
         var file = temp.CreateFile(8192, "store", "blob.bin");
 
         var guarded = await HardLinkAwareScanner.Default
-            .MeasureAsync(file, MinimumAge.WithinHours(8, DateTime.UtcNow));
+            .MeasureAsync(file, MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, guarded.Size.Reclaimable);
-        Assert.Equal(8192, (await HardLinkAwareScanner.Default.MeasureAsync(file)).Size.Reclaimable);
+        Assert.Equal(8192, (await HardLinkAwareScanner.Default.MeasureAsync(file, ct: TestContext.Current.CancellationToken)).Size.Reclaimable);
     }
 
     /// <summary>
@@ -303,7 +303,7 @@ public sealed class HardLinkAwareScannerTests : IDisposable
         var archive = temp.CreateFile(1_000_000, "store", "saved", "archive.pst");
         var blob = temp.CreateFile(4096, "store", "v3", "blob.bin");
 
-        var result = await HardLinkAwareScanner.Default.MeasureAsync(Path.Combine(temp.Path, "store"));
+        var result = await HardLinkAwareScanner.Default.MeasureAsync(Path.Combine(temp.Path, "store"), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(new FileInfo(blob).Length, result.Size.Reclaimable);
         Assert.Equal([archive], result.MailStores);
@@ -315,7 +315,7 @@ public sealed class HardLinkAwareScannerTests : IDisposable
         using var temp = new TempDirectory();
         var archive = temp.CreateFile(8192, "store", "someone@example.com.ost");
 
-        var result = await HardLinkAwareScanner.Default.MeasureAsync(archive);
+        var result = await HardLinkAwareScanner.Default.MeasureAsync(archive, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result.Size.Reclaimable);
         Assert.Equal([archive], result.MailStores);
@@ -332,7 +332,7 @@ public sealed class HardLinkAwareScannerTests : IDisposable
 
         SymbolicLink.ToFile(link, target);
 
-        var result = await HardLinkAwareScanner.Default.MeasureAsync(Path.Combine(temp.Path, "store"));
+        var result = await HardLinkAwareScanner.Default.MeasureAsync(Path.Combine(temp.Path, "store"), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([link], result.MailStores);
     }
@@ -363,13 +363,13 @@ public sealed class HardLinkAwareScannerTests : IDisposable
             new(Path.Combine(_temp.Path, "never-created")),
         ];
 
-        var many = await HardLinkAwareScanner.Default.MeasureManyAsync(asked);
+        var many = await HardLinkAwareScanner.Default.MeasureManyAsync(asked, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(asked.Length, many.Count);
 
         for (var i = 0; i < asked.Length; i++)
         {
-            var alone = await HardLinkAwareScanner.Default.MeasureAsync(asked[i].Path, bounds: asked[i].Bounds);
+            var alone = await HardLinkAwareScanner.Default.MeasureAsync(asked[i].Path, bounds: asked[i].Bounds, ct: TestContext.Current.CancellationToken);
 
             Assert.Equal(alone.Size, many[i].Size);
             Assert.Equal(alone.Root, many[i].Root);

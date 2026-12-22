@@ -29,7 +29,7 @@ public sealed class ScanFoldersTests
         var sources = FakeMftSourceFactory.Serving('X', TwoFolders());
         var scanner = new ExploreScanner(sources, tuning: RouteTuners.Table);
 
-        var scans = await scanner.ScanFoldersAsync([@"X:\Photos", @"X:\Music"]);
+        var scans = await scanner.ScanFoldersAsync([@"X:\Photos", @"X:\Music"], ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, sources.OpenCount);
         Assert.All(scans, scan => Assert.Equal(ScanStrategy.MasterFileTable, scan.Strategy));
@@ -45,7 +45,7 @@ public sealed class ScanFoldersTests
         var sources = FakeMftSourceFactory.Serving(Path.GetFullPath(temp.Path)[0], TwoFolders());
         temp.CreateFile(10, "a.bin");
 
-        var scan = Assert.Single(await new ExploreScanner(sources, tuning: RouteTuners.Table).ScanFoldersAsync([temp.Path]));
+        var scan = Assert.Single(await new ExploreScanner(sources, tuning: RouteTuners.Table).ScanFoldersAsync([temp.Path], ct: TestContext.Current.CancellationToken));
 
         Assert.Equal(ScanStrategy.ParallelEnumeration, scan.Strategy);
         Assert.Equal(FallbackReason.MasterFileTableIncomplete, scan.Fallback);
@@ -70,7 +70,7 @@ public sealed class ScanFoldersTests
         fixture.AddDirectory(next, parent, "photos").AddFile(next + 1, next, "other.bin", allocated: 4096, logical: 100);
         var sources = FakeMftSourceFactory.Serving(volume.DriveLetter, fixture);
 
-        var scan = Assert.Single(await new ExploreScanner(sources, tuning: RouteTuners.Table).ScanFoldersAsync([photos]));
+        var scan = Assert.Single(await new ExploreScanner(sources, tuning: RouteTuners.Table).ScanFoldersAsync([photos], ct: TestContext.Current.CancellationToken));
 
         Assert.Equal(1, sources.OpenCount);
         Assert.Equal(ScanStrategy.ParallelEnumeration, scan.Strategy);
@@ -89,7 +89,7 @@ public sealed class ScanFoldersTests
             .AddFile(next + 3, next + 2, "a.jpg", allocated: 4096, logical: 100);
 
         var scan = Assert.Single(await new ExploreScanner(FakeMftSourceFactory.Serving('X', fixture), tuning: RouteTuners.Table)
-            .ScanFoldersAsync([@"X:\Photos"]));
+            .ScanFoldersAsync([@"X:\Photos"], ct: TestContext.Current.CancellationToken));
 
         Assert.Equal(ScanStrategy.MasterFileTable, scan.Strategy);
         Assert.Equal(@"X:\Photos\a.jpg", scan.Tree.PathOf(Assert.Single(scan.Tree.ChildrenOf(scan.Node).ToArray())));
@@ -104,7 +104,7 @@ public sealed class ScanFoldersTests
         temp.CreateFile(10, "plain.bin");
 
         var scan = Assert.Single(await new ExploreScanner(FakeMftSourceFactory.Unavailable(FallbackReason.NotElevated))
-            .ScanFoldersAsync([temp.Path]));
+            .ScanFoldersAsync([temp.Path], ct: TestContext.Current.CancellationToken));
 
         FileVisibility Of(string name) =>
             scan.Tree.VisibilityOf(scan.Tree.ChildrenOf(scan.Node).ToArray().Single(node => scan.Tree.NameOf(node) == name));

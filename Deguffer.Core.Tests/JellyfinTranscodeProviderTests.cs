@@ -83,8 +83,8 @@ public sealed class JellyfinTranscodeProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -98,14 +98,14 @@ public sealed class JellyfinTranscodeProviderTests : IDisposable
         Transcoding(Transcodes);
         Record(JellyfinServerLayout.DataFolderValue, Data);
 
-        Assert.Equal([Transcodes], (await CreateProvider().PlanAsync()).TargetedPaths);
+        Assert.Equal([Transcodes], (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
 
         var wrongView = new FakeUserEnvironment(Path.Combine(_temp.Path, "other"))
             .WithMachineRegistryValue(JellyfinServerLayout.RegistryKey, JellyfinServerLayout.DataFolderValue, Data, RegistryView.Registry64);
         var provider = new JellyfinTranscodeProvider(
             wrongView, new FakeProcessRunner(), FakeProcessInspector.NothingRunning, system: _system);
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -120,9 +120,9 @@ public sealed class JellyfinTranscodeProviderTests : IDisposable
         Record(JellyfinServerLayout.DataFolderValue, Data);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(SafetyTier.RegenerableCache, plan.Tier);
         Assert.Equal([Transcodes], plan.TargetedPaths);
@@ -134,7 +134,7 @@ public sealed class JellyfinTranscodeProviderTests : IDisposable
                 p.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(File.Exists(segment));
@@ -153,8 +153,8 @@ public sealed class JellyfinTranscodeProviderTests : IDisposable
         Record(JellyfinServerLayout.DataFolderValue, Data);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
-        await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(dead));
         Assert.True(File.Exists(live), "a segment a film was playing from was deleted.");
@@ -175,11 +175,11 @@ public sealed class JellyfinTranscodeProviderTests : IDisposable
         Record(JellyfinServerLayout.DataFolderValue, Data);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([moved], plan.TargetedPaths);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(segment));
         Assert.True(File.Exists(beside), "a file beside the moved transcoder folder went.");
@@ -200,14 +200,14 @@ public sealed class JellyfinTranscodeProviderTests : IDisposable
         Record(JellyfinServerLayout.DataFolderValue, Data);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains(JellyfinServerLayout.Marker, StringComparison.Ordinal));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(moved, StringComparison.OrdinalIgnoreCase));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(film), "a folder Jellyfin never marked was emptied.");
     }
@@ -225,11 +225,11 @@ public sealed class JellyfinTranscodeProviderTests : IDisposable
         Record(JellyfinServerLayout.DataFolderValue, Data);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Transcodes], plan.TargetedPaths);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(segment));
         Assert.True(File.Exists(Path.Combine(Data, "cache", JellyfinServerLayout.CacheTag)), "the cache tag went.");
@@ -249,13 +249,13 @@ public sealed class JellyfinTranscodeProviderTests : IDisposable
         Record(JellyfinServerLayout.DataFolderValue, Data);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(Transcodes, StringComparison.OrdinalIgnoreCase));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(file), "a folder nothing showed was Jellyfin's was emptied.");
     }
@@ -273,11 +273,11 @@ public sealed class JellyfinTranscodeProviderTests : IDisposable
         Record(JellyfinServerLayout.DataFolderValue, Data);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([transcodes], plan.TargetedPaths);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(image), "the rest of the moved cache went.");
         Assert.True(File.Exists(Path.Combine(Data, "data", "jellyfin.db")), "the database went.");
@@ -300,13 +300,13 @@ public sealed class JellyfinTranscodeProviderTests : IDisposable
         Write(Path.Combine(local, "config", "encoding.xml"), Old, Settings("TranscodingTempPath", moved));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("records no Jellyfin", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(document), "a folder named by an unrecorded install's settings was emptied.");
         Assert.True(File.Exists(segment));
@@ -334,12 +334,12 @@ public sealed class JellyfinTranscodeProviderTests : IDisposable
 
         var volumes = new FakeVolumeInventory().With(_environment.LocalAppData + @"\", alsoMountedAt: [mirror + @"\"]);
         var provider = CreateProvider(volumes: volumes);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(plan.TargetedPaths, path => Path.GetFileName(path) == "transcodes");
         Assert.Equal(moved, plan.Notes.Any(n => n.Message.Contains("records no Jellyfin", StringComparison.Ordinal)));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         // Offered at the name the setting gives it where that is the standard folder, which the test
         // stands in for with a folder of its own.
@@ -364,12 +364,12 @@ public sealed class JellyfinTranscodeProviderTests : IDisposable
         Record(JellyfinServerLayout.DataFolderValue, data);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(outer, plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("overlaps", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.All(kept, path => Assert.True(File.Exists(path), $"{path} went with the transcoder folder."));
     }
@@ -388,11 +388,11 @@ public sealed class JellyfinTranscodeProviderTests : IDisposable
         Record(JellyfinServerLayout.DataFolderValue, Data);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(segment), "a folder under a file merely named like the cache tag was emptied.");
     }
@@ -413,12 +413,12 @@ public sealed class JellyfinTranscodeProviderTests : IDisposable
         Write(Path.Combine(local, "config", "system.xml"), Old, Settings("CachePath", cache));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("records no Jellyfin", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(segment), "a moved cache named by an unrecorded install's settings was emptied.");
     }
@@ -438,11 +438,11 @@ public sealed class JellyfinTranscodeProviderTests : IDisposable
         Record(JellyfinServerLayout.DataFolderValue, Data);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(file), "a moved cache was emptied on another tool's cache tag.");
     }
@@ -466,7 +466,7 @@ public sealed class JellyfinTranscodeProviderTests : IDisposable
         Write(Path.Combine(data, "config", "encoding.xml"), Old, Settings("TranscodingTempPath", named));
         Record(JellyfinServerLayout.DataFolderValue, data);
 
-        var plan = await CreateProvider(volumes: volumes).PlanAsync();
+        var plan = await CreateProvider(volumes: volumes).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(offered, plan.TargetedPaths.Any(path => LongPath.Contains(named, path)));
         Assert.Equal(!offered, plan.Notes.Any(n => n.Message.Contains("overlaps", StringComparison.Ordinal)));
@@ -494,7 +494,7 @@ public sealed class JellyfinTranscodeProviderTests : IDisposable
         Record(JellyfinServerLayout.DataFolderValue, recorded);
 
         var provider = CreateProvider(volumes: volumes);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(plan.TargetedPaths, path => Path.GetFileName(path) == "transcodes");
         Assert.Contains(provider.ToolRoots, root => root.Path.Equals(recorded, StringComparison.OrdinalIgnoreCase));
@@ -524,7 +524,7 @@ public sealed class JellyfinTranscodeProviderTests : IDisposable
         Record(JellyfinServerLayout.DataFolderValue, recorded);
 
         var provider = CreateProvider(volumes: volumes);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(plan.TargetedPaths, path => Path.GetFileName(path) == "Transcoding");
         Assert.All(transcoders, transcoder => Assert.Contains(
@@ -551,13 +551,13 @@ public sealed class JellyfinTranscodeProviderTests : IDisposable
         using (DeniedDirectory.WithUnreadableAttributes(service))
         {
             Assert.Equal(PathPresence.Refused, LongPath.ProbeDirectory(service));
-            plan = await CreateProvider().PlanAsync();
+            plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
         }
 
         Assert.DoesNotContain(outer, plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("overlaps", StringComparison.Ordinal));
 
-        await CreateProvider().ExecuteAsync(plan);
+        await CreateProvider().ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(held), "a data folder Windows would not describe went with the transcoder folder.");
     }
@@ -573,11 +573,11 @@ public sealed class JellyfinTranscodeProviderTests : IDisposable
         Record(JellyfinServerLayout.DataFolderValue, Data);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(inside, plan.TargetedPaths);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.All(kept, path => Assert.True(File.Exists(path), $"{path} went with the transcoder folder."));
     }
@@ -594,7 +594,7 @@ public sealed class JellyfinTranscodeProviderTests : IDisposable
         Write(Path.Combine(Data, "config", "encoding.xml"), Old, "<EncodingOptions><Transcoding");
         Record(JellyfinServerLayout.DataFolderValue, Data);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Transcodes], plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("encoding.xml", StringComparison.Ordinal));
@@ -614,13 +614,13 @@ public sealed class JellyfinTranscodeProviderTests : IDisposable
         Transcoding(Path.Combine(service, "cache", "transcodes"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [Path.Combine(local, "cache", "transcodes"), Path.Combine(service, "cache", "transcodes")],
             plan.TargetedPaths);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.All(kept, path => Assert.True(File.Exists(path), $"{path} went with the transcoder's files."));
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -635,7 +635,7 @@ public sealed class JellyfinTranscodeProviderTests : IDisposable
         Record(JellyfinServerLayout.DataFolderValue, Data);
         Record(JellyfinServerLayout.ServiceAccountValue, "NetworkService");
 
-        var step = Assert.Single((await CreateProvider().PlanAsync()).Steps);
+        var step = Assert.Single((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
 
         Assert.True(step.RequiresElevation);
     }
@@ -648,7 +648,7 @@ public sealed class JellyfinTranscodeProviderTests : IDisposable
         Transcoding(Transcodes);
         Record(JellyfinServerLayout.DataFolderValue, Data);
 
-        var plan = await CreateProvider(new FakeProcessInspector("jellyfin")).PlanAsync();
+        var plan = await CreateProvider(new FakeProcessInspector("jellyfin")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n =>
             n.Severity == PlanNoteSeverity.Warning && n.Message.Contains("jellyfin", StringComparison.Ordinal));
@@ -722,7 +722,7 @@ public sealed class JellyfinTranscodeProviderTests : IDisposable
         using (DeniedDirectory.WithUnreadableAttributes(service))
         {
             Assert.Equal(PathPresence.Refused, LongPath.ProbeDirectory(service));
-            places = await CreateProvider().CleanedPlacesAsync();
+            places = await CreateProvider().CleanedPlacesAsync(TestContext.Current.CancellationToken);
         }
 
         Assert.Contains(places, place => place.Holds(segment));

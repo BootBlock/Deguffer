@@ -266,7 +266,7 @@ public sealed class ExploreViewModelTests : IDisposable
         _explore.Volumes.With(@"C:\").With(@"D:\");
         var page = _explore.Built(isElevated: true);
 
-        Assert.True(await page.Targeting.ShownAsync(new ExploreRequest(@"D:\", null), CancellationToken.None));
+        Assert.True(await page.Targeting.ShownAsync(new ExploreRequest(@"D:\", null), TestContext.Current.CancellationToken));
         Assert.Equal(@"D:\", page.Targeting.SelectedDrive?.RootPath);
         Assert.True(page.ScanCommand.CanExecute(null));
     }
@@ -284,7 +284,7 @@ public sealed class ExploreViewModelTests : IDisposable
         page.Targeting.ScopeTo(@"E:\Photos");
         _explore.Volumes.Without(@"E:\");
         _explore.Time.Advance(DriveList.FreshFor);
-        await page.Targeting.RefreshDrivesAsync(CancellationToken.None);
+        await page.Targeting.RefreshDrivesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(@"C:\", page.Targeting.SelectedDrive?.RootPath);
         Assert.Null(page.Targeting.ScopeFolder);
@@ -305,7 +305,7 @@ public sealed class ExploreViewModelTests : IDisposable
 
         var release = _explore.Volumes.HoldRefreshes();
         _explore.Time.Advance(DriveList.FreshFor);
-        var reading = page.Targeting.RefreshDrivesAsync(CancellationToken.None);
+        var reading = page.Targeting.RefreshDrivesAsync(TestContext.Current.CancellationToken);
 
         page.Targeting.SelectedDrive = page.Targeting.Drives.Single(drive => drive.RootPath == @"D:\");
 
@@ -337,7 +337,7 @@ public sealed class ExploreViewModelTests : IDisposable
 
         _explore.Volumes.With(@"E:\");
         _explore.Time.Advance(DriveList.FreshFor);
-        await page.Targeting.RefreshDrivesAsync(CancellationToken.None);
+        await page.Targeting.RefreshDrivesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(@"C:\", page.Targeting.SelectedDrive?.RootPath);
         Assert.Equal(@"C:\Users\testuser", page.Targeting.ScopeFolder);
@@ -364,7 +364,7 @@ public sealed class ExploreViewModelTests : IDisposable
 
         _explore.Volumes.With(@"C:\");
         _explore.Time.Advance(DriveList.FreshFor);
-        await page.Targeting.RefreshDrivesAsync(CancellationToken.None);
+        await page.Targeting.RefreshDrivesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(@"C:\", page.Targeting.SelectedDrive?.RootPath);
         Assert.Equal(@"C:\Users\testuser", page.Targeting.ScopeFolder);

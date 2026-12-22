@@ -74,14 +74,14 @@ public sealed class ClaudeCodeLivenessTests : IDisposable
         _claude.Registered(SessionProcess, SessionA, Started);
 
         var provider = CreateProvider(Running(SessionProcess, Started));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var path in leftovers)
         {
             AssertKept(plan, path);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.All(leftovers, path => Assert.True(
             File.Exists(path) || Directory.Exists(path), $"{path} was removed while its session was running."));
@@ -94,7 +94,7 @@ public sealed class ClaudeCodeLivenessTests : IDisposable
         var leftovers = LeftoversOf(SessionA);
         _claude.Registered(SessionProcess, SessionA, Started);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             leftovers.Order(StringComparer.OrdinalIgnoreCase),
@@ -108,7 +108,7 @@ public sealed class ClaudeCodeLivenessTests : IDisposable
         var leftovers = LeftoversOf(SessionA);
         _claude.Registered(SessionProcess, SessionA, Started);
 
-        var plan = await CreateProvider(Answering(SessionProcess, ProcessState.Undetermined)).PlanAsync();
+        var plan = await CreateProvider(Answering(SessionProcess, ProcessState.Undetermined)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var path in leftovers)
         {
@@ -126,7 +126,7 @@ public sealed class ClaudeCodeLivenessTests : IDisposable
         var leftovers = LeftoversOf(SessionA);
         _claude.Registered(SessionProcess, SessionA, Started);
 
-        var plan = await CreateProvider(Running(SessionProcess, Started.AddHours(1))).PlanAsync();
+        var plan = await CreateProvider(Running(SessionProcess, Started.AddHours(1))).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             leftovers.Order(StringComparer.OrdinalIgnoreCase),
@@ -143,7 +143,7 @@ public sealed class ClaudeCodeLivenessTests : IDisposable
         var leftovers = LeftoversOf(SessionA);
         _claude.Registered(SessionProcess, SessionA, Started, domain: "win32:another-machine");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var path in leftovers)
         {
@@ -165,7 +165,7 @@ public sealed class ClaudeCodeLivenessTests : IDisposable
         var endedLock = _claude.EditorLock(51234, processId: 4101);
         var endedKey = _claude.MessagingKey(4102);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { endedLock, endedKey }.Order(StringComparer.OrdinalIgnoreCase),
@@ -196,7 +196,7 @@ public sealed class ClaudeCodeLivenessTests : IDisposable
         ];
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.HasRecentContentHeldBack);
@@ -209,7 +209,7 @@ public sealed class ClaudeCodeLivenessTests : IDisposable
                 && p.Withheld == Withholding.TooRecent);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.All(recent, path => Assert.True(File.Exists(path) || Directory.Exists(path), $"{path} was removed"));
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -226,7 +226,7 @@ public sealed class ClaudeCodeLivenessTests : IDisposable
         var sidecar = _claude.SpilledOutput(SessionA);
         TempDirectory.Age(Path.Combine(sidecar, "tool-results", "output.txt"), TimeSpan.FromDays(150));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(sidecar, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.ProtectedPaths, p =>
@@ -241,7 +241,7 @@ public sealed class ClaudeCodeLivenessTests : IDisposable
     {
         var handshake = _claude.EditorLock(51234, processId: 4101);
 
-        var plan = await CreateProvider(Answering(4101, state)).PlanAsync();
+        var plan = await CreateProvider(Answering(4101, state)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         if (offered)
         {
@@ -262,7 +262,7 @@ public sealed class ClaudeCodeLivenessTests : IDisposable
     {
         var handshake = _claude.EditorLock(51234, processId: 4101, runningInWindows: false);
 
-        AssertKept(await CreateProvider().PlanAsync(), handshake);
+        AssertKept(await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken), handshake);
     }
 
     [Fact]
@@ -270,7 +270,7 @@ public sealed class ClaudeCodeLivenessTests : IDisposable
     {
         var handshake = _claude.WriteText(Path.Combine(_claude.Ide, "51234.lock"), "not a handshake");
 
-        AssertKept(await CreateProvider().PlanAsync(), handshake);
+        AssertKept(await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken), handshake);
     }
 
     [Theory]
@@ -281,7 +281,7 @@ public sealed class ClaudeCodeLivenessTests : IDisposable
     {
         var key = _claude.MessagingKey(4102);
 
-        var plan = await CreateProvider(Answering(4102, state)).PlanAsync();
+        var plan = await CreateProvider(Answering(4102, state)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         if (offered)
         {
@@ -298,7 +298,7 @@ public sealed class ClaudeCodeLivenessTests : IDisposable
     {
         var key = _claude.MessagingKey(4102, domain: "win32:0123456789abcdef:4026531836");
 
-        AssertKept(await CreateProvider().PlanAsync(), key);
+        AssertKept(await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken), key);
     }
 
     /// <summary>The same machine's own domain is asked about, so the rule above is not simply "never".</summary>
@@ -307,7 +307,7 @@ public sealed class ClaudeCodeLivenessTests : IDisposable
     {
         var key = _claude.MessagingKey(4102, domain: "win32:testmachine");
 
-        Assert.Equal([key], (await CreateProvider().PlanAsync()).TargetedPaths);
+        Assert.Equal([key], (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     [Fact]
@@ -315,7 +315,7 @@ public sealed class ClaudeCodeLivenessTests : IDisposable
     {
         var key = _claude.MessagingKey(4102, started: Started);
 
-        var plan = await CreateProvider(Running(4102, Started.AddHours(1))).PlanAsync();
+        var plan = await CreateProvider(Running(4102, Started.AddHours(1))).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([key], plan.TargetedPaths);
     }
@@ -325,7 +325,7 @@ public sealed class ClaudeCodeLivenessTests : IDisposable
     {
         var key = _claude.MessagingKey(4102, started: Started);
 
-        AssertKept(await CreateProvider(Running(4102, Started)).PlanAsync(), key);
+        AssertKept(await CreateProvider(Running(4102, Started)).PlanAsync(ct: TestContext.Current.CancellationToken), key);
     }
 
     /// <summary>
@@ -340,7 +340,7 @@ public sealed class ClaudeCodeLivenessTests : IDisposable
         var before = _claude.ShellSnapshot(Started.UtcDateTime.AddDays(-5), "before");
         var after = _claude.ShellSnapshot(Started.UtcDateTime.AddDays(2), "after");
 
-        var plan = await CreateProvider(Running(SessionProcess, Started)).PlanAsync();
+        var plan = await CreateProvider(Running(SessionProcess, Started)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([before], plan.TargetedPaths);
         AssertKept(plan, after);
@@ -353,7 +353,7 @@ public sealed class ClaudeCodeLivenessTests : IDisposable
         _claude.Registered(SessionProcess, SessionA, started: null);
         var capture = _claude.ShellSnapshot(DateTime.UtcNow.AddDays(-60));
 
-        AssertKept(await CreateProvider(Running(SessionProcess, started: null)).PlanAsync(), capture);
+        AssertKept(await CreateProvider(Running(SessionProcess, started: null)).PlanAsync(ct: TestContext.Current.CancellationToken), capture);
     }
 
     [Fact]
@@ -363,7 +363,7 @@ public sealed class ClaudeCodeLivenessTests : IDisposable
         var ended = _claude.FailedEvents(SessionB, age: Old);
         _claude.Registered(SessionProcess, SessionA, Started);
 
-        var plan = await CreateProvider(Running(SessionProcess, Started)).PlanAsync();
+        var plan = await CreateProvider(Running(SessionProcess, Started)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([ended], plan.TargetedPaths);
         AssertKept(plan, running);
@@ -388,11 +388,11 @@ public sealed class ClaudeCodeLivenessTests : IDisposable
         TempDirectory.Age(path, Old);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         AssertKept(plan, path);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(path), $"{folder}\\{name} was removed");
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -417,11 +417,11 @@ public sealed class ClaudeCodeLivenessTests : IDisposable
         AgeFolder(path, Old);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         AssertKept(plan, path);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(path), $"{folder}\\{name} was removed");
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -438,7 +438,7 @@ public sealed class ClaudeCodeLivenessTests : IDisposable
         var events = _claude.FailedEvents(SessionA, age: Old);
         File.SetCreationTimeUtc(LongPath.Extended(events), DateTime.UtcNow.AddHours(-1));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p =>

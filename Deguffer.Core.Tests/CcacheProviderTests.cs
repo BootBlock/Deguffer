@@ -71,8 +71,8 @@ public sealed class CcacheProviderTests : IDisposable
         CreateCache(DefaultRoot);
         var provider = CreateProvider(new FakeProcessRunner());
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>#450: ccache is asked where its cache is as the pass begins, and the plan awaits that answer.</summary>
@@ -97,7 +97,7 @@ public sealed class CcacheProviderTests : IDisposable
     {
         var cache = CreateCache(DefaultRoot);
 
-        var plan = await CreateProvider(CcacheReporting(cache)).PlanAsync();
+        var plan = await CreateProvider(CcacheReporting(cache)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // §5.1: nothing is targeted for deletion; the tool is asked to clear.
         Assert.Empty(plan.TargetedPaths);
@@ -115,7 +115,7 @@ public sealed class CcacheProviderTests : IDisposable
         var elsewhere = CreateCache(Path.Combine(_temp.Path, "caches", "ccache"));
         var runner = CcacheReporting(elsewhere);
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(runner.Invocations, i => i.Arguments == "--get-config cache_dir");
         Assert.Equal([elsewhere], Assert.Single(plan.Steps.OfType<RunCommandStep>()).MeasuredPaths);
@@ -134,13 +134,13 @@ public sealed class CcacheProviderTests : IDisposable
         var runner = CcacheNotAnswering();
 
         var provider = CreateProvider(runner);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, n => n.Message.Contains("did not say where its cache is", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         Assert.DoesNotContain(runner.Invocations, i => i.Arguments == "--clear");
     }
 
@@ -153,7 +153,7 @@ public sealed class CcacheProviderTests : IDisposable
     {
         CreateCache(DefaultRoot);
 
-        var plan = await CreateProvider(CcacheReporting("/c/Users/testuser")).PlanAsync();
+        var plan = await CreateProvider(CcacheReporting("/c/Users/testuser")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Empty(plan.Steps);
@@ -189,7 +189,7 @@ public sealed class CcacheProviderTests : IDisposable
         var cache = CreateCache(DefaultRoot);
         var configuration = Path.Combine(cache, CcacheProvider.ConfigurationFile);
 
-        var plan = await CreateProvider(CcacheReporting(cache)).PlanAsync();
+        var plan = await CreateProvider(CcacheReporting(cache)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(configuration, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
@@ -221,7 +221,7 @@ public sealed class CcacheProviderTests : IDisposable
         });
 
         var provider = CreateProvider(runner);
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(File.Exists(Path.Combine(cache, CcacheProvider.ConfigurationFile)));
@@ -236,11 +236,11 @@ public sealed class CcacheProviderTests : IDisposable
         var configuration = Path.Combine(cache, CcacheProvider.ConfigurationFile);
 
         var provider = CreateProvider(CcacheReporting(cache));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         File.Delete(configuration);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(configuration, StringComparison.OrdinalIgnoreCase));
@@ -253,7 +253,7 @@ public sealed class CcacheProviderTests : IDisposable
     [Fact]
     public async Task WillNotRunTheClearWhereCcacheIsSetToUseTheProfile()
     {
-        var plan = await CreateProvider(CcacheReporting(_environment.UserProfile)).PlanAsync();
+        var plan = await CreateProvider(CcacheReporting(_environment.UserProfile)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Empty(plan.Steps);
@@ -270,14 +270,14 @@ public sealed class CcacheProviderTests : IDisposable
         var provider = CreateProvider(CcacheReporting(_environment.UserProfile));
 
         var root = Assert.Single(
-            await provider.DiscoverToolRootsAsync(),
+            await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken),
             root => root.Path.Equals(_environment.UserProfile, StringComparison.OrdinalIgnoreCase));
 
         Assert.Equal(ToolRootClaim.NamedEntries, root.Claim);
         Assert.False(root.Recognises(new ToolRootChild(CcacheProvider.ConfigurationFile, ChildKind.File)));
         Assert.True(root.Recognises(new ToolRootChild("Documents", ChildKind.Folder)));
         Assert.DoesNotContain(
-            await provider.CleanedPlacesAsync(),
+            await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken),
             place => place.Path.Equals(_environment.UserProfile, StringComparison.OrdinalIgnoreCase));
     }
 
@@ -289,18 +289,18 @@ public sealed class CcacheProviderTests : IDisposable
         var runner = CcacheReporting(first);
         var provider = CreateProvider(runner);
 
-        Assert.Equal([first], Assert.Single((await provider.PlanAsync()).Steps.OfType<RunCommandStep>()).MeasuredPaths);
+        Assert.Equal([first], Assert.Single((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).Steps.OfType<RunCommandStep>()).MeasuredPaths);
 
         runner.Responding(Ccache, "--get-config cache_dir", moved);
         provider.InvalidateCaches();
 
-        Assert.Equal([moved], Assert.Single((await provider.PlanAsync()).Steps.OfType<RunCommandStep>()).MeasuredPaths);
+        Assert.Equal([moved], Assert.Single((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).Steps.OfType<RunCommandStep>()).MeasuredPaths);
     }
 
     [Fact]
     public async Task SaysSoWhenCcacheIsInstalledButHasNeverCachedAnything()
     {
-        var plan = await CreateProvider(CcacheReporting(DefaultRoot)).PlanAsync();
+        var plan = await CreateProvider(CcacheReporting(DefaultRoot)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains("cached nothing yet", StringComparison.Ordinal));
@@ -311,7 +311,7 @@ public sealed class CcacheProviderTests : IDisposable
     {
         var cache = CreateCache(DefaultRoot);
 
-        var plan = await CreateProvider(CcacheReporting(cache), new FakeProcessInspector("ccache")).PlanAsync();
+        var plan = await CreateProvider(CcacheReporting(cache), new FakeProcessInspector("ccache")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning);
     }

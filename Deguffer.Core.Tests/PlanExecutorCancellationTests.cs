@@ -233,7 +233,7 @@ public sealed class PlanExecutorCancellationTests : IDisposable
             activity: null,
             progress: null,
             underway,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         var running = new CommandUnderway("Dism.exe", CancelledCommand.Finishes);
         Assert.Equal([running], whileRunning);
@@ -285,7 +285,7 @@ public sealed class PlanExecutorCancellationTests : IDisposable
             activity: null,
             progress: null,
             underway,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         Assert.Empty(underway.Reports);
     }
@@ -306,7 +306,7 @@ public sealed class PlanExecutorCancellationTests : IDisposable
             activity: null,
             progress: null,
             underway: null,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(ToolRun.Command(CancelledCommand.Ended), Assert.Single(runner.Invocations).Run);
     }
@@ -350,7 +350,7 @@ public sealed class PlanExecutorCancellationTests : IDisposable
         var output = _temp.CreateDirectory("project", "out");
         var step = new DeleteDirectoryStep(output, "Output") { IndexedBy = [index] };
 
-        var gathered = await GatheredRemoval.TakeAsync(step.IndexedBy, MinimumAge.Off, WindowsFileSystem.Default, TimeProvider.System, default);
+        var gathered = await GatheredRemoval.TakeAsync(step.IndexedBy, MinimumAge.Off, WindowsFileSystem.Default, TimeProvider.System, TestContext.Current.CancellationToken);
 
         using var cts = new CancellationTokenSource();
         await cts.CancelAsync();

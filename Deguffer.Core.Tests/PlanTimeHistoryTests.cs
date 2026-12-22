@@ -56,7 +56,7 @@ public sealed class PlanTimeHistoryTests : IDisposable
         var planner = new CleanupPlanner([npm], time: clock);
         var timed = new PlanTimeLog();
 
-        await planner.PlanAllAsync(timed: timed).WaitAsync(Deadline);
+        await planner.PlanAllAsync(timed: timed, ct: TestContext.Current.CancellationToken).WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
         Assert.True(Record(NewHistory(), planner.Providers, timed.Times, elevated: true));
         Assert.Equal(TimeSpan.FromSeconds(2), NewHistory().MedianOf("npm", elevated: true));
@@ -80,7 +80,7 @@ public sealed class PlanTimeHistoryTests : IDisposable
         var timed = new PlanTimeLog();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => planner.PlanAllAsync(timed: timed, ct: cancel.Token).WaitAsync(Deadline));
+            () => planner.PlanAllAsync(timed: timed, ct: cancel.Token).WaitAsync(Deadline, TestContext.Current.CancellationToken));
 
         Assert.False(Record(NewHistory(), planner.Providers, timed.Times, elevated: false));
         Assert.False(System.IO.File.Exists(File));
@@ -98,7 +98,7 @@ public sealed class PlanTimeHistoryTests : IDisposable
         var planner = new CleanupPlanner([npm, conda]);
         var timed = new PlanTimeLog();
 
-        await planner.PlanAsync([npm], timed: timed).WaitAsync(Deadline);
+        await planner.PlanAsync([npm], timed: timed, ct: TestContext.Current.CancellationToken).WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
         Assert.Single(timed.Times);
         Assert.False(Record(NewHistory(), planner.Providers, timed.Times, elevated: false));

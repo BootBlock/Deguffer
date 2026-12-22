@@ -119,7 +119,7 @@ public sealed class PipCacheLocationMemoryTests : IDisposable
         _environment.WithToolEnvironmentVariable("PIP_CONFIG_FILE", $"pip{(char)0}.ini");
         var provider = CreateProvider();
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(plan.Steps);
         Assert.Equal(1, LocationQueries);
@@ -129,7 +129,7 @@ public sealed class PipCacheLocationMemoryTests : IDisposable
     public async Task APassOnceTheAnswerIsConfirmedWithNothingChangedStartsNoLocationQuery()
     {
         var provider = CreateProvider();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.False(_memory.Holds(Key));
         await SecondPassAsync(provider);
         Assert.True(_memory.Holds(Key));
@@ -250,7 +250,7 @@ public sealed class PipCacheLocationMemoryTests : IDisposable
     {
         await TrustAsync(CreateProvider());
 
-        var places = await CreateProvider().CleanedPlacesAsync();
+        var places = await CreateProvider().CleanedPlacesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(0, LocationQueries);
         Assert.Contains(places, place => place.Path == _answer);
@@ -272,7 +272,7 @@ public sealed class PipCacheLocationMemoryTests : IDisposable
         _answer = CreateCache("moved-cache");
         File.WriteAllText(roamingConfig, $"[global]\ncache-dir = {_answer}\n");
         provider.InvalidateCaches();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, LocationQueries);
         Assert.Empty(plan.TargetedPaths);
@@ -280,8 +280,8 @@ public sealed class PipCacheLocationMemoryTests : IDisposable
         Assert.DoesNotContain(plan.Steps.OfType<RunCommandStep>(), step => step.MeasuredPaths.Contains(first));
         Assert.Contains(plan.ProtectedPaths, p => p.Path == provider.LocalRoot);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == roamingConfig && p.PresenceBefore is PathPresence.Present);
-        Assert.Contains(await provider.CleanedPlacesAsync(), place => place.Path == _answer);
-        Assert.DoesNotContain(await provider.CleanedPlacesAsync(), place => place.Path == first);
+        Assert.Contains(await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken), place => place.Path == _answer);
+        Assert.DoesNotContain(await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken), place => place.Path == first);
     }
 
     private static void Apply(string path, InputChange change)

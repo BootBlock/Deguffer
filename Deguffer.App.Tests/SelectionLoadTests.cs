@@ -23,13 +23,13 @@ public class SelectionLoadTests
         using var held = new HeldSelectionStore(stored);
 
         // On a worker, so a constructor that waited for the read fails here rather than hanging the run.
-        var service = await Task.Run(() => new SelectionService(held)).WaitAsync(TimeSpan.FromSeconds(10));
+        var service = await Task.Run(() => new SelectionService(held), TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         Assert.False(service.Memory.IsCompleted);
 
         held.Release();
 
-        var memory = await service.Memory.WaitAsync(TimeSpan.FromSeconds(10));
+        var memory = await service.Memory.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         Assert.False(memory.Snapshot()["cache"].IsSelected);
     }
 

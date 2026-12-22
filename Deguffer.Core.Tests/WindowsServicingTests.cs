@@ -97,7 +97,7 @@ public sealed class WindowsServicingTests
     {
         using var mayPurge = new PurgeDecision();
         mayPurge.Decide(true);
-        var outcome = DiskCleanupHandlers.Default.Run(NeverRegistered, volume, mayPurge, CancellationToken.None);
+        var outcome = DiskCleanupHandlers.Default.Run(NeverRegistered, volume, mayPurge, TestContext.Current.CancellationToken);
 
         Assert.False(outcome.Ran);
         Assert.Contains("not the top of a drive", outcome.Message, StringComparison.Ordinal);
@@ -128,7 +128,7 @@ public sealed class WindowsServicingTests
     public void TheRealHostRefusesToSurveyTheHandlerThatEmptiesDownloads()
     {
         var survey = DiskCleanupHandlers.Default.Survey(
-            "DownloadsFolder", @"C:\", DiskCleanupQuestion.Measures, CancellationToken.None);
+            "DownloadsFolder", @"C:\", DiskCleanupQuestion.Measures, TestContext.Current.CancellationToken);
 
         Assert.Equal(DiskCleanupAnswer.Unavailable, survey.Answer);
         Assert.False(survey.MayOffer);
@@ -143,7 +143,7 @@ public sealed class WindowsServicingTests
     public void TheRealHostCallsAHandlerWindowsDoesNotRegisterUnavailable()
     {
         var survey = DiskCleanupHandlers.Default.Survey(
-            NeverRegistered, @"C:\", DiskCleanupQuestion.Starts, CancellationToken.None);
+            NeverRegistered, @"C:\", DiskCleanupQuestion.Starts, TestContext.Current.CancellationToken);
 
         Assert.Equal(DiskCleanupAnswer.Unavailable, survey.Answer);
         Assert.False(survey.MayOffer);

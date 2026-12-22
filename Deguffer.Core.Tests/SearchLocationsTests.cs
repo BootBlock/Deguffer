@@ -140,7 +140,7 @@ public sealed class SearchLocationsTests : IDisposable
             new DuplicateSearch(
                 MatchCriteria.Size,
                 [new SearchLocation(Path.Combine(_tree.Top, "Photos")), new SearchLocation(Letter)]),
-            _tree.Policy());
+            _tree.Policy(), ct: TestContext.Current.CancellationToken);
 
         SearchedOnce(found);
         Assert.Empty(found.Unsearched);

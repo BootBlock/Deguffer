@@ -101,7 +101,7 @@ public sealed class MftAttributeListReaderTests
 
         Assert.True(source.RecordCount < 24, "two lists must want more than the table holds, and one must not");
 
-        var whole = MftRecordStream.TryReadAll(source, (int)source.RecordCount, Tuning, static (_, _, in _, _, _) => true, onProgress: null, default);
+        var whole = MftRecordStream.TryReadAll(source, (int)source.RecordCount, Tuning, static (_, _, in _, _, _) => true, onProgress: null, TestContext.Current.CancellationToken);
 
         Assert.False(whole);
         Assert.Equal([(700L, 3)], source.Reads);

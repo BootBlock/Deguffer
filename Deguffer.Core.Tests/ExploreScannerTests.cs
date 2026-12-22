@@ -64,7 +64,7 @@ public class ExploreScannerTests
         const char letter = DriveLetters.Faked;
         var scanner = OnTheFakes(FakeMftSourceFactory.Serving(letter, Volume()));
 
-        var scan = await scanner.ScanAsync($@"{letter}:\");
+        var scan = await scanner.ScanAsync($@"{letter}:\", ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.MasterFileTable, scan.Strategy);
         Assert.Equal(FallbackReason.None, scan.Fallback);
@@ -84,7 +84,7 @@ public class ExploreScannerTests
         const char letter = DriveLetters.Faked;
         var scanner = OnTheFakes(FakeMftSourceFactory.Serving(letter, Volume().CorruptSectorStamp(21)));
 
-        var scan = await scanner.ScanAsync($@"{letter}:\");
+        var scan = await scanner.ScanAsync($@"{letter}:\", ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.MasterFileTable, scan.Strategy);
         Assert.True(scan.FromIncompleteTable);
@@ -102,7 +102,7 @@ public class ExploreScannerTests
         var walks = new WalkRecorder();
         var scanner = OnTheFakes(FakeMftSourceFactory.Unavailable(FallbackReason.NotElevated), walks);
 
-        var scan = await scanner.ScanAsync($@"{letter}:\");
+        var scan = await scanner.ScanAsync($@"{letter}:\", ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.ParallelEnumeration, scan.Strategy);
         Assert.Equal(FallbackReason.NotElevated, scan.Fallback);
@@ -121,7 +121,7 @@ public class ExploreScannerTests
         const char letter = DriveLetters.Faked;
         var scanner = WaitingForTheTable(FakeMftSourceFactory.Serving(letter, Volume()));
 
-        var scan = await scanner.ScanAsync($@"{letter}:\Users\testuser\.npm-cache");
+        var scan = await scanner.ScanAsync($@"{letter}:\Users\testuser\.npm-cache", ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.MasterFileTable, scan.Strategy);
         Assert.Equal(FallbackReason.None, scan.Fallback);
@@ -149,7 +149,7 @@ public class ExploreScannerTests
         const char letter = DriveLetters.Faked;
         var scanner = WaitingForTheTable(FakeMftSourceFactory.Serving(letter, Volume()));
 
-        var scan = await scanner.ScanAsync($@"\\?\{letter}:\Users\testuser\.npm-cache");
+        var scan = await scanner.ScanAsync($@"\\?\{letter}:\Users\testuser\.npm-cache", ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.MasterFileTable, scan.Strategy);
         Assert.Equal($@"{letter}:\Users\testuser\.npm-cache", scan.Tree.RootPath);
@@ -171,7 +171,7 @@ public class ExploreScannerTests
         temp.CreateFile(4096, "cache", "a.bin");
 
         var sources = FakeMftSourceFactory.Unavailable(FallbackReason.NotElevated);
-        var scan = await new ExploreScanner(sources).ScanAsync(Path.Combine(temp.Path, "cache"));
+        var scan = await new ExploreScanner(sources).ScanAsync(Path.Combine(temp.Path, "cache"), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.ParallelEnumeration, scan.Strategy);
         Assert.Equal(FallbackReason.NotElevated, scan.Fallback);
@@ -199,7 +199,7 @@ public class ExploreScannerTests
 
         var walks = new WalkRecorder();
 
-        var scan = await WaitingForTheTable(sources, walks).ScanAsync($@"{letter}:\Users\testuser\linked-cache");
+        var scan = await WaitingForTheTable(sources, walks).ScanAsync($@"{letter}:\Users\testuser\linked-cache", ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, sources.OpenCount);
         Assert.Equal(ScanStrategy.ParallelEnumeration, scan.Strategy);
@@ -221,7 +221,7 @@ public class ExploreScannerTests
 
         var walks = new WalkRecorder();
 
-        var scan = await WaitingForTheTable(sources, walks).ScanAsync($@"{letter}:\Users\testuser\.pnpm-store");
+        var scan = await WaitingForTheTable(sources, walks).ScanAsync($@"{letter}:\Users\testuser\.pnpm-store", ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.ParallelEnumeration, scan.Strategy);
         Assert.Equal(FallbackReason.MasterFileTableIncomplete, scan.Fallback);
@@ -243,7 +243,7 @@ public class ExploreScannerTests
         var sources = FakeMftSourceFactory.Serving('C', Volume());
         var walks = new WalkRecorder();
 
-        var scan = await OnTheFakes(sources, walks).ScanAsync(share);
+        var scan = await OnTheFakes(sources, walks).ScanAsync(share, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.ParallelEnumeration, scan.Strategy);
         Assert.Equal(FallbackReason.VolumeNotAddressable, scan.Fallback);
@@ -268,7 +268,7 @@ public class ExploreScannerTests
             .With(@"Z:\", DriveType.Network, readiness: Core.Safety.VolumeReadiness.NotAsked);
         var tuning = new ScanTuner(DefaultPreferences.Instance, new Core.Scanning.Media.VolumeMediaCache(new FakeStorageQueries()), volumes);
 
-        var scan = await OnTheFakes(sources, walks, tuning).ScanAsync(@"Z:\");
+        var scan = await OnTheFakes(sources, walks, tuning).ScanAsync(@"Z:\", ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(FallbackReason.VolumeNotAddressable, scan.Fallback);
         Assert.Equal(0, sources.OpenCount);
@@ -291,7 +291,7 @@ public class ExploreScannerTests
         var progress = new ProgressRecorder<ExploreProgress>();
         var scanner = new ExploreScanner(FakeMftSourceFactory.Unavailable(FallbackReason.NotElevated));
 
-        await scanner.ScanAsync(Path.Combine(temp.Path, "cache"), progress);
+        await scanner.ScanAsync(Path.Combine(temp.Path, "cache"), progress, ct: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(progress.Reports);
         Assert.All(progress.Reports, report =>
@@ -316,7 +316,7 @@ public class ExploreScannerTests
         var progress = new ProgressRecorder<ExploreProgress>();
         var scanner = OnTheFakes(FakeMftSourceFactory.Serving(letter, Volume().AddUnused(70_000)));
 
-        await scanner.ScanAsync($@"{letter}:\", progress);
+        await scanner.ScanAsync($@"{letter}:\", progress, ct: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(progress.Reports);
         Assert.All(progress.Reports, report => Assert.Equal(70_001, report.Total));
@@ -379,7 +379,7 @@ public class ExploreScannerTests
             }
         });
 
-        var scan = await scanner.ScanAsync(Path.Combine(temp.Path, "cache"), progress);
+        var scan = await scanner.ScanAsync(Path.Combine(temp.Path, "cache"), progress, ct: TestContext.Current.CancellationToken);
 
         Assert.True(reports.Count == 5, $"The walk made {reports.Count} reports, not one for each of its four folders and one at the end.");
         Assert.Equal([0, 3], startedAtReport);
@@ -427,7 +427,7 @@ public class ExploreScannerTests
             AssembleSnapshot = OnTheSpot,
         };
 
-        var scan = await scanner.ScanAsync(Path.Combine(temp.Path, "cache"), progress);
+        var scan = await scanner.ScanAsync(Path.Combine(temp.Path, "cache"), progress, ct: TestContext.Current.CancellationToken);
 
         var published = reports.Select(report => report.Snapshot).OfType<ExploreTree>().ToList();
 
@@ -465,7 +465,7 @@ public class ExploreScannerTests
             AssembleSnapshot = OnTheSpot,
         };
 
-        await scanner.ScanFoldersAsync([Path.Combine(temp.Path, "cache")], progress);
+        await scanner.ScanFoldersAsync([Path.Combine(temp.Path, "cache")], progress, TestContext.Current.CancellationToken);
 
         Assert.True(reports.Count >= 4, $"The walk made {reports.Count} reports, not one for each of its three folders and one at the end.");
         Assert.All(reports, report => Assert.Null(report.Snapshot));
@@ -486,7 +486,7 @@ public class ExploreScannerTests
         const char letter = DriveLetters.Faked;
         var (scanner, progress, reports) = Timed(FakeMftSourceFactory.Serving(letter, LongVolume()));
 
-        var scan = await scanner.ScanAsync($@"{letter}:\", progress);
+        var scan = await scanner.ScanAsync($@"{letter}:\", progress, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.MasterFileTable, scan.Strategy);
 
@@ -520,7 +520,7 @@ public class ExploreScannerTests
                 return OnTheSpot(assemble);
             });
 
-        var scans = await scanner.ScanFoldersAsync([$@"{letter}:\Users"], progress);
+        var scans = await scanner.ScanFoldersAsync([$@"{letter}:\Users"], progress, TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.MasterFileTable, Assert.Single(scans).Strategy);
         Assert.True(reports.Count >= 3, $"The read made {reports.Count} reports, not one at nought, one at each interval and one at the end.");

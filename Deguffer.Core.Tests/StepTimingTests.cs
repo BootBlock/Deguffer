@@ -221,7 +221,7 @@ public sealed class StepTimingTests : IDisposable
         _temp.CreateFile(10, "tree", "4.bin");
         var fs = new ClockedFileSystem(WindowsFileSystem.Default, clock);
 
-        var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.Off, progress: null, CancellationToken.None, fs, time: clock);
+        var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.Off, progress: null, TestContext.Current.CancellationToken, fs, time: clock);
         var passes = Assert.IsType<RemovalPasses>(outcome.Passes);
 
         var listings = TimeSpan.FromMilliseconds(fs.Listings);
@@ -276,7 +276,7 @@ public sealed class StepTimingTests : IDisposable
                 ParallelEnumerationScanner.Default,
                 RefusalRecord.For(new FakeUserEnvironment(_temp.Path)),
                 time: time)
-            .ExecuteAsync(Plan(step), runReach: null, residue: null, activity: null, progress: null, underway: null, ct: CancellationToken.None);
+            .ExecuteAsync(Plan(step), runReach: null, residue: null, activity: null, progress: null, underway: null, ct: TestContext.Current.CancellationToken);
 
     private static CleanupPlan Plan(CleanupStep step) => new()
     {

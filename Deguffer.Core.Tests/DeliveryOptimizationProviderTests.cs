@@ -87,11 +87,11 @@ public sealed class DeliveryOptimizationProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
         InstallModule();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -104,7 +104,7 @@ public sealed class DeliveryOptimizationProviderTests : IDisposable
         InstallModule();
         ReportCache(CacheBytes);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.IsType<RunCommandStep>(Assert.Single(plan.Steps));
         Assert.Equal(PowerShell, step.FileName);
@@ -130,7 +130,7 @@ public sealed class DeliveryOptimizationProviderTests : IDisposable
         ReportCache(CacheBytes);
 
         var provider = CreateProvider();
-        await provider.ExecuteAsync(await provider.PlanAsync());
+        await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(
             _runner.Invocations,
@@ -150,7 +150,7 @@ public sealed class DeliveryOptimizationProviderTests : IDisposable
         InstallModule();
         ReportCache(0);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.False(plan.WasNotExamined);
@@ -167,7 +167,7 @@ public sealed class DeliveryOptimizationProviderTests : IDisposable
         _status = new FakeDeliveryOptimizationStatus(
             () => DeliveryOptimizationReading.Unanswered("Windows refused this account the figure."));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -205,7 +205,7 @@ public sealed class DeliveryOptimizationProviderTests : IDisposable
     [Fact]
     public async Task WithoutTheModuleNothingIsAskedOrOffered()
     {
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Empty(_runner.Invocations);
@@ -224,7 +224,7 @@ public sealed class DeliveryOptimizationProviderTests : IDisposable
 
         Assert.Equal(1, _status.Reads);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _status.Reads);
         Assert.Equal(CacheBytes, Assert.IsType<RunCommandStep>(Assert.Single(plan.Steps)).EstimatedBytes);
@@ -257,7 +257,7 @@ public sealed class DeliveryOptimizationProviderTests : IDisposable
         ClearReaching(() => Volatile.Write(ref cleared, true));
 
         var provider = CreateProvider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(result.Steps);
         Assert.True(step.Succeeded);
@@ -287,7 +287,7 @@ public sealed class DeliveryOptimizationProviderTests : IDisposable
         ClearReaching(() => { });
 
         var provider = CreateProvider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(result.Steps);
         Assert.Equal(0, step.BytesReclaimed);
@@ -306,7 +306,7 @@ public sealed class DeliveryOptimizationProviderTests : IDisposable
             new CommandOutcome(1, "Deleting...\r\n", "File is not initialized. Please try again later.\r\n"));
 
         var provider = CreateProvider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(result.Steps);
         Assert.False(step.Succeeded);
@@ -326,8 +326,8 @@ public sealed class DeliveryOptimizationProviderTests : IDisposable
         var (softwareDistribution, dataStore, _) = CreateSoftwareDistribution();
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Empty(Assert.IsType<RunCommandStep>(Assert.Single(plan.Steps)).MeasuredPaths);
@@ -350,7 +350,7 @@ public sealed class DeliveryOptimizationProviderTests : IDisposable
             _system.WindowsDirectory, "ServiceProfiles", "NetworkService", "AppData", "Local", "Microsoft",
             "Windows", "DeliveryOptimization", "Cache", "0a1b2c3d", "payload");
 
-        var places = await CreateProvider().CleanedPlacesAsync();
+        var places = await CreateProvider().CleanedPlacesAsync(TestContext.Current.CancellationToken);
 
         Assert.Contains(places, place => place.Holds(cached));
     }
@@ -383,8 +383,8 @@ public sealed class DeliveryOptimizationProviderTests : IDisposable
         });
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(folder, StringComparison.OrdinalIgnoreCase) && !p.HeldContentBefore);
@@ -410,8 +410,8 @@ public sealed class DeliveryOptimizationProviderTests : IDisposable
         using (DeniedDirectory.WithUnreadableAttributes(folder))
         {
             var provider = CreateProvider();
-            plan = await provider.PlanAsync();
-            result = await provider.ExecuteAsync(plan);
+            plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+            result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         }
 
         Assert.DoesNotContain(plan.ProtectedPaths, p => p.Path.Equals(folder, StringComparison.OrdinalIgnoreCase));
@@ -432,7 +432,7 @@ public sealed class DeliveryOptimizationProviderTests : IDisposable
         ClearReaching(() => Directory.Delete(dataStore, recursive: true));
 
         var provider = CreateProvider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.Verification!.Passed);
         Assert.Contains(
@@ -458,8 +458,8 @@ public sealed class DeliveryOptimizationProviderTests : IDisposable
         ClearReaching(() => File.Delete(Path.Combine(reached, file)));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.All(
             [Path.Combine(_system.WindowsDirectory, "WinSxS"), Path.Combine(_system.WindowsDirectory, "Installer")],

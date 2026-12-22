@@ -147,9 +147,9 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
     {
         var provider = CreateProvider(new FakeProcessRunner());
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Equal(0, plan.EstimatedBytes);
     }
@@ -188,7 +188,7 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
 
         Assert.Equal(SafetyTier.RegenerableWithCost, provider.Tier);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Equal(SafetyTier.RegenerableWithCost, plan.Tier);
 
         // Tier 2 is offered but not pre-selected by default, and needs a deliberate yes before it runs.
@@ -205,7 +205,7 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
         File.WriteAllBytes(Path.Combine(elsewhere, "payload.bin"), new byte[2048]);
 
         var runner = new FakeProcessRunner().Responding(Pio, "system info", InfoJson(cacheDir: elsewhere));
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(runner.Invocations, i =>
             i.FileName == Pio && i.Arguments.Contains("--json-output", StringComparison.Ordinal));
@@ -226,7 +226,7 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
         File.WriteAllBytes(Path.Combine(relocatedCache, "payload.bin"), new byte[2048]);
 
         var runner = new FakeProcessRunner().Responding(Pio, "system info", InfoJson(coreDir: relocatedCore));
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Steps.OfType<RunCommandStep>(), s => s.MeasuredPaths.Contains(relocatedCache));
     }
@@ -244,7 +244,7 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
             $$$"""{"cache_dir": {"value": {{{JsonSerializer.Serialize(elsewhere)}}}, "default": null}}""";
         var runner = new FakeProcessRunner().Responding(Pio, "system info", json);
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Steps.OfType<RunCommandStep>(), s => s.MeasuredPaths.Contains(elsewhere));
     }
@@ -262,7 +262,7 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
         var cache = CreateCache();
 
         var runner = new FakeProcessRunner().Responding(Pio, "system info", output);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Steps.OfType<RunCommandStep>(), s => s.MeasuredPaths.Contains(cache));
     }
@@ -282,7 +282,7 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
 
         var runner = new FakeProcessRunner().Responding(
             Pio, "system info", JsonSerializer.Serialize(new { core_dir = _temp.Path, cache_dir = printed }), exitCode: 1);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([cache], Assert.Single(plan.Steps.OfType<RunCommandStep>()).MeasuredPaths);
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("PlatformIO reports", StringComparison.Ordinal));
@@ -300,7 +300,7 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
 
         var runner = new FakeProcessRunner().Responding(
             Pio, "system info", JsonSerializer.Serialize(new { cache_dir = elsewhere }));
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Message == $"PlatformIO reports its cache directory as {elsewhere}.");
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("did not say", StringComparison.Ordinal));
@@ -320,7 +320,7 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
 
         var runner = new FakeProcessRunner().Responding(
             Pio, "system info", JsonSerializer.Serialize(new { core_dir = core }));
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Message ==
             $"PlatformIO reports its core directory as {core} and does not name its cache directory, so this "
@@ -334,7 +334,7 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
         _environment.WithExecutable("pio");
 
         var runner = new FakeProcessRunner().Responding(Pio, "system info", string.Empty, exitCode: 1);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, n => n.Message.StartsWith(
@@ -347,7 +347,7 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
         _environment.WithExecutable("pio");
         CreateCache();
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // §5.1: nothing is targeted for deletion; the tool is asked to evict.
         Assert.Empty(plan.TargetedPaths);
@@ -369,7 +369,7 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
         CreateCache();
         CreateInstalledToolchains();
 
-        var plan = await CreateProvider(Reporting(ASupersededToolchain)).PlanAsync();
+        var plan = await CreateProvider(Reporting(ASupersededToolchain)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = StepContaining(plan, "--cache");
         Assert.Equal(Pio, step.FileName);
@@ -389,7 +389,7 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
         CreateInstalledToolchains();
         var provider = CreateProvider(Reporting(ASupersededToolchain));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = StepContaining(plan, "--core-packages");
         Assert.Equal(Pio, step.FileName);
@@ -446,7 +446,7 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
         CreateCache();
         CreateInstalledToolchains();
 
-        var plan = await CreateProvider(Reporting(ASupersededToolchain)).PlanAsync();
+        var plan = await CreateProvider(Reporting(ASupersededToolchain)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = StepContaining(plan, "--core-packages");
         Assert.Equal(Pio, step.FileName);
@@ -469,7 +469,7 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
         CreateCache();
         var runner = Reporting(ASupersededToolchain);
 
-        await CreateProvider(runner).PlanAsync();
+        await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var asked = Assert.Single(runner.Invocations, i =>
             i.Arguments.Contains("--core-packages", StringComparison.Ordinal));
@@ -487,7 +487,7 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
         CreateCache();
         CreateInstalledToolchains();
 
-        var plan = await CreateProvider(Reporting(ASupersededToolchain)).PlanAsync();
+        var plan = await CreateProvider(Reporting(ASupersededToolchain)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n =>
             n.Message.Contains("platformio/toolchain-xtensa-esp32 @ ~8.4.0", StringComparison.Ordinal)
@@ -507,7 +507,7 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
         CreateInstalledToolchains();
         var provider = CreateProvider(Reporting(NothingUnnecessary));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(plan.Steps.OfType<RunCommandStep>());
         Assert.DoesNotContain(
@@ -531,7 +531,7 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
         CreateInstalledToolchains();
         var provider = CreateProvider(Reporting("Usage: pio system prune [OPTIONS]"));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(plan.Steps.OfType<RunCommandStep>());
         Assert.DoesNotContain(
@@ -553,7 +553,7 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
         _environment.WithExecutable("pio");
         CreateInstalledToolchains();
 
-        var plan = await CreateProvider(Reporting(ASupersededToolchain)).PlanAsync();
+        var plan = await CreateProvider(Reporting(ASupersededToolchain)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = StepContaining(plan, "--core-packages");
         Assert.Equal(Pio, step.FileName);
@@ -578,7 +578,7 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
             .Holding(Pio, "system info", together)
             .Holding(Pio, "--dry-run", together);
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(together.StartedTogether, "The dry run waited for system info to return.");
         Assert.Equal(2, together.MostAtOnce);
@@ -605,7 +605,7 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
         var runner = Reporting(ASupersededToolchain).Holding(Pio, "--dry-run", scanner.WhenMeasured(cache));
         var provider = new PlatformIoCacheProvider(_environment, runner, FakeProcessInspector.NothingRunning, scanner);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Collection(
             plan.Steps.OfType<RunCommandStep>(),
@@ -647,8 +647,8 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
             });
         var provider = new PlatformIoCacheProvider(_environment, runner, FakeProcessInspector.NothingRunning, scanner);
 
-        await provider.CleanedPlacesAsync();
-        var plan = await provider.PlanAsync();
+        await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(runner.Invocations, i => i.Arguments.Contains("system info", StringComparison.Ordinal));
         Assert.False(cacheMeasuredWhenAsked, "The cache was walked before PlatformIO was asked for its dry run.");
@@ -668,7 +668,7 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
         var siblings = CreateInstalledToolchains();
         var provider = CreateProvider(Reporting(ASupersededToolchain));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, plan.Steps.OfType<RunCommandStep>().Count());
         Assert.All(plan.Steps.OfType<RunCommandStep>(), step => Assert.Equal(Pio, step.FileName));
@@ -703,7 +703,7 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
             .Responding(Pio, "system info", InfoJson(coreDir: relocated))
             .Responding(Pio, "--dry-run", ASupersededToolchain);
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(relocated, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
@@ -732,7 +732,7 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
         var siblings = CreateInstalledToolchains();
         var provider = CreateProvider();
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(provider.CoreRoot, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
@@ -760,13 +760,13 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
         CreateInstalledToolchains();
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // Simulate the over-broad rule §5.6 exists to catch: the prune took the toolchains with it.
         var packages = Path.Combine(provider.CoreRoot, "packages");
         Directory.Delete(packages, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c =>
@@ -786,13 +786,13 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
         var runner = new FakeProcessRunner().Responding(Pio, "system info", InfoJson(cacheDir: first));
         var provider = CreateProvider(runner);
 
-        var before = await provider.PlanAsync();
+        var before = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Contains(before.Steps.OfType<RunCommandStep>(), s => s.MeasuredPaths.Contains(first));
 
         runner.Responding(Pio, "system info", InfoJson(cacheDir: moved));
         provider.InvalidateCaches();
 
-        var after = await provider.PlanAsync();
+        var after = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(after.Steps.OfType<RunCommandStep>(), s => s.MeasuredPaths.Contains(moved));
         Assert.DoesNotContain(after.Steps.OfType<RunCommandStep>(), s => s.MeasuredPaths.Contains(first));
@@ -806,7 +806,7 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
 
         var provider = new PlatformIoCacheProvider(
             _environment, SayingNothing(), new FakeProcessInspector("pio"));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning);
     }
@@ -818,7 +818,7 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
 
         var runner = new FakeProcessRunner().Responding(
             Pio, "system info", JsonSerializer.Serialize(new { core_dir = CoreRoot }));
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains("does not exist yet", StringComparison.Ordinal));
@@ -851,7 +851,7 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
         File.WriteAllBytes(LongPath.Extended(Path.Combine(cache, "payload.bin")), new byte[4096]);
 
         var runner = new FakeProcessRunner().Responding(Pio, "system info", InfoJson(cacheDir: cache));
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Steps.OfType<RunCommandStep>(), s => s.MeasuredPaths.Contains(cache));
         Assert.True(plan.EstimatedBytes > 0, "A cache past MAX_PATH was measured as empty.");
@@ -879,9 +879,9 @@ public sealed class PlatformIoCacheProviderTests : IDisposable
         });
 
         var provider = CreateProvider(new FakeProcessRunner().Responding(Pio, "system info", report));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var policy = await ExploreActionPolicy.ForAsync(
-            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider]);
+            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         Assert.NotEqual(provider.CoreRoot, core);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(packages, StringComparison.OrdinalIgnoreCase));

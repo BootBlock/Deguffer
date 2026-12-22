@@ -43,11 +43,11 @@ public sealed class CleanupProviderBaseTests : IDisposable
         DirectoryLink.Create(kind, link, outside);
 
         var provider = new GradleCacheProvider(_environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(outside), "planning followed a link out of the tool root");
         Assert.True(File.Exists(bystander), "a file outside the tool root was destroyed");
@@ -74,7 +74,7 @@ public sealed class CleanupProviderBaseTests : IDisposable
         File.WriteAllBytes(Path.Combine(caches, "modules.bin"), new byte[4096]);
 
         var provider = new GradleCacheProvider(_environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<DeleteStep>(), s => s.Path.Equals(caches, StringComparison.OrdinalIgnoreCase));
 
@@ -97,20 +97,20 @@ public sealed class CleanupProviderBaseTests : IDisposable
         File.WriteAllBytes(Path.Combine(caches, "modules.bin"), new byte[4096]);
 
         var provider = new GradleCacheProvider(_environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var protection = Assert.Single(plan.ProtectedPaths, p => p.Withheld == Withholding.MailStore);
         Assert.Equal(archive, protection.Path);
         Assert.True(plan.HoldsMailStores);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(archive), "an Outlook data file was deleted");
         Assert.True(result.Verification!.Passed);
 
         // The same promise, broken from outside the removal: the check has to see it.
         File.Delete(archive);
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(verification.Failures, f => f.Subject.Equals(archive, StringComparison.OrdinalIgnoreCase));
     }
@@ -133,14 +133,14 @@ public sealed class CleanupProviderBaseTests : IDisposable
         var runner = new FakeProcessRunner().Responding(Npm, "config get cache", cache);
         var provider = new NpmCacheProvider(_environment, runner, FakeProcessInspector.NothingRunning);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(plan.Steps, s => s is RunCommandStep);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(archive, StringComparison.OrdinalIgnoreCase)
             && p.Withheld == Withholding.MailStore);
         Assert.Contains(plan.Notes, n => n.Message.Contains("archive.pst", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(runner.Invocations, i => i.Arguments.Contains("cache clean", StringComparison.Ordinal));
         Assert.True(File.Exists(archive));
@@ -162,13 +162,13 @@ public sealed class CleanupProviderBaseTests : IDisposable
         TempDirectory.Age(_temp.CreateFile(4096, ".gradle", "caches", "a.bin"), TimeSpan.FromDays(30));
 
         var keep = MinimumAge.WithinHours(8, DateTime.UtcNow);
-        var plan = await Provider().PlanAsync(keep);
+        var plan = await Provider().PlanAsync(keep, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(keep, plan.Keep);
         Assert.Contains(plan.Notes, n => n.Message.Contains("8 hours", StringComparison.Ordinal));
 
         // And an unguarded plan says nothing about a setting the user did not turn on.
-        var unguarded = await Provider().PlanAsync();
+        var unguarded = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.False(unguarded.Keep.IsOn);
         Assert.DoesNotContain(unguarded.Notes, n => n.Message.Contains("hours", StringComparison.Ordinal));
@@ -193,7 +193,7 @@ public sealed class CleanupProviderBaseTests : IDisposable
         _environment.WithExecutable("npm");
         var runner = new FakeProcessRunner().Responding(Npm, "config get cache", cache);
         var provider = new NpmCacheProvider(_environment, runner, FakeProcessInspector.NothingRunning);
-        var plan = await provider.PlanAsync(MinimumAge.WithinHours(8, DateTime.UtcNow));
+        var plan = await provider.PlanAsync(MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Steps, s => s is RunCommandStep);
         Assert.Contains(plan.Notes, n =>
@@ -219,19 +219,19 @@ public sealed class CleanupProviderBaseTests : IDisposable
         File.WriteAllBytes(held, new byte[4096]);
 
         var provider = Provider();
-        var first = await provider.PlanAsync();
+        var first = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var step = Assert.Single(first.Steps.OfType<DeleteDirectoryStep>(), s => s.Path == caches);
 
         using (new FileStream(held, FileMode.Open, FileAccess.Read, FileShare.None))
         {
-            var result = await provider.ExecuteAsync(first);
+            var result = await provider.ExecuteAsync(first, ct: TestContext.Current.CancellationToken);
 
             Assert.Equal(new RefusalTally(1, 4096), result.Refused.InUse);
             Assert.True(File.Exists(held));
 
             File.WriteAllBytes(Path.Combine(caches, "arrived-since.bin"), new byte[1024]);
 
-            var next = await provider.PlanAsync();
+            var next = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
             var again = Assert.Single(next.Steps.OfType<DeleteDirectoryStep>(), s => s.Path == step.Path);
 
             Assert.Equal(1024, again.EstimatedBytes);
@@ -273,8 +273,8 @@ public sealed class CleanupProviderBaseTests : IDisposable
         var runner = new FakeProcessRunner().Responding(Npm, "config get cache", cache);
         var provider = new NpmCacheProvider(_environment, runner, FakeProcessInspector.NothingRunning);
 
-        var unguarded = await provider.PlanAsync();
-        var guarded = await provider.PlanAsync(MinimumAge.WithinHours(8, DateTime.UtcNow));
+        var unguarded = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var guarded = await provider.PlanAsync(MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(5120, unguarded.EstimatedBytes);
         Assert.Equal(unguarded.EstimatedBytes, guarded.EstimatedBytes);
@@ -291,7 +291,7 @@ public sealed class CleanupProviderBaseTests : IDisposable
         var provider = new GradleCacheProvider(
             _environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning);
 
-        var plan = await provider.PlanAsync(MinimumAge.WithinHours(8, DateTime.UtcNow));
+        var plan = await provider.PlanAsync(MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("8 hours", StringComparison.Ordinal));
@@ -313,14 +313,14 @@ public sealed class CleanupProviderBaseTests : IDisposable
         File.WriteAllBytes(Path.Combine(caches, "written-just-now.bin"), new byte[4096]);
 
         var guard = MinimumAge.WithinHours(8, DateTime.UtcNow);
-        var wholesaleRecent = await Provider().PlanAsync(guard);
+        var wholesaleRecent = await Provider().PlanAsync(guard, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, wholesaleRecent.EstimatedBytes);
         Assert.True(wholesaleRecent.HasRecentContentHeldBack);
 
         // The same provider with an empty cache measures the same zero and claims nothing.
         File.Delete(Path.Combine(caches, "written-just-now.bin"));
-        var genuinelyEmpty = await Provider().PlanAsync(guard);
+        var genuinelyEmpty = await Provider().PlanAsync(guard, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, genuinelyEmpty.EstimatedBytes);
         Assert.False(genuinelyEmpty.HasRecentContentHeldBack);

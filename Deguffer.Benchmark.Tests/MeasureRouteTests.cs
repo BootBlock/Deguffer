@@ -23,7 +23,7 @@ public sealed class MeasureRouteTests : IDisposable
         _temp.CreateDirectory("root", "b");
         Junction.ToDirectory(Path.Combine(root, "link"), target);
 
-        var tally = MeasureRoute.Run(root, new WalkTuning(1, WalkTuning.MinimumListingBuffer), CancellationToken.None);
+        var tally = MeasureRoute.Run(root, new WalkTuning(1, WalkTuning.MinimumListingBuffer), TestContext.Current.CancellationToken);
 
         // root, a, b and link, and the two files in a. The link's target is not counted twice.
         Assert.Equal(6, tally.Items);

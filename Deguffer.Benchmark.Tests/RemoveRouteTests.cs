@@ -53,7 +53,7 @@ public sealed class RemoveRouteTests : IDisposable
     {
         var root = Path.Combine(_temp.Path, "tree");
 
-        SynthesisedTree.Build(root, Shape with { ReadOnly = true }, CancellationToken.None);
+        SynthesisedTree.Build(root, Shape with { ReadOnly = true }, TestContext.Current.CancellationToken);
 
         var folders = Directory.EnumerateDirectories(root, "*", SearchOption.AllDirectories).ToList();
         var files = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).ToList();
@@ -79,7 +79,7 @@ public sealed class RemoveRouteTests : IDisposable
         var root = Path.Combine(_temp.Path, "tree");
         _temp.CreateFile(0, "tree", "d0", "f1");
 
-        Assert.Throws<IOException>(() => SynthesisedTree.Build(root, Shape, CancellationToken.None));
+        Assert.Throws<IOException>(() => SynthesisedTree.Build(root, Shape, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -95,10 +95,10 @@ public sealed class RemoveRouteTests : IDisposable
 
         for (var run = 0; run < 2; run++)
         {
-            await route.Before!(CancellationToken.None);
+            await route.Before!(TestContext.Current.CancellationToken);
             Assert.True(Directory.Exists(site.Place("tree")));
 
-            var tally = await route.Run(CancellationToken.None);
+            var tally = await route.Run(TestContext.Current.CancellationToken);
             await route.After!();
 
             Assert.False(Directory.Exists(site.Place("tree")));
@@ -120,8 +120,8 @@ public sealed class RemoveRouteTests : IDisposable
         var site = RemovalSite.Create(Path.Combine(_temp.Path, "site"), out _)!;
         var route = new RemoveRoute(site, Shape with { ReadOnly = true }).Timed;
 
-        await route.Before!(CancellationToken.None);
-        var tally = await route.Run(CancellationToken.None);
+        await route.Before!(TestContext.Current.CancellationToken);
+        var tally = await route.Run(TestContext.Current.CancellationToken);
 
         Assert.True(tally.Complete);
         Assert.False(Directory.Exists(site.Place("tree")));
@@ -137,8 +137,8 @@ public sealed class RemoveRouteTests : IDisposable
         var site = RemovalSite.Create(Path.Combine(_temp.Path, "site"), out _)!;
         var route = new RemoveRoute(site, Shape).Timed;
 
-        await route.Before!(CancellationToken.None);
-        var passes = (await route.Run(CancellationToken.None)).Passes!;
+        await route.Before!(TestContext.Current.CancellationToken);
+        var passes = (await route.Run(TestContext.Current.CancellationToken)).Passes!;
 
         Assert.Equal(Shape.Files, passes.Files.Entries);
         Assert.Equal(Shape.Folders + 1, passes.Folders.Entries);
@@ -155,8 +155,8 @@ public sealed class RemoveRouteTests : IDisposable
         var site = RemovalSite.Create(Path.Combine(_temp.Path, "site"), out _)!;
         var route = new RemoveRoute(site, Shape).Timed;
 
-        await route.Before!(CancellationToken.None);
-        await route.Run(CancellationToken.None);
+        await route.Before!(TestContext.Current.CancellationToken);
+        await route.Run(TestContext.Current.CancellationToken);
         File.Delete(Path.Combine(site.Beside, "kept"));
 
         Assert.Contains("§5.6", (await Assert.ThrowsAsync<InvalidOperationException>(async () => await route.After!())).Message, StringComparison.Ordinal);
@@ -168,7 +168,7 @@ public sealed class RemoveRouteTests : IDisposable
     {
         var site = RemovalSite.Create(Path.Combine(_temp.Path, "site"), out _)!;
         var route = new RemoveRoute(site, Shape).Timed;
-        await route.Before!(CancellationToken.None);
+        await route.Before!(TestContext.Current.CancellationToken);
 
         await Assert.ThrowsAsync<OperationCanceledException>(async () => await route.Run(new CancellationToken(canceled: true)));
     }
@@ -179,7 +179,7 @@ public sealed class RemoveRouteTests : IDisposable
     {
         var outside = _temp.CreateFile(10, "outside", "kept.txt");
         var site = RemovalSite.Create(Path.Combine(_temp.Path, "site"), out _)!;
-        await new RemoveRoute(site, Shape).Timed.Before!(CancellationToken.None);
+        await new RemoveRoute(site, Shape).Timed.Before!(TestContext.Current.CancellationToken);
 
         Assert.True(site.RemoveAll());
 

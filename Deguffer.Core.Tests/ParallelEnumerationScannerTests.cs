@@ -23,7 +23,7 @@ public class ParallelEnumerationScannerTests
         temp.CreateFile(2000, "cache", "nested", "b.bin");
         temp.CreateFile(3000, "cache", "nested", "deeper", "c.bin");
 
-        var result = await Scanner.MeasureAsync(Path.Combine(temp.Path, "cache"));
+        var result = await Scanner.MeasureAsync(Path.Combine(temp.Path, "cache"), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(6000, result.Size.Logical);
     }
@@ -36,7 +36,7 @@ public class ParallelEnumerationScannerTests
         temp.CreateFile(1000, "cache", "counted.bin");
         temp.CreateFile(9_000_000, "config", "untouched.bin");
 
-        var result = await Scanner.MeasureAsync(Path.Combine(temp.Path, "cache"));
+        var result = await Scanner.MeasureAsync(Path.Combine(temp.Path, "cache"), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1000, result.Size.Logical);
     }
@@ -50,7 +50,7 @@ public class ParallelEnumerationScannerTests
     {
         using var temp = new TempDirectory();
 
-        var result = await Scanner.MeasureAsync(Path.Combine(temp.Path, "never-created"));
+        var result = await Scanner.MeasureAsync(Path.Combine(temp.Path, "never-created"), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result.Size.Logical);
     }
@@ -74,7 +74,7 @@ public class ParallelEnumerationScannerTests
         using var temp = new TempDirectory();
         temp.CreateFile(1024, "cache", "a.bin");
 
-        var result = await Scanner.MeasureAsync(Path.Combine(temp.Path, "cache"));
+        var result = await Scanner.MeasureAsync(Path.Combine(temp.Path, "cache"), ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.Size.IsApproximate);
         Assert.Equal(1024, result.Size.Reclaimable);
@@ -107,7 +107,7 @@ public class ParallelEnumerationScannerTests
 
         Assert.True(deep.Length > 260);
 
-        var result = await Scanner.MeasureAsync(Path.Combine(temp.Path, "cache"));
+        var result = await Scanner.MeasureAsync(Path.Combine(temp.Path, "cache"), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(4096, result.Size.Logical);
     }
@@ -121,7 +121,7 @@ public class ParallelEnumerationScannerTests
 
         var result = await Scanner
             .Because(FallbackReason.NotElevated)
-            .MeasureAsync(Path.Combine(temp.Path, "cache"));
+            .MeasureAsync(Path.Combine(temp.Path, "cache"), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(FallbackReason.NotElevated, result.Fallback);
         Assert.Contains("administrator", result.FallbackNote!, StringComparison.OrdinalIgnoreCase);
@@ -137,7 +137,7 @@ public class ParallelEnumerationScannerTests
 
         var progress = new ProgressRecorder<ScanSize>();
 
-        var result = await Scanner.MeasureAsync(Path.Combine(temp.Path, "cache"), MinimumAge.Off, progress: progress);
+        var result = await Scanner.MeasureAsync(Path.Combine(temp.Path, "cache"), MinimumAge.Off, progress: progress, ct: TestContext.Current.CancellationToken);
 
         // §5.5: partial totals reach the caller as the walk descends, as well as one number at the
         // end. The first is reported once the first folder has been read.
@@ -172,7 +172,7 @@ public class ParallelEnumerationScannerTests
                 new ScanRequest(dump),
             ],
             MinimumAge.Off,
-            progress);
+            progress, TestContext.Current.CancellationToken);
 
         Assert.Equal([1000L, 2000L, 2000L, 4000L, 8000L], results.Select(result => result.Size.Reclaimable));
         Assert.Equal(15000, progress.Reports[^1].Reclaimable);
@@ -194,7 +194,7 @@ public class ParallelEnumerationScannerTests
         await Scanner.MeasureManyAsync(
             [.. files.Select(file => new ScanRequest(file)), new ScanRequest(Path.Combine(temp.Path, "never-created"))],
             MinimumAge.Off,
-            progress);
+            progress, TestContext.Current.CancellationToken);
 
         Assert.Equal(Enumerable.Range(0, 40).Sum(i => 100L + i), Assert.Single(progress.Reports).Reclaimable);
     }
@@ -242,8 +242,8 @@ public class ParallelEnumerationScannerTests
 
         var cache = Path.Combine(temp.Path, "cache");
 
-        var unguarded = await Scanner.MeasureAsync(cache);
-        var guarded = await Scanner.MeasureAsync(cache, MinimumAge.WithinHours(8, DateTime.UtcNow));
+        var unguarded = await Scanner.MeasureAsync(cache, ct: TestContext.Current.CancellationToken);
+        var guarded = await Scanner.MeasureAsync(cache, MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1_004_096, unguarded.Size.Reclaimable);
         Assert.Equal(4096, guarded.Size.Reclaimable);
@@ -266,8 +266,8 @@ public class ParallelEnumerationScannerTests
 
         var cache = Path.Combine(temp.Path, "cache");
 
-        var unguarded = await Scanner.MeasureAsync(cache);
-        var guarded = await Scanner.MeasureAsync(cache, MinimumAge.WithinHours(8, DateTime.UtcNow));
+        var unguarded = await Scanner.MeasureAsync(cache, ct: TestContext.Current.CancellationToken);
+        var guarded = await Scanner.MeasureAsync(cache, MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(5096, unguarded.Size.Reclaimable);
         Assert.Equal(4096, guarded.Size.Reclaimable);
@@ -285,11 +285,11 @@ public class ParallelEnumerationScannerTests
         using var temp = new TempDirectory();
         var file = temp.CreateFile(8192, "dumps", "MEMORY.DMP");
 
-        var guarded = await Scanner.MeasureAsync(file, MinimumAge.WithinHours(8, DateTime.UtcNow));
+        var guarded = await Scanner.MeasureAsync(file, MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.DirectRead, guarded.Strategy);
         Assert.Equal(0, guarded.Size.Reclaimable);
-        Assert.Equal(8192, (await Scanner.MeasureAsync(file)).Size.Reclaimable);
+        Assert.Equal(8192, (await Scanner.MeasureAsync(file, ct: TestContext.Current.CancellationToken)).Size.Reclaimable);
     }
 
     /// <summary>
@@ -307,8 +307,8 @@ public class ParallelEnumerationScannerTests
 
         var guard = MinimumAge.WithinHours(8, DateTime.UtcNow);
 
-        var wholesaleRecent = await Scanner.MeasureAsync(recent, guard);
-        var genuinelyEmpty = await Scanner.MeasureAsync(empty, guard);
+        var wholesaleRecent = await Scanner.MeasureAsync(recent, guard, ct: TestContext.Current.CancellationToken);
+        var genuinelyEmpty = await Scanner.MeasureAsync(empty, guard, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, wholesaleRecent.Size.Reclaimable);
         Assert.Equal(0, genuinelyEmpty.Size.Reclaimable);
@@ -317,7 +317,7 @@ public class ParallelEnumerationScannerTests
         Assert.False(genuinelyEmpty.WithheldRecent, "an empty location claimed the guard held something");
 
         // And nothing is claimed where no guard was asked for.
-        Assert.False((await Scanner.MeasureAsync(recent)).WithheldRecent);
+        Assert.False((await Scanner.MeasureAsync(recent, ct: TestContext.Current.CancellationToken)).WithheldRecent);
     }
 
     /// <summary>
@@ -333,7 +333,7 @@ public class ParallelEnumerationScannerTests
         temp.CreateFile(4096, "cache", "blob.bin");
         temp.CreateFile(512, "cache", "saved", "archive.pst.txt");
 
-        var result = await ParallelEnumerationScanner.Default.MeasureAsync(Path.Combine(temp.Path, "cache"));
+        var result = await ParallelEnumerationScanner.Default.MeasureAsync(Path.Combine(temp.Path, "cache"), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(4096 + 512, result.Size.Reclaimable);
         Assert.Equal([archive], result.MailStores);
@@ -350,7 +350,7 @@ public class ParallelEnumerationScannerTests
         using var temp = new TempDirectory();
         var archive = temp.CreateFile(8192, "Downloads", "archive.PST");
 
-        var result = await ParallelEnumerationScanner.Default.MeasureAsync(archive);
+        var result = await ParallelEnumerationScanner.Default.MeasureAsync(archive, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.DirectRead, result.Strategy);
         Assert.Equal(0, result.Size.Reclaimable);
@@ -373,7 +373,7 @@ public class ParallelEnumerationScannerTests
 
         SymbolicLink.ToFile(link, target);
 
-        var result = await ParallelEnumerationScanner.Default.MeasureAsync(Path.Combine(temp.Path, "cache"));
+        var result = await ParallelEnumerationScanner.Default.MeasureAsync(Path.Combine(temp.Path, "cache"), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([link], result.MailStores);
         Assert.Equal(4096, result.Size.Reclaimable);
@@ -392,7 +392,7 @@ public class ParallelEnumerationScannerTests
 
         SymbolicLink.ToFile(link, target);
 
-        var result = await ParallelEnumerationScanner.Default.MeasureAsync(link);
+        var result = await ParallelEnumerationScanner.Default.MeasureAsync(link, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result.Size.Reclaimable);
         Assert.Equal([link], result.MailStores);
@@ -435,13 +435,13 @@ public class ParallelEnumerationScannerTests
 
         foreach (var (keep, guarded) in new[] { (MinimumAge.Off, false), (guard, true) })
         {
-            var many = await Scanner.MeasureManyAsync(asked, keep);
+            var many = await Scanner.MeasureManyAsync(asked, keep, ct: TestContext.Current.CancellationToken);
 
             Assert.Equal(asked.Length, many.Count);
 
             for (var i = 0; i < asked.Length; i++)
             {
-                var alone = await Scanner.MeasureAsync(asked[i].Path, keep, asked[i].Bounds);
+                var alone = await Scanner.MeasureAsync(asked[i].Path, keep, asked[i].Bounds, ct: TestContext.Current.CancellationToken);
 
                 Assert.Equal(alone.Size, many[i].Size);
                 Assert.Equal(alone.Root, many[i].Root);
@@ -485,7 +485,7 @@ public class ParallelEnumerationScannerTests
         [
             new ScanRequest(cache, new ScanBounds(KeepRoot: false, LeftOut: [Path.Combine(cache, "spared")])),
             new ScanRequest(inner),
-        ]);
+        ], ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1000, many[0].Size.Logical);
         Assert.Equal(2000, many[1].Size.Logical);

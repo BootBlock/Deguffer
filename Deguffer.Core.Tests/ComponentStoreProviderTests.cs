@@ -96,12 +96,12 @@ public sealed class ComponentStoreProviderTests : IDisposable
     [Fact]
     public async Task ItIsPresentWhereWindowsKeepsAComponentStore()
     {
-        Assert.True(await Cleanup().IsPresentAsync());
+        Assert.True(await Cleanup().IsPresentAsync(TestContext.Current.CancellationToken));
 
         Directory.Delete(_store, recursive: true);
 
-        Assert.False(await Cleanup().IsPresentAsync());
-        Assert.Empty((await Cleanup().PlanAsync()).Steps);
+        Assert.False(await Cleanup().IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Empty((await Cleanup().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
         Assert.Empty(_runner.Invocations);
     }
 
@@ -114,7 +114,7 @@ public sealed class ComponentStoreProviderTests : IDisposable
     {
         Analyses(null, 21 * Gigabyte);
 
-        var plan = await Cleanup().PlanAsync();
+        var plan = await Cleanup().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.IsType<RunCommandStep>(Assert.Single(plan.Steps));
         Assert.Equal(_system.WindowsDirectory, Path.GetDirectoryName(Path.GetDirectoryName(step.FileName)));
@@ -144,8 +144,8 @@ public sealed class ComponentStoreProviderTests : IDisposable
     {
         Analyses(null, 21 * Gigabyte);
 
-        var cleanup = Assert.IsType<RunCommandStep>(Assert.Single((await Cleanup().PlanAsync()).Steps));
-        var resetPlan = await Reset().PlanAsync();
+        var cleanup = Assert.IsType<RunCommandStep>(Assert.Single((await Cleanup().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps));
+        var resetPlan = await Reset().PlanAsync(ct: TestContext.Current.CancellationToken);
         var reset = Assert.IsType<RunCommandStep>(Assert.Single(resetPlan.Steps));
 
         Assert.DoesNotContain("/ResetBase", cleanup.Arguments, StringComparison.OrdinalIgnoreCase);
@@ -165,7 +165,7 @@ public sealed class ComponentStoreProviderTests : IDisposable
     {
         Analyses(null, 21 * Gigabyte);
 
-        var requirement = ConfirmationRequirement.For(await Reset().PlanAsync());
+        var requirement = ConfirmationRequirement.For(await Reset().PlanAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.Equal(ConfirmationLevel.TypedPhrase, requirement.Level);
         Assert.Contains("cannot be undone", requirement.Consequence, StringComparison.Ordinal);
@@ -182,7 +182,7 @@ public sealed class ComponentStoreProviderTests : IDisposable
     {
         Analyses(null, 21 * Gigabyte);
         var analysis = new ComponentStoreAnalysis(_system, _runner, OwnServicingCalls.For(_servicing));
-        IReadOnlyList<CleanupPlan> plans = [await Cleanup(analysis).PlanAsync(), await Reset(analysis).PlanAsync()];
+        IReadOnlyList<CleanupPlan> plans = [await Cleanup(analysis).PlanAsync(ct: TestContext.Current.CancellationToken), await Reset(analysis).PlanAsync(ct: TestContext.Current.CancellationToken)];
 
         Assert.All(plans, plan => Assert.Equal(ComponentStoreProviderBase.Overhead, Assert.Single(plan.Steps).SharesReclaim));
         var confirmation = CleanConfirmation.For(
@@ -201,15 +201,15 @@ public sealed class ComponentStoreProviderTests : IDisposable
         var cleanup = Cleanup(analysis);
         var reset = Reset(analysis);
 
-        await cleanup.PlanAsync();
-        await reset.PlanAsync();
+        await cleanup.PlanAsync(ct: TestContext.Current.CancellationToken);
+        await reset.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(_runner.Invocations);
 
         cleanup.InvalidateCaches();
         reset.InvalidateCaches();
-        await cleanup.PlanAsync();
-        await reset.PlanAsync();
+        await cleanup.PlanAsync(ct: TestContext.Current.CancellationToken);
+        await reset.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, _runner.Invocations.Count);
     }
@@ -227,7 +227,7 @@ public sealed class ComponentStoreProviderTests : IDisposable
             "\r\nError: 740\r\n\r\nElevated permissions are required to run DISM.\r\nUse an elevated command prompt to complete these tasks.\r\n",
             ComponentStoreAnalysis.ElevationRequired);
 
-        var plan = await Cleanup().PlanAsync();
+        var plan = await Cleanup().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -242,7 +242,7 @@ public sealed class ComponentStoreProviderTests : IDisposable
     {
         _runner.Responding(Dism, "/AnalyzeComponentStore", output, exitCode);
 
-        var plan = await Cleanup().PlanAsync();
+        var plan = await Cleanup().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -256,7 +256,7 @@ public sealed class ComponentStoreProviderTests : IDisposable
     {
         _runner.Responding(Dism, "/AnalyzeComponentStore", Report(21 * Gigabyte, recommended: false));
 
-        var plan = await Cleanup().PlanAsync();
+        var plan = await Cleanup().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.False(plan.WasNotExamined);
@@ -268,7 +268,7 @@ public sealed class ComponentStoreProviderTests : IDisposable
     {
         Analyses(null, 21 * Gigabyte);
 
-        var plan = await Cleanup().PlanAsync();
+        var plan = await Cleanup().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var note = Assert.Single(plan.Notes, n => n.Message.StartsWith("Explorer counts", StringComparison.Ordinal)).Message;
         Assert.Contains(FreeSpace.Format(23_360_000_000), note, StringComparison.Ordinal);
@@ -285,7 +285,7 @@ public sealed class ComponentStoreProviderTests : IDisposable
         Analyses(null, 21 * Gigabyte);
         _servicing.IsRestartPending = true;
 
-        var plan = await Cleanup().PlanAsync();
+        var plan = await Cleanup().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WaitsForAnUpdate);
@@ -298,10 +298,10 @@ public sealed class ComponentStoreProviderTests : IDisposable
     {
         Analyses(null, 21 * Gigabyte);
         var provider = Cleanup();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         _servicing.IsRestartPending = true;
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Assert.Single(result.Steps).Succeeded);
         Assert.DoesNotContain(_runner.Invocations, call => IsCleanup(call.Arguments));
@@ -331,7 +331,7 @@ public sealed class ComponentStoreProviderTests : IDisposable
         });
 
         var provider = Cleanup();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, analyses);
         Assert.False(Assert.Single(result.Steps).Succeeded);
@@ -350,8 +350,8 @@ public sealed class ComponentStoreProviderTests : IDisposable
         WakingTheServicingStack(inspector, 21 * Gigabyte, 21 * Gigabyte, 19 * Gigabyte);
 
         var provider = Cleanup(inspector, new OwnServicingCalls(_servicing));
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(result.Steps);
         Assert.True(step.Succeeded, step.Message);
@@ -372,13 +372,13 @@ public sealed class ComponentStoreProviderTests : IDisposable
         Analyses(_ => inspector.WithRunning("TiWorker", DateTimeOffset.UtcNow), 21 * Gigabyte, 21 * Gigabyte, 19 * Gigabyte, 20 * Gigabyte);
 
         var provider = Cleanup(inspector, new OwnServicingCalls(_servicing));
-        Assert.True(Assert.Single((await provider.ExecuteAsync(await provider.PlanAsync())).Steps).Succeeded);
+        Assert.True(Assert.Single((await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken)).Steps).Succeeded);
 
         // The scan reads the machine afresh, and the premise is that it finds the stack running.
         provider.InvalidateCaches();
         Assert.Single(inspector.FindRunning(["TiWorker"]));
 
-        var next = await provider.PlanAsync();
+        var next = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.False(next.WaitsForAnUpdate);
         Assert.Single(next.Steps);
@@ -395,9 +395,9 @@ public sealed class ComponentStoreProviderTests : IDisposable
         Analyses(null, 21 * Gigabyte);
 
         var provider = Cleanup(inspector, new OwnServicingCalls(_servicing));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         inspector.WithRunning("TiWorker", DateTimeOffset.UtcNow).PassTheReadingLimit();
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(result.Steps);
         Assert.False(step.Succeeded);
@@ -421,8 +421,8 @@ public sealed class ComponentStoreProviderTests : IDisposable
         });
 
         var provider = Cleanup(inspector, new OwnServicingCalls(_servicing));
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Assert.Single(result.Steps).Succeeded);
         Assert.DoesNotContain(_runner.Invocations, call => IsCleanup(call.Arguments));
@@ -449,11 +449,11 @@ public sealed class ComponentStoreProviderTests : IDisposable
         });
 
         var provider = Cleanup(FakeProcessInspector.NothingRunning, new OwnServicingCalls(_servicing));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // The preview's DISM exited, and Windows removed the key with its session.
         _servicing.ServicingSessionWritten = null;
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(result.Steps);
         Assert.True(step.Succeeded, step.Message);
@@ -471,11 +471,11 @@ public sealed class ComponentStoreProviderTests : IDisposable
         Analyses(null, 21 * Gigabyte);
 
         var provider = Cleanup(FakeProcessInspector.NothingRunning, new OwnServicingCalls(_servicing));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Single(plan.Steps);
 
         _servicing.ServicingSessionWritten = DateTimeOffset.UtcNow;
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(result.Steps);
         Assert.False(step.Succeeded);
@@ -519,7 +519,7 @@ public sealed class ComponentStoreProviderTests : IDisposable
         Analyses(null, 21 * Gigabyte, 20 * Gigabyte, 18 * Gigabyte);
 
         var provider = Cleanup();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(result.Steps);
         Assert.True(step.Succeeded);
@@ -543,7 +543,7 @@ public sealed class ComponentStoreProviderTests : IDisposable
         Analyses(_ => cts.Cancel(), 21 * Gigabyte, 20 * Gigabyte, 18 * Gigabyte);
 
         var provider = Cleanup();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync(), ct: cts.Token);
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: cts.Token);
 
         var step = Assert.Single(result.Steps);
         Assert.True(step.Succeeded);
@@ -571,11 +571,11 @@ public sealed class ComponentStoreProviderTests : IDisposable
         var analysis = new ComponentStoreAnalysis(_system, _runner, OwnServicingCalls.For(_servicing));
         var cleanup = Cleanup(analysis);
         var reset = Reset(analysis);
-        var cleanupPlan = await cleanup.PlanAsync();
-        var resetPlan = await reset.PlanAsync();
+        var cleanupPlan = await cleanup.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var resetPlan = await reset.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        var cleaned = await cleanup.ExecuteAsync(cleanupPlan);
-        var wasReset = await reset.ExecuteAsync(resetPlan);
+        var cleaned = await cleanup.ExecuteAsync(cleanupPlan, ct: TestContext.Current.CancellationToken);
+        var wasReset = await reset.ExecuteAsync(resetPlan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2 * Gigabyte, cleaned.BytesReclaimed);
         Assert.Equal(1 * Gigabyte, wasReset.BytesReclaimed);
@@ -594,8 +594,8 @@ public sealed class ComponentStoreProviderTests : IDisposable
         var (cleanup, reset, cleanupPlan, resetPlan) = await BothRowsPlanned();
         var clean = new RunActivity();
 
-        var cleaned = await cleanup.ExecuteAsync(cleanupPlan, activity: clean);
-        var wasReset = await reset.ExecuteAsync(resetPlan, activity: clean);
+        var cleaned = await cleanup.ExecuteAsync(cleanupPlan, activity: clean, ct: TestContext.Current.CancellationToken);
+        var wasReset = await reset.ExecuteAsync(resetPlan, activity: clean, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2 * Gigabyte, cleaned.BytesReclaimed);
         Assert.Equal(1 * Gigabyte, wasReset.BytesReclaimed);
@@ -618,9 +618,9 @@ public sealed class ComponentStoreProviderTests : IDisposable
         var (cleanup, reset, cleanupPlan, resetPlan) = await BothRowsPlanned();
         var clean = new RunActivity();
 
-        await cleanup.ExecuteAsync(cleanupPlan, activity: clean);
+        await cleanup.ExecuteAsync(cleanupPlan, activity: clean, ct: TestContext.Current.CancellationToken);
         var acted = await Between(between, clean);
-        var wasReset = await reset.ExecuteAsync(resetPlan, activity: clean);
+        var wasReset = await reset.ExecuteAsync(resetPlan, activity: clean, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Assert.Single(acted.Steps).Succeeded, Assert.Single(acted.Steps).Message);
         Assert.Equal(1 * Gigabyte, wasReset.BytesReclaimed);
@@ -645,8 +645,8 @@ public sealed class ComponentStoreProviderTests : IDisposable
         var (cleanup, reset, cleanupPlan, resetPlan) = await BothRowsPlanned();
         var clean = new RunActivity();
 
-        await cleanup.ExecuteAsync(cleanupPlan, activity: clean);
-        var wasReset = await reset.ExecuteAsync(resetPlan, activity: clean);
+        await cleanup.ExecuteAsync(cleanupPlan, activity: clean, ct: TestContext.Current.CancellationToken);
+        var wasReset = await reset.ExecuteAsync(resetPlan, activity: clean, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1 * Gigabyte, wasReset.BytesReclaimed);
         Assert.Equal(5, _runner.Invocations.Count(call => IsAnalysis(call.Arguments)));
@@ -691,7 +691,7 @@ public sealed class ComponentStoreProviderTests : IDisposable
                 clean,
                 progress: null,
                 underway: null,
-                CancellationToken.None);
+                TestContext.Current.CancellationToken);
     }
 
     private static string Called(string arguments) =>
@@ -707,7 +707,7 @@ public sealed class ComponentStoreProviderTests : IDisposable
         Analyses(null, 21 * Gigabyte, 19 * Gigabyte, 20 * Gigabyte);
 
         var provider = Cleanup();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(result.Steps);
         Assert.Equal(0, step.BytesReclaimed);
@@ -726,7 +726,7 @@ public sealed class ComponentStoreProviderTests : IDisposable
             : new CommandOutcome(0, "The operation completed successfully.", string.Empty));
 
         var provider = Cleanup();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(result.Steps);
         Assert.Equal(0, step.BytesReclaimed);
@@ -745,11 +745,11 @@ public sealed class ComponentStoreProviderTests : IDisposable
         Analyses(null, 21 * Gigabyte);
 
         var first = Cleanup();
-        var cleaned = Assert.Single((await first.ExecuteAsync(await first.PlanAsync())).Steps);
+        var cleaned = Assert.Single((await first.ExecuteAsync(await first.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken)).Steps);
         Assert.True(cleaned.Succeeded, cleaned.Message);
         Assert.Equal(0, cleaned.BytesReclaimed);
 
-        var next = await Cleanup().PlanAsync();
+        var next = await Cleanup().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(next.Steps);
         Assert.False(next.WasNotExamined);
@@ -766,9 +766,9 @@ public sealed class ComponentStoreProviderTests : IDisposable
         Analyses(null, 21 * Gigabyte, 21 * Gigabyte, 21 * Gigabyte, 22 * Gigabyte);
 
         var first = Cleanup();
-        Assert.True(Assert.Single((await first.ExecuteAsync(await first.PlanAsync())).Steps).Succeeded);
+        Assert.True(Assert.Single((await first.ExecuteAsync(await first.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken)).Steps).Succeeded);
 
-        Assert.IsType<RunCommandStep>(Assert.Single((await Cleanup().PlanAsync()).Steps));
+        Assert.IsType<RunCommandStep>(Assert.Single((await Cleanup().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps));
     }
 
     /// <summary>
@@ -783,15 +783,15 @@ public sealed class ComponentStoreProviderTests : IDisposable
             : new CommandOutcome(unchecked((int)0x800F0806), "Error: 0x800f0806", string.Empty));
 
         var failing = Cleanup();
-        Assert.False(Assert.Single((await failing.ExecuteAsync(await failing.PlanAsync())).Steps).Succeeded);
-        Assert.Single((await Cleanup().PlanAsync()).Steps);
+        Assert.False(Assert.Single((await failing.ExecuteAsync(await failing.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken)).Steps).Succeeded);
+        Assert.Single((await Cleanup().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
 
         using var cts = new CancellationTokenSource();
         Analyses(_ => cts.Cancel(), 21 * Gigabyte);
 
         var cancelled = Cleanup();
-        await cancelled.ExecuteAsync(await cancelled.PlanAsync(), ct: cts.Token);
-        Assert.Single((await Cleanup().PlanAsync()).Steps);
+        await cancelled.ExecuteAsync(await cancelled.PlanAsync(ct: TestContext.Current.CancellationToken), ct: cts.Token);
+        Assert.Single((await Cleanup().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
     }
 
     /// <summary>
@@ -804,11 +804,11 @@ public sealed class ComponentStoreProviderTests : IDisposable
         Analyses(null, 21 * Gigabyte);
 
         var reset = Reset();
-        await reset.ExecuteAsync(await reset.PlanAsync());
+        await reset.ExecuteAsync(await reset.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(_runner.Invocations, call => call.Arguments.EndsWith("/StartComponentCleanup", StringComparison.Ordinal));
-        Assert.Empty((await Reset().PlanAsync()).Steps);
-        Assert.Empty((await Cleanup().PlanAsync()).Steps);
+        Assert.Empty((await Reset().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
+        Assert.Empty((await Cleanup().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
     }
 
     /// <summary>The cleanup removes less than the reset, so it settles only its own row.</summary>
@@ -818,10 +818,10 @@ public sealed class ComponentStoreProviderTests : IDisposable
         Analyses(null, 21 * Gigabyte);
 
         var cleanup = Cleanup();
-        await cleanup.ExecuteAsync(await cleanup.PlanAsync());
+        await cleanup.ExecuteAsync(await cleanup.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
-        Assert.Empty((await Cleanup().PlanAsync()).Steps);
-        Assert.Single((await Reset().PlanAsync()).Steps);
+        Assert.Empty((await Cleanup().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
+        Assert.Single((await Reset().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
     }
 
     /// <summary>
@@ -834,8 +834,8 @@ public sealed class ComponentStoreProviderTests : IDisposable
         Analyses(null, 21 * Gigabyte, 21 * Gigabyte, 19 * Gigabyte);
 
         var provider = Cleanup();
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Empty(Assert.IsType<RunCommandStep>(Assert.Single(plan.Steps)).MeasuredPaths);
@@ -872,7 +872,7 @@ public sealed class ComponentStoreProviderTests : IDisposable
             21 * Gigabyte);
 
         var provider = Reset();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.Verification!.Passed);
         Assert.Contains(result.Verification.Failures, c => c.Subject.Equals(emptied, StringComparison.OrdinalIgnoreCase));
@@ -891,9 +891,9 @@ public sealed class ComponentStoreProviderTests : IDisposable
 
         foreach (var provider in new ICleanupProvider[] { Cleanup(), Reset() })
         {
-            Assert.IsType<RunCommandStep>(Assert.Single((await provider.PlanAsync()).Steps));
+            Assert.IsType<RunCommandStep>(Assert.Single((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).Steps));
 
-            var places = await provider.CleanedPlacesAsync();
+            var places = await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken);
 
             Assert.Contains(places, place => place.Holds(Path.Combine(_store, "Manifests", "component.manifest")));
             Assert.Contains(places, place => place.Holds(Path.Combine(_packages, "Package_for_RollupFix.mum")));

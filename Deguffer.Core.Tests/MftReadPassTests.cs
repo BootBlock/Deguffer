@@ -47,7 +47,7 @@ public sealed class MftReadPassTests
                 withBitmap ? handed.Where(r => r.Value.Outcome != MftParseOutcome.NotAnEntry) : handed);
 
             using var source = fixture.Build();
-            Assert.True(MftVolumeIndexBuilder.TryBuild(source, tuning, out var index));
+            Assert.True(MftVolumeIndexBuilder.TryBuild(source, tuning, out var index, TestContext.Current.CancellationToken));
 
             // The 280 files that are not mail stores and the one in the folder inside: a store is
             // in no total.
@@ -74,7 +74,7 @@ public sealed class MftReadPassTests
         using var source = new ScriptedReads(LargeTable().WithoutBitmap().Build(), (inner, first, destination, ct) =>
             order.InTurn(first, () => Task.FromResult(inner.ReadBatch(first, destination.Span)), ct));
 
-        var handed = Handed(source, tuning);
+        var handed = Handed(source, tuning, TestContext.Current.CancellationToken);
 
         Assert.Equal(Handed(LargeTable().WithoutBitmap(), TableTuning.Default), handed);
 
@@ -120,7 +120,7 @@ public sealed class MftReadPassTests
                 return true;
             },
             onProgress: null,
-            default));
+            TestContext.Current.CancellationToken));
 
         Assert.Equal(Enumerable.Range(0, (int)source.RecordCount).Select(n => (long)n), handed.Order());
         Assert.Contains(shortened.Keys, first => first > 0);
@@ -150,7 +150,7 @@ public sealed class MftReadPassTests
                 return true;
             },
             onProgress: null,
-            default));
+            TestContext.Current.CancellationToken));
 
         var inUseBefore = Handed(LargeTable(), TableTuning.Default)
             .Where(r => r.Key < 1_500 && r.Value.Outcome == MftParseOutcome.Parsed)
@@ -204,7 +204,7 @@ public sealed class MftReadPassTests
                 return true;
             },
             onProgress: null,
-            default));
+            TestContext.Current.CancellationToken));
 
         // Reads of 64 records, so the one that brings nothing starts at 1,472.
         Assert.Equal(Enumerable.Range(0, 1_472).Select(n => (long)n), handed.Order());
@@ -238,7 +238,7 @@ public sealed class MftReadPassTests
             return Task.FromResult(inner.ReadBatch(first, destination.Span));
         });
 
-        Handed(source, new TableTuning(64 * 1024, 4, 2, 4));
+        Handed(source, new TableTuning(64 * 1024, 4, 2, 4), TestContext.Current.CancellationToken);
 
         // The table is free from 2,000 to 2,998, far more than one read of 64 records.
         Assert.DoesNotContain(reads, read => read.First < 2_900 && read.First + read.Records > 2_100);
@@ -309,7 +309,7 @@ public sealed class MftReadPassTests
             }
         });
 
-        Assert.Throws<IOException>(() => Handed(source, new TableTuning(TableTuning.MinimumReadBytes, 8, 4, 8)));
+        Assert.Throws<IOException>(() => Handed(source, new TableTuning(TableTuning.MinimumReadBytes, 8, 4, 8), TestContext.Current.CancellationToken));
         Assert.Equal(0, Volatile.Read(ref inFlight));
     }
 
@@ -325,7 +325,7 @@ public sealed class MftReadPassTests
             new TableTuning(TableTuning.MinimumReadBytes, 8, 4, 8),
             (number, _, in _, _, _) => number == 1_202 ? throw new InvalidOperationException() : true,
             onProgress: null,
-            default));
+            TestContext.Current.CancellationToken));
     }
 
     /// <summary>A handler that asks to stop stops the pass, which then reads no further.</summary>
@@ -345,7 +345,7 @@ public sealed class MftReadPassTests
                 return number != 100;
             },
             onProgress: null,
-            default));
+            TestContext.Current.CancellationToken));
 
         Assert.InRange(handed, 101, source.RecordCount - 1);
     }
@@ -387,7 +387,7 @@ public sealed class MftReadPassTests
                 return false;
             },
             onProgress: null,
-            default));
+            TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -421,7 +421,7 @@ public sealed class MftReadPassTests
                 Thread.Sleep(1);
                 Interlocked.Decrement(ref reporting);
             },
-            default);
+            TestContext.Current.CancellationToken);
 
         Assert.False(overlapped);
         Assert.Equal(reports.Order(), reports);
@@ -453,7 +453,7 @@ public sealed class MftReadPassTests
 
             var run = Task.Run(() => Handed(source, new TableTuning(64 * 1024, 1, 1, 1)));
 
-            Assert.Same(run, await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(30))));
+            Assert.Same(run, await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)));
             Assert.Contains(3_000L, (await run).Keys);
         }
     }
@@ -505,7 +505,7 @@ public sealed class MftReadPassTests
                     throw new InvalidOperationException("progress");
                 }
             },
-            default));
+            TestContext.Current.CancellationToken));
 
         Assert.Equal("progress", thrown.Message);
         Assert.Equal(0, Volatile.Read(ref inFlight));
@@ -547,7 +547,7 @@ public sealed class MftReadPassTests
                 return true;
             },
             onProgress: null,
-            default);
+            TestContext.Current.CancellationToken);
 
         Assert.Contains(caller, threads.Keys);
 

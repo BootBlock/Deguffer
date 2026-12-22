@@ -95,7 +95,7 @@ public sealed class MftExploreSnapshotTests
             snapshot.ChildrenOf(profile).ToArray().Select(child => snapshot.NameOf(child)));
 
         using var again = Table().Build();
-        var unsnapped = MftExploreReader.Read(again, Root, [], TableTuning.Default, progress: null, default).Tree!;
+        var unsnapped = MftExploreReader.Read(again, Root, [], TableTuning.Default, progress: null, TestContext.Current.CancellationToken).Tree!;
         var finished = read.Tree!;
 
         Assert.Equal(ExploreChildOrder.BySize, finished.ChildOrder);

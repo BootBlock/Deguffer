@@ -267,15 +267,15 @@ public sealed class PoetryLocationMemoryTests : IDisposable
         Answering(MovedCache);
         var system = new FakeSystemDirectories(_temp.Path);
 
-        var first = await ExploreActionPolicy.ForAsync(system, _environment, new FakeVolumeInventory(), [CreateProvider()]);
-        await ExploreActionPolicy.ForAsync(system, _environment, new FakeVolumeInventory(), [CreateProvider()]);
+        var first = await ExploreActionPolicy.ForAsync(system, _environment, new FakeVolumeInventory(), [CreateProvider()], TestContext.Current.CancellationToken);
+        await ExploreActionPolicy.ForAsync(system, _environment, new FakeVolumeInventory(), [CreateProvider()], TestContext.Current.CancellationToken);
         Assert.True(_memory.Holds(Key(CacheDir)));
         Assert.True(_memory.Holds(Key(VirtualenvsPath)));
         Assert.Equal(2, Asked(CacheDir));
 
         var third = CreateProvider();
-        var policy = await ExploreActionPolicy.ForAsync(system, _environment, new FakeVolumeInventory(), [third]);
-        var places = await third.CleanedPlacesAsync();
+        var policy = await ExploreActionPolicy.ForAsync(system, _environment, new FakeVolumeInventory(), [third], TestContext.Current.CancellationToken);
+        var places = await third.CleanedPlacesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(2, Asked(CacheDir));
         Assert.Equal(2, Asked(VirtualenvsPath));
@@ -297,12 +297,12 @@ public sealed class PoetryLocationMemoryTests : IDisposable
     {
         CreateCache(MovedCache);
         var provider = CreateProvider();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Write(RoamingConfig, "cache-dir = \"poetry-cache\"");
         Answering(MovedCache);
         provider.InvalidateCaches();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(MovedCache, "artifacts")], plan.TargetedPaths);
         Assert.Equal(MovedCache, await DeclaredCacheAsync(provider), StringComparer.OrdinalIgnoreCase);
@@ -328,7 +328,7 @@ public sealed class PoetryLocationMemoryTests : IDisposable
 
         // The deletion overreaching into the new cache's environments is caught.
         Directory.Delete(Path.Combine(MovedCache, "virtualenvs"), recursive: true);
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, failure => failure.Subject.Equals(Path.Combine(MovedCache, "virtualenvs"), StringComparison.OrdinalIgnoreCase));
@@ -381,7 +381,7 @@ public sealed class PoetryLocationMemoryTests : IDisposable
         Assert.Equal(DefaultCache, await DeclaredCacheAsync(provider), StringComparer.OrdinalIgnoreCase);
         Assert.Equal(0, Asked(CacheDir));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Asked(CacheDir));
         Assert.Equal(1, Asked(VirtualenvsPath));

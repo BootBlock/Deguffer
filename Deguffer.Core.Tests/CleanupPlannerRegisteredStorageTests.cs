@@ -29,13 +29,13 @@ public sealed class CleanupPlannerRegisteredStorageTests
         using var planning = new ManualResetEventSlim();
         var row = new FakeCleanupProvider("row") { WhilePlanning = planning.Set };
 
-        var pass = new CleanupPlanner([row, registrar], volumes: new FakeVolumeInventory()).PlanAllAsync();
+        var pass = new CleanupPlanner([row, registrar], volumes: new FakeVolumeInventory()).PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(planning.Wait(Deadline), "No row planned until the registered storage had been read.");
+        Assert.True(planning.Wait(Deadline, TestContext.Current.CancellationToken), "No row planned until the registered storage had been read.");
         Assert.False(pass.IsCompleted, "The pass ended before its registered storage was read.");
 
         registrar.Answer([]);
-        await pass.WaitAsync(Deadline);
+        await pass.WaitAsync(Deadline, TestContext.Current.CancellationToken);
     }
 
     /// <summary>
@@ -51,12 +51,12 @@ public sealed class CleanupPlannerRegisteredStorageTests
             .Select(index => (ICleanupProvider)new FakeCleanupProvider($"p{index}") { WhilePlanning = () => planned.Signal() })
             .ToList();
 
-        var pass = new CleanupPlanner([.. rows, registrar], volumes: new FakeVolumeInventory()).PlanAllAsync();
+        var pass = new CleanupPlanner([.. rows, registrar], volumes: new FakeVolumeInventory()).PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(planned.Wait(Deadline), "A row waiting for the registered storage kept its slot from the rows after it.");
+        Assert.True(planned.Wait(Deadline, TestContext.Current.CancellationToken), "A row waiting for the registered storage kept its slot from the rows after it.");
 
         registrar.Answer([]);
-        await pass.WaitAsync(Deadline);
+        await pass.WaitAsync(Deadline, TestContext.Current.CancellationToken);
     }
 
     /// <summary>
@@ -69,15 +69,15 @@ public sealed class CleanupPlannerRegisteredStorageTests
         var first = new GatedRegistrar("first");
         var second = new GatedRegistrar("second");
 
-        var pass = new CleanupPlanner([first, second], volumes: new FakeVolumeInventory()).PlanAllAsync();
+        var pass = new CleanupPlanner([first, second], volumes: new FakeVolumeInventory()).PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         // Each wait fails with a timeout where that registrar is never asked.
-        await first.Asked.WaitAsync(Deadline);
-        await second.Asked.WaitAsync(Deadline);
+        await first.Asked.WaitAsync(Deadline, TestContext.Current.CancellationToken);
+        await second.Asked.WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
         first.Answer([]);
         second.Answer([]);
-        await pass.WaitAsync(Deadline);
+        await pass.WaitAsync(Deadline, TestContext.Current.CancellationToken);
     }
 
     /// <summary>
@@ -95,14 +95,14 @@ public sealed class CleanupPlannerRegisteredStorageTests
         const string firstDisk = @"C:\Users\testuser\VMs\first.vhdx";
         const string secondDisk = @"C:\Users\testuser\VMs\second.vhdx";
 
-        var reading = RegisteredStorage.ReadAsync([first, second], new FakeVolumeInventory(), CancellationToken.None);
+        var reading = RegisteredStorage.ReadAsync([first, second], new FakeVolumeInventory(), TestContext.Current.CancellationToken);
 
-        await second.Asked.WaitAsync(Deadline);
+        await second.Asked.WaitAsync(Deadline, TestContext.Current.CancellationToken);
         second.Answer([new VirtualMachineStorage(secondDisk, "the second machine")]);
-        await Task.Delay(TimeSpan.FromMilliseconds(250));
+        await Task.Delay(TimeSpan.FromMilliseconds(250), TestContext.Current.CancellationToken);
         first.Answer([new VirtualMachineStorage(firstDisk, "the first machine")]);
 
-        var registered = await reading.WaitAsync(Deadline);
+        var registered = await reading.WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
         Assert.Equal([firstDisk, secondDisk], registered.Entries.Select(entry => entry.Storage.Path));
         Assert.Equal(["first", "second"], registered.Entries.Select(entry => entry.RegisteredBy));
@@ -140,8 +140,8 @@ public sealed class CleanupPlannerRegisteredStorageTests
                     registrar.Answer([new VirtualMachineStorage(disk, "the machine 'Ubuntu'")]);
                 }), registrar],
                 volumes: new FakeVolumeInventory())
-            .PlanAllAsync(found: found)
-            .WaitAsync(Deadline * 2);
+            .PlanAllAsync(found: found, ct: TestContext.Current.CancellationToken)
+            .WaitAsync(Deadline * 2, TestContext.Current.CancellationToken);
 
         Assert.False(reportedBeforeTheSet, "The row's plan was reported before the registered storage was read.");
 
@@ -163,12 +163,12 @@ public sealed class CleanupPlannerRegisteredStorageTests
         var row = new FakeCleanupProvider("row") { WhilePlanning = planned.Set };
         var found = new ProgressRecorder<Finding>();
 
-        var pass = new CleanupPlanner([row, registrar], volumes: new FakeVolumeInventory()).PlanAllAsync(found: found);
+        var pass = new CleanupPlanner([row, registrar], volumes: new FakeVolumeInventory()).PlanAllAsync(found: found, ct: TestContext.Current.CancellationToken);
 
-        Assert.True(planned.Wait(Deadline), "The row did not plan before the set was read.");
+        Assert.True(planned.Wait(Deadline, TestContext.Current.CancellationToken), "The row did not plan before the set was read.");
         registrar.Fail(new IOException("The records could not be read."));
 
-        var failure = await Assert.ThrowsAsync<IOException>(() => pass.WaitAsync(Deadline));
+        var failure = await Assert.ThrowsAsync<IOException>(() => pass.WaitAsync(Deadline, TestContext.Current.CancellationToken));
         Assert.Equal("The records could not be read.", failure.Message);
         Assert.DoesNotContain(found.Reports, finding => finding.Plan is not null);
     }
@@ -183,10 +183,10 @@ public sealed class CleanupPlannerRegisteredStorageTests
         var registrar = new GatedRegistrar("registrar");
         var absent = new FakeCleanupProvider("absent") { IsPresent = false };
 
-        var pass = new CleanupPlanner([absent, registrar], volumes: new FakeVolumeInventory()).PlanAllAsync();
+        var pass = new CleanupPlanner([absent, registrar], volumes: new FakeVolumeInventory()).PlanAllAsync(ct: TestContext.Current.CancellationToken);
         registrar.Fail(new IOException("The records could not be read."));
 
-        await Assert.ThrowsAsync<IOException>(() => pass.WaitAsync(Deadline));
+        await Assert.ThrowsAsync<IOException>(() => pass.WaitAsync(Deadline, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -217,12 +217,12 @@ public sealed class CleanupPlannerRegisteredStorageTests
             },
         };
 
-        var pass = new CleanupPlanner([slow, registrar], volumes: new FakeVolumeInventory()).PlanAllAsync();
+        var pass = new CleanupPlanner([slow, registrar], volumes: new FakeVolumeInventory()).PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(started.Wait(Deadline), "The row never started planning.");
+        Assert.True(started.Wait(Deadline, TestContext.Current.CancellationToken), "The row never started planning.");
         registrar.Fail(new IOException("The records could not be read."));
 
-        await Assert.ThrowsAsync<IOException>(() => pass.WaitAsync(Deadline));
+        await Assert.ThrowsAsync<IOException>(() => pass.WaitAsync(Deadline, TestContext.Current.CancellationToken));
         Assert.True(stopped, "The row went on planning after the set could not be read.");
     }
 
@@ -249,8 +249,8 @@ public sealed class CleanupPlannerRegisteredStorageTests
                 }), registrar],
                 volumes: new FakeVolumeInventory(),
                 time: clock)
-            .PlanAllAsync(timed: timed)
-            .WaitAsync(Deadline * 2);
+            .PlanAllAsync(timed: timed, ct: TestContext.Current.CancellationToken)
+            .WaitAsync(Deadline * 2, TestContext.Current.CancellationToken);
 
         Assert.Equal(TimeSpan.FromSeconds(1), Assert.Single(timed.Times, time => time.Provider == row).Elapsed);
     }

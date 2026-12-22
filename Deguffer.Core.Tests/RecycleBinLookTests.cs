@@ -23,7 +23,7 @@ public sealed class RecycleBinLookTests : IDisposable
         var folder = _temp.CreateDirectory("mail");
         var store = _temp.CreateFile(16, "mail", "archive.pst");
 
-        var why = await RecycleBinLook.WhyItStaysAsync(Folder(folder), WindowsFileSystem.Default, default);
+        var why = await RecycleBinLook.WhyItStaysAsync(Folder(folder), WindowsFileSystem.Default, TestContext.Current.CancellationToken);
 
         Assert.StartsWith($"'mail' holds an Outlook data file, at {store}.", why, StringComparison.Ordinal);
     }
@@ -43,7 +43,7 @@ public sealed class RecycleBinLookTests : IDisposable
 
         var fs = new RecordingFileSystem(WindowsFileSystem.Default);
 
-        Assert.Null(await RecycleBinLook.WhyItStaysAsync(Folder(link), fs, default));
+        Assert.Null(await RecycleBinLook.WhyItStaysAsync(Folder(link), fs, TestContext.Current.CancellationToken));
         Assert.Equal(LongPath.Extended(link), Assert.Single(fs.Described));
         Assert.Empty(fs.Listed);
     }
@@ -62,7 +62,7 @@ public sealed class RecycleBinLookTests : IDisposable
 
         var fs = new RecordingFileSystem(WindowsFileSystem.Default);
 
-        Assert.Null(await RecycleBinLook.WhyItStaysAsync(Folder(link), fs, default));
+        Assert.Null(await RecycleBinLook.WhyItStaysAsync(Folder(link), fs, TestContext.Current.CancellationToken));
         Assert.Equal(LongPath.Extended(link), Assert.Single(fs.Described));
     }
 
@@ -72,7 +72,7 @@ public sealed class RecycleBinLookTests : IDisposable
     {
         var file = _temp.CreateFile(16, "mail");
 
-        var why = await RecycleBinLook.WhyItStaysAsync(Folder(file), WindowsFileSystem.Default, default);
+        var why = await RecycleBinLook.WhyItStaysAsync(Folder(file), WindowsFileSystem.Default, TestContext.Current.CancellationToken);
 
         Assert.Equal(
             $"Not moved to the Recycle Bin: a file now stands where the folder {file} was, and Deguffer left it alone.",
@@ -89,7 +89,7 @@ public sealed class RecycleBinLookTests : IDisposable
         var folder = _temp.CreateDirectory("mail");
         var fs = new UndescribableDirectoryFileSystem(WindowsFileSystem.Default, folder);
 
-        var why = await RecycleBinLook.WhyItStaysAsync(Folder(folder), fs, default);
+        var why = await RecycleBinLook.WhyItStaysAsync(Folder(folder), fs, TestContext.Current.CancellationToken);
 
         Assert.StartsWith("Windows would not say what is in 'mail'", why, StringComparison.Ordinal);
         Assert.All(fs.Probed, path => Assert.StartsWith(@"\\?\", path, StringComparison.Ordinal));

@@ -105,7 +105,7 @@ public abstract class DuplicateRemovalScene : DuplicateMarkingScene
         var confirmation = RemovalConfirmation.For(marks, marks.Keeping, mode, _ => null, remover.WhyTheBinCannotTake);
         var (plan, dropped) = DuplicateRemover.Plan(marks.Groups, confirmation.Copies, marks.Keeping);
 
-        return remover.Remove(plan, dropped, marks.Keeping, confirmation.Mode, CancellationToken.None);
+        return remover.Remove(plan, dropped, marks.Keeping, confirmation.Mode, TestContext.Current.CancellationToken);
     }
 
     private protected DuplicateRemover Remover(

@@ -119,7 +119,7 @@ public sealed class IndexBuildLogTests : IDisposable
 
             _clock.Advance(TimeSpan.FromSeconds(2));
             sources.Release();
-            Assert.NotNull((await building.WaitAsync(Bound)).Index);
+            Assert.NotNull((await building.WaitAsync(Bound, TestContext.Current.CancellationToken)).Index);
         }
 
         var times = Assert.Single(log.Volumes);
@@ -148,7 +148,7 @@ public sealed class IndexBuildLogTests : IDisposable
         {
             try
             {
-                Assert.Equal(ScanStrategy.ParallelEnumeration, (await scanner.MeasureAsync(path).AsTask().WaitAsync(Bound)).Strategy);
+                Assert.Equal(ScanStrategy.ParallelEnumeration, (await scanner.MeasureAsync(path, ct: TestContext.Current.CancellationToken).AsTask().WaitAsync(Bound, TestContext.Current.CancellationToken)).Strategy);
             }
             finally
             {
@@ -156,7 +156,7 @@ public sealed class IndexBuildLogTests : IDisposable
             }
 
             preferences.Current = AppPreferences.Default with { Scanning = ScanPreferences.Default with { Route = ScanRoute.Table } };
-            Assert.Equal(ScanStrategy.MasterFileTable, (await scanner.MeasureAsync(path).AsTask().WaitAsync(Bound)).Strategy);
+            Assert.Equal(ScanStrategy.MasterFileTable, (await scanner.MeasureAsync(path, ct: TestContext.Current.CancellationToken).AsTask().WaitAsync(Bound, TestContext.Current.CancellationToken)).Strategy);
         }
 
         Assert.Equal((1, 1), Answers(log, char.ToUpperInvariant(path[0])));
@@ -177,7 +177,7 @@ public sealed class IndexBuildLogTests : IDisposable
 
         using (log.RecordIn())
         {
-            Assert.Single((await discovery.FindAsync([new SourceRoot(root)]).WaitAsync(Bound)).Candidates);
+            Assert.Single((await discovery.FindAsync([new SourceRoot(root)], TestContext.Current.CancellationToken).WaitAsync(Bound, TestContext.Current.CancellationToken)).Candidates);
         }
 
         Assert.Equal((1, 0), Answers(log, char.ToUpperInvariant(root[0])));

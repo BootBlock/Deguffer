@@ -60,9 +60,9 @@ public sealed class ResolveRenderCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
-        Assert.Empty(await provider.DiscoverToolRootsAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
+        Assert.Empty(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -101,9 +101,9 @@ public sealed class ResolveRenderCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { first, second }.Order(StringComparer.OrdinalIgnoreCase),
@@ -127,7 +127,7 @@ public sealed class ResolveRenderCacheProviderTests : IDisposable
             Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(survivor, StringComparison.OrdinalIgnoreCase));
         }
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
 
         Assert.False(Directory.Exists(first));
         Assert.False(Directory.Exists(second));
@@ -137,7 +137,7 @@ public sealed class ResolveRenderCacheProviderTests : IDisposable
             Assert.True(File.Exists(kept), $"'{kept}' did not survive the run");
         }
 
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>
@@ -153,13 +153,13 @@ public sealed class ResolveRenderCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, n => n.Message.Contains("holds any render cache", StringComparison.Ordinal));
-        Assert.False(Assert.Single(await provider.DiscoverToolRootsAsync(), r => r.Path.Equals(cache, StringComparison.OrdinalIgnoreCase)).RecognisesFolder("Exports"));
+        Assert.False(Assert.Single(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken), r => r.Path.Equals(cache, StringComparison.OrdinalIgnoreCase)).RecognisesFolder("Exports"));
         Assert.True(File.Exists(unknown));
     }
 
@@ -175,13 +175,13 @@ public sealed class ResolveRenderCacheProviderTests : IDisposable
         var edit = WriteFile(Path.Combine(mixed, "clip-7", "Final cut.drp"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(mixed, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.Notes, n => n.Message.Contains(mixed, StringComparison.Ordinal));
-        Assert.False(Assert.Single(await provider.DiscoverToolRootsAsync(), root => root.Path.Equals(cache, StringComparison.OrdinalIgnoreCase))
+        Assert.False(Assert.Single(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken), root => root.Path.Equals(cache, StringComparison.OrdinalIgnoreCase))
             .RecognisesFolder("8b1f0c2a4e"));
         Assert.True(File.Exists(edit));
     }
@@ -198,7 +198,7 @@ public sealed class ResolveRenderCacheProviderTests : IDisposable
         var kept = WriteFile(Path.Combine(elsewhere, "Final cut.drp"));
         SymbolicLink.ToDirectory(Path.Combine(project, "clip-7", "linked"), elsewhere);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -214,7 +214,7 @@ public sealed class ResolveRenderCacheProviderTests : IDisposable
 
         using var denied = new DeniedDirectory(project);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.HasUnreadableRoot);
@@ -238,7 +238,7 @@ public sealed class ResolveRenderCacheProviderTests : IDisposable
 
         var footage = Directory.CreateDirectory(Path.Combine(Drive, "Footage")).FullName;
 
-        var roots = await CreateProvider().DiscoverToolRootsAsync();
+        var roots = await CreateProvider().DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         foreach (var name in new[] { "ProjectBackup", "Capture", "Resolve Live", ".gallery", "ProxyMedia" })
         {
@@ -262,7 +262,7 @@ public sealed class ResolveRenderCacheProviderTests : IDisposable
         WriteFile(Path.Combine(cache, "Notes", "readme.txt"));
 
         var root = Assert.Single(
-            await CreateProvider().DiscoverToolRootsAsync(),
+            await CreateProvider().DiscoverToolRootsAsync(TestContext.Current.CancellationToken),
             r => r.Path.Equals(cache, StringComparison.OrdinalIgnoreCase));
 
         Assert.True(root.RecognisesFolder("8b1f0c2a4e"));
@@ -277,7 +277,7 @@ public sealed class ResolveRenderCacheProviderTests : IDisposable
         var project = Project(CacheIn(_environment.Videos!), "8b1f0c2a4e");
         _volumes.With(_environment.UserProfile);
 
-        Assert.Equal([project], (await CreateProvider().PlanAsync()).TargetedPaths);
+        Assert.Equal([project], (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     [Fact]
@@ -287,7 +287,7 @@ public sealed class ResolveRenderCacheProviderTests : IDisposable
         _volumes.With(_environment.UserProfile);
         _environment.WithNoVideos();
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -307,7 +307,7 @@ public sealed class ResolveRenderCacheProviderTests : IDisposable
             _volumes.With(_environment.UserProfile, features: VolumeFeatures.RemoteStorage);
         }
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -335,7 +335,7 @@ public sealed class ResolveRenderCacheProviderTests : IDisposable
         var project = Project(CacheIn(removable), "8b1f0c2a4e");
         _volumes.With(removable, DriveType.Removable);
 
-        Assert.Equal([project], (await CreateProvider().PlanAsync()).TargetedPaths);
+        Assert.Equal([project], (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>
@@ -349,18 +349,18 @@ public sealed class ResolveRenderCacheProviderTests : IDisposable
         var project = Project(cache, "8b1f0c2a4e");
 
         var provider = CreateProvider(new FakeProcessInspector("Resolve"));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains(cache, StringComparison.Ordinal));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(cache, StringComparison.OrdinalIgnoreCase));
-        Assert.False(Assert.Single(await provider.DiscoverToolRootsAsync(), r => r.Path.Equals(cache, StringComparison.OrdinalIgnoreCase))
+        Assert.False(Assert.Single(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken), r => r.Path.Equals(cache, StringComparison.OrdinalIgnoreCase))
             .RecognisesFolder("8b1f0c2a4e"));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(Directory.Exists(project));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>The clean asks again, so Resolve opened while the preview was on screen holds the cache back.</summary>
@@ -371,12 +371,12 @@ public sealed class ResolveRenderCacheProviderTests : IDisposable
 
         var inspector = FakeProcessInspector.NothingRunning;
         var provider = CreateProvider(inspector);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([project], plan.TargetedPaths);
 
         inspector.WithRunning("Resolve").PassTheReadingLimit();
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(project), "a render cache was removed under a Resolve started after the preview");
         Assert.Equal("Nothing was removed: Resolve is running now.", Assert.Single(result.Steps).Message);
@@ -391,7 +391,7 @@ public sealed class ResolveRenderCacheProviderTests : IDisposable
         var project = Project(elsewhere, "8b1f0c2a4e");
         SymbolicLink.ToDirectory(CacheIn(Drive), elsewhere);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -410,17 +410,17 @@ public sealed class ResolveRenderCacheProviderTests : IDisposable
         SymbolicLink.ToDirectory(link, elsewhere);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([real], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(link, StringComparison.OrdinalIgnoreCase));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
 
         Assert.False(Directory.Exists(real));
         Assert.True(Directory.Exists(link));
         Assert.True(File.Exists(Path.Combine(elsewhere, "clip-7", "0001.dvcc")));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>A cache folder Windows will not list is a warning, never a machine with nothing cached.</summary>
@@ -433,9 +433,9 @@ public sealed class ResolveRenderCacheProviderTests : IDisposable
         using var denied = new DeniedDirectory(cache);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(plan.Steps);
         Assert.True(plan.HasUnreadableRoot);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains(cache, StringComparison.Ordinal));
@@ -447,12 +447,12 @@ public sealed class ResolveRenderCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
 
         var project = Project(CacheIn(Drive), "8b1f0c2a4e");
         provider.InvalidateCaches();
 
-        Assert.Equal([project], (await provider.PlanAsync()).TargetedPaths);
+        Assert.Equal([project], (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>§7.4: the places named without planning hold every project's render cache, on a drive and in Videos.</summary>

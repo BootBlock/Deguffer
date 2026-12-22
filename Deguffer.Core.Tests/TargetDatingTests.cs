@@ -64,7 +64,7 @@ public sealed class TargetDatingTests : IDisposable
 
         using var denied = new DeniedDirectory(targets[Refused].Path);
 
-        var plan = await Provider([.. targets]).PlanAsync();
+        var plan = await Provider([.. targets]).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(expected.Count, plan.Steps.Count);
 
@@ -97,7 +97,7 @@ public sealed class TargetDatingTests : IDisposable
             scanner,
             new DeletionTarget(directory, "Build output", DatedOneLevelDown: true));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(reported, Assert.Single(plan.Steps.Cast<DeleteStep>()).LastWritten);
         Assert.Equal([directory], scanner.Measured);
@@ -110,7 +110,7 @@ public sealed class TargetDatingTests : IDisposable
         var file = _temp.CreateFile(16, "MEMORY.DMP");
 
         var thrown = await Assert.ThrowsAsync<ArgumentException>(
-            () => Provider(new DeletionTarget(file, "A dump", Kind: TargetKind.File, DatedOneLevelDown: true)).PlanAsync());
+            () => Provider(new DeletionTarget(file, "A dump", Kind: TargetKind.File, DatedOneLevelDown: true)).PlanAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.Contains(file, thrown.Message, StringComparison.Ordinal);
     }
@@ -125,7 +125,7 @@ public sealed class TargetDatingTests : IDisposable
         var directory = _temp.CreateDirectory("obj");
 
         await Assert.ThrowsAsync<ArgumentException>(
-            () => Provider(new DeletionTarget(directory, "Build output", LongAgo, DatedOneLevelDown: true)).PlanAsync());
+            () => Provider(new DeletionTarget(directory, "Build output", LongAgo, DatedOneLevelDown: true)).PlanAsync(ct: TestContext.Current.CancellationToken));
     }
 
     /// <summary>

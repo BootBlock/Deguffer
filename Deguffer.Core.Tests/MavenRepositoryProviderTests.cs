@@ -76,9 +76,9 @@ public sealed class MavenRepositoryProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Equal(0, plan.EstimatedBytes);
     }
@@ -92,7 +92,7 @@ public sealed class MavenRepositoryProviderTests : IDisposable
     {
         WriteSettings();
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -116,9 +116,9 @@ public sealed class MavenRepositoryProviderTests : IDisposable
         using var denied = DeniedDirectory.WithUnreadableFile(settings);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(defaultRepositoryOnDisk ? [DefaultRepository] : [], plan.TargetedPaths);
         Assert.True(plan.HasUnreadableRoot);
@@ -140,9 +140,9 @@ public sealed class MavenRepositoryProviderTests : IDisposable
         using var held = new FileStream(settings, FileMode.Open, FileAccess.Read, FileShare.None);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.HasUnreadableRoot);
@@ -159,9 +159,9 @@ public sealed class MavenRepositoryProviderTests : IDisposable
         WriteSettings();
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([DefaultRepository], plan.TargetedPaths);
         Assert.DoesNotContain(Home, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -181,7 +181,7 @@ public sealed class MavenRepositoryProviderTests : IDisposable
         var security = Path.Combine(Home, "settings-security.xml");
         File.WriteAllText(security, "<settingsSecurity><master>{redacted}</master></settingsSecurity>");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var file in (string[])[settings, security])
         {
@@ -201,9 +201,9 @@ public sealed class MavenRepositoryProviderTests : IDisposable
         WriteSettings(moved);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([moved], plan.TargetedPaths);
         Assert.DoesNotContain(DefaultRepository, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -242,7 +242,7 @@ public sealed class MavenRepositoryProviderTests : IDisposable
         var folder = PopulateRepository(Path.Combine(_environment.UserProfile, name));
         WriteSettings("${user.home}/" + name);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p =>
@@ -265,7 +265,7 @@ public sealed class MavenRepositoryProviderTests : IDisposable
 
         var plan = await new MavenRepositoryProvider(
                 _environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning, system: system)
-            .PlanAsync();
+            .PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n =>
@@ -297,7 +297,7 @@ public sealed class MavenRepositoryProviderTests : IDisposable
 
         WriteSettings(moved);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(moved, StringComparison.OrdinalIgnoreCase));
@@ -320,7 +320,7 @@ public sealed class MavenRepositoryProviderTests : IDisposable
         File.WriteAllText(Path.Combine(artifact, "maven-metadata-central.xml"), "<metadata />");
         WriteSettings(moved);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([moved], plan.TargetedPaths);
     }
@@ -335,7 +335,7 @@ public sealed class MavenRepositoryProviderTests : IDisposable
         var moved = PopulateRepository(Path.Combine(_environment.UserProfile, "m2-repository"));
         WriteSettings("${user.home}/m2-repository");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([moved], plan.TargetedPaths);
     }
@@ -359,9 +359,9 @@ public sealed class MavenRepositoryProviderTests : IDisposable
 
         // The configured directory is on disk, so the row is present with nothing to reclaim — and
         // a full repository behind it would otherwise be reported as "Already clear".
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n =>
@@ -386,9 +386,9 @@ public sealed class MavenRepositoryProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("'wrapper'", StringComparison.Ordinal));
@@ -413,7 +413,7 @@ public sealed class MavenRepositoryProviderTests : IDisposable
         Populate(Path.Combine(Home, "wrapper", "dists"));
         WriteSettings(Path.Join(letter, named));
 
-        var plan = await CreateProvider(new FakeVolumeInventory().Substituting(letter, _environment.UserProfile)).PlanAsync();
+        var plan = await CreateProvider(new FakeVolumeInventory().Substituting(letter, _environment.UserProfile)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains(refusal, StringComparison.Ordinal));
@@ -435,7 +435,7 @@ public sealed class MavenRepositoryProviderTests : IDisposable
         Populate(DefaultRepository);
         WriteSettings(Path.Join(letter, named));
 
-        var plan = await CreateProvider(new FakeVolumeInventory().Substituting(letter, _environment.UserProfile)).PlanAsync();
+        var plan = await CreateProvider(new FakeVolumeInventory().Substituting(letter, _environment.UserProfile)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("holds your Maven configuration", StringComparison.Ordinal));
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("in your Maven home", StringComparison.Ordinal));
@@ -451,7 +451,7 @@ public sealed class MavenRepositoryProviderTests : IDisposable
         Populate(DefaultRepository);
         WriteSettings(@"\\?\" + Home);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -468,7 +468,7 @@ public sealed class MavenRepositoryProviderTests : IDisposable
         var moved = PopulateRepository(Path.Combine(_temp.Path, "shared", "m2-repository"));
         WriteSettings(moved + Path.DirectorySeparatorChar);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([moved], plan.TargetedPaths);
         Assert.DoesNotContain(plan.ProtectedPaths, p =>
@@ -487,9 +487,9 @@ public sealed class MavenRepositoryProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains("not a full path", StringComparison.Ordinal));
     }
@@ -505,7 +505,7 @@ public sealed class MavenRepositoryProviderTests : IDisposable
         var moved = PopulateRepository(Path.Combine(_temp.Path, "shared", "m2-repository"));
         var settings = WriteSettings(moved);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(settings, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
@@ -524,7 +524,7 @@ public sealed class MavenRepositoryProviderTests : IDisposable
     {
         Populate(DefaultRepository);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Null(Assert.Single(plan.Steps).LastWritten);
     }
@@ -542,9 +542,9 @@ public sealed class MavenRepositoryProviderTests : IDisposable
         // The probe follows the link, so the row is present with nothing to reclaim. The whole
         // repository sits on the far side, and "Already clear" about it is the claim
         // CleanupPlan.WasNotExamined exists to stop.
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("link to somewhere else", StringComparison.Ordinal));
@@ -578,11 +578,11 @@ public sealed class MavenRepositoryProviderTests : IDisposable
         File.WriteAllBytes(LongPath.Extended(Path.Combine(deep, "artefact.jar")), new byte[8192]);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(8192, plan.EstimatedBytes);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.Equal(8192, result.BytesReclaimed);
@@ -603,8 +603,8 @@ public sealed class MavenRepositoryProviderTests : IDisposable
         var stray = Populate(Path.Combine(Home, "something-else"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(result.BytesReclaimed > 0);
@@ -625,12 +625,12 @@ public sealed class MavenRepositoryProviderTests : IDisposable
         var settings = WriteSettings();
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // Simulate the over-broad rule §5.6 exists to catch.
         File.Delete(settings);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(settings, StringComparison.OrdinalIgnoreCase));
@@ -647,12 +647,12 @@ public sealed class MavenRepositoryProviderTests : IDisposable
         var moved = PopulateRepository(Path.Combine(_temp.Path, "shared", "m2-repository"));
 
         var provider = CreateProvider();
-        Assert.Equal([DefaultRepository], (await provider.PlanAsync()).TargetedPaths);
+        Assert.Equal([DefaultRepository], (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
 
         WriteSettings(moved);
         provider.InvalidateCaches();
 
-        Assert.Equal([moved], (await provider.PlanAsync()).TargetedPaths);
+        Assert.Equal([moved], (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     [Fact]
@@ -663,7 +663,7 @@ public sealed class MavenRepositoryProviderTests : IDisposable
         var provider = new MavenRepositoryProvider(
             _environment, new FakeProcessRunner(), new FakeProcessInspector("java"));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning);
     }
@@ -686,9 +686,9 @@ public sealed class MavenRepositoryProviderTests : IDisposable
         WriteSettings(repository);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var policy = await ExploreActionPolicy.ForAsync(
-            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider]);
+            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(container, StringComparison.OrdinalIgnoreCase));
 
@@ -710,7 +710,7 @@ public sealed class MavenRepositoryProviderTests : IDisposable
         WriteSettings(repository);
 
         var policy = await ExploreActionPolicy.ForAsync(
-            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [CreateProvider()]);
+            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [CreateProvider()], TestContext.Current.CancellationToken);
 
         Assert.True(policy.MayRemove(documents).IsAllowed);
         Assert.True(policy.MayRemove(repository).IsAllowed);
@@ -730,7 +730,7 @@ public sealed class MavenRepositoryProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.Empty((await provider.PlanAsync()).TargetedPaths);
-        Assert.Empty(await provider.DiscoverToolRootsAsync());
+        Assert.Empty((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
+        Assert.Empty(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
     }
 }

@@ -99,8 +99,8 @@ public sealed class ConanCacheProviderTests : IDisposable
         var runner = new FakeProcessRunner();
         var provider = new ConanCacheProvider(new ConanRcWalk(_temp.Path), environment, runner, FakeProcessInspector.NothingRunning);
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
         Assert.Empty(runner.Invocations);
     }
 
@@ -114,9 +114,9 @@ public sealed class ConanCacheProviderTests : IDisposable
         var runner = Answering();
         var provider = CreateProvider(runner);
 
-        var plan = await provider.PlanAsync();
-        await provider.DiscoverToolRootsAsync();
-        await provider.CleanedPlacesAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
+        await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.False(plan.HasUnreadableRoot);
@@ -135,7 +135,7 @@ public sealed class ConanCacheProviderTests : IDisposable
 
         using (DeniedDirectory.WithUnreadableAttributes(DefaultHome))
         {
-            plan = await CreateProvider(runner).PlanAsync();
+            plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
         }
 
         Assert.True(plan.HasUnreadableRoot);
@@ -153,7 +153,7 @@ public sealed class ConanCacheProviderTests : IDisposable
 
         using (new DeniedDirectory(Store))
         {
-            plan = await CreateProvider(Answering()).PlanAsync();
+            plan = await CreateProvider(Answering()).PlanAsync(ct: TestContext.Current.CancellationToken);
         }
 
         Assert.True(plan.HasUnreadableRoot);
@@ -166,7 +166,7 @@ public sealed class ConanCacheProviderTests : IDisposable
         CreateHome(DefaultHome);
         CreateStore(Store);
 
-        var plan = await CreateProvider(Answering()).PlanAsync();
+        var plan = await CreateProvider(Answering()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         var command = Assert.IsType<RunCommandStep>(Assert.Single(plan.Steps));
@@ -187,7 +187,7 @@ public sealed class ConanCacheProviderTests : IDisposable
         CreateHome(DefaultHome);
         CreateStore(Store);
 
-        var plan = await CreateProvider(Answering()).PlanAsync();
+        var plan = await CreateProvider(Answering()).PlanAsync(ct: TestContext.Current.CancellationToken);
         var command = Assert.IsType<RunCommandStep>(Assert.Single(plan.Steps));
 
         Assert.Equal(
@@ -209,7 +209,7 @@ public sealed class ConanCacheProviderTests : IDisposable
         CreateHome(DefaultHome);
         CreateStore(Store);
 
-        var plan = await CreateProvider(Answering()).PlanAsync();
+        var plan = await CreateProvider(Answering()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         string[] survivors =
         [
@@ -250,7 +250,7 @@ public sealed class ConanCacheProviderTests : IDisposable
         Write(16000, Store, "notes", "s", "readme.txt");
         Write(16000, Store, "zlib0123456789ABC", "s", "zlib.c");
 
-        var plan = await CreateProvider(Answering()).PlanAsync();
+        var plan = await CreateProvider(Answering()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Empty(plan.Steps);
@@ -278,9 +278,9 @@ public sealed class ConanCacheProviderTests : IDisposable
         });
         var provider = CreateProvider(runner);
 
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
-        var verification = await provider.VerifyAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1000 + 2000 + 4000 + 50 + 8000, result.BytesReclaimed);
         Assert.True(verification.Passed);
@@ -293,7 +293,7 @@ public sealed class ConanCacheProviderTests : IDisposable
         CreateStore(Store);
         var runner = Answering();
 
-        var plan = await CreateProvider(runner, new FakeProcessInspector("conan")).PlanAsync();
+        var plan = await CreateProvider(runner, new FakeProcessInspector("conan")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -353,7 +353,7 @@ public sealed class ConanCacheProviderTests : IDisposable
         CreateStore(Store);
         var runner = new FakeProcessRunner().Responding(Conan, "config home", reported + "\r\n");
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -374,7 +374,7 @@ public sealed class ConanCacheProviderTests : IDisposable
         CreateStore(Path.Combine(reported, "p"));
         var runner = Answering(reported);
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -392,7 +392,7 @@ public sealed class ConanCacheProviderTests : IDisposable
 
         // Coloured as CLICOLOR_FORCE makes it.
         var answer = $"\u001b[36mcore.cache:storage_path: \u001b[0m{store}\r\n";
-        var plan = await CreateProvider(Answering(storeAnswer: answer)).PlanAsync();
+        var plan = await CreateProvider(Answering(storeAnswer: answer)).PlanAsync(ct: TestContext.Current.CancellationToken);
         var command = Assert.IsType<RunCommandStep>(Assert.Single(plan.Steps));
 
         Assert.Contains(Path.Combine(store, Recipe, "s"), command.MeasuredPaths);
@@ -408,7 +408,7 @@ public sealed class ConanCacheProviderTests : IDisposable
         var reported = Path.Combine(_temp.Path, "storage");
         CreateStore(reported);
 
-        var plan = await CreateProvider(Answering(storeAnswer: $"core.cache:storage_path: {reported}\r\n")).PlanAsync();
+        var plan = await CreateProvider(Answering(storeAnswer: $"core.cache:storage_path: {reported}\r\n")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -431,7 +431,7 @@ public sealed class ConanCacheProviderTests : IDisposable
         WriteConf(DefaultHome, text, file);
         var runner = Answering();
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -447,7 +447,7 @@ public sealed class ConanCacheProviderTests : IDisposable
         CreateHome(DefaultHome);
         CreateStore(Store);
 
-        var plan = await CreateProvider(Answering(storeAnswer: answer)).PlanAsync();
+        var plan = await CreateProvider(Answering(storeAnswer: answer)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -459,7 +459,7 @@ public sealed class ConanCacheProviderTests : IDisposable
         CreateHome(DefaultHome);
         CreateStore(Store);
 
-        var plan = await CreateProvider(Answering(storeAnswer: "core.cache:storage_path: None\r\n")).PlanAsync();
+        var plan = await CreateProvider(Answering(storeAnswer: "core.cache:storage_path: None\r\n")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(Path.Combine(Store, Recipe, "s"), Assert.IsType<RunCommandStep>(Assert.Single(plan.Steps)).MeasuredPaths);
     }
@@ -472,7 +472,7 @@ public sealed class ConanCacheProviderTests : IDisposable
         _environment.WithEnvironmentVariable("CONAN_HOME", home);
         var runner = Answering(home);
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(runner.Invocations, call => call.Arguments == "config home");
         Assert.False(plan.WasNotExamined);
@@ -486,7 +486,7 @@ public sealed class ConanCacheProviderTests : IDisposable
         File.WriteAllText(Path.Combine(_environment.LocalAppData, ".conanrc"), "conan_home\n");
         var runner = Answering();
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.WasNotExamined);
         Assert.Empty(runner.Invocations);
@@ -506,7 +506,7 @@ public sealed class ConanCacheProviderTests : IDisposable
     [Fact]
     public async Task NamesEverySourceAndBuildFolderInTheStoreAsCleaned()
     {
-        var places = await CreateProvider(new FakeProcessRunner()).CleanedPlacesAsync();
+        var places = await CreateProvider(new FakeProcessRunner()).CleanedPlacesAsync(TestContext.Current.CancellationToken);
 
         Assert.Contains(places, place => place.Holds(Path.Combine(Store, Recipe, "s", "zlib.c")));
         Assert.Contains(places, place => place.Holds(Path.Combine(Store, "b", UnfinishedBuild, "p", "conanmanifest.txt")));
@@ -528,13 +528,13 @@ public sealed class ConanCacheProviderTests : IDisposable
         var provider = CreateProvider(new FakeProcessRunner());
 
         _environment.WithEnvironmentVariable("CONAN_HOME", first);
-        Assert.Contains(await provider.CleanedPlacesAsync(), place => place.Holds(Path.Combine(first, "p", Recipe, "s", "zlib.c")));
+        Assert.Contains(await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken), place => place.Holds(Path.Combine(first, "p", Recipe, "s", "zlib.c")));
 
         _environment.WithEnvironmentVariable("CONAN_HOME", second);
-        Assert.DoesNotContain(await provider.CleanedPlacesAsync(), place => place.Holds(inSecond));
+        Assert.DoesNotContain(await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken), place => place.Holds(inSecond));
 
         provider.InvalidateCaches();
-        Assert.Contains(await provider.CleanedPlacesAsync(), place => place.Holds(inSecond));
+        Assert.Contains(await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken), place => place.Holds(inSecond));
     }
 
     /// <summary>
@@ -550,11 +550,11 @@ public sealed class ConanCacheProviderTests : IDisposable
         var inspector = FakeProcessInspector.NothingRunning;
         var provider = CreateProvider(runner, inspector);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Single(plan.Steps);
 
         inspector.WithRunning("conan").PassTheReadingLimit();
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         var outcome = Assert.Single(result.Steps);
         Assert.False(outcome.Succeeded);
@@ -580,9 +580,9 @@ public sealed class ConanCacheProviderTests : IDisposable
             + "# core:non_interactive = True\n");
         var provider = CreateProvider(runner);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Single(plan.Steps);
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Assert.Single(result.Steps).Succeeded);
         Assert.Contains(runner.Invocations, call => call.Arguments == "cache clean -s -b -t");
@@ -600,7 +600,7 @@ public sealed class ConanCacheProviderTests : IDisposable
         CreateStore(Store);
         var elsewhere = Path.Combine(_temp.Path, "storage");
 
-        var plan = await CreateProvider(WritingConfigurationWhenAsked($"core.cache:storage_path = {elsewhere}\n")).PlanAsync();
+        var plan = await CreateProvider(WritingConfigurationWhenAsked($"core.cache:storage_path = {elsewhere}\n")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -653,7 +653,7 @@ public sealed class ConanCacheProviderTests : IDisposable
         var runner = Answering();
         var provider = CreateProvider(runner);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Single(plan.Steps);
 
         var survivor = Path.Combine(Store, "t", Recipe, "e", "conanfile.py");
@@ -705,7 +705,7 @@ public sealed class ConanCacheProviderTests : IDisposable
 
         using (denied)
         {
-            result = await provider.ExecuteAsync(plan);
+            result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         }
 
         var outcome = Assert.Single(result.Steps);
@@ -731,7 +731,7 @@ public sealed class ConanCacheProviderTests : IDisposable
         var foreign = Path.Combine(Store, parent, name);
         Write(10, foreign, "readme.txt");
 
-        var plan = await CreateProvider(Answering()).PlanAsync();
+        var plan = await CreateProvider(Answering()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -756,7 +756,7 @@ public sealed class ConanCacheProviderTests : IDisposable
         var link = Path.Combine(Store, "zlib0123456789abd");
         DirectoryLink.Create(kind, link, target);
 
-        var plan = await CreateProvider(Answering()).PlanAsync();
+        var plan = await CreateProvider(Answering()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -773,7 +773,7 @@ public sealed class ConanCacheProviderTests : IDisposable
         CreateStore(Store);
         var file = Write(10, Store, "t", "notes.txt");
 
-        var plan = await CreateProvider(Answering()).PlanAsync();
+        var plan = await CreateProvider(Answering()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(file, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
@@ -815,8 +815,8 @@ public sealed class ConanCacheProviderTests : IDisposable
         var runner = Answering(profile);
         var provider = CreateProvider(runner);
 
-        var plan = await provider.PlanAsync();
-        var root = Assert.Single(await provider.DiscoverToolRootsAsync());
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var root = Assert.Single(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, note => note.Message.Contains("will not run Conan's clean", StringComparison.Ordinal));
@@ -827,7 +827,7 @@ public sealed class ConanCacheProviderTests : IDisposable
         Assert.False(root.Recognises(new ToolRootChild("global.conf", ChildKind.File)));
         Assert.False(root.Recognises(new ToolRootChild("p", ChildKind.Folder)));
         Assert.True(root.Recognises(new ToolRootChild("Documents", ChildKind.Folder)));
-        Assert.DoesNotContain(await provider.CleanedPlacesAsync(), place => place.Holds(Path.Combine(profile, "p", Recipe, "s", "zlib.c")));
+        Assert.DoesNotContain(await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken), place => place.Holds(Path.Combine(profile, "p", Recipe, "s", "zlib.c")));
     }
 
     /// <summary>
@@ -854,8 +854,8 @@ public sealed class ConanCacheProviderTests : IDisposable
         var runner = Answering(storeAnswer: $"core.cache:storage_path: {store}\r\n");
         var provider = CreateProvider(runner);
 
-        var plan = await provider.PlanAsync();
-        var roots = await provider.DiscoverToolRootsAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var roots = await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(configured, runner.Invocations.Count == 0);
         Assert.Empty(plan.Steps);
@@ -913,9 +913,9 @@ public sealed class ConanCacheProviderTests : IDisposable
         });
         var provider = CreateProvider(runner);
 
-        var plan = await provider.PlanAsync();
-        await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
-        Assert.False((await provider.VerifyAsync(plan)).Passed);
+        Assert.False((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 }
