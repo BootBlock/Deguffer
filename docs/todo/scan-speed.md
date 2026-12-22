@@ -669,7 +669,7 @@ step's folder twice, one step at a time, before its first deletion.
 | #444 | Already open, now measured: ask the repositories at once and share one check. |
 | #1109 | A held row waits out Deguffer's own servicing session with other rows behind it. Check on a real machine first. `safety`. |
 | #1107 | Transcript placements are kept only while the app runs. Split the cold time first: warm, reading 7,683 heads takes about 0.25 s. |
-| #1106 | Hugging Face, Conan, Composer, Arduino, Go, ccache and Bun never joined `ToolAnswerMemory`. `safety`. |
+| #1106 | Hugging Face, Conan, Composer, Arduino, Go, ccache and Bun never joined `ToolAnswerMemory`. `safety`. Done: each row declares its inputs and asks through the memory. Once an answer is trusted, an Explore build or duplicate search starts none of the seven, which was 1 start for Hugging Face, Go and ccache, 2 for Conan and Bun, 7 for Composer and 4 to 16 for Arduino. A planning pass asks Hugging Face, Conan, Go and Bun for no location, and still lists what Hugging Face's cache holds; Composer's, Arduino's and ccache's plans ask afresh (§5.2). Counted through the fakes: none of the seven was installed, so no real tool was timed. |
 
 ### Waiting on a decision
 

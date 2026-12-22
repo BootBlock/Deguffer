@@ -1,6 +1,7 @@
 # Remembering where a tool keeps its cache
 
-> **Status:** ✅ COMPLETE — every stage below landed for #447, and uv and NuGet joined under #1059.
+> **Status:** ✅ COMPLETE — every stage below landed for #447, uv and NuGet joined under #1059, and
+> Hugging Face, Conan, Composer, Arduino, Go, ccache and Bun under #1106.
 > PlatformIO joins under #1053 once #591 has changed what its query reads.
 
 ## The decision
@@ -48,7 +49,13 @@ of these tools again (`scan-progress.md` §4: conda about 0.9-1.0 s, npm 0.4-0.6
 - **Rows that run the tool's own command** (§5.1) may plan from the memory: a missed input there only
   misstates the figure. uv is the exception (#1059): its plan checks the cache against uv's tools and
   interpreters before it sends `uv cache clean`, which removes the whole cache folder, so a missed
-  input could let a moved cache past that check. Its plan asks afresh.
+  input could let a moved cache past that check. Its plan asks afresh. So do Composer's and ccache's
+  (#1106), whose commands empty whichever folders the tool is set to use, and Arduino's, which also
+  deletes build-cache entries by path. Conan's plan reads the memory, but only for what Conan printed:
+  the home, the store and the configuration are read and judged in every pass, and the remembered
+  answer is held to them. Bun's and Hugging Face's commands are told the folder the plan examined.
+- **A plan that asks afresh shares its answer with the row's declarations** in the same pass
+  (`PassMemo.Held`), so the pass does not start the tool a second time to answer them.
 - **An answer that spares something from another row's deletion** asks afresh too: NuGet's claim on
   `NuGetScratch`, which the Temporary files row then leaves alone (#1059).
 
@@ -69,6 +76,17 @@ inherits Deguffer's own start-up environment, which the fingerprint compares who
 | Yarn Berry | as Yarn 1 | `.yarnrc.yml` (or `%YARN_RC_FILENAME%`), `package.json` and `yarn.lock` in each folder up; `~\.yarnrc.yml` | `yarnPath` (asked beside `yarn -v`) |
 | uv (#1059) | the executable; the presence of `%APPDATA%\uv\data` (the legacy state folder) | `uv.toml` and `pyproject.toml` in each folder up; `uv.toml` in `%APPDATA%\uv`, under both the `APPDATA` uv is started with and the account's own; `%SYSTEMDRIVE%\ProgramData\uv\uv.toml`; `%UV_CONFIG_FILE%` | |
 | NuGet (#1059) | the `dotnet` host; the `sdk` listing beside it; `global.json` in each folder up | `NuGet.Config` in each folder up; `%APPDATA%\NuGet\NuGet.Config`; the `%APPDATA%\NuGet\config` and `%ProgramFiles(x86)%\NuGet\Config` listings | |
+| Hugging Face (#1106) | the launcher; its interpreter's prefix and `Lib\site-packages` listing; `pyvenv.cfg`; the user site | none: `hf env` prints what the variables came to | |
+| Conan (#1106) | as Hugging Face | `.conanrc` in each folder up; `global.conf` and `global_user.conf` in the home | |
+| Composer (#1106) | the starter; `composer.phar` beside it; `..\composer\installed.json`; `php` on `PATH`, its `php.ini` and `php-cli.ini`, `%PHPRC%` and the `%PHP_INI_SCAN_DIR%` listings | `composer.json` in the working folder; `config.json` and `auth.json` in the home | `home` |
+| Arduino (#1106) | the CLI | the file the CLI opens; `arduino-cli.yaml` in each folder up; the `Personal` and `Local AppData` registry values, as part of the question | |
+| Go (#1106) | the executable; `VERSION` in Go's root | `go.env` in Go's root; `go.mod` and `go.work` in each folder up | `GOROOT`, `GOENV`, `GOWORK` |
+| ccache (#1106) | the executable; the presence of `~\.ccache` | `ccache.conf` in the cache, `%ALLUSERSPROFILE%\ccache`, `%LOCALAPPDATA%\ccache`, `%APPDATA%\ccache`, `~\.ccache`, `%CCACHE_DIR%` and each folder up; `%CCACHE_CONFIGPATH%` | `cache_dir` |
+| Bun (#1106) | the executable; `node_modules\bun` beside it | `.bunfig.toml` and `.npmrc` in the profile, `%HOME%` and `%XDG_CONFIG_HOME%`; `package.json`, `bunfig.toml`, `.npmrc` and the `.env` files in each folder up | |
+
+The #1106 inventories come from each tool's source and documentation. None of the seven was installed
+where they were written, so none was observed. For Bun, Go, ccache, Composer and Arduino, "the
+executable" includes the program a Scoop `.shim` file beside it names (`ToolProgram`).
 
 uv's sources were observed with uv 0.11 against a fake profile: it reads `APPDATA` and `SYSTEMDRIVE`
 from its environment, and ignores `XDG_CONFIG_HOME` on Windows. PlatformIO joins under #1053, once

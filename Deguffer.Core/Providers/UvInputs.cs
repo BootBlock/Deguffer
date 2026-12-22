@@ -37,44 +37,21 @@ internal static class UvInputs
     {
         List<string> files = [uv, .. ToolInputs.InEachFolderUp(ToolInputs.WorkingDirectory(environment), ProjectFiles)];
 
-        foreach (var roaming in RoamingRoots(environment, variables))
+        foreach (var roaming in ToolInputs.FoldersFor(environment.RoamingAppData, "APPDATA", environment, variables))
         {
             files.Add(Path.Combine(roaming, "uv", "uv.toml"));
             files.Add(UvStorage.LegacyStateRoot(Path.Combine(roaming, "uv")));
         }
 
-        if (Named(variables, "SYSTEMDRIVE") is { } drive
+        if (variables.TryGetValue("SYSTEMDRIVE", out var drive)
+            && drive.Length > 0
             && ToolInputs.Opened(drive.TrimEnd('\\', '/') + @"\ProgramData\uv\uv.toml", environment) is { } system)
         {
             files.Add(system);
         }
 
-        if (Named(variables, "UV_CONFIG_FILE") is { } named && ToolInputs.Opened(named, environment) is { } configFile)
-        {
-            files.Add(configFile);
-        }
+        files.AddRange(ToolInputs.Named("UV_CONFIG_FILE", environment, variables));
 
         return new ToolInputs { Files = files };
     }
-
-    /// <summary>
-    /// The roaming profile uv reads, which is the <c>APPDATA</c> it is started with, and the account's
-    /// own roaming folder as well: what uv falls back to without the variable is undocumented, and a
-    /// path declared in vain costs one attribute read.
-    /// </summary>
-    private static IEnumerable<string> RoamingRoots(IUserEnvironment environment, IReadOnlyDictionary<string, string> variables)
-    {
-        var own = environment.RoamingAppData;
-        yield return own;
-
-        if (Named(variables, "APPDATA") is { } named
-            && ToolInputs.Opened(named, environment) is { } roaming
-            && !roaming.Equals(own, StringComparison.OrdinalIgnoreCase))
-        {
-            yield return roaming;
-        }
-    }
-
-    private static string? Named(IReadOnlyDictionary<string, string> variables, string name) =>
-        variables.TryGetValue(name, out var value) && value.Length > 0 ? value : null;
 }

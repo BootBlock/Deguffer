@@ -54,15 +54,26 @@ public sealed class CcacheProvider : CleanupProviderBase
         "ccache is set to keep its cache here, so it keeps its configuration here too.";
 
     private readonly ISystemDirectories _system;
+    private readonly ToolAnswerMemory _memory;
+
+    /// <summary>ccache's answer as the memory gives it, for Explore and the duplicate search.</summary>
     private readonly PassMemo<Task<CacheLocation?>> _location = new();
 
+    /// <summary>ccache's answer asked of ccache now, for the plan.</summary>
+    private readonly PassMemo<Task<CacheLocation?>> _askedLocation = new();
+
+    /// <param name="memory">
+    /// Where ccache's answer is kept while nothing it read has changed: the memory for
+    /// <paramref name="runner"/> when null, which is the process-wide one for the real runner.
+    /// </param>
     public CcacheProvider(
         IUserEnvironment? environment = null,
         IProcessRunner? runner = null,
         IProcessInspector? inspector = null,
         IDirectoryScanner? scanner = null,
         ISystemDirectories? system = null,
-        IVolumeInventory? volumes = null)
+        IVolumeInventory? volumes = null,
+        ToolAnswerMemory? memory = null)
         : base(
             environment ?? UserEnvironment.Current,
             runner ?? ProcessRunner.Default,
@@ -71,6 +82,7 @@ public sealed class CcacheProvider : CleanupProviderBase
             volumes: volumes)
     {
         _system = system ?? SystemDirectories.Current;
+        _memory = memory ?? ToolAnswerMemory.For(runner);
     }
 
     public override string Id => "ccache";
@@ -183,11 +195,13 @@ public sealed class CcacheProvider : CleanupProviderBase
         Task.FromResult(Environment.FindExecutable("ccache") is not null);
 
     /// <summary>
-    /// Every answer here is configuration, which the user can change between one scan and the next.
+    /// Every answer here is configuration, which the user can change between one scan and the next. Explore
+    /// and a duplicate search ask again only where something ccache read has changed (<see cref="CcacheInputs"/>).
     /// </summary>
     public override void InvalidateCaches()
     {
         _location.Forget();
+        _askedLocation.Forget();
         base.InvalidateCaches();
     }
 
@@ -196,7 +210,7 @@ public sealed class CcacheProvider : CleanupProviderBase
     /// but a process start inside a busy pass is not, and the row can measure nothing until it answers.
     /// </summary>
     public override Task BeginPass(PassStart start) =>
-        start.Ask(ct => Environment.FindExecutable("ccache") is { } ccache ? ResolveLocationAsync(ccache, ct) : Task.CompletedTask);
+        start.Ask(ct => Environment.FindExecutable("ccache") is { } ccache ? AskLocationAfreshAsync(ccache, ct) : Task.CompletedTask);
 
     protected override async Task<CleanupPlan> BuildPlanAsync(MinimumAge keep, CancellationToken ct)
     {
@@ -205,7 +219,7 @@ public sealed class CcacheProvider : CleanupProviderBase
             return EmptyPlan("ccache is not installed on this machine.");
         }
 
-        var location = await ResolveLocationAsync(ccache, ct).ConfigureAwait(false);
+        var location = await AskLocationAfreshAsync(ccache, ct).ConfigureAwait(false);
 
         if (location is null)
         {
@@ -277,8 +291,21 @@ public sealed class CcacheProvider : CleanupProviderBase
         };
     }
 
+    /// <summary>
+    /// ccache's answer for what Explore refuses and what a duplicate search leaves to ccache: this pass's
+    /// own where the plan has asked, or the memory's while nothing ccache read has changed.
+    /// </summary>
     private Task<CacheLocation?> ResolveLocationAsync(string ccache, CancellationToken ct) =>
-        _location.Get(() => AskLocationAsync(ccache, ct));
+        _askedLocation.Held ?? _location.Get(() => LocateAsync(ccache, _memory.AskAsync, ct));
+
+    /// <summary>
+    /// ccache's answer asked of ccache now, once a pass, and then remembered: for the plan, whose check of
+    /// the folder is what keeps <c>ccache --clear</c>, which empties whichever folder ccache is set to use,
+    /// from running in one that is not ccache's. An input the memory missed would let a moved cache past
+    /// that check (§5.2) rather than misstate a figure.
+    /// </summary>
+    private Task<CacheLocation?> AskLocationAfreshAsync(string ccache, CancellationToken ct) =>
+        _askedLocation.Get(() => LocateAsync(ccache, _memory.AskAfreshAsync, ct));
 
     /// <summary>
     /// Where ccache says its cache is, vetted because ccache's clear is sent there, or null where ccache
@@ -288,13 +315,11 @@ public sealed class CcacheProvider : CleanupProviderBase
     /// MSYS2 or Cygwin ccache reports <c>/c/Users/...</c>, and its clear empties that folder all the
     /// same.</para>
     /// </summary>
-    private async Task<CacheLocation?> AskLocationAsync(string ccache, CancellationToken ct)
+    /// <param name="ask">How ccache is asked: the memory's answer where it still holds, or ccache now.</param>
+    private async Task<CacheLocation?> LocateAsync(
+        string ccache, Func<ToolQuestion<string?>, CancellationToken, Task<string?>> ask, CancellationToken ct)
     {
-        var outcome = await Runner.RunAsync(ccache, "--get-config cache_dir", ToolRun.Query, ct).ConfigureAwait(false);
-
-        var answer = outcome.LastLine;
-
-        if (answer is null)
+        if (await ask(LocationQuestion(ccache), ct).ConfigureAwait(false) is not { } answer)
         {
             return null;
         }
@@ -314,6 +339,24 @@ public sealed class CcacheProvider : CleanupProviderBase
                 _system,
                 Volumes,
                 TempRoots.Resolve(Environment, _system, Volumes).AccountFolders));
+    }
+
+    /// <summary>
+    /// What ccache prints, remembered as printed so the folder is vetted afresh in every pass. An answer
+    /// that names no full path comes from a ccache that reads its configuration by another system's rules
+    /// (MSYS2, Cygwin), which <see cref="CcacheInputs"/> does not describe, so it is not kept.
+    /// </summary>
+    private ToolQuestion<string?> LocationQuestion(string ccache)
+    {
+        const string Query = "--get-config cache_dir";
+        var variables = Environment.ToolEnvironment;
+
+        return new(
+            $"{Query}|{ccache}",
+            variables,
+            printed => CcacheInputs.Of(ccache, LongPath.Configured(printed)!, Environment, variables),
+            static printed => LongPath.Configured(printed) is not null,
+            async ct => (await Runner.RunAsync(ccache, Query, ToolRun.Query, ct).ConfigureAwait(false)).LastLine);
     }
 
     /// <summary>
