@@ -54,8 +54,8 @@ public sealed class ElectronCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -76,9 +76,9 @@ public sealed class ElectronCacheProviderTests : IDisposable
         var short63 = CreateDownload(Root, Download[..63]);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([download], plan.TargetedPaths);
 
@@ -92,7 +92,7 @@ public sealed class ElectronCacheProviderTests : IDisposable
                 p.Path.Equals(survivor, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -133,7 +133,7 @@ public sealed class ElectronCacheProviderTests : IDisposable
         CreateDownload(Root, Download);
         _environment.WithEnvironmentVariable(ElectronCacheProvider.CacheVariable, moved);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([download], plan.TargetedPaths);
         Assert.Empty(await CleanedPlaceCoverage.UncoveredAsync(CreateProvider()));
@@ -151,10 +151,10 @@ public sealed class ElectronCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(provider.ToolRoots);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains("not a full path", StringComparison.Ordinal));
     }
@@ -173,7 +173,7 @@ public sealed class ElectronCacheProviderTests : IDisposable
     {
         CreateDownload(Root, Download);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(plan.TargetedPaths);
         Assert.All(plan.TargetedPaths, path => Assert.False(path.StartsWith(@"\\?\", StringComparison.Ordinal), path));

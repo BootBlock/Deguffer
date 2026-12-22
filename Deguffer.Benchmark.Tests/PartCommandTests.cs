@@ -26,7 +26,7 @@ public sealed class PartCommandTests : IDisposable
     {
         var marker = Path.Combine(_temp.CreateDirectory("a folder"), "ran.txt");
 
-        Command($"echo ran> \"{marker}\"").Run(CancellationToken.None);
+        Command($"echo ran> \"{marker}\"").Run(TestContext.Current.CancellationToken);
 
         Assert.Equal("ran", File.ReadAllText(marker).Trim());
     }
@@ -34,7 +34,7 @@ public sealed class PartCommandTests : IDisposable
     [Fact]
     public void ACommandThatFailsStopsTheRun()
     {
-        var failed = Assert.Throws<PartCommandFailedException>(() => Command("exit 3").Run(CancellationToken.None));
+        var failed = Assert.Throws<PartCommandFailedException>(() => Command("exit 3").Run(TestContext.Current.CancellationToken));
 
         Assert.Contains("exit code 3", failed.Message, StringComparison.Ordinal);
     }

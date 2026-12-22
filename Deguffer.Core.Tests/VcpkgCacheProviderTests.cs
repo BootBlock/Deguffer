@@ -102,9 +102,9 @@ public sealed class VcpkgCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Equal(0, plan.EstimatedBytes);
     }
@@ -121,7 +121,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
             Path.Combine(ProfileDirectory, VcpkgDiscovery.IntegrationFile),
             Path.Combine(_temp.Path, "dev", "vcpkg"));
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -132,9 +132,9 @@ public sealed class VcpkgCacheProviderTests : IDisposable
         _environment.WithEnvironmentVariable(VcpkgDiscovery.RootVariable, root);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         string[] expected =
         [
@@ -159,7 +159,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
         var root = CreateClone();
         _environment.WithEnvironmentVariable(VcpkgDiscovery.RootVariable, root);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var name in (string[])["installed", "ports"])
         {
@@ -188,7 +188,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
     {
         Populate(DefaultBinaryCache);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([DefaultBinaryCache], plan.TargetedPaths);
         Assert.Contains(plan.Notes, n =>
@@ -202,7 +202,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
         Populate(DefaultBinaryCache);
         _environment.WithEnvironmentVariable(VcpkgDiscovery.RootVariable, CreateClone());
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("binary cache only", StringComparison.Ordinal));
     }
@@ -218,7 +218,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
         Directory.CreateDirectory(ProfileDirectory);
         File.WriteAllText(Path.Combine(ProfileDirectory, VcpkgDiscovery.IntegrationFile), root + "\r\n");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(Path.Combine(root, "buildtrees"), plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
     }
@@ -244,9 +244,9 @@ public sealed class VcpkgCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
         Assert.Equal(new UnreadFile(file, Unreached: refused), provider.Locate().UnreadIntegrationFile);
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.HasUnreadableRoot);
@@ -271,7 +271,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
         var root = CreateClone();
         _environment.WithExecutable("vcpkg", Path.Combine(root, "vcpkg.exe"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(Path.Combine(root, "packages"), plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
     }
@@ -292,9 +292,9 @@ public sealed class VcpkgCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(downloads, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.True(plan.IsEmpty);
@@ -314,7 +314,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
             .WithEnvironmentVariable(VcpkgDiscovery.RootVariable, root)
             .WithEnvironmentVariable(VcpkgDiscovery.BinaryCacheVariable, shared);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(plan.TargetedPaths, p => p.Equals(shared, StringComparison.OrdinalIgnoreCase));
     }
@@ -330,7 +330,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
         Populate(Path.Combine(roamingProfile, "archives"));
         Populate(Path.Combine(roamingProfile, "registries"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(Path.Combine(roamingProfile, "registries"), StringComparison.OrdinalIgnoreCase)
@@ -352,7 +352,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
             .WithEnvironmentVariable(VcpkgDiscovery.RootVariable, root)
             .WithEnvironmentVariable(variable, root);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(root, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.All(plan.TargetedPaths, targeted => Assert.False(
@@ -360,7 +360,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
             $"{targeted} is the clone itself."));
 
         var result = await CreateProvider().ExecuteAsync(
-            plan with { Tier = SafetyTier.RegenerableCache });
+            plan with { Tier = SafetyTier.RegenerableCache }, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(Path.Combine(root, "installed")));
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -382,7 +382,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
             .WithEnvironmentVariable(VcpkgDiscovery.RootVariable, root)
             .WithEnvironmentVariable(VcpkgDiscovery.BinaryCacheVariable, kept);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(kept, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n => n.Message.Contains(kept, StringComparison.OrdinalIgnoreCase));
@@ -409,7 +409,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
             .WithEnvironmentVariable(VcpkgDiscovery.RootVariable, root)
             .WithEnvironmentVariable(VcpkgDiscovery.BinaryCacheVariable, configured);
 
-        var plan = await CreateProvider(new FakeVolumeInventory().Substituting(letter, Path.GetDirectoryName(root)!)).PlanAsync();
+        var plan = await CreateProvider(new FakeVolumeInventory().Substituting(letter, Path.GetDirectoryName(root)!)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(refused, plan.Notes.Any(n => n.Message.Contains($"Leaving '{configured}' alone: that is vcpkg's own directory", StringComparison.Ordinal)));
         Assert.True(Directory.Exists(Path.Combine(root, "installed")));
@@ -432,7 +432,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
             .WithEnvironmentVariable(VcpkgDiscovery.BinaryCacheVariable, root);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(Directory.Exists(installed));
@@ -449,7 +449,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
         Populate(Path.Combine(root, "buildtrees"));
         _environment.WithEnvironmentVariable(VcpkgDiscovery.RootVariable, root);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n =>
@@ -474,9 +474,9 @@ public sealed class VcpkgCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
         Assert.Equal(root, provider.Locate().UnreachedRoot);
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.HasUnreadableRoot);
@@ -502,7 +502,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
 
         using var denied = DeniedDirectory.WithUnreadableAttributes(root);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("that is vcpkg's own directory", StringComparison.Ordinal));
@@ -524,7 +524,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
         var provider = CreateProvider();
         Assert.Equal(DefaultBinaryCache, provider.Locate().BinaryCache);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(roaming, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.True(plan.HasUnreadableRoot);
@@ -543,9 +543,9 @@ public sealed class VcpkgCacheProviderTests : IDisposable
         Populate(DefaultBinaryCache);
         var provider = CreateProvider();
 
-        await provider.IsPresentAsync();
+        await provider.IsPresentAsync(TestContext.Current.CancellationToken);
         var afterFirst = _environment.EnvironmentReads;
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(afterFirst > 0, "discovery never read the environment at all");
         Assert.Equal(afterFirst, _environment.EnvironmentReads);
@@ -580,7 +580,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
             .WithEnvironmentVariable(variable, folder);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(plan.TargetedPaths);
         Assert.All(plan.TargetedPaths, targeted => Assert.False(IsAtOrUnder(targeted, folder), $"{targeted} is in {name}."));
@@ -590,7 +590,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
             n.Message.Contains(folder, StringComparison.OrdinalIgnoreCase)
             && n.Message.Contains("one of your own folders", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan with { Tier = SafetyTier.RegenerableCache });
+        var result = await provider.ExecuteAsync(plan with { Tier = SafetyTier.RegenerableCache }, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
         Assert.NotEmpty(Directory.EnumerateFileSystemEntries(folder));
@@ -611,7 +611,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
 
         var plan = await new VcpkgCacheProvider(
                 _environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning, system: system)
-            .PlanAsync();
+            .PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n =>
@@ -629,7 +629,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
         var moved = PopulateBinaryCache(Path.Combine(_environment.UserProfile, "Downloads", "vcpkg-archives"));
         _environment.WithEnvironmentVariable(VcpkgDiscovery.BinaryCacheVariable, moved);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([moved], plan.TargetedPaths);
     }
@@ -667,7 +667,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
 
         _environment.WithEnvironmentVariable(VcpkgDiscovery.BinaryCacheVariable, moved);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n =>
@@ -692,7 +692,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
             .WithEnvironmentVariable(VcpkgDiscovery.RootVariable, root)
             .WithEnvironmentVariable(VcpkgDiscovery.DownloadsVariable, moved);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(moved, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain(Path.Combine(root, "downloads"), plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -708,7 +708,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
         Populate(DefaultBinaryCache);
         _environment.WithEnvironmentVariable(VcpkgDiscovery.BinaryCacheVariable, moved);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([moved], plan.TargetedPaths);
     }
@@ -719,7 +719,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
     {
         var roaming = Populate(Path.Combine(_environment.RoamingAppData, "vcpkg", "archives"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([roaming], plan.TargetedPaths);
     }
@@ -733,7 +733,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
             .WithEnvironmentVariable(VcpkgDiscovery.RootVariable, root)
             .WithEnvironmentVariable(VcpkgDiscovery.DownloadsVariable, moved);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(moved, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain(Path.Combine(root, "downloads"), plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -774,7 +774,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
             .WithEnvironmentVariable(VcpkgDiscovery.RootVariable, root)
             .WithEnvironmentVariable(VcpkgDiscovery.DownloadsVariable, Path.Combine(root, "downloads"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(plan.TargetedPaths, p =>
             p.Equals(Path.Combine(root, "downloads"), StringComparison.OrdinalIgnoreCase));
@@ -800,12 +800,12 @@ public sealed class VcpkgCacheProviderTests : IDisposable
             .WithEnvironmentVariable(VcpkgDiscovery.DownloadsVariable, configured);
 
         var provider = CreateProvider(new FakeVolumeInventory().Substituting(letter, Path.GetDirectoryName(root)!));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(offered, plan.TargetedPaths.Contains(Path.Combine(root, "downloads"), StringComparer.OrdinalIgnoreCase));
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains($"Leaving '{configured}' alone", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(!offered, Directory.Exists(Path.Combine(root, "downloads")));
         AssertTheCloneStands(root, result);
@@ -833,14 +833,14 @@ public sealed class VcpkgCacheProviderTests : IDisposable
             .WithEnvironmentVariable(VcpkgDiscovery.BinaryCacheVariable, named);
 
         var provider = CreateProvider(volumes);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             !insideTheClone,
             plan.Notes.Any(n => n.Message.Contains($"Leaving '{named}' alone: {VcpkgDiscovery.BinaryCacheVariable}", StringComparison.Ordinal)));
         Assert.Equal(insideTheClone, plan.TargetedPaths.Contains(named, StringComparer.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(!insideTheClone, Directory.Exists(named));
         AssertTheCloneStands(root, result);
@@ -862,11 +862,11 @@ public sealed class VcpkgCacheProviderTests : IDisposable
             .WithEnvironmentVariable(VcpkgDiscovery.BinaryCacheVariable, shared);
 
         var provider = CreateProvider(volumes);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(plan.TargetedPaths, p => Path.GetFileName(p).Equals("downloads", StringComparison.OrdinalIgnoreCase));
 
-        AssertTheCloneStands(root, await provider.ExecuteAsync(plan));
+        AssertTheCloneStands(root, await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken));
     }
 
     /// <summary>The §5.6 half of a run over a clone: the clone, what it has installed and its ports survived.</summary>
@@ -890,7 +890,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
             .WithEnvironmentVariable(VcpkgDiscovery.RootVariable, @"..\vcpkg")
             .WithExecutable("vcpkg", Path.Combine(root, "vcpkg.exe"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(Path.Combine(root, "packages"), plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
     }
@@ -905,7 +905,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
         SymbolicLink.ToDirectory(Path.Combine(root, "buildtrees"), outside);
         _environment.WithEnvironmentVariable(VcpkgDiscovery.RootVariable, root);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(Path.Combine(root, "buildtrees"), plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n => n.Message.Contains("link to somewhere else", StringComparison.Ordinal));
@@ -939,9 +939,9 @@ public sealed class VcpkgCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -977,11 +977,11 @@ public sealed class VcpkgCacheProviderTests : IDisposable
         File.WriteAllBytes(LongPath.Extended(Path.Combine(deep, "object.obj")), new byte[8192]);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(8192, plan.EstimatedBytes);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.Equal(8192, result.BytesReclaimed);
@@ -1002,8 +1002,8 @@ public sealed class VcpkgCacheProviderTests : IDisposable
         _environment.WithEnvironmentVariable(VcpkgDiscovery.RootVariable, root);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(result.BytesReclaimed > 0);
@@ -1029,13 +1029,13 @@ public sealed class VcpkgCacheProviderTests : IDisposable
         _environment.WithEnvironmentVariable(VcpkgDiscovery.RootVariable, root);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // Simulate the over-broad rule §5.6 exists to catch.
         var installed = Path.Combine(root, "installed");
         Directory.Delete(installed, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(installed, StringComparison.OrdinalIgnoreCase));
@@ -1049,7 +1049,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
         var provider = new VcpkgCacheProvider(
             _environment, new FakeProcessRunner(), new FakeProcessInspector("vcpkg"));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning);
     }
@@ -1075,7 +1075,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
             .WithEnvironmentVariable(VcpkgDiscovery.BinaryCacheVariable, binaryCache);
 
         var policy = await ExploreActionPolicy.ForAsync(
-            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [CreateProvider()]);
+            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [CreateProvider()], TestContext.Current.CancellationToken);
 
         Assert.False(policy.MayRemove(root).IsAllowed);
         Assert.All(
@@ -1109,9 +1109,9 @@ public sealed class VcpkgCacheProviderTests : IDisposable
             .WithEnvironmentVariable(VcpkgDiscovery.DownloadsVariable, downloads);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var policy = await ExploreActionPolicy.ForAsync(
-            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider]);
+            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(Path.Combine(root, "downloads"), plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.False(policy.MayRemove(Path.Combine(root, "downloads")).IsAllowed);
@@ -1133,7 +1133,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
 
         using var denied = DeniedDirectory.WithUnreadableAttributes(root);
 
-        var roots = await CreateProvider().DiscoverToolRootsAsync();
+        var roots = await CreateProvider().DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         var declared = Assert.Single(roots, r => r.Path.Equals(root, StringComparison.OrdinalIgnoreCase));
         Assert.All(
@@ -1141,7 +1141,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
             child => Assert.False(declared.RecognisesFolder(child), child));
 
         var policy = await ExploreActionPolicy.ForAsync(
-            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [CreateProvider()]);
+            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [CreateProvider()], TestContext.Current.CancellationToken);
 
         Assert.False(policy.MayRemove(Path.Combine(root, "buildtrees")).IsAllowed);
     }
@@ -1162,7 +1162,7 @@ public sealed class VcpkgCacheProviderTests : IDisposable
             .WithEnvironmentVariable(VcpkgDiscovery.BinaryCacheVariable, binaryCache);
 
         var policy = await ExploreActionPolicy.ForAsync(
-            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [CreateProvider()]);
+            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [CreateProvider()], TestContext.Current.CancellationToken);
 
         Assert.False(policy.MayRemove(Path.Combine(root, "installed")).IsAllowed);
         Assert.False(policy.MayRemove(Path.Combine(root, "ports")).IsAllowed);

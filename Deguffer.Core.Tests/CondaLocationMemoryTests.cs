@@ -126,13 +126,13 @@ public sealed class CondaLocationMemoryTests : IDisposable
     {
         var provider = CreateProvider();
 
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.False(_memory.Holds(Key));
         provider.InvalidateCaches();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(_memory.Holds(Key));
         provider.InvalidateCaches();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, Asked);
         Assert.Equal([PackageCache(Miniconda)], Assert.Single(plan.Steps.OfType<RunCommandStep>()).MeasuredPaths);
@@ -216,7 +216,7 @@ public sealed class CondaLocationMemoryTests : IDisposable
         }
 
         provider.InvalidateCaches();
-        await provider.DiscoverToolRootsAsync();
+        await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Asked);
     }
@@ -245,7 +245,7 @@ public sealed class CondaLocationMemoryTests : IDisposable
 
         Write(path, "pkgs_dirs: []");
         provider.InvalidateCaches();
-        await provider.DiscoverToolRootsAsync();
+        await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Asked);
     }
@@ -258,7 +258,7 @@ public sealed class CondaLocationMemoryTests : IDisposable
 
         _environment.WithToolEnvironmentVariable("CONDA_PKGS_DIRS", Path.Combine(_temp.Path, "elsewhere"));
         provider.InvalidateCaches();
-        await provider.DiscoverToolRootsAsync();
+        await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Asked);
     }
@@ -271,7 +271,7 @@ public sealed class CondaLocationMemoryTests : IDisposable
 
         File.WriteAllText(_conda, "conda 24.11, a newer build");
         provider.InvalidateCaches();
-        await provider.DiscoverToolRootsAsync();
+        await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Asked);
     }
@@ -284,14 +284,14 @@ public sealed class CondaLocationMemoryTests : IDisposable
     [Fact]
     public async Task AnExploreBuildOnceTheAnswerIsConfirmedAnswersFromMemoryWithoutAskingConda()
     {
-        var first = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [CreateProvider()]);
-        await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [CreateProvider()]);
+        var first = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [CreateProvider()], TestContext.Current.CancellationToken);
+        await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [CreateProvider()], TestContext.Current.CancellationToken);
         Assert.True(_memory.Holds(Key));
         Assert.Equal(2, Asked);
 
         var third = CreateProvider();
-        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [third]);
-        var places = await third.CleanedPlacesAsync();
+        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [third], TestContext.Current.CancellationToken);
+        var places = await third.CleanedPlacesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(2, Asked);
         Assert.False(first.MayRemove(Miniconda).IsAllowed);
@@ -318,7 +318,7 @@ public sealed class CondaLocationMemoryTests : IDisposable
         Write(Path.Combine(_environment.UserProfile, ".condarc"), "root_prefix: miniforge3");
         Answering(Miniforge);
         provider.InvalidateCaches();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Asked);
         Assert.Equal([PackageCache(Miniforge)], Assert.Single(plan.Steps.OfType<RunCommandStep>()).MeasuredPaths);
@@ -334,7 +334,7 @@ public sealed class CondaLocationMemoryTests : IDisposable
 
         // The command overreaching into the new installation's environments is caught.
         Directory.Delete(environments, recursive: true);
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, failure => LongPath.Contains(failure.Subject, environments));
@@ -357,13 +357,13 @@ public sealed class CondaLocationMemoryTests : IDisposable
         for (var pass = 0; pass < 3; pass++)
         {
             provider.InvalidateCaches();
-            Assert.Contains((await provider.PlanAsync()).Notes, n => n.Message.Contains("conda did not describe", StringComparison.Ordinal));
+            Assert.Contains((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).Notes, n => n.Message.Contains("conda did not describe", StringComparison.Ordinal));
             Assert.False(_memory.Holds(Key));
         }
 
         Answering(Miniconda);
         provider.InvalidateCaches();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(4, Asked);
         Assert.Equal([PackageCache(Miniconda)], Assert.Single(plan.Steps.OfType<RunCommandStep>()).MeasuredPaths);

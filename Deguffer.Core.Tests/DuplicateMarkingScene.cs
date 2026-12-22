@@ -174,7 +174,7 @@ public abstract class DuplicateMarkingScene : IDisposable
             _tree.Volumes,
             files,
             SearchLocations.Resolve([.. chosen.Select(folder => new SearchLocation(folder))], _tree.Volumes).Locations,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
     private protected string InTemp(string name) => Path.Combine(_tree.Environment.TempPath, name);
 }

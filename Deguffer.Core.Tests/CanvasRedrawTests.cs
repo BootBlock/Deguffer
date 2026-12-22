@@ -90,7 +90,7 @@ public sealed class CanvasRedrawTests
     {
         var older = _redraws.Shade(() => Drawings.Covering(Drawings.Tree(), node: 1), Drawings.Ground, _target);
 
-        await older.Finished.WaitAsync(TimeSpan.FromSeconds(20));
+        await older.Finished.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
 
         var newer = _redraws.Shade(() => Drawings.Covering(Drawings.Tree(), node: 2), Drawings.Ground, _target);
 
@@ -120,13 +120,13 @@ public sealed class CanvasRedrawTests
 
         // Inside its layout, so the layout finishes after the redraw is superseded rather than never
         // starting, and what it returns is what must not reach the screen.
-        Assert.True(layingOut.Wait(TimeSpan.FromSeconds(20)), "the older redraw never started laying out");
+        Assert.True(layingOut.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken), "the older redraw never started laying out");
 
         var newer = Start(() => Drawings.Covering(Drawings.Tree(), node: 2));
 
         laidOut.Set();
         _owner.RunUntil(() => newer.IsArrived, "the newer redraw to arrive");
-        await older.Finished.WaitAsync(TimeSpan.FromSeconds(20));
+        await older.Finished.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
         _owner.RunPending();
 
         Assert.Empty(_target.Of(older));
@@ -145,7 +145,7 @@ public sealed class CanvasRedrawTests
     {
         var older = Start(() => Drawings.Covering(Drawings.Tree(), node: 1));
 
-        await older.Finished.WaitAsync(TimeSpan.FromSeconds(20));
+        await older.Finished.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
 
         var newer = Start(() => Drawings.Covering(Drawings.Tree(), node: 2));
 
@@ -178,7 +178,7 @@ public sealed class CanvasRedrawTests
 
         gated.Open();
         _owner.RunUntil(() => newer.IsArrived, "the newer redraw to arrive");
-        await older.Finished.WaitAsync(TimeSpan.FromSeconds(20));
+        await older.Finished.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
         _owner.RunPending();
 
         Assert.Equal([RedrawCall.Begin, RedrawCall.Land, RedrawCall.Withdraw], _target.Of(older));
@@ -205,7 +205,7 @@ public sealed class CanvasRedrawTests
 
         // Inside its layout, so it is running when it is superseded rather than stopping before it
         // starts, which would leave nothing for the newer one to wait for.
-        Assert.True(layingOut.Wait(TimeSpan.FromSeconds(20)), "the older redraw never started laying out");
+        Assert.True(layingOut.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken), "the older redraw never started laying out");
 
         using var newerLayingOut = new ManualResetEventSlim();
 
@@ -218,7 +218,7 @@ public sealed class CanvasRedrawTests
 
         // Long enough for a newer redraw that does not wait to have started, while the older one is
         // still held in its layout. One that waits does not start, and is let go of after this.
-        newerLayingOut.Wait(TimeSpan.FromMilliseconds(500));
+        newerLayingOut.Wait(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken);
 
         laidOut.Set();
         _owner.RunUntil(() => newer.IsArrived, "the newer redraw to arrive");

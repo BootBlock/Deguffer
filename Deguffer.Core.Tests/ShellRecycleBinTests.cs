@@ -46,7 +46,7 @@ public sealed class ShellRecycleBinTests : IDisposable
             return ShellTold.Moved(binned);
         }));
 
-        var outcomes = bin.Recycle(files);
+        var outcomes = bin.Recycle(files, TestContext.Current.CancellationToken);
 
         Assert.Equal([false, true, false], outcomes.Select(outcome => outcome.DeletedOutright));
         Assert.All(outcomes, outcome => Assert.True(outcome.Removed));
@@ -74,7 +74,7 @@ public sealed class ShellRecycleBinTests : IDisposable
             return ShellTold.Moved();
         }));
 
-        var outcomes = bin.Recycle(files);
+        var outcomes = bin.Recycle(files, TestContext.Current.CancellationToken);
 
         Assert.Equal([true, false, true], outcomes.Select(outcome => outcome.Removed));
         Assert.Equal("Windows would not move this to the Recycle Bin (0x80270027). It is still where it was.", outcomes[1].Message);
@@ -134,7 +134,7 @@ public sealed class ShellRecycleBinTests : IDisposable
         {
             asked.Add((index, reached.Count));
             return outcome.DeletedOutright;
-        });
+        }, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([(0, 1)], asked);
         Assert.Equal([files[0]], reached);
@@ -169,7 +169,7 @@ public sealed class ShellRecycleBinTests : IDisposable
         List<string> handed = [];
 
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => Bin(StandInShell.NeverAsked(handed)).Recycle(Enumerable.Repeat(file, IRecycleBin.LargestBatch + 1).ToList()));
+            () => Bin(StandInShell.NeverAsked(handed)).Recycle(Enumerable.Repeat(file, IRecycleBin.LargestBatch + 1).ToList(), TestContext.Current.CancellationToken));
 
         Assert.Empty(handed);
     }
@@ -191,10 +191,10 @@ public sealed class ShellRecycleBinTests : IDisposable
             return ShellTold.Moved(binned);
         }), held: volume => { read.Add(volume); return 0; });
 
-        Assert.All(bin.WhyItCannotTake(files), Assert.Null);
+        Assert.All(bin.WhyItCannotTake(files, TestContext.Current.CancellationToken), Assert.Null);
         Assert.Equal([VolumeName], read);
 
-        var outcomes = bin.Recycle(files);
+        var outcomes = bin.Recycle(files, TestContext.Current.CancellationToken);
 
         Assert.All(outcomes, outcome => Assert.True(outcome.Removed));
         Assert.Equal([VolumeName, VolumeName], read);
@@ -214,10 +214,10 @@ public sealed class ShellRecycleBinTests : IDisposable
         List<string> handed = [];
         var bin = Bin(StandInShell.NeverAsked(handed), settings: settings);
 
-        Assert.All(bin.WhyItCannotTake(files), Assert.Null);
+        Assert.All(bin.WhyItCannotTake(files, TestContext.Current.CancellationToken), Assert.Null);
 
         settings.WithRegistryNumber(BinKey, "NukeOnDelete", 1);
-        var outcomes = bin.Recycle(files);
+        var outcomes = bin.Recycle(files, TestContext.Current.CancellationToken);
 
         Assert.Empty(handed);
         Assert.All(outcomes, outcome =>

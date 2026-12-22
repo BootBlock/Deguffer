@@ -95,7 +95,7 @@ public sealed class PlanningServicingTests : IDisposable
         var dism = AnalysisWakingTheServicingStack();
         var rows = Rows(dism);
 
-        var findings = await new CleanupPlanner(rows).PlanAllAsync();
+        var findings = await new CleanupPlanner(rows).PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         // The premise: by the time the rows planned, Windows showed a session key and a servicing stack.
         Assert.NotNull(_servicing.ServicingSessionWritten);
@@ -121,7 +121,7 @@ public sealed class PlanningServicingTests : IDisposable
         var dism = AnalysisWakingTheServicingStack();
         var rows = Rows(dism).Reverse().ToArray();
 
-        var findings = await new CleanupPlanner(rows).PlanAllAsync();
+        var findings = await new CleanupPlanner(rows).PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(dism.Invocations);
         Assert.All(rows, row =>
@@ -142,7 +142,7 @@ public sealed class PlanningServicingTests : IDisposable
         var dism = AnalysisWakingTheServicingStack();
         var rows = Rows(dism);
 
-        var findings = await new CleanupPlanner(rows).PlanAllAsync();
+        var findings = await new CleanupPlanner(rows).PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(dism.Invocations);
         Assert.All(rows, row => Assert.True(Assert.Single(findings, finding => finding.Provider == row).Plan!.WaitsForAnUpdate, row.Name));
@@ -160,7 +160,7 @@ public sealed class PlanningServicingTests : IDisposable
         var dism = AnalysisWakingTheServicingStack();
         var rows = Rows(dism);
 
-        var findings = await new CleanupPlanner(rows).PlanAllAsync();
+        var findings = await new CleanupPlanner(rows).PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(dism.Invocations);
         Assert.All(rows, row => Assert.True(Assert.Single(findings, finding => finding.Provider == row).Plan!.WaitsForAnUpdate, row.Name));
@@ -176,10 +176,10 @@ public sealed class PlanningServicingTests : IDisposable
         _servicing.IsRestartPending = true;
         var rows = Rows(AnalysisWakingTheServicingStack());
         var planner = new CleanupPlanner(rows);
-        Assert.All(await planner.PlanAllAsync(), finding => Assert.True(finding.Plan!.WaitsForAnUpdate));
+        Assert.All(await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken), finding => Assert.True(finding.Plan!.WaitsForAnUpdate));
 
         _servicing.IsRestartPending = false;
-        var next = await planner.PlanAllAsync();
+        var next = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.All(next, finding => Assert.False(finding.Plan!.WaitsForAnUpdate, finding.Provider.Name));
     }

@@ -68,5 +68,5 @@ public sealed class ClipboardWriteTests
         {
             _waits++;
             return Task.CompletedTask;
-        }, CancellationToken.None);
+        }, TestContext.Current.CancellationToken);
 }

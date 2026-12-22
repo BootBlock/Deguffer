@@ -65,8 +65,8 @@ public sealed class SquirrelSupersededVersionProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -79,9 +79,9 @@ public sealed class SquirrelSupersededVersionProviderTests : IDisposable
         var root = CreateApplication("Chatterbox", "3.6.3", "3.6.4", "3.10.0");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { Path.Combine(root, "app-3.6.3"), Path.Combine(root, "app-3.6.4") }
@@ -110,7 +110,7 @@ public sealed class SquirrelSupersededVersionProviderTests : IDisposable
         var chatterbox = CreateApplication("Chatterbox", "3.6.3", "3.10.0");
         var notekeeper = CreateApplication("Notekeeper", "1.0.0", "1.1.0");
 
-        var steps = (await CreateProvider().PlanAsync()).Steps
+        var steps = (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps
             .OfType<DeleteStep>()
             .ToDictionary(step => step.Path, StringComparer.OrdinalIgnoreCase);
 
@@ -127,7 +127,7 @@ public sealed class SquirrelSupersededVersionProviderTests : IDisposable
     {
         CreateApplication("Chatterbox", "3.6.4");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.False(plan.WasNotExamined);
@@ -154,7 +154,7 @@ public sealed class SquirrelSupersededVersionProviderTests : IDisposable
         var updater = Path.Combine(root, SquirrelDiscovery.UpdaterName);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(Path.Combine(root, "app-3.6.3"), Assert.Single(plan.TargetedPaths));
 
@@ -165,7 +165,7 @@ public sealed class SquirrelSupersededVersionProviderTests : IDisposable
                 p.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.All(directories, d => Assert.True(Directory.Exists(d), $"{d} was removed"));
@@ -189,16 +189,16 @@ public sealed class SquirrelSupersededVersionProviderTests : IDisposable
         var odd = Populate(Path.Combine(root, "app-" + unreadable));
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("could not read", StringComparison.Ordinal));
         Assert.Contains(plan.ProtectedPaths, p => p.Path == odd && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(Directory.Exists(Path.Combine(root, "app-3.6.3")), "an older build was removed");
@@ -216,7 +216,7 @@ public sealed class SquirrelSupersededVersionProviderTests : IDisposable
         var idle = CreateApplication("Notepad", "1.0", "1.1");
 
         var provider = CreateProvider(new FakeLiveTreeInspector(running));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(Path.Combine(idle, "app-1.0"), Assert.Single(plan.TargetedPaths));
         Assert.Contains(plan.Notes, n => n.Message.Contains("Chatterbox", StringComparison.Ordinal));
@@ -224,7 +224,7 @@ public sealed class SquirrelSupersededVersionProviderTests : IDisposable
             plan.ProtectedPaths,
             p => p.Path == Path.Combine(running, "app-3.6.3") && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(
@@ -249,11 +249,11 @@ public sealed class SquirrelSupersededVersionProviderTests : IDisposable
         SymbolicLink.ToDirectory(Path.Combine(root, "app-3.6.4"), outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(Path.Combine(root, "app-3.6.3"), Assert.Single(plan.TargetedPaths));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(Directory.Exists(outside), $"{outside} was removed through the link");
     }
 
@@ -271,14 +271,14 @@ public sealed class SquirrelSupersededVersionProviderTests : IDisposable
         SymbolicLink.ToDirectory(link, outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("link to somewhere else", StringComparison.Ordinal));
         Assert.Contains(plan.ProtectedPaths, p => p.Path == link && p.PresenceBefore is PathPresence.Present);
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(Directory.Exists(outside), $"{outside} was removed through the link");
         Assert.False(provider.ToolRoots[0].RecognisesFolder("app-3.6.3"));
     }
@@ -302,7 +302,7 @@ public sealed class SquirrelSupersededVersionProviderTests : IDisposable
         ];
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
 
@@ -312,7 +312,7 @@ public sealed class SquirrelSupersededVersionProviderTests : IDisposable
                 p.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.All(mustSurvive, d => Assert.True(Directory.Exists(d), $"{d} was removed"));
@@ -330,7 +330,7 @@ public sealed class SquirrelSupersededVersionProviderTests : IDisposable
         var superseded = Path.Combine(root, "app-3.6.3");
 
         var provider = CreateProvider(FakeLiveTreeInspector.CannotTell);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined, "a row holding its only build back read as already clear");
@@ -342,7 +342,7 @@ public sealed class SquirrelSupersededVersionProviderTests : IDisposable
         // §7.1: Explore refuses the build the plan withholds, at the build, where the declaration over
         // the installation cannot outvote it.
         var policy = await ExploreActionPolicy.ForAsync(
-            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider]);
+            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
         var refusal = policy.MayRemove(superseded);
 
         Assert.False(refusal.IsAllowed);
@@ -374,12 +374,12 @@ public sealed class SquirrelSupersededVersionProviderTests : IDisposable
         }
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Empty(provider.ToolRoots);
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
 
         if (builds)
         {
@@ -418,15 +418,15 @@ public sealed class SquirrelSupersededVersionProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.Empty((await provider.PlanAsync()).TargetedPaths);
+        Assert.Empty((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
 
         var older = Populate(Path.Combine(_environment.LocalAppData, "Chatterbox", "app-3.6.3"));
 
-        Assert.Empty((await provider.PlanAsync()).TargetedPaths);
+        Assert.Empty((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
 
         provider.InvalidateCaches();
 
-        Assert.Equal(older, Assert.Single((await provider.PlanAsync()).TargetedPaths));
+        Assert.Equal(older, Assert.Single((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths));
     }
 
     /// <summary>
@@ -442,9 +442,9 @@ public sealed class SquirrelSupersededVersionProviderTests : IDisposable
         var superseded = Path.Combine(running, "app-3.6.3");
 
         var provider = CreateProvider(new FakeLiveTreeInspector(running));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var policy = await ExploreActionPolicy.ForAsync(
-            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider]);
+            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         Assert.Contains(provider.ToolRoots, r =>
             r.Path.Equals(running, StringComparison.OrdinalIgnoreCase) && r.RecognisesFolder("app-3.6.3"));
@@ -518,7 +518,7 @@ public sealed class SquirrelSupersededVersionProviderTests : IDisposable
         }
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -545,7 +545,7 @@ public sealed class SquirrelSupersededVersionProviderTests : IDisposable
 
         using (DeniedDirectory.WithUnreadableFile(marker))
         {
-            plan = await provider.PlanAsync();
+            plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         }
 
         Assert.Empty(plan.TargetedPaths);
@@ -573,7 +573,7 @@ public sealed class SquirrelSupersededVersionProviderTests : IDisposable
         WriteIndex(root, indexed);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -601,12 +601,12 @@ public sealed class SquirrelSupersededVersionProviderTests : IDisposable
         WriteIndex(root, indexed);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(Path.Combine(root, "app-1.5.0"), Assert.Single(plan.TargetedPaths));
         Assert.Contains(plan.ProtectedPaths, p => p.Path == newest && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(Directory.Exists(newest), $"{newest} was removed");
@@ -625,7 +625,7 @@ public sealed class SquirrelSupersededVersionProviderTests : IDisposable
         WriteIndex(root, "Chatterbox-2.0.0-full.nupkg", "Chatterbox-2.1.0-beta1-full.nupkg");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -685,7 +685,7 @@ public sealed class SquirrelSupersededVersionProviderTests : IDisposable
             WriteIndex(root, "Chatterbox-0.9.0-full.nupkg");
         }
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.False(plan.WasNotExamined);
@@ -715,7 +715,7 @@ public sealed class SquirrelSupersededVersionProviderTests : IDisposable
 
         using (unreached ? DeniedDirectory.WithUnreadableFile(index) : null)
         {
-            plan = await provider.PlanAsync();
+            plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         }
 
         Assert.Empty(plan.TargetedPaths);

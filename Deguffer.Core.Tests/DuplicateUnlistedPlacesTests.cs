@@ -55,7 +55,7 @@ public sealed class DuplicateUnlistedPlacesTests : IDisposable
                 };
             }],
             progress: null,
-            default));
+            TestContext.Current.CancellationToken));
 
         var tree = scan.Tree;
         var skip = Child(tree, scan.Node, "Skip");
@@ -89,7 +89,7 @@ public sealed class DuplicateUnlistedPlacesTests : IDisposable
             [_tree.Top],
             [(parent, _) => name => policy.RefusedAtAndBelow(Path.Join(parent, name)) is not null],
             progress: null,
-            default));
+            TestContext.Current.CancellationToken));
         var found = await _tree.FindAsync(MatchCriteria.Size, new SearchLocation(_tree.Top));
 
         Assert.DoesNotContain(Nodes(scan.Tree, scan.Node), node => scan.Tree.ListingWasRefused(node));
@@ -116,9 +116,9 @@ public sealed class DuplicateUnlistedPlacesTests : IDisposable
         Mirror(fixture, _tree.Top, parent, ref next);
         var search = new DuplicateSearch(MatchCriteria.Size, [new SearchLocation(_tree.Top)]);
 
-        var walked = await _tree.Finder().FindAsync(search, _tree.Policy());
+        var walked = await _tree.Finder().FindAsync(search, _tree.Policy(), ct: TestContext.Current.CancellationToken);
         var read = await _tree.Finder(new ExploreScanner(FakeMftSourceFactory.Serving(top.DriveLetter, fixture), tuning: RouteTuners.Table))
-            .FindAsync(search, _tree.Policy());
+            .FindAsync(search, _tree.Policy(), ct: TestContext.Current.CancellationToken);
 
         Assert.NotEqual(Assert.Single(walked.Read).RouteNote, Assert.Single(read.Read).RouteNote);
         Assert.Contains(walked.PassedOver, place => place.Path == _tree.System.WindowsDirectory);
@@ -151,7 +151,7 @@ public sealed class DuplicateUnlistedPlacesTests : IDisposable
         var found = await _tree.Finder().FindAsync(
             new DuplicateSearch(MatchCriteria.Size, [new SearchLocation(_tree.Top)]),
             _tree.Policy(),
-            new CallbackProgress<DuplicateSearchProgress>(progress => listed = Math.Max(listed, progress.Scan?.Done ?? 0)));
+            new CallbackProgress<DuplicateSearchProgress>(progress => listed = Math.Max(listed, progress.Scan?.Done ?? 0)), TestContext.Current.CancellationToken);
 
         var places = found.PassedOver.Select(place => place.Path + Path.DirectorySeparatorChar).ToList();
         var outside = Directory.EnumerateFileSystemEntries(_tree.Top, "*", SearchOption.AllDirectories)

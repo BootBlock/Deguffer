@@ -93,8 +93,8 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
     [Fact]
     public async Task IsNotPresentWithoutRuntimes()
     {
-        Assert.False(await CreateProvider().IsPresentAsync());
-        Assert.True((await CreateProvider().PlanAsync()).IsEmpty);
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>#450: a running LM Studio is asked for its runtimes as the pass begins, and the plan awaits that answer.</summary>
@@ -129,7 +129,7 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
     {
         Install($"{Cuda12}@2.46.0", $"{Vulkan}@2.13.0");
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
     {
         Install($"{Cuda12}@2.46.0", $"{Cuda12}@2.45.0");
 
-        Assert.True(await CreateProvider().IsPresentAsync());
+        Assert.True(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>A version LM Studio has already marked goes at its next start, so it is not a second version.</summary>
@@ -147,7 +147,7 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
         Install($"{Cuda12}@2.46.0", $"{Cuda12}@2.41.0");
         File.WriteAllText(Path.Combine(Folder($"{Cuda12}@2.41.0"), LmStudioRuntimeProvider.Marker), "marked");
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -164,9 +164,9 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
         using var denied = DeniedDirectory.WithUnreadableAttributes(Backends);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Empty(_runner.Invocations);
@@ -187,9 +187,9 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
         using var denied = new DeniedDirectory(Backends);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Empty(_runner.Invocations);
@@ -208,7 +208,7 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
 
         using var denied = DeniedDirectory.WithUnreadableFile(Path.Combine(Root, "bin", "lms.exe"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(_runner.Invocations);
         Assert.Empty(plan.Steps);
@@ -227,7 +227,7 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
         Install($"{Cuda12}@2.46.0", $"{Cuda12}@2.45.0");
         _inspector.WithoutRunning("LM Studio");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(_runner.Invocations);
         Assert.Empty(plan.Steps);
@@ -242,7 +242,7 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
         _inspector.WithoutRunning("LM Studio").WithRunning("llmster");
         Listing($"{Cuda12}@2.46.0", $"{Cuda12}@2.46.0", $"{Cuda12}@2.45.0");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(plan.Steps);
     }
@@ -258,7 +258,7 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
         Install(runtimes);
         Listing($"{Cuda12}@2.45.0", runtimes);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var steps = plan.Steps.Cast<RunCommandStep>().ToList();
 
@@ -315,7 +315,7 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
         Install($"{Cuda12}@2.46.0", $"{Cuda12}@2.45.0", $"{Cuda12}@2.44.0");
         Listing($"{Cuda12}@2.46.0", $"{Cuda12}@2.46.0", $"{Cuda12}@2.45.0", $"{Cuda12}@2.44.0");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.All(plan.Steps.Cast<RunCommandStep>(), step => Assert.Matches(@"@[0-9.]+\z", step.Arguments));
     }
@@ -326,7 +326,7 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
         Install($"{Cuda12}@2.46.0", $"{Cuda12}@2.45.0");
         Listing(selected: "", $"{Cuda12}@2.46.0", $"{Cuda12}@2.45.0");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -340,7 +340,7 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
         Install($"{Cuda12}@2.46.0", $"{Cuda12}@2.45.0");
         _runner.Responding(Lms, "runtime ls", output, exitCode);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -355,7 +355,7 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
         Install($"{Cuda12}@2.46.0");
         Listing($"{Cuda12}@2.46.0", $"{Cuda12}@2.46.0", $"{line}@{newer}", $"{line}@{older}");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, note => note.Message.Contains(line, StringComparison.Ordinal)
@@ -368,7 +368,7 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
         Install($"{Cuda12}@2.46.0");
         Listing($"{Cuda12}@2.46.0", $"{Cuda12}@2.46.0", $"{Cuda12}@2.45.0");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, note => note.Message.Contains($"{Cuda12}@2.45.0", StringComparison.Ordinal));
@@ -381,7 +381,7 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
         File.WriteAllText(Path.Combine(Folder($"{Cuda12}@2.45.0"), LmStudioRuntimeProvider.Marker), "marked");
         Listing($"{Cuda12}@2.46.0", $"{Cuda12}@2.46.0", $"{Cuda12}@2.45.0");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, note => note.Message.Contains("already marked", StringComparison.Ordinal));
@@ -397,7 +397,7 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
         SymbolicLink.ToDirectory(Folder($"{Cuda12}@2.45.0"), outside);
         Listing($"{Cuda12}@2.46.0", $"{Cuda12}@2.46.0", $"{Cuda12}@2.45.0");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, note => note.Message.Contains("link to somewhere else", StringComparison.Ordinal));
@@ -419,8 +419,8 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
         MarkingOnRemove();
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         var outcome = Assert.Single(result.Steps);
         Assert.True(outcome.Succeeded);
@@ -447,9 +447,9 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
 
         var clock = new ManualTimeProvider();
         var provider = CreateProvider(clock);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        var running = provider.ExecuteAsync(plan);
+        var running = provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         // The run waits on the clock between looks for the marker, so the clock is moved on each time
         // it does, and the run gives up once the clock passes its limit.
@@ -463,11 +463,11 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
             }
             else
             {
-                await Task.Delay(10);
+                await Task.Delay(10, TestContext.Current.CancellationToken);
             }
         }
 
-        var outcome = Assert.Single((await running.WaitAsync(TimeSpan.FromSeconds(1))).Steps);
+        var outcome = Assert.Single((await running.WaitAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken)).Steps);
         Assert.False(outcome.Succeeded);
         Assert.Equal(0, outcome.BytesScheduled);
         Assert.Contains("neither removed", outcome.Message, StringComparison.Ordinal);
@@ -498,9 +498,9 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
 
         var clock = new ManualTimeProvider();
         var provider = CreateProvider(clock);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        var running = provider.ExecuteAsync(plan);
+        var running = provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         var patience = DateTime.UtcNow + TimeSpan.FromSeconds(30);
 
         while (!running.IsCompleted && DateTime.UtcNow < patience)
@@ -511,11 +511,11 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
             }
             else
             {
-                await Task.Delay(10);
+                await Task.Delay(10, TestContext.Current.CancellationToken);
             }
         }
 
-        var outcome = Assert.Single((await running.WaitAsync(TimeSpan.FromSeconds(1))).Steps);
+        var outcome = Assert.Single((await running.WaitAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken)).Steps);
         Assert.False(outcome.Succeeded);
         Assert.Equal(0, outcome.BytesReclaimed);
         Assert.Contains("neither removed", outcome.Message, StringComparison.Ordinal);
@@ -549,11 +549,11 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
 
         var clock = new ManualTimeProvider();
         var provider = CreateProvider(clock);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         try
         {
-            var running = provider.ExecuteAsync(plan);
+            var running = provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
             // Moved on as FailsTheStepWhenLmStudioNeverMarksTheRuntime moves it, so a run that polled a
             // refusal to the deadline fails here rather than waiting out the real limit.
@@ -567,11 +567,11 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
                 }
                 else
                 {
-                    await Task.Delay(10);
+                    await Task.Delay(10, TestContext.Current.CancellationToken);
                 }
             }
 
-            var outcome = Assert.Single((await running.WaitAsync(TimeSpan.FromSeconds(1))).Steps);
+            var outcome = Assert.Single((await running.WaitAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken)).Steps);
             Assert.False(outcome.Succeeded);
             Assert.Equal(0, outcome.BytesScheduled);
             Assert.Contains("Windows would not say whether it marked", outcome.Message, StringComparison.Ordinal);
@@ -593,10 +593,10 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
         Listing($"{Cuda12}@2.46.0", $"{Cuda12}@2.46.0", $"{Cuda12}@2.45.0");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         _inspector.WithoutRunning("LM Studio").PassTheReadingLimit();
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         var outcome = Assert.Single(result.Steps);
         Assert.False(outcome.Succeeded);
@@ -625,7 +625,7 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
         });
 
         var provider = CreateProvider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         var outcome = Assert.Single(result.Steps);
         Assert.True(outcome.Succeeded);
@@ -661,7 +661,7 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
         });
 
         var provider = CreateProvider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.NotNull(result.Verification);
         Assert.False(result.Verification.Passed);
@@ -691,10 +691,10 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
         });
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var chosen = plan.Steps.Single(step => step.Subjects.Contains(Folder($"{Cuda12}@2.44.0")));
 
-        var result = await provider.ExecuteAsync(await plan.NarrowedToAsync([chosen]));
+        var result = await provider.ExecuteAsync(await plan.NarrowedToAsync([chosen]), ct: TestContext.Current.CancellationToken);
 
         Assert.NotNull(result.Verification);
         Assert.Contains(result.Verification.Failures, check =>
@@ -718,7 +718,7 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
         MarkingOnRemove();
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([$"runtime remove --yes {Cuda12}@2.45.0"], plan.Steps.Cast<RunCommandStep>().Select(step => step.Arguments));
         Assert.Contains(plan.ProtectedPaths, p => p.Path == stranger && p.Marker == LmStudioRuntimeProvider.Marker);
@@ -729,7 +729,7 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
         // LM Studio starting between the preview and the clean deletes what it had marked.
         Directory.Delete(Folder($"{Cuda12}@2.41.0"), recursive: true);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.NotNull(result.Verification);
         Assert.True(result.Verification.Passed);
@@ -746,7 +746,7 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
         Install($"{Cuda12}@2.46.0", $"{Cuda12}@2.046.0", $"{Cuda12}@2.45.0");
         Listing($"{Cuda12}@2.45.0", $"{Cuda12}@2.46.0", $"{Cuda12}@2.046.0", $"{Cuda12}@2.45.0");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
     }
@@ -758,7 +758,7 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
         Install($"{Cuda12}@2.46.0");
         Listing($"{Cuda12}@2.46.0", $"{Cuda12}@2.46.0", "llama.cpp-win-x86_64-avx2@2.99999999999", "llama.cpp-win-x86_64-avx2@2.1.0");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, note => note.Message.Contains("not a runtime Deguffer recognises", StringComparison.Ordinal));
@@ -774,7 +774,7 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
         Install($"{Cuda12}@2.46.0", $"{Cuda12}@2.45.0", $"{Cuda12}@2.44.0");
         Listing($"{Cuda12}@2.46.0", $"{Cuda12}@2.46.0", $"{Cuda12}@2.45.0", $"{Cuda12}@2.44.0");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
         var chosen = plan.Steps.Single(step => step.Subjects.Contains(Folder($"{Cuda12}@2.44.0")));
 
         var narrowed = await plan.NarrowedToAsync([chosen]);
@@ -790,7 +790,7 @@ public sealed class LmStudioRuntimeProviderTests : IDisposable
         Install($"{Cuda12}@2.46.0", $"{Cuda12}@2.45.0", $"{Cuda12}@2.44.0");
         Listing($"{Cuda12}@2.46.0", $"{Cuda12}@2.46.0", $"{Cuda12}@2.45.0", $"{Cuda12}@2.44.0");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var kept = plan.WithKeepList(new HashSet<string>([$"{Cuda12}@2.45.0"], StringComparer.OrdinalIgnoreCase));
 

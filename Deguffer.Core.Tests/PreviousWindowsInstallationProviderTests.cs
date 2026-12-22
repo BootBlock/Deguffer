@@ -95,8 +95,8 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
     {
         Leftover("Windows.old", PastTheWindow);
 
-        Assert.True(await CreateProvider().IsPresentAsync());
+        Assert.True(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -139,7 +139,7 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
         var old = Leftover("Windows.old", PastTheWindow);
         var setup = Leftover("$Windows.~BT", PastTheWindow);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, plan.Steps.Count);
         Assert.All(plan.Steps, step => Assert.IsType<DiskCleanupStep>(step));
@@ -178,8 +178,8 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
         var handlers = FakeDiskCleanupHandlers.Windows();
         var provider = CreateProvider(handlers);
 
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         var (handler, volume) = Assert.Single(handlers.Calls);
         Assert.Equal("Previous Installations", handler);
@@ -207,7 +207,7 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
         var users = Users();
         var provider = CreateProvider(FakeDiskCleanupHandlers.AlsoRemoving(users));
 
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.Verification!.Passed);
         Assert.Contains(result.Verification.Failures, c => c.Subject.Equals(users, StringComparison.OrdinalIgnoreCase));
@@ -224,8 +224,8 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
         var theirs = Leftover("Windows.old.backup", PastTheWindow);
         var provider = CreateProvider();
 
-        var plan = await provider.PlanAsync();
-        await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(plan.TargetedPaths, p => p.Equals(theirs, StringComparison.OrdinalIgnoreCase));
         Assert.True(File.Exists(Path.Combine(theirs, "file.bin")));
@@ -243,7 +243,7 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
         var handlers = FakeDiskCleanupHandlers.Windows();
         var provider = CreateProvider(handlers);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.HasRecentContentHeldBack);
@@ -251,7 +251,7 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
             p.Path.Equals(old, StringComparison.OrdinalIgnoreCase) && p.Withheld == Withholding.TooRecent);
         Assert.Contains(plan.Notes, n => n.Message.Contains("for another 7 days", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(handlers.Calls);
         Assert.True(Directory.Exists(old));
@@ -278,7 +278,7 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
         var users = Users();
         var provider = CreateProvider();
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.IsType<DiskCleanupStep>(Assert.Single(plan.Steps));
         Assert.Equal(old, step.Path);
@@ -286,7 +286,7 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
         Assert.NotNull(step.LastWritten);
         Assert.True(DateTime.UtcNow - step.LastWritten.Value > TimeSpan.FromDays(19), $"{step.LastWritten:O}");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(old));
         Assert.True(Directory.Exists(Path.Combine(users, "testuser")));
@@ -309,7 +309,7 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
         Aged(setup, PastTheWindow);
         Directory.SetLastWriteTimeUtc(sources, DateTime.UtcNow - TimeSpan.FromDays(2));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.HasRecentContentHeldBack);
@@ -323,7 +323,7 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
     {
         Leftover("Windows.old", PastTheWindow);
 
-        var plan = await CreateProvider(servicing: new FakeWindowsServicing { UninstallWindowDays = 60 }).PlanAsync();
+        var plan = await CreateProvider(servicing: new FakeWindowsServicing { UninstallWindowDays = 60 }).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.HasRecentContentHeldBack);
@@ -338,7 +338,7 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
     {
         var old = Leftover("Windows.old", PastTheWindow);
 
-        var plan = await CreateProvider(servicing: new FakeWindowsServicing { IsRestartPending = true }).PlanAsync();
+        var plan = await CreateProvider(servicing: new FakeWindowsServicing { IsRestartPending = true }).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WaitsForAnUpdate);
@@ -364,7 +364,7 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
             return Task.FromResult(0);
         });
 
-        var plan = await CreateProvider(servicing: servicing, inspector: inspector).PlanAsync();
+        var plan = await CreateProvider(servicing: servicing, inspector: inspector).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.IsType<DiskCleanupStep>(Assert.Single(plan.Steps));
         Assert.Equal(old, step.Path);
@@ -380,7 +380,7 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
         Leftover("Windows.old", PastTheWindow);
         var inspector = FakeProcessInspector.NothingRunning.WithRunning("TiWorker", DateTimeOffset.UtcNow);
 
-        var plan = await CreateProvider(inspector: inspector).PlanAsync();
+        var plan = await CreateProvider(inspector: inspector).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WaitsForAnUpdate);
@@ -392,7 +392,7 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
     {
         Leftover("$Windows.~BT", PastTheWindow);
 
-        var plan = await CreateProvider(inspector: new FakeProcessInspector("SetupHost")).PlanAsync();
+        var plan = await CreateProvider(inspector: new FakeProcessInspector("SetupHost")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WaitsForAnUpdate);
@@ -409,7 +409,7 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
         var setup = Leftover("$Windows.~BT", PastTheWindow);
         var servicing = new FakeWindowsServicing { PendingFileOperations = [Path.Combine(setup, "file.bin")] };
 
-        var plan = await CreateProvider(servicing: servicing).PlanAsync();
+        var plan = await CreateProvider(servicing: servicing).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([old], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p =>
@@ -431,7 +431,7 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
         Aged(esd, PastTheWindow);
         var provider = CreateProvider();
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.IsType<DiskCleanupStep>(Assert.Single(plan.Steps));
         Assert.Equal(staging, step.Path);
@@ -439,7 +439,7 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
         Assert.True(step.EstimatedBytes >= 4096 + 8192 + 2048);
         Assert.Equal([staging, windows, download], plan.TargetedPaths);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(staging));
         Assert.False(Directory.Exists(windows));
@@ -458,7 +458,7 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
         Leftover("$Windows.~WS", PastTheWindow);
         Leftover(Path.Combine("ESD", "Download"), TimeSpan.FromDays(2));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.HasRecentContentHeldBack);
@@ -476,13 +476,13 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
         var handlers = FakeDiskCleanupHandlers.NoneRegistered();
         var provider = CreateProvider(handlers);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(old, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(handlers.Calls);
         Assert.True(File.Exists(Path.Combine(old, "file.bin")));
@@ -502,14 +502,14 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
         var handlers = FakeDiskCleanupHandlers.FindingNothing();
         var provider = CreateProvider(handlers);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Equal([("Windows ESD installation files", DiskCleanupQuestion.Starts)], handlers.Surveyed);
         Assert.Contains(plan.Notes, n => n.Message.Contains("finds nothing of its own", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(handlers.Calls);
         Assert.True(File.Exists(Path.Combine(staging, "file.bin")));
@@ -525,7 +525,7 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
     {
         var old = Leftover("Windows.old", PastTheWindow);
 
-        var plan = await CreateProvider(FakeDiskCleanupHandlers.Unasked()).PlanAsync();
+        var plan = await CreateProvider(FakeDiskCleanupHandlers.Unasked()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([old], plan.TargetedPaths);
         Assert.True(plan.RequiresElevation);
@@ -541,7 +541,7 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
         Leftover("Windows.old", TimeSpan.FromDays(3));
         var handlers = FakeDiskCleanupHandlers.Windows();
 
-        await CreateProvider(handlers).PlanAsync();
+        await CreateProvider(handlers).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(handlers.Surveyed);
     }
@@ -557,7 +557,7 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
         var provider = CreateProvider(new FakeDiskCleanupHandlers(
             (_, _) => new DiskCleanupOutcome(Ran: true, "Windows found nothing of this to clear.")));
 
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(result.Steps);
         Assert.False(step.Succeeded);
@@ -580,12 +580,12 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
         var handlers = FakeDiskCleanupHandlers.Windows();
         var provider = CreateProvider(handlers);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.HoldsMailStores);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(handlers.Calls);
         Assert.True(File.Exists(store));
@@ -602,13 +602,13 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
         var handlers = FakeDiskCleanupHandlers.Windows();
         var provider = CreateProvider(handlers);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Single(plan.Steps);
 
         var store = Path.Combine(old, "mailbox.ost");
         File.WriteAllBytes(store, new byte[1024]);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(handlers.Purged);
         Assert.True(File.Exists(store));
@@ -639,13 +639,13 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
         var handlers = FakeDiskCleanupHandlers.Windows();
         var provider = CreateProvider(handlers);
 
-        var plan = await provider.PlanAsync(MinimumAge.Within(TimeSpan.FromDays(7), DateTime.UtcNow));
+        var plan = await provider.PlanAsync(MinimumAge.Within(TimeSpan.FromDays(7), DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.HasRecentContentHeldBack);
         Assert.Contains(plan.Notes, n => n.Message.Contains("Windows clears it whole", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(handlers.Calls);
         Assert.True(File.Exists(recent));
@@ -661,7 +661,7 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
         var old = Leftover("Windows.old", PastTheWindow);
         var provider = CreateProvider(FakeDiskCleanupHandlers.Refusing("Windows' cleanup stopped (0x80070005)."));
 
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(result.Steps);
         Assert.False(step.Succeeded);
@@ -677,7 +677,7 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
         Leftover("Windows.old", PastTheWindow);
         var provider = CreateProvider(FakeDiskCleanupHandlers.DoingNothing());
 
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(result.Steps);
         Assert.False(step.Succeeded);
@@ -696,11 +696,11 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
         var handlers = FakeDiskCleanupHandlers.Windows();
         var provider = CreateProvider(handlers, servicing);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Single(plan.Steps);
 
         servicing.PendingFileOperations = [Path.Combine(old, "file.bin")];
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(handlers.Calls);
         Assert.True(Directory.Exists(old));
@@ -719,12 +719,12 @@ public sealed class PreviousWindowsInstallationProviderTests : IDisposable
         var handlers = FakeDiskCleanupHandlers.Windows();
         var provider = CreateProvider(handlers);
 
-        var plan = await provider.PlanAsync(MinimumAge.Within(TimeSpan.FromDays(7), DateTime.UtcNow));
+        var plan = await provider.PlanAsync(MinimumAge.Within(TimeSpan.FromDays(7), DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
         Assert.Single(plan.Steps);
 
         var arrived = Path.Combine(old, "arrived.txt");
         File.WriteAllBytes(arrived, new byte[16]);
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(handlers.Purged);
         Assert.True(File.Exists(arrived));

@@ -81,14 +81,14 @@ public sealed class YarnClassicCacheProviderMemoryTests : IDisposable
     {
         var provider = Provider();
 
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.False(_yarn.Memory.Holds(_yarn.ClassicKey));
         provider.InvalidateCaches();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(_yarn.Memory.Holds(_yarn.VersionKey));
         Assert.True(_yarn.Memory.Holds(_yarn.ClassicKey));
         provider.InvalidateCaches();
-        var third = await provider.PlanAsync();
+        var third = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, Asked);
         Assert.Equal(2, _yarn.Asked("-v"));
@@ -103,7 +103,7 @@ public sealed class YarnClassicCacheProviderMemoryTests : IDisposable
         var held = new HeldRuns(together: 3);
         _yarn.Runner.Holding(_yarn.Yarn, "-v", held).Holding(_yarn.Yarn, "config get yarn", held);
 
-        await Provider().PlanAsync();
+        await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(held.StartedTogether);
     }
@@ -120,7 +120,7 @@ public sealed class YarnClassicCacheProviderMemoryTests : IDisposable
 
         _yarn.ReplaceScript("4.18.1");
         provider.InvalidateCaches();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _yarn.Asked("-v"));
         Assert.Empty(plan.Steps);
@@ -143,7 +143,7 @@ public sealed class YarnClassicCacheProviderMemoryTests : IDisposable
 
         YarnToolFixture.WriteAt(home, "yarn", "yarn-4.5.0.tgz");
         provider.InvalidateCaches();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _yarn.Asked("-v"));
         Assert.Equal(1, Asked);
@@ -158,7 +158,7 @@ public sealed class YarnClassicCacheProviderMemoryTests : IDisposable
         await TrustAsync(provider);
         provider.InvalidateCaches();
         _yarn.Change(input);
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Asked);
     }
@@ -174,7 +174,7 @@ public sealed class YarnClassicCacheProviderMemoryTests : IDisposable
         await TrustAsync(provider);
         provider.InvalidateCaches();
         File.Delete(Path.Combine(Environment.UserProfile, input));
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Asked);
     }
@@ -198,7 +198,7 @@ public sealed class YarnClassicCacheProviderMemoryTests : IDisposable
 
         provider.InvalidateCaches();
         _yarn.Change(input);
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Asked);
     }
@@ -211,7 +211,7 @@ public sealed class YarnClassicCacheProviderMemoryTests : IDisposable
         await TrustAsync(provider);
         provider.InvalidateCaches();
         Environment.WithToolEnvironmentVariable("YARN_CACHE_FOLDER", Path.Combine(_yarn.Temp, "elsewhere"));
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Asked);
     }
@@ -224,7 +224,7 @@ public sealed class YarnClassicCacheProviderMemoryTests : IDisposable
         await TrustAsync(provider);
         provider.InvalidateCaches();
         _yarn.ReplaceYarn();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Asked);
         Assert.Equal(1, _yarn.Asked("-v"));
@@ -244,8 +244,8 @@ public sealed class YarnClassicCacheProviderMemoryTests : IDisposable
 
         await TrustAsync(Provider());
         var second = Provider();
-        var roots = await second.DiscoverToolRootsAsync();
-        var places = await second.CleanedPlacesAsync();
+        var roots = await second.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
+        var places = await second.CleanedPlacesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(0, Asked);
         Assert.Equal(0, _yarn.Asked("-v"));
@@ -266,13 +266,13 @@ public sealed class YarnClassicCacheProviderMemoryTests : IDisposable
         var stranger = YarnToolFixture.WriteAt(moved, "stranger.bin");
         _yarn.ClassicRoot = moved;
 
-        var first = await ExploreActionPolicy.ForAsync(_yarn.System, Environment, new FakeVolumeInventory(), [Provider()]);
-        await ExploreActionPolicy.ForAsync(_yarn.System, Environment, new FakeVolumeInventory(), [Provider()]);
+        var first = await ExploreActionPolicy.ForAsync(_yarn.System, Environment, new FakeVolumeInventory(), [Provider()], TestContext.Current.CancellationToken);
+        await ExploreActionPolicy.ForAsync(_yarn.System, Environment, new FakeVolumeInventory(), [Provider()], TestContext.Current.CancellationToken);
         Assert.True(_yarn.Memory.Holds(_yarn.VersionKey));
         Assert.True(_yarn.Memory.Holds(_yarn.ClassicKey));
         Assert.Equal(2, Asked);
 
-        var third = await ExploreActionPolicy.ForAsync(_yarn.System, Environment, new FakeVolumeInventory(), [Provider()]);
+        var third = await ExploreActionPolicy.ForAsync(_yarn.System, Environment, new FakeVolumeInventory(), [Provider()], TestContext.Current.CancellationToken);
 
         Assert.Equal(2, Asked);
         Assert.Equal(2, _yarn.Asked("-v"));
@@ -309,7 +309,7 @@ public sealed class YarnClassicCacheProviderMemoryTests : IDisposable
         };
         provider.InvalidateCaches();
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var command = Assert.IsType<RunCommandStep>(Assert.Single(plan.Steps));
         Assert.Equal(YarnClassicCache.CleanArguments(moved), command.Arguments);
@@ -319,7 +319,7 @@ public sealed class YarnClassicCacheProviderMemoryTests : IDisposable
         Assert.DoesNotContain(plan.ProtectedPaths, p => p.Path.StartsWith(Root, StringComparison.OrdinalIgnoreCase));
         Assert.Equal(1, Asked);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
         Assert.True(File.Exists(oldContent));
@@ -342,10 +342,10 @@ public sealed class YarnClassicCacheProviderMemoryTests : IDisposable
         _yarn.ReplaceYarn();
         _yarn.LocationFails = true;
         provider.InvalidateCaches();
-        var failed = await provider.PlanAsync();
+        var failed = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.False(_yarn.Memory.Holds(_yarn.ClassicKey));
         provider.InvalidateCaches();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(failed.WasNotExamined);
         Assert.Equal(2, Asked);
@@ -366,13 +366,13 @@ public sealed class YarnClassicCacheProviderMemoryTests : IDisposable
         _yarn.ReplaceYarn();
         _yarn.ScriptFails = true;
         provider.InvalidateCaches();
-        var failed = await provider.PlanAsync();
+        var failed = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         provider.InvalidateCaches();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.False(_yarn.Memory.Holds(_yarn.VersionKey));
         Assert.False(_yarn.Memory.Holds(_yarn.ClassicKey));
         provider.InvalidateCaches();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Root], Assert.IsType<RunCommandStep>(Assert.Single(failed.Steps)).MeasuredPaths);
         Assert.Equal(3, Asked);
@@ -387,11 +387,11 @@ public sealed class YarnClassicCacheProviderMemoryTests : IDisposable
         var provider = new YarnClassicCacheProvider(
             Environment, runner, FakeProcessInspector.NothingRunning, system: _yarn.System, memory: _yarn.Memory);
 
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         provider.InvalidateCaches();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         provider.InvalidateCaches();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(3, runner.Invocations.Count(i => i.Arguments == "-v"));
         Assert.False(_yarn.Memory.Holds(_yarn.VersionKey));

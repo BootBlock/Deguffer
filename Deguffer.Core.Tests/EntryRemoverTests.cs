@@ -65,7 +65,7 @@ public sealed partial class EntryRemoverTests : IDisposable
     private InstalledEntry Current(UninstallKey key) => Reader.ReadAgain(key)!;
 
     private Task<EntryRemovalReport> Remove(bool backUp, bool isElevated, params UninstallKey[] keys) =>
-        new EntryRemover(_registry, Reader, _backups).RemoveAsync([.. keys.Select(Current)], backUp, isElevated, CancellationToken.None);
+        new EntryRemover(_registry, Reader, _backups).RemoveAsync([.. keys.Select(Current)], backUp, isElevated, TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task AStaleEntryIsBackedUpRemovedAndItsNeighboursSurvive()
@@ -146,7 +146,7 @@ public sealed partial class EntryRemoverTests : IDisposable
         var chosen = Current(gone);
         _registry.With(UninstallScope.CurrentUser, "Gone", ("DisplayName", "Gone 2"), ("UninstallString", chosen.Command.Text));
 
-        var report = await new EntryRemover(_registry, Reader, _backups).RemoveAsync([chosen], false, false, CancellationToken.None);
+        var report = await new EntryRemover(_registry, Reader, _backups).RemoveAsync([chosen], false, false, TestContext.Current.CancellationToken);
 
         Assert.Empty(_registry.Deleted);
         Assert.Contains("changed after it was chosen", Assert.Single(report.NotRemoved).Message, StringComparison.Ordinal);
@@ -160,7 +160,7 @@ public sealed partial class EntryRemoverTests : IDisposable
         var chosen = Current(gone);
         StandingFile("Gone", "unins000.exe");
 
-        var report = await new EntryRemover(_registry, Reader, _backups).RemoveAsync([chosen], false, false, CancellationToken.None);
+        var report = await new EntryRemover(_registry, Reader, _backups).RemoveAsync([chosen], false, false, TestContext.Current.CancellationToken);
 
         Assert.Empty(_registry.Deleted);
         Assert.Contains("proves is stale", Assert.Single(report.NotRemoved).Message, StringComparison.Ordinal);
@@ -236,7 +236,7 @@ public sealed partial class EntryRemoverTests : IDisposable
         var chosen = Current(gone);
         _registry.Remove(gone);
 
-        var report = await new EntryRemover(_registry, Reader, _backups).RemoveAsync([chosen], false, false, CancellationToken.None);
+        var report = await new EntryRemover(_registry, Reader, _backups).RemoveAsync([chosen], false, false, TestContext.Current.CancellationToken);
 
         Assert.Empty(_registry.Deleted);
         Assert.Contains("already gone", Assert.Single(report.NotRemoved).Message, StringComparison.Ordinal);

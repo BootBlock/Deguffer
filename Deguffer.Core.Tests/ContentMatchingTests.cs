@@ -31,7 +31,7 @@ public sealed class ContentMatchingTests
         using var reads = new HeldReads(hold: TimeSpan.FromMilliseconds(5));
 
         await Matching(queries, reads.Read).MatchAsync(
-            [Group(@"X:\", 1000, 8), Group(@"Y:\", 2000, 8)], MatchCriteria.Content, ChecksumAlgorithm.XxHash128, _ => { }, null, default);
+            [Group(@"X:\", 1000, 8), Group(@"Y:\", 2000, 8)], MatchCriteria.Content, ChecksumAlgorithm.XxHash128, _ => { }, null, TestContext.Current.CancellationToken);
 
         Assert.Equal(16, reads.Count);
         Assert.Equal(1, reads.Peak);
@@ -62,7 +62,7 @@ public sealed class ContentMatchingTests
 
         await Matching(queries, Read).MatchAsync(
             [new CandidateGroup(100, null, null, [File(@"X:\a.bin", 100), File(@"Y:\a.bin", 100)])],
-            MatchCriteria.Content, ChecksumAlgorithm.XxHash128, _ => { }, null, default);
+            MatchCriteria.Content, ChecksumAlgorithm.XxHash128, _ => { }, null, TestContext.Current.CancellationToken);
 
         Assert.Equal(2, met);
     }
@@ -80,7 +80,7 @@ public sealed class ContentMatchingTests
         using var reads = new HeldReads(hold: TimeSpan.FromMilliseconds(20), gather: ReadingLanes.SolidStateReaders);
 
         await Matching(queries, reads.Read).MatchAsync(
-            [Group(@"X:\", 1000, 3 * ReadingLanes.SolidStateReaders)], MatchCriteria.Content, ChecksumAlgorithm.XxHash128, _ => { }, null, default);
+            [Group(@"X:\", 1000, 3 * ReadingLanes.SolidStateReaders)], MatchCriteria.Content, ChecksumAlgorithm.XxHash128, _ => { }, null, TestContext.Current.CancellationToken);
 
         Assert.False(
             reads.GatherTimedOut,
@@ -103,7 +103,7 @@ public sealed class ContentMatchingTests
 
         await Matching(queries, reads.Read).MatchAsync(
             [Group(@"X:\", 1000, 3 * ReadingLanes.SolidStateReaders), Group(@"Y:\", 2000, 4)],
-            MatchCriteria.Content, ChecksumAlgorithm.XxHash128, _ => { }, null, default);
+            MatchCriteria.Content, ChecksumAlgorithm.XxHash128, _ => { }, null, TestContext.Current.CancellationToken);
 
         Assert.Equal((3 * ReadingLanes.SolidStateReaders) + 4, reads.Count);
         Assert.Equal(0, reads.OnThePool);
@@ -119,7 +119,7 @@ public sealed class ContentMatchingTests
         using var reads = new HeldReads(hold: TimeSpan.FromMilliseconds(5));
 
         await Matching(new FakeStorageQueries(), reads.Read).MatchAsync(
-            [Group(@"X:\", 1000, 6)], MatchCriteria.Content, ChecksumAlgorithm.XxHash128, _ => { }, null, default);
+            [Group(@"X:\", 1000, 6)], MatchCriteria.Content, ChecksumAlgorithm.XxHash128, _ => { }, null, TestContext.Current.CancellationToken);
 
         Assert.Equal(1, reads.Peak);
     }
@@ -157,7 +157,7 @@ public sealed class ContentMatchingTests
         }
 
         await Matching(queries, Read).MatchAsync(
-            [Group(@"X:\", Large, 2), Group(@"Y:\", 1000, 2)], MatchCriteria.Content, ChecksumAlgorithm.XxHash128, _ => { }, null, default);
+            [Group(@"X:\", Large, 2), Group(@"Y:\", 1000, 2)], MatchCriteria.Content, ChecksumAlgorithm.XxHash128, _ => { }, null, TestContext.Current.CancellationToken);
 
         Assert.True(Volatile.Read(ref heldUntilAFullRead), $"No file on the fast disk was read in full within {Patience.TotalSeconds} s of the slow disk's first read.");
     }
@@ -183,7 +183,7 @@ public sealed class ContentMatchingTests
 
         await Matching(new FakeStorageQueries(), Read).MatchAsync(
             [Group(@"X:\", 1000, 2), Group(@"X:\", 2000, 2), Group(@"X:\", Large, 2)],
-            MatchCriteria.Content, ChecksumAlgorithm.XxHash128, _ => { }, null, default);
+            MatchCriteria.Content, ChecksumAlgorithm.XxHash128, _ => { }, null, TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [($"{Large}-0.bin", ContentPart.Ends), ($"{Large}-1.bin", ContentPart.Ends), ($"{Large}-0.bin", ContentPart.Whole), ($"{Large}-1.bin", ContentPart.Whole)],
@@ -220,7 +220,7 @@ public sealed class ContentMatchingTests
         await Matching(queries, Read).MatchAsync(
             [.. Enumerable.Range(1, 6).Select(i => new CandidateGroup(
                 Large * i, null, null, [File($@"X:\{i}.bin", Large * i), File($@"Y:\{i}-a.bin", Large * i), File($@"Y:\{i}-b.bin", Large * i)]))],
-            MatchCriteria.Content, ChecksumAlgorithm.XxHash128, _ => Interlocked.Increment(ref confirmed), null, default);
+            MatchCriteria.Content, ChecksumAlgorithm.XxHash128, _ => Interlocked.Increment(ref confirmed), null, TestContext.Current.CancellationToken);
 
         Assert.Equal([6, 6], parts);
         Assert.Equal(1, spinning.Peak);
@@ -265,7 +265,7 @@ public sealed class ContentMatchingTests
                     reports.Add(report);
                 }
             }),
-            default);
+            TestContext.Current.CancellationToken);
 
         const long Ends = 2 * ContentReader.BlockBytes;
         var read = (3 * (Ends + Large)) + (3 * Ends) + (3 * 1000);

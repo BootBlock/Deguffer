@@ -96,7 +96,7 @@ public sealed class GoLocationMemoryTests() : RowLocationMemoryTests("go")
         Write(DefaultSettingsFile, $"GOCACHE={Moved}");
         Reported = Moved;
         provider.InvalidateCaches();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<RunCommandStep>());
         Assert.Equal("clean -cache", step.Arguments);

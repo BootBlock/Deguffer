@@ -169,11 +169,11 @@ public abstract class RowLocationMemoryTests : IDisposable
     public async Task AnExploreBuildOnceTheAnswerIsTrustedStartsNothingAndDecidesTheSame()
     {
         Reported = Moved;
-        var before = await ExploreActionPolicy.ForAsync(System, Environment, new FakeVolumeInventory(), [CreateProvider()]);
+        var before = await ExploreActionPolicy.ForAsync(System, Environment, new FakeVolumeInventory(), [CreateProvider()], TestContext.Current.CancellationToken);
         await TrustAsync();
 
-        var after = await ExploreActionPolicy.ForAsync(System, Environment, new FakeVolumeInventory(), [CreateProvider()]);
-        var places = await CreateProvider().CleanedPlacesAsync();
+        var after = await ExploreActionPolicy.ForAsync(System, Environment, new FakeVolumeInventory(), [CreateProvider()], TestContext.Current.CancellationToken);
+        var places = await CreateProvider().CleanedPlacesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(0, Starts);
         Assert.Equal(before.MayRemove(Moved).IsAllowed, after.MayRemove(Moved).IsAllowed);
@@ -190,9 +190,9 @@ public abstract class RowLocationMemoryTests : IDisposable
         var provider = await TrustAsync();
 
         provider.InvalidateCaches();
-        await provider.PlanAsync();
-        await provider.DiscoverToolRootsAsync();
-        await provider.CleanedPlacesAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
+        await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(PlanReadsTheMemory ? 0 : StartsPerAsk, Starts);
     }
@@ -206,9 +206,9 @@ public abstract class RowLocationMemoryTests : IDisposable
     {
         var provider = CreateProvider();
 
-        await provider.PlanAsync();
-        await provider.DiscoverToolRootsAsync();
-        await provider.CleanedPlacesAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
+        await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(StartsPerAsk, Starts);
     }

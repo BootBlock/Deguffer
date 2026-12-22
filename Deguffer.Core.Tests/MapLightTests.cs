@@ -27,7 +27,7 @@ public sealed class MapLightTests
     public void AKindLightsEveryShapeOfThatKindAndNoFolderDrawnRoundOthers()
     {
         var tree = Media();
-        var measured = DominantTypes.Measure(tree);
+        var measured = DominantTypes.Measure(tree, TestContext.Current.CancellationToken);
         var drawing = Draw(tree, ExploreView.Treemap);
 
         var lit = Nodes(MapLight.Kind(tree, measured, FileCategory.Video).On(drawing));
@@ -54,7 +54,7 @@ public sealed class MapLightTests
     public void AFolderWithNothingDrawnInsideItIsLitByItsKind()
     {
         var tree = Media();
-        var measured = DominantTypes.Measure(tree);
+        var measured = DominantTypes.Measure(tree, TestContext.Current.CancellationToken);
         var films = Find(tree, "films");
 
         var icicle = Nodes(MapLight.Kind(tree, measured, FileCategory.Video).On(Draw(tree, ExploreView.Icicle)));
@@ -109,7 +109,7 @@ public sealed class MapLightTests
 
         Assert.NotEmpty(Lit(MapLight.Folder(other, Find(other, "films")).On(drawing)));
         Assert.Null(MapLight.Folder(tree, Find(tree, "films")).On(drawing));
-        Assert.Null(MapLight.Kind(tree, DominantTypes.Measure(tree), FileCategory.Video).On(drawing));
+        Assert.Null(MapLight.Kind(tree, DominantTypes.Measure(tree, TestContext.Current.CancellationToken), FileCategory.Video).On(drawing));
     }
 
     /// <summary>
@@ -124,7 +124,7 @@ public sealed class MapLightTests
         var left = tree.Without([removed]);
         var drawing = Draw(left, ExploreView.Treemap);
 
-        var lit = Nodes(MapLight.Kind(left, DominantTypes.Measure(left), FileCategory.Video).On(drawing));
+        var lit = Nodes(MapLight.Kind(left, DominantTypes.Measure(left, TestContext.Current.CancellationToken), FileCategory.Video).On(drawing));
 
         Assert.DoesNotContain(removed, lit);
         Assert.Contains(Find(tree, "film1.mp4"), lit);

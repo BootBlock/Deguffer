@@ -84,7 +84,7 @@ public sealed class OwnServicingWaitTests : IDisposable
     {
         await WakeTheStackOurselvesAsync();
 
-        var run = ExecuteAsync();
+        var run = ExecuteAsync(TestContext.Current.CancellationToken);
         await _time.WhenWaitingAsync(Patience);
 
         Assert.False(run.IsCompleted);
@@ -93,7 +93,7 @@ public sealed class OwnServicingWaitTests : IDisposable
         _inspector.WithoutRunning("TiWorker").WithoutRunning("TrustedInstaller");
         _time.Advance(TimeSpan.FromSeconds(2));
 
-        var result = await run.WaitAsync(Patience);
+        var result = await run.WaitAsync(Patience, TestContext.Current.CancellationToken);
 
         Assert.Single(_handlers.Calls);
         Assert.DoesNotContain(result.Steps, step => step.Message?.Contains("servicing stack", StringComparison.Ordinal) == true);
@@ -108,7 +108,7 @@ public sealed class OwnServicingWaitTests : IDisposable
     {
         await WakeTheStackOurselvesAsync();
 
-        var run = ExecuteAsync();
+        var run = ExecuteAsync(TestContext.Current.CancellationToken);
 
         for (var waited = TimeSpan.Zero; !run.IsCompleted && waited <= UpdateHoldAtClean.OwnServicingWait; waited += TimeSpan.FromSeconds(2))
         {
@@ -116,7 +116,7 @@ public sealed class OwnServicingWaitTests : IDisposable
             _time.Advance(TimeSpan.FromSeconds(2));
         }
 
-        var outcome = Assert.Single((await run.WaitAsync(Patience)).Steps);
+        var outcome = Assert.Single((await run.WaitAsync(Patience, TestContext.Current.CancellationToken)).Steps);
 
         Assert.False(outcome.Succeeded);
         Assert.Contains("still running after 10 minutes", outcome.Message, StringComparison.Ordinal);
@@ -133,7 +133,7 @@ public sealed class OwnServicingWaitTests : IDisposable
     {
         await WakeTheStackOurselvesAsync();
 
-        var first = ExecuteAsync();
+        var first = ExecuteAsync(TestContext.Current.CancellationToken);
 
         for (var waited = TimeSpan.Zero; !first.IsCompleted && waited <= UpdateHoldAtClean.OwnServicingWait; waited += TimeSpan.FromSeconds(2))
         {
@@ -141,9 +141,9 @@ public sealed class OwnServicingWaitTests : IDisposable
             _time.Advance(TimeSpan.FromSeconds(2));
         }
 
-        await first.WaitAsync(Patience);
+        await first.WaitAsync(Patience, TestContext.Current.CancellationToken);
 
-        var outcome = Assert.Single((await ExecuteAsync().WaitAsync(Patience)).Steps);
+        var outcome = Assert.Single((await ExecuteAsync(TestContext.Current.CancellationToken).WaitAsync(Patience, TestContext.Current.CancellationToken)).Steps);
 
         Assert.Contains("still running after 10 minutes", outcome.Message, StringComparison.Ordinal);
         Assert.Equal(0, _time.Waiting);
@@ -158,7 +158,7 @@ public sealed class OwnServicingWaitTests : IDisposable
     {
         _inspector.WithRunning("TiWorker", DateTimeOffset.UtcNow - TimeSpan.FromMinutes(1));
 
-        var outcome = Assert.Single((await ExecuteAsync().WaitAsync(Patience)).Steps);
+        var outcome = Assert.Single((await ExecuteAsync(TestContext.Current.CancellationToken).WaitAsync(Patience, TestContext.Current.CancellationToken)).Steps);
 
         Assert.False(outcome.Succeeded);
         Assert.Contains("installing an update now", outcome.Message, StringComparison.Ordinal);
@@ -175,13 +175,13 @@ public sealed class OwnServicingWaitTests : IDisposable
     {
         await WakeTheStackOurselvesAsync();
 
-        var run = ExecuteAsync();
+        var run = ExecuteAsync(TestContext.Current.CancellationToken);
         await _time.WhenWaitingAsync(Patience);
 
         _inspector.WithoutRunning("TiWorker").WithoutRunning("TrustedInstaller").WithRunning("SetupHost").PassTheReadingLimit();
         _time.Advance(TimeSpan.FromSeconds(2));
 
-        var outcome = Assert.Single((await run.WaitAsync(Patience)).Steps);
+        var outcome = Assert.Single((await run.WaitAsync(Patience, TestContext.Current.CancellationToken)).Steps);
 
         Assert.False(outcome.Succeeded);
         Assert.Contains("SetupHost", outcome.Message, StringComparison.Ordinal);
@@ -199,7 +199,7 @@ public sealed class OwnServicingWaitTests : IDisposable
         await _time.WhenWaitingAsync(Patience);
         await cancel.CancelAsync();
 
-        var result = await run.WaitAsync(Patience);
+        var result = await run.WaitAsync(Patience, TestContext.Current.CancellationToken);
 
         Assert.True(result.Interrupted);
         Assert.Empty(_handlers.Calls);

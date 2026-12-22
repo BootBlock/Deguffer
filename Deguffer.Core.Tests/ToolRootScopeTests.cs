@@ -94,7 +94,7 @@ public sealed class ToolRootScopeTests : IDisposable
         {
             foreach (var row in CleanupPlanner.CreateDefault(environment: environment).Providers)
             {
-                if ((await DeclaredRoots.ReadAsync(row, default)).Count > 0)
+                if ((await DeclaredRoots.ReadAsync(row, TestContext.Current.CancellationToken)).Count > 0)
                 {
                     declared.Add(row.GetType().Name);
                 }

@@ -267,7 +267,7 @@ public sealed class StartupSwitcherTests : IDisposable
     /// <summary>The entry as the page would have read it a moment ago.</summary>
     private StartupEntry Entry(string name, StartupSource source = StartupSource.UserRun) =>
         new StartupReader(_registry, new StartupFolderReader(_user, _system), new FakeShortcutReader(), _programs, FakePackagedStartupTasks.None)
-            .Read(CancellationToken.None)
+            .Read(TestContext.Current.CancellationToken)
             .Find(new StartupKey(source, name))
         ?? throw new InvalidOperationException($"The test wrote no entry {name}.");
 }

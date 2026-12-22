@@ -32,7 +32,7 @@ public sealed class PassMemoTests
                     });
                 },
                 TaskCreationOptions.LongRunning)))
-            .WaitAsync(TimeSpan.FromSeconds(10));
+            .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         Assert.Equal(1, worked);
         Assert.All(answers, answer => Assert.Same(answers[0], answer));

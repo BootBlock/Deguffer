@@ -68,7 +68,7 @@ public sealed class AgedScanTests : IDisposable
     {
         var tree = CreateTree();
 
-        var scanned = await ParallelEnumerationScanner.Default.MeasureAgedAsync(tree, Retention);
+        var scanned = await ParallelEnumerationScanner.Default.MeasureAgedAsync(tree, Retention, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(new ScanSize(31000, 31000, Entries: 8), scanned.Whole.Size);
         Assert.False(scanned.Whole.WithheldRecent);
@@ -88,7 +88,7 @@ public sealed class AgedScanTests : IDisposable
         var tree = CreateTree();
         var scanner = new DirectoryScanner(FakeMftSourceFactory.Unavailable(FallbackReason.NotElevated));
 
-        var scanned = await scanner.MeasureAgedAsync(tree, Retention);
+        var scanned = await scanner.MeasureAgedAsync(tree, Retention, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(FallbackReason.NotElevated, scanned.Whole.Fallback);
         Assert.Equal(FallbackReason.NotElevated, scanned.Aged.Fallback);
@@ -123,7 +123,7 @@ public sealed class AgedScanTests : IDisposable
         var scanner = new DirectoryScanner(FakeMftSourceFactory.Serving('C', volume), tuning: RouteTuners.Table);
         const string path = @"C:\Users\testuser\history";
 
-        var scanned = await scanner.MeasureAgedAsync(path, Retention);
+        var scanned = await scanner.MeasureAgedAsync(path, Retention, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.MasterFileTable, scanned.Whole.Strategy);
         Assert.Equal(31000, scanned.Whole.Size.Logical);
@@ -139,7 +139,7 @@ public sealed class AgedScanTests : IDisposable
     {
         var tree = CreateTree();
 
-        var scanned = await HardLinkAwareScanner.Default.MeasureAgedAsync(tree, Retention);
+        var scanned = await HardLinkAwareScanner.Default.MeasureAgedAsync(tree, Retention, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(31000, scanned.Whole.Size.Logical);
         Assert.Equal(21000, scanned.Aged.Size.Logical);
@@ -159,7 +159,7 @@ public sealed class AgedScanTests : IDisposable
         var reads = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var scanner = new HardLinkAwareScanner(ScanTuner.Shipped, Counting(reads));
 
-        await scanner.MeasureAgedAsync(tree, Retention);
+        await scanner.MeasureAgedAsync(tree, Retention, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(5, reads.Count);
         Assert.All(reads, read => Assert.Equal(1, read.Value));
@@ -185,7 +185,7 @@ public sealed class AgedScanTests : IDisposable
         var file = TempDirectory.Age(_temp.CreateFile(4096, "dumps", "MEMORY.DMP"), TimeSpan.FromDays(800));
         var reads = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
-        var scanned = await new HardLinkAwareScanner(ScanTuner.Shipped, Counting(reads)).MeasureAgedAsync(file, Retention);
+        var scanned = await new HardLinkAwareScanner(ScanTuner.Shipped, Counting(reads)).MeasureAgedAsync(file, Retention, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(4096, scanned.Aged.Size.Logical);
         Assert.Equal(1, Assert.Single(reads).Value);

@@ -107,7 +107,7 @@ public sealed class ComposerLocationMemoryTests() : RowLocationMemoryTests("comp
         Assert.True(Names(await DeclaredAsync(provider), DefaultCache));
         Assert.Equal(0, Starts);
         provider.InvalidateCaches();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(StartsPerAsk, Starts);
         Assert.Empty(plan.Steps);
@@ -125,7 +125,7 @@ public sealed class ComposerLocationMemoryTests() : RowLocationMemoryTests("comp
 
         Reported = Moved;
         provider.InvalidateCaches();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(plan.Steps);
         Assert.All(

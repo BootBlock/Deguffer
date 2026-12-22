@@ -105,8 +105,8 @@ public sealed class SteamLibraryArtworkProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
         Assert.Empty(provider.ToolRoots);
     }
 
@@ -121,7 +121,7 @@ public sealed class SteamLibraryArtworkProviderTests : IDisposable
         Index();
         Directory.CreateDirectory(Path.Combine(Container, "440", "3f2a9c"));
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>An unrecognised child is never offered, so a row for it alone would offer nothing.</summary>
@@ -132,7 +132,7 @@ public sealed class SteamLibraryArtworkProviderTests : IDisposable
         Populate(Path.Combine(Container, "backup"));
         WriteFile(Path.Combine(Container, "notes.txt"));
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -150,9 +150,9 @@ public sealed class SteamLibraryArtworkProviderTests : IDisposable
         Manifest("440", "Team Fortress 2");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(SafetyTier.RegenerableWithCost, plan.Tier);
         Assert.Equal(StepGrain.Items, provider.Grain);
@@ -185,7 +185,7 @@ public sealed class SteamLibraryArtworkProviderTests : IDisposable
         var unknown = ArtworkFor("570");
         Manifest("440", "Team Fortress 2");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
         var steps = plan.Steps.OfType<DeleteDirectoryStep>().ToDictionary(s => s.Path, StringComparer.OrdinalIgnoreCase);
 
         Assert.Contains(new ItemFacet("Installed", "Yes"), steps[installed].Facets);
@@ -213,7 +213,7 @@ public sealed class SteamLibraryArtworkProviderTests : IDisposable
 
         using var denied = DeniedDirectory.WithUnreadableAttributes(refused);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
         var step = Assert.Single(plan.Steps.OfType<DeleteDirectoryStep>());
 
         Assert.Equal(unknown, step.Path, ignoreCase: true);
@@ -234,7 +234,7 @@ public sealed class SteamLibraryArtworkProviderTests : IDisposable
         ArtworkFor("440");
         WriteFile(Path.Combine(later, SteamAppManifests.RelativePath("440")));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(new ItemFacet("Installed", "Yes"), Assert.Single(plan.Steps.OfType<DeleteDirectoryStep>()).Facets);
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains(UnpluggedLibrary, StringComparison.OrdinalIgnoreCase));
@@ -255,9 +255,9 @@ public sealed class SteamLibraryArtworkProviderTests : IDisposable
         var notGame = WriteFile(Path.Combine(Container, "wallpaper_header.jpg"));
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var files = plan.Steps.OfType<DeleteFileStep>().ToList();
 
         Assert.Equal(
@@ -271,7 +271,7 @@ public sealed class SteamLibraryArtworkProviderTests : IDisposable
             Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(stranger, StringComparison.OrdinalIgnoreCase));
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(File.Exists(header));
@@ -294,7 +294,7 @@ public sealed class SteamLibraryArtworkProviderTests : IDisposable
         var folderNamedAsPicture = Populate(Path.Combine(Container, "570_header.jpg"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([game], plan.TargetedPaths);
 
@@ -304,7 +304,7 @@ public sealed class SteamLibraryArtworkProviderTests : IDisposable
             Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(stranger, StringComparison.OrdinalIgnoreCase));
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(File.Exists(fileNamedAsGame), $"{fileNamedAsGame} was removed");
@@ -324,7 +324,7 @@ public sealed class SteamLibraryArtworkProviderTests : IDisposable
         var loose = WriteFile(Path.Combine(Container, "440_library_hero.jpg"));
         var other = ArtworkFor("570");
 
-        var plan = (await CreateProvider().PlanAsync())
+        var plan = (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken))
             .WithKeepList(new HashSet<string>(["440"], StringComparer.OrdinalIgnoreCase));
 
         Assert.Equal([other], plan.TargetedPaths);
@@ -348,13 +348,13 @@ public sealed class SteamLibraryArtworkProviderTests : IDisposable
         var stranger = Populate(Path.Combine(Container, name));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(stranger, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n => n.Message.Contains(stranger, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(stranger, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(Directory.Exists(stranger), $"{stranger} was removed");
@@ -405,7 +405,7 @@ public sealed class SteamLibraryArtworkProviderTests : IDisposable
         ];
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(artwork.Order(StringComparer.OrdinalIgnoreCase), plan.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
 
@@ -415,7 +415,7 @@ public sealed class SteamLibraryArtworkProviderTests : IDisposable
                 p.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.All(artwork, a => Assert.False(Directory.Exists(a), $"{a} was not removed"));
@@ -435,12 +435,12 @@ public sealed class SteamLibraryArtworkProviderTests : IDisposable
         SymbolicLink.ToDirectory(link, outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(link, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n => n.Message.Contains(link, StringComparison.OrdinalIgnoreCase));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(Directory.Exists(outside), $"{outside} was removed through the link");
     }
 
@@ -458,15 +458,15 @@ public sealed class SteamLibraryArtworkProviderTests : IDisposable
         SymbolicLink.ToDirectory(Container, outside);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("link to somewhere else", StringComparison.Ordinal));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(Directory.Exists(far), $"{far} was removed through the link");
     }
 
@@ -480,9 +480,9 @@ public sealed class SteamLibraryArtworkProviderTests : IDisposable
         using var denied = new DeniedDirectory(Container);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.HasUnreadableRoot);
@@ -495,9 +495,9 @@ public sealed class SteamLibraryArtworkProviderTests : IDisposable
         Directory.CreateDirectory(Path.Combine(_environment.LocalAppData, "Steam"));
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -514,7 +514,7 @@ public sealed class SteamLibraryArtworkProviderTests : IDisposable
 
         var provider = new SteamLibraryArtworkProvider(
             _environment, new FakeProcessRunner(), new FakeProcessInspector(process));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n =>
             n.Severity == PlanNoteSeverity.Warning && n.Message.Contains(process, StringComparison.OrdinalIgnoreCase));

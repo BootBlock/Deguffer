@@ -110,7 +110,7 @@ public sealed class CcacheLocationMemoryTests() : RowLocationMemoryTests("ccache
         Assert.True(Names(await DeclaredAsync(provider), DefaultCache));
         Assert.Equal(0, Starts);
         provider.InvalidateCaches();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, note => note.Message.Contains(Environment.UserProfile, StringComparison.OrdinalIgnoreCase));
@@ -127,7 +127,7 @@ public sealed class CcacheLocationMemoryTests() : RowLocationMemoryTests("ccache
 
         Reported = Moved;
         provider.InvalidateCaches();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Moved], Assert.Single(plan.Steps.OfType<RunCommandStep>()).MeasuredPaths);
         Assert.Contains(plan.ProtectedPaths, path => path.Path.Equals(Moved, StringComparison.OrdinalIgnoreCase));

@@ -78,7 +78,7 @@ public sealed class StandingProofTests : IDisposable
         File.WriteAllBytes(store, new byte[8192]);
 
         var provider = Provider();
-        var row = new Finding(provider, IsPresent: true, await provider.PlanAsync());
+        var row = new Finding(provider, IsPresent: true, await provider.PlanAsync(ct: TestContext.Current.CancellationToken));
 
         var owed = Assert.Single(StandingProof.For([row], running: []));
 
@@ -98,7 +98,7 @@ public sealed class StandingProofTests : IDisposable
         File.WriteAllBytes(Path.Combine(root, "firefox-1532", "archive.pst"), new byte[8192]);
 
         var provider = Provider();
-        var row = new Finding(provider, IsPresent: true, (await provider.PlanAsync()).WithKeepList(KeepingChromium()));
+        var row = new Finding(provider, IsPresent: true, (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).WithKeepList(KeepingChromium()));
 
         var owed = Assert.Single(StandingProof.For([row], running: []));
 
@@ -129,7 +129,7 @@ public sealed class StandingProofTests : IDisposable
         var provider = Provider();
         Directory.CreateDirectory(Path.Combine(_environment.LocalAppData, "ms-playwright", "chromium-1228"));
 
-        var row = new Finding(provider, IsPresent: true, await provider.PlanAsync());
+        var row = new Finding(provider, IsPresent: true, await provider.PlanAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.Empty(StandingProof.For([row], running: []));
     }

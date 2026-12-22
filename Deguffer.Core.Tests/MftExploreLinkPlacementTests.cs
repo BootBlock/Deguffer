@@ -39,7 +39,7 @@ public sealed class MftExploreLinkPlacementTests
             .Build();
 
         // Four records a read and eight reads in flight, so the four threads parse side by side.
-        var tree = MftExploreReader.Read(source, Root, [], new TableTuning(4 * 1024, 8, 4, 1), progress: null, default).Tree!;
+        var tree = MftExploreReader.Read(source, Root, [], new TableTuning(4 * 1024, 8, 4, 1), progress: null, TestContext.Current.CancellationToken).Tree!;
 
         string[] numbered =
         [
@@ -146,7 +146,7 @@ public sealed class MftExploreLinkPlacementTests
         var tree = ExploreTree.Create(
             Root, 0, records.NameNumbers, names.Freeze(), records.Parents, records.Sizes, records.Lengths,
             records.Storage, records.Flags, records.Created, records.Modified, records.Visibility,
-            ExploreChildOrder.BySize, new TreeAssemblyOptions(Links: links));
+            ExploreChildOrder.BySize, new TreeAssemblyOptions(Links: links), TestContext.Current.CancellationToken);
 
         Assert.Equal(4, tree.NodeCount);
         Assert.Equal(4096, tree.SizeOf(TreeNodes.At(tree, Root + "shared.dll")));

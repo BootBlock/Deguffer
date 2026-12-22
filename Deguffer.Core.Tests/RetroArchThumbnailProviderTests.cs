@@ -73,9 +73,9 @@ public sealed class RetroArchThumbnailProviderTests : IDisposable
         var slang = _retroArch.ShaderSet("shaders_slang");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { boxArt, snaps, titles, logos }.Order(StringComparer.OrdinalIgnoreCase),
@@ -92,7 +92,7 @@ public sealed class RetroArchThumbnailProviderTests : IDisposable
             Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(survivor, StringComparison.OrdinalIgnoreCase));
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(boxArt));
@@ -117,7 +117,7 @@ public sealed class RetroArchThumbnailProviderTests : IDisposable
         _retroArch.Install().Declare();
         _retroArch.Pictures(Nes, "Named_Boxarts");
 
-        var step = Assert.Single((await CreateProvider().PlanAsync()).Steps.OfType<DeleteStep>());
+        var step = Assert.Single((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps.OfType<DeleteStep>());
 
         Assert.Equal(Nes, step.Group);
     }
@@ -131,8 +131,8 @@ public sealed class RetroArchThumbnailProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.Empty((await provider.PlanAsync()).Steps);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Empty((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
         Assert.True(Directory.Exists(boxArt));
     }
 
@@ -144,7 +144,7 @@ public sealed class RetroArchThumbnailProviderTests : IDisposable
         var elsewhere = _retroArch.Pictures(Nes, "Named_Boxarts", moved);
         var stale = _retroArch.Pictures(Nes, "Named_Boxarts");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([elsewhere], plan.TargetedPaths);
         Assert.True(Directory.Exists(stale));
@@ -168,18 +168,18 @@ public sealed class RetroArchThumbnailProviderTests : IDisposable
 
         var volumes = new FakeVolumeInventory().Substituting(letter, _retroArch.Program);
         var provider = CreateProvider(volumes: volumes);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([boxArt], plan.TargetedPaths);
 
-        var roots = await provider.DiscoverToolRootsAsync();
+        var roots = await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
         var explore = new ExploreActionPolicy([], [], volumes, probedRoots: roots);
 
         Assert.Contains(roots, r => r.Path.Equals(_retroArch.Program, StringComparison.OrdinalIgnoreCase) && r.RecognisesFolder("thumbnails"));
         Assert.True(explore.MayRemove(Path.Join(letter, "thumbnails", Nes, "Named_Boxarts")).IsAllowed);
         Assert.False(explore.MayRemove(Path.Join(letter, "saves")).IsAllowed);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(boxArt));
         Assert.True(Directory.Exists(custom));
@@ -208,7 +208,7 @@ public sealed class RetroArchThumbnailProviderTests : IDisposable
         var boxArt = _retroArch.Pictures(Nes, "Named_Boxarts", art);
         _retroArch.Pictures(Nes, "Named_Boxarts", mirrored);
 
-        var plan = await CreateProvider(volumes: volumes).PlanAsync();
+        var plan = await CreateProvider(volumes: volumes).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([boxArt], plan.TargetedPaths);
     }
@@ -223,12 +223,12 @@ public sealed class RetroArchThumbnailProviderTests : IDisposable
         SymbolicLink.ToDirectory(link, elsewhere);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([real], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(link, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(Path.Combine(elsewhere, "entry.bin")));
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -246,7 +246,7 @@ public sealed class RetroArchThumbnailProviderTests : IDisposable
         RetroArchFixture.Folder(Path.Combine(_retroArch.Thumbnails, "Sega - Saturn", "Art"));
         RetroArchFixture.Folder(Path.Combine(_retroArch.Thumbnails, "discord", "avatars"));
 
-        var roots = await CreateProvider().DiscoverToolRootsAsync();
+        var roots = await CreateProvider().DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         Assert.Contains(roots, r => r.Path.Equals(_retroArch.Program, StringComparison.OrdinalIgnoreCase) && r.RecognisesFolder("thumbnails"));
         Assert.DoesNotContain(roots, r => r.Path.Equals(_retroArch.Program, StringComparison.OrdinalIgnoreCase) && r.RecognisesFolder("saves"));
@@ -267,7 +267,7 @@ public sealed class RetroArchThumbnailProviderTests : IDisposable
         _retroArch.Install().Declare();
         var boxArt = _retroArch.Pictures(Nes, "Named_Boxarts");
 
-        var plan = await CreateProvider(new FakeProcessInspector("retroarch")).PlanAsync();
+        var plan = await CreateProvider(new FakeProcessInspector("retroarch")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);

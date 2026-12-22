@@ -325,7 +325,7 @@ public sealed class ChecksumCacheTests : IDisposable
         var granted = false;
         using var checksum = new OnFirstAppend(() => UntilTheChangeTimeMoves(path, before.Changed, () => GrantEveryoneRead(path, granted = !granted)));
 
-        var reading = Reader(cache).Read(file, ContentPart.Whole, checksum, default);
+        var reading = Reader(cache).Read(file, ContentPart.Whole, checksum, TestContext.Current.CancellationToken);
 
         Assert.NotEqual(before.Changed, Describe(path).Changed);
         Assert.Equal(ContentReadResult.Read, reading.Result);
@@ -344,8 +344,8 @@ public sealed class ChecksumCacheTests : IDisposable
         var cache = new ChecksumCache(Store, _clock);
         var searcher = new DuplicateSearcher(_tree.Finder(), new VolumeMediaCache(new FakeStorageQueries()), cache);
 
-        await searcher.SearchAsync(new DuplicateSearch(MatchCriteria.Content, [new SearchLocation(Path.Combine(_tree.Top, "Data"))]), _tree.Policy());
-        await cache.WhenStoredAsync(default);
+        await searcher.SearchAsync(new DuplicateSearch(MatchCriteria.Content, [new SearchLocation(Path.Combine(_tree.Top, "Data"))]), _tree.Policy(), ct: TestContext.Current.CancellationToken);
+        await cache.WhenStoredAsync(TestContext.Current.CancellationToken);
 
         var stored = new ChecksumCache(Store, _clock);
         Assert.NotNull(stored.Find(Describe(a), ContentPart.Ends, ChecksumAlgorithm.XxHash128));
@@ -407,7 +407,7 @@ public sealed class ChecksumCacheTests : IDisposable
                 return reading;
             },
             cache).SearchAsync(new DuplicateSearch(MatchCriteria.Content, [new SearchLocation(Path.Combine(_tree.Top, "Data"))]), _tree.Policy(), ct: stop.Token);
-        await cache.WhenStoredAsync(default);
+        await cache.WhenStoredAsync(TestContext.Current.CancellationToken);
 
         Assert.True(result.Stopped);
         Assert.NotNull(new ChecksumCache(Store, _clock).Find(Describe(read[0]), ContentPart.Ends, ChecksumAlgorithm.XxHash128));
@@ -425,14 +425,14 @@ public sealed class ChecksumCacheTests : IDisposable
         using var store = new HeldStore(held: true);
         var cache = new ChecksumCache(Store, _clock, store: store.Write);
 
-        var result = await AnswerAsync(_tree, cache, Reader(cache).Read).WaitAsync(TimeSpan.FromSeconds(10));
-        await store.Started.WaitAsync(TimeSpan.FromSeconds(10));
+        var result = await AnswerAsync(_tree, cache, Reader(cache).Read).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await store.Started.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         Assert.Equal(2, result.Groups.Count);
         Assert.False(File.Exists(Store), "The store was written before the held write was released.");
 
         store.Release();
-        await cache.WhenStoredAsync(default);
+        await cache.WhenStoredAsync(TestContext.Current.CancellationToken);
 
         Assert.NotNull(new ChecksumCache(Store, _clock).Find(Describe(a), ContentPart.Whole, ChecksumAlgorithm.XxHash128));
     }
@@ -447,8 +447,8 @@ public sealed class ChecksumCacheTests : IDisposable
         WriteTree();
         using var store = new HeldStore(held: true);
         var cache = new ChecksumCache(Store, _clock, store: store.Write);
-        var first = await AnswerAsync(_tree, cache, Reader(cache).Read).WaitAsync(TimeSpan.FromSeconds(10));
-        await store.Started.WaitAsync(TimeSpan.FromSeconds(10));
+        var first = await AnswerAsync(_tree, cache, Reader(cache).Read).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await store.Started.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         _read = 0;
         var readWhileHeld = false;
@@ -468,17 +468,17 @@ public sealed class ChecksumCacheTests : IDisposable
                 {
                     reachedContent.TrySetResult();
                     return Task.CompletedTask;
-                });
+                }, ct: TestContext.Current.CancellationToken);
 
         // Long enough for the second search's reads to start, were it not waiting for the write.
-        await reachedContent.Task.WaitAsync(TimeSpan.FromSeconds(10));
-        await Task.Delay(TimeSpan.FromMilliseconds(500));
+        await reachedContent.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await Task.Delay(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken);
 
         Assert.False(searching.IsCompleted, "The second search answered while the last one's store was still being written.");
 
         store.Release();
-        var second = await searching.WaitAsync(TimeSpan.FromSeconds(10));
-        await cache.WhenStoredAsync(default);
+        var second = await searching.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await cache.WhenStoredAsync(TestContext.Current.CancellationToken);
 
         Assert.False(readWhileHeld, "The second search read a file while the last one's store was being written.");
         Assert.Equal(0, _read);
@@ -584,15 +584,15 @@ public sealed class ChecksumCacheTests : IDisposable
         Assert.Equal(value, cache.Find(description, ContentPart.Whole, ChecksumAlgorithm.XxHash128));
 
         Assert.Throws<InvalidOperationException>(() => cache.Save());
-        await Assert.ThrowsAsync<InvalidOperationException>(() => cache.WhenStoredAsync(default));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => cache.WhenStoredAsync(TestContext.Current.CancellationToken));
 
         cache.StoreInBackground();
-        await cache.WhenStoredAsync(default);
+        await cache.WhenStoredAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(3, writes);
         Assert.All(StoredDays(), day => Assert.Equal(Today, day));
         Assert.True(cache.Save());
-        await cache.WhenStoredAsync(default);
+        await cache.WhenStoredAsync(TestContext.Current.CancellationToken);
     }
 
     /// <summary>

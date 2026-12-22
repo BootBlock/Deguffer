@@ -72,7 +72,7 @@ public sealed class CandidateNameListingTests : IDisposable
         await _tree.Finder(files: listing.Files, storage: SolidState()).FindAsync(
             Data(),
             _tree.Policy(),
-            new CallbackProgress<DuplicateSearchProgress>(reports.Enqueue));
+            new CallbackProgress<DuplicateSearchProgress>(reports.Enqueue), TestContext.Current.CancellationToken);
 
         IReadOnlyList<DuplicateSearchProgress> identifying = [.. reports.Where(report => report.Stage is DuplicateSearchStage.Identifying)];
         var listingStarts = identifying.ToList().LastIndexOf(new DuplicateSearchProgress(DuplicateSearchStage.Identifying, 0, linked.Count));
@@ -130,7 +130,7 @@ public sealed class CandidateNameListingTests : IDisposable
 
         var found = await _tree.Finder(files: files).FindAsync(
             new DuplicateSearch(MatchCriteria.Size, [new SearchLocation(Path.Combine(_tree.Top, "One")), new SearchLocation(Path.Combine(_tree.Top, "Two"))]),
-            _tree.Policy());
+            _tree.Policy(), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(_tree.Top, "One"), Path.Combine(_tree.Top, "Two")], asked.Order(StringComparer.Ordinal));
         Assert.All(Assert.Single(found.Groups).Files, file => Assert.Equal(
@@ -213,7 +213,7 @@ public sealed class CandidateNameListingTests : IDisposable
 
         var found = await _tree.Finder(files: listing.Files).FindAsync(
             new DuplicateSearch(MatchCriteria.Name, [new SearchLocation(Path.Combine(_tree.Top, "Data"))]),
-            _tree.Policy());
+            _tree.Policy(), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, found.Groups.Count);
         Assert.Equal(1, listing.Count);

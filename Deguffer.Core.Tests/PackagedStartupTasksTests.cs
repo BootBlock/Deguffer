@@ -24,8 +24,8 @@ public sealed class PackagedStartupTasksTests
         packages.Add("Contoso.Quiet_1.0.0.0_x64__8wekyb3d8bbwe", ManifestWithoutTask);
         var reader = new PackagedStartupTasks(packages);
 
-        var first = reader.Read(CancellationToken.None);
-        var second = reader.Read(CancellationToken.None);
+        var first = reader.Read(TestContext.Current.CancellationToken);
+        var second = reader.Read(TestContext.Current.CancellationToken);
 
         Assert.Equal(2, packages.ManifestsRead.Count);
         Assert.Equal(first.Tasks, second.Tasks);
@@ -38,11 +38,11 @@ public sealed class PackagedStartupTasksTests
     {
         packages.Add(ToolV1, Manifest("ToolStartup", @"Tool\Tool.exe"));
         var reader = new PackagedStartupTasks(packages);
-        reader.Read(CancellationToken.None);
+        reader.Read(TestContext.Current.CancellationToken);
 
         packages.Remove(ToolV1);
         packages.Add(ToolV2, Manifest("ToolStartupV2", @"Tool\Tool2.exe"));
-        var task = Assert.Single(reader.Read(CancellationToken.None).Tasks);
+        var task = Assert.Single(reader.Read(TestContext.Current.CancellationToken).Tasks);
 
         Assert.Equal("ToolStartupV2", task.TaskId);
         Assert.Equal(Path.Combine(Folder(ToolV2), @"Tool\Tool2.exe"), task.Program);
@@ -55,11 +55,11 @@ public sealed class PackagedStartupTasksTests
     {
         packages.Add(ToolV1, Manifest("ToolStartup", @"Tool\Tool.exe"));
         var reader = new PackagedStartupTasks(packages);
-        reader.Read(CancellationToken.None);
+        reader.Read(TestContext.Current.CancellationToken);
 
         var moved = Path.Combine(@"D:\WindowsApps", ToolV1);
         packages.Move(ToolV1, moved);
-        var task = Assert.Single(reader.Read(CancellationToken.None).Tasks);
+        var task = Assert.Single(reader.Read(TestContext.Current.CancellationToken).Tasks);
 
         Assert.Equal(Path.Combine(moved, @"Tool\Tool.exe"), task.Program);
     }
@@ -69,10 +69,10 @@ public sealed class PackagedStartupTasksTests
     {
         packages.Add(ToolV1, Manifest("ToolStartup", @"Tool\Tool.exe"), developmentMode: true);
         var reader = new PackagedStartupTasks(packages);
-        reader.Read(CancellationToken.None);
+        reader.Read(TestContext.Current.CancellationToken);
 
         packages.Rewrite(ToolV1, Manifest("RenamedStartup", @"Tool\Tool.exe"));
-        var task = Assert.Single(reader.Read(CancellationToken.None).Tasks);
+        var task = Assert.Single(reader.Read(TestContext.Current.CancellationToken).Tasks);
 
         Assert.Equal("RenamedStartup", task.TaskId);
         Assert.Equal(2, packages.ManifestsRead.Count);
@@ -84,11 +84,11 @@ public sealed class PackagedStartupTasksTests
         packages.Add(ToolV1, Manifest("ToolStartup", @"Tool\Tool.exe"));
         packages.States[(Family, "ToolStartup")] = 1;
         var reader = new PackagedStartupTasks(packages);
-        reader.Read(CancellationToken.None);
+        reader.Read(TestContext.Current.CancellationToken);
 
         packages.States[(Family, "ToolStartup")] = 2;
 
-        Assert.Equal(2, Assert.Single(reader.Read(CancellationToken.None).Tasks).State);
+        Assert.Equal(2, Assert.Single(reader.Read(TestContext.Current.CancellationToken).Tasks).State);
         Assert.Single(packages.ManifestsRead);
     }
 
@@ -98,7 +98,7 @@ public sealed class PackagedStartupTasksTests
     {
         packages.Add(ToolV1, Manifest("ToolStartup", @"Tool\Tool.exe"));
 
-        new PackagedStartupTasks(packages).Read(CancellationToken.None);
+        new PackagedStartupTasks(packages).Read(TestContext.Current.CancellationToken);
 
         Assert.Equal(@"\\?\" + Path.Combine(Folder(ToolV1), "AppxManifest.xml"), Assert.Single(packages.ManifestsRead));
     }
@@ -117,7 +117,7 @@ public sealed class PackagedStartupTasksTests
         packages.Add(ToolV1, Manifest("ToolStartup", @"Tool\Tool.exe"));
         packages.Refuse(ToolV1, absence);
 
-        var read = new PackagedStartupTasks(packages).Read(CancellationToken.None);
+        var read = new PackagedStartupTasks(packages).Read(TestContext.Current.CancellationToken);
 
         Assert.True(read.Complete);
         Assert.Empty(read.Tasks);
@@ -130,11 +130,11 @@ public sealed class PackagedStartupTasksTests
         packages.Add(ToolV1, Manifest("ToolStartup", @"Tool\Tool.exe"));
         packages.Refuse(ToolV1, new FileNotFoundException());
         var reader = new PackagedStartupTasks(packages);
-        reader.Read(CancellationToken.None);
+        reader.Read(TestContext.Current.CancellationToken);
 
         packages.Allow(ToolV1);
 
-        Assert.Equal("ToolStartup", Assert.Single(reader.Read(CancellationToken.None).Tasks).TaskId);
+        Assert.Equal("ToolStartup", Assert.Single(reader.Read(TestContext.Current.CancellationToken).Tasks).TaskId);
     }
 
     public static TheoryData<Exception> Refusals => new()
@@ -153,8 +153,8 @@ public sealed class PackagedStartupTasksTests
         packages.Refuse(ToolV1, refusal);
         var reader = new PackagedStartupTasks(packages);
 
-        var first = reader.Read(CancellationToken.None);
-        var second = reader.Read(CancellationToken.None);
+        var first = reader.Read(TestContext.Current.CancellationToken);
+        var second = reader.Read(TestContext.Current.CancellationToken);
 
         Assert.False(first.Complete);
         Assert.False(second.Complete);
@@ -166,7 +166,7 @@ public sealed class PackagedStartupTasksTests
     {
         packages.ListRefusal = new COMException();
 
-        Assert.Same(PackagedTasksRead.Unreadable, new PackagedStartupTasks(packages).Read(CancellationToken.None));
+        Assert.Same(PackagedTasksRead.Unreadable, new PackagedStartupTasks(packages).Read(TestContext.Current.CancellationToken));
     }
 
     private const string ManifestWithoutTask = """

@@ -37,8 +37,8 @@ public sealed class RememberedMountPointsOwnerTests : IDisposable
             .. Enumerable.Range(0, 100).Select(index => new LiveTreeQuery($@"{Source}\project{index}\bin", $@"{Source}\project{index}")),
         ];
 
-        Assert.False((await inspector.FindLiveAsync(candidates)).IsLive(candidates[0].Directory));
-        await inspector.FindLiveAsync(candidates);
+        Assert.False((await inspector.FindLiveAsync(candidates, TestContext.Current.CancellationToken)).IsLive(candidates[0].Directory));
+        await inspector.FindLiveAsync(candidates, TestContext.Current.CancellationToken);
 
         Assert.Single(_volumes.MountPointsQueries);
 
@@ -52,7 +52,7 @@ public sealed class RememberedMountPointsOwnerTests : IDisposable
         clock.Advance(IUseCheck.ReadingLimit + TimeSpan.FromSeconds(1));
         inspector.DiscardOlderThan(IUseCheck.ReadingLimit);
 
-        var findings = await inspector.FindLiveAsync(candidates);
+        var findings = await inspector.FindLiveAsync(candidates, TestContext.Current.CancellationToken);
 
         Assert.True(findings.IsLive(candidates[0].Directory));
         Assert.False(findings.IsLive(candidates[1].Directory));
@@ -107,7 +107,7 @@ public sealed class RememberedMountPointsOwnerTests : IDisposable
             ProtectedPaths = [new ProtectedPath($@"{Source}\keep", "It must survive.", PathPresence.Present, HeldContentBefore: true)],
         };
 
-        await provider.VerifyAsync(plan);
+        await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, _volumes.MountPointsQueries.Count);
     }

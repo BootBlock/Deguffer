@@ -46,7 +46,7 @@ public sealed class DesktopProcessesTests
 
     private static DesktopSet Of(
         MemorySnapshot machine, ShellOwner shell, FakeProcessCalls processes) =>
-        DesktopProcesses.Of(ProcessTree.Of(machine), shell, processes, CancellationToken.None);
+        DesktopProcesses.Of(ProcessTree.Of(machine), shell, processes, TestContext.Current.CancellationToken);
 
     [Fact]
     public void TheShellAndThisSessionsCompositorAreWhatTheCloseMustLeaveStanding()

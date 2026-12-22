@@ -39,9 +39,9 @@ public sealed class RoslynCacheProviderTests : IDisposable
         Directory.CreateDirectory(VisualStudio);
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Equal(0, plan.EstimatedBytes);
     }
@@ -53,9 +53,9 @@ public sealed class RoslynCacheProviderTests : IDisposable
         var service = CreateHost(Cache, OtherHost, Solution);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, plan.TargetedPaths.Count);
         Assert.Contains(devenv, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -88,7 +88,7 @@ public sealed class RoslynCacheProviderTests : IDisposable
         CreateHost(Cache, Host, Solution);
         Put(Path.Combine(VisualStudio, "BackupFiles", "Unsaved.cs"), 256);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var folder in (string[])[VisualStudio, Path.Combine(VisualStudio, "BackupFiles"), Roslyn, Cache])
         {
@@ -114,12 +114,12 @@ public sealed class RoslynCacheProviderTests : IDisposable
         var beside = Put(Path.Combine(Roslyn, "unknown.dat"), 32);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Message.Contains(OtherHost, StringComparison.Ordinal));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(unrecognised, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(result.BytesReclaimed > 0);
@@ -155,11 +155,11 @@ public sealed class RoslynCacheProviderTests : IDisposable
     public void ASetDepartingFromRoslynsLayoutAnywhereIsNotRecognised(string departure)
     {
         var host = CreateHost(Cache, Host, Solution);
-        Assert.NotNull(RoslynHostDirectory.Read(host));
+        Assert.NotNull(RoslynHostDirectory.Read(host, TestContext.Current.CancellationToken));
 
         Depart(departure, host);
 
-        Assert.Null(RoslynHostDirectory.Read(host));
+        Assert.Null(RoslynHostDirectory.Read(host, TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -172,7 +172,7 @@ public sealed class RoslynCacheProviderTests : IDisposable
     {
         var host = CreateHost(Cache, name, Solution);
 
-        Assert.Null(RoslynHostDirectory.Read(host));
+        Assert.Null(RoslynHostDirectory.Read(host, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -200,7 +200,7 @@ public sealed class RoslynCacheProviderTests : IDisposable
             Directory.SetLastWriteTimeUtc(folder, longAgo);
         }
 
-        var step = Assert.Single((await CreateProvider().PlanAsync()).Steps.OfType<DeleteDirectoryStep>());
+        var step = Assert.Single((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps.OfType<DeleteDirectoryStep>());
 
         Assert.NotNull(step.LastWritten);
         Assert.Equal(recently, step.LastWritten!.Value, TimeSpan.FromSeconds(5));
@@ -234,7 +234,7 @@ public sealed class RoslynCacheProviderTests : IDisposable
 
         Directory.SetLastWriteTimeUtc(Path.Combine(host, relative), recently);
 
-        var step = Assert.Single((await CreateProvider().PlanAsync()).Steps.OfType<DeleteDirectoryStep>());
+        var step = Assert.Single((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps.OfType<DeleteDirectoryStep>());
 
         Assert.NotNull(step.LastWritten);
         Assert.Equal(recently, step.LastWritten!.Value, TimeSpan.FromSeconds(5));
@@ -260,13 +260,13 @@ public sealed class RoslynCacheProviderTests : IDisposable
         var database = Path.Combine(IndexIn(current, Solution), "storage.ide");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync(MinimumAge.Within(TimeSpan.FromDays(30), DateTime.UtcNow));
+        var plan = await provider.PlanAsync(MinimumAge.Within(TimeSpan.FromDays(30), DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.Steps.OfType<DeleteDirectoryStep>()
             .Single(s => s.Path.Equals(current, StringComparison.OrdinalIgnoreCase))
             .WithheldRecent);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(stranded));
         Assert.True(File.Exists(database));
@@ -284,7 +284,7 @@ public sealed class RoslynCacheProviderTests : IDisposable
         var deselected = CreateHost(Cache, OtherHost, Solution);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var narrowed = await plan.NarrowedToAsync(plan.Steps.OfType<DeleteDirectoryStep>()
             .Where(s => s.Path.Equals(chosen, StringComparison.OrdinalIgnoreCase))
@@ -293,7 +293,7 @@ public sealed class RoslynCacheProviderTests : IDisposable
         Assert.Equal([chosen], narrowed.TargetedPaths);
         Assert.Contains(narrowed.ProtectedPaths, p => p.Path.Equals(deselected, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(narrowed);
+        var result = await provider.ExecuteAsync(narrowed, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(chosen));
         Assert.True(File.Exists(Path.Combine(IndexIn(deselected, Solution), "storage.ide")));
@@ -312,11 +312,11 @@ public sealed class RoslynCacheProviderTests : IDisposable
         Put(Path.Combine(declined, "notes.txt"), 64);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Directory.Delete(declined, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(declined, StringComparison.OrdinalIgnoreCase));
@@ -328,11 +328,11 @@ public sealed class RoslynCacheProviderTests : IDisposable
         CreateHost(Cache, Host, Solution);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Directory.Delete(VisualStudio, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(VisualStudio, StringComparison.OrdinalIgnoreCase));
@@ -351,7 +351,7 @@ public sealed class RoslynCacheProviderTests : IDisposable
         SymbolicLink.ToDirectory(link, outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(link, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n =>
@@ -359,7 +359,7 @@ public sealed class RoslynCacheProviderTests : IDisposable
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(link, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         Assert.True(plan.WasNotExamined);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
         Assert.True(File.Exists(Path.Combine(IndexIn(outside, Solution), "storage.ide")));
@@ -384,7 +384,7 @@ public sealed class RoslynCacheProviderTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(link)!);
         DirectoryLink.Create(kind, link, elsewhere);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -399,7 +399,7 @@ public sealed class RoslynCacheProviderTests : IDisposable
 
         var provider = new RoslynCacheProvider(
             _environment, new FakeProcessRunner(), new FakeProcessInspector("devenv"));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning);
     }
@@ -416,9 +416,9 @@ public sealed class RoslynCacheProviderTests : IDisposable
         using var denied = new DeniedDirectory(Cache);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains(Cache));

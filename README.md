@@ -21,7 +21,8 @@ purpose, which is what Deguffer clears away.
 > from its use.
 
 Deguffer runs on Windows 10 (version 1809 or later) and Windows 11, and it is free and open source
-under the MIT licence. Download the zip for your processor from the
+under the MIT licence. An Intel or AMD processor must have SSE4.2 and POPCNT, which every processor
+that Windows 11 supports has. Download the zip for your processor from the
 [releases page](https://github.com/BootBlock/Deguffer/releases), extract it and run
 `Deguffer.App.exe`. There is nothing to install. Most PCs need the `win-x64` zip; use `win-arm64` on
 an ARM processor, and `win-x86` only on 32-bit Windows. The release files are not code-signed, so
@@ -466,7 +467,7 @@ asks for more rights to reach one.
 
 ## Building
 
-To build Deguffer you need Windows and the .NET 10 SDK. The Windows App SDK and Win2D come from
+To build Deguffer you need Windows and the .NET 11 SDK. The Windows App SDK and Win2D come from
 NuGet.
 
 ```

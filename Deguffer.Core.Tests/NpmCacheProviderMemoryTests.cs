@@ -77,13 +77,13 @@ public sealed class NpmCacheProviderMemoryTests : IDisposable
     {
         var provider = Provider();
 
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.False(_memory.Holds(Key));
         provider.InvalidateCaches();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(_memory.Holds(Key));
         provider.InvalidateCaches();
-        var third = await provider.PlanAsync();
+        var third = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, Asked);
         Assert.Contains(third.Steps.OfType<RunCommandStep>(), s => s.MeasuredPaths.Contains(Path.Combine(_cache, "_cacache")));
@@ -113,7 +113,7 @@ public sealed class NpmCacheProviderMemoryTests : IDisposable
             Write(input.Split(Path.DirectorySeparatorChar));
         }
 
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Asked);
     }
@@ -129,7 +129,7 @@ public sealed class NpmCacheProviderMemoryTests : IDisposable
         await TrustAsync(provider);
         provider.InvalidateCaches();
         File.Delete(Path.Combine(_environment.UserProfile, input));
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Asked);
     }
@@ -142,7 +142,7 @@ public sealed class NpmCacheProviderMemoryTests : IDisposable
         await TrustAsync(provider);
         provider.InvalidateCaches();
         _environment.WithToolEnvironmentVariable("npm_config_cache", Path.Combine(_temp.Path, "elsewhere"));
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Asked);
     }
@@ -157,7 +157,7 @@ public sealed class NpmCacheProviderMemoryTests : IDisposable
         var replacement = Path.Combine(_temp.Path, "npm.cmd.new");
         File.WriteAllText(replacement, "@echo a newer npm");
         File.Move(replacement, _npm, overwrite: true);
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Asked);
     }
@@ -173,10 +173,10 @@ public sealed class NpmCacheProviderMemoryTests : IDisposable
         var moved = Path.Combine(_temp.Path, "elsewhere", "npm-cache");
         _runner.Responding(_npm, "config get", NpmConfig(moved));
 
-        await Provider().CleanedPlacesAsync();
-        await Provider().CleanedPlacesAsync();
+        await Provider().CleanedPlacesAsync(TestContext.Current.CancellationToken);
+        await Provider().CleanedPlacesAsync(TestContext.Current.CancellationToken);
         Assert.True(_memory.Holds(Key));
-        var places = await Provider().CleanedPlacesAsync();
+        var places = await Provider().CleanedPlacesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(2, Asked);
         Assert.Contains(places, p => p.Path == Path.Combine(moved, "_cacache"));
@@ -213,7 +213,7 @@ public sealed class NpmCacheProviderMemoryTests : IDisposable
             });
         provider.InvalidateCaches();
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Asked);
         var command = Assert.IsType<RunCommandStep>(Assert.Single(plan.Steps));
@@ -224,8 +224,8 @@ public sealed class NpmCacheProviderMemoryTests : IDisposable
         Assert.Contains(plan.ProtectedPaths, p => p.Path == Path.Combine(_environment.RoamingAppData, "npm"));
         Assert.DoesNotContain(plan.ProtectedPaths, p => p.Path.StartsWith(_cache, StringComparison.OrdinalIgnoreCase));
 
-        await provider.ExecuteAsync(plan);
-        var verification = await provider.VerifyAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(verification.Passed);
         Assert.True(File.Exists(npxPackage));
@@ -251,7 +251,7 @@ public sealed class NpmCacheProviderMemoryTests : IDisposable
         for (var pass = 0; pass < 3; pass++)
         {
             provider.InvalidateCaches();
-            await provider.PlanAsync();
+            await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
             Assert.False(_memory.Holds(Key));
         }
 
@@ -273,11 +273,11 @@ public sealed class NpmCacheProviderMemoryTests : IDisposable
         _runner.Responding(_npm, "config get", partial);
         var provider = Provider();
 
-        var first = await provider.PlanAsync();
+        var first = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         provider.InvalidateCaches();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         provider.InvalidateCaches();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(3, Asked);
         Assert.False(_memory.Holds(Key));

@@ -23,7 +23,7 @@ public sealed class CleanupPlannerTimingTests
         var slow = new FakeCleanupProvider("slow") { WhilePlanning = () => clock.Advance(TimeSpan.FromSeconds(3)) };
         var timed = new PlanTimeLog();
 
-        await new CleanupPlanner([slow], time: clock).PlanAllAsync(timed: timed).WaitAsync(Deadline);
+        await new CleanupPlanner([slow], time: clock).PlanAllAsync(timed: timed, ct: TestContext.Current.CancellationToken).WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
         var time = Assert.Single(timed.Times);
         Assert.Same(slow, time.Provider);
@@ -46,11 +46,11 @@ public sealed class CleanupPlannerTimingTests
 
         clock.Advance(TimeSpan.FromSeconds(7));
         var firstPass = new PlanTimeLog();
-        await planner.PlanAllAsync(timed: firstPass).WaitAsync(Deadline);
+        await planner.PlanAllAsync(timed: firstPass, ct: TestContext.Current.CancellationToken).WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
         clock.Advance(TimeSpan.FromSeconds(1));
         var secondPass = new PlanTimeLog();
-        await planner.PlanAllAsync(timed: secondPass).WaitAsync(Deadline);
+        await planner.PlanAllAsync(timed: secondPass, ct: TestContext.Current.CancellationToken).WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
         Assert.Equal([expected], firstPass.Times);
         Assert.Equal([expected], secondPass.Times);
@@ -70,7 +70,7 @@ public sealed class CleanupPlannerTimingTests
             .ToList();
         var timed = new PlanTimeLog();
 
-        await new CleanupPlanner(providers, time: clock).PlanAllAsync(timed: timed).WaitAsync(Deadline);
+        await new CleanupPlanner(providers, time: clock).PlanAllAsync(timed: timed, ct: TestContext.Current.CancellationToken).WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
         Assert.Equal(providers.Count, timed.Times.Count);
         Assert.True(timed.Times.Max(time => time.Began) >= TimeSpan.FromSeconds(1), "No provider started after another ended.");
@@ -85,7 +85,7 @@ public sealed class CleanupPlannerTimingTests
         var timed = new PlanTimeLog();
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => new CleanupPlanner([failing], time: new ManualTimeProvider()).PlanAllAsync(timed: timed).WaitAsync(Deadline));
+            () => new CleanupPlanner([failing], time: new ManualTimeProvider()).PlanAllAsync(timed: timed, ct: TestContext.Current.CancellationToken).WaitAsync(Deadline, TestContext.Current.CancellationToken));
 
         Assert.Empty(timed.Times);
     }
@@ -108,7 +108,7 @@ public sealed class CleanupPlannerTimingTests
             }
         });
 
-        await new CleanupPlanner(providers).PlanAllAsync(found: found, timed: timed).WaitAsync(Deadline);
+        await new CleanupPlanner(providers).PlanAllAsync(found: found, timed: timed, ct: TestContext.Current.CancellationToken).WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, missing);
         Assert.Equal(providers.Count, timed.Times.Count);

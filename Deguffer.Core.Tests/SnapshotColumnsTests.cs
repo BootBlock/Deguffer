@@ -96,7 +96,7 @@ public sealed class SnapshotColumnsTests
     }
 
     private ExploreTree Snapshot() =>
-        _builder.Capture().Snapshot(ExploreChildOrder.ByName, _shared, CancellationToken.None);
+        _builder.Capture().Snapshot(ExploreChildOrder.ByName, _shared, TestContext.Current.CancellationToken);
 
     private void AddFolders(int count, int filesEach)
     {

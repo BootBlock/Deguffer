@@ -54,7 +54,7 @@ public sealed class JetBrainsSupersededSystemProviderTests : IDisposable
         Write(Path.Combine(drive, "settings.json"), "{}");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(Derived(old), plan.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
         Assert.Equal(SafetyTier.RegenerableCache, plan.Tier);
@@ -67,7 +67,7 @@ public sealed class JetBrainsSupersededSystemProviderTests : IDisposable
         Assert.Contains(plan.ProtectedPaths, p => p.Path == Google && p.PresenceBefore is PathPresence.Present);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == drive && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.All(Derived(old), child => Assert.False(LongPath.DirectoryExists(child)));
@@ -78,7 +78,7 @@ public sealed class JetBrainsSupersededSystemProviderTests : IDisposable
         Assert.True(LongPath.FileExists(Path.Combine(configuration, "c.kdbx")));
         Assert.True(LongPath.DirectoryExists(current));
         Assert.True(LongPath.FileExists(Path.Combine(drive, "settings.json")));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>A version whose install folder is gone is not installed, by the IDE's own test.</summary>
@@ -87,7 +87,7 @@ public sealed class JetBrainsSupersededSystemProviderTests : IDisposable
     {
         var old = CreateVersion(JetBrains, "Rider2024.2", home: Path.Combine(_temp.Path, "Gone", "Rider"), age: TimeSpan.FromDays(400));
 
-        Assert.Equal(Derived(old), (await CreateProvider().PlanAsync()).TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
+        Assert.Equal(Derived(old), (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -95,7 +95,7 @@ public sealed class JetBrainsSupersededSystemProviderTests : IDisposable
     {
         var current = CreateVersion(Google, Current, home: _install, age: TimeSpan.FromDays(400));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == current);
@@ -112,7 +112,7 @@ public sealed class JetBrainsSupersededSystemProviderTests : IDisposable
         Directory.CreateDirectory(self);
         CreateVersion(JetBrains, "IdeaIC2023.1", home: self, age: TimeSpan.FromDays(400));
 
-        Assert.Empty((await CreateProvider().PlanAsync()).TargetedPaths);
+        Assert.Empty((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>
@@ -137,7 +137,7 @@ public sealed class JetBrainsSupersededSystemProviderTests : IDisposable
             Directory.SetLastWriteTimeUtc(deep, Now - TimeSpan.FromDays(daysAgo));
         }
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(offered, plan.TargetedPaths.Contains(Path.Combine(old, "caches")));
 
@@ -160,7 +160,7 @@ public sealed class JetBrainsSupersededSystemProviderTests : IDisposable
             (Now - TimeSpan.FromDays(400)).ToFileTimeUtc(),
             EntryTime.PastTheLastDateTime);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(Path.Combine(old, "caches"), plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("within the last 180 days", StringComparison.Ordinal));
@@ -176,7 +176,7 @@ public sealed class JetBrainsSupersededSystemProviderTests : IDisposable
         var old = CreateVersion(Google, Old, home: _install, age: TimeSpan.FromDays(400));
         EntryTime.SetFileTimes(old, (Now - TimeSpan.FromDays(400)).ToFileTimeUtc(), EntryTime.PastTheLastDateTime);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(Path.Combine(old, "caches"), plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("within the last 180 days", StringComparison.Ordinal));
@@ -196,7 +196,7 @@ public sealed class JetBrainsSupersededSystemProviderTests : IDisposable
 
         using (new DeniedDirectory(deep))
         {
-            plan = await CreateProvider().PlanAsync();
+            plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
         }
 
         Assert.Empty(plan.TargetedPaths);
@@ -228,7 +228,7 @@ public sealed class JetBrainsSupersededSystemProviderTests : IDisposable
 
         var old = CreateVersion(Google, Old, home, age: TimeSpan.FromDays(400));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == old);
@@ -244,7 +244,7 @@ public sealed class JetBrainsSupersededSystemProviderTests : IDisposable
     {
         var other = CreateVersion(Google, "Earth7.3", home: Path.Combine(_temp.Path, "Gone"), age: TimeSpan.FromDays(400));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == other);
@@ -260,11 +260,11 @@ public sealed class JetBrainsSupersededSystemProviderTests : IDisposable
         var old = CreateVersion(Google, Old, home: _install, age: TimeSpan.FromDays(400));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Equal(Derived(old), plan.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
 
         File.SetLastWriteTimeUtc(Path.Combine(old, ".home"), Now);
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.All(Derived(old), child => Assert.True(LongPath.DirectoryExists(child)));
     }
@@ -279,12 +279,12 @@ public sealed class JetBrainsSupersededSystemProviderTests : IDisposable
         var old = CreateVersion(Google, Old, home: _install, age: TimeSpan.FromDays(400));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Equal(Derived(old), plan.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
 
         using (DeniedDirectory.WithUnreadableFile(Path.Combine(old, ".home")))
         {
-            await provider.ExecuteAsync(plan);
+            await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         }
 
         Assert.All(Derived(old), child => Assert.True(LongPath.DirectoryExists(child)));
@@ -303,7 +303,7 @@ public sealed class JetBrainsSupersededSystemProviderTests : IDisposable
 
         using (DeniedDirectory.WithUnreadableFile(Path.Combine(old, ".home")))
         {
-            plan = await CreateProvider().PlanAsync();
+            plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
         }
 
         Assert.Empty(plan.TargetedPaths);
@@ -323,7 +323,7 @@ public sealed class JetBrainsSupersededSystemProviderTests : IDisposable
         var link = Path.Combine(Google, Old);
         Junction.ToDirectory(link, elsewhere);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == link);
@@ -342,7 +342,7 @@ public sealed class JetBrainsSupersededSystemProviderTests : IDisposable
         var current = CreateVersion(Google, Current, home: _install, age: TimeSpan.FromDays(3));
 
         var policy = await ExploreActionPolicy.ForAsync(
-            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [CreateProvider()]);
+            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [CreateProvider()], TestContext.Current.CancellationToken);
 
         Assert.True(policy.MayRemove(Path.Combine(old, "caches")).IsAllowed);
         Assert.False(policy.MayRemove(Path.Combine(old, "LocalHistory")).IsAllowed);
@@ -356,8 +356,8 @@ public sealed class JetBrainsSupersededSystemProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.Empty((await provider.PlanAsync()).Steps);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Empty((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
     }
 
     [Fact]

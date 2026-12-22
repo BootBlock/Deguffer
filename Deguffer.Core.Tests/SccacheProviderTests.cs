@@ -76,8 +76,8 @@ public sealed class SccacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -89,11 +89,11 @@ public sealed class SccacheProviderTests : IDisposable
     {
         Populate(Path.Combine(_environment.LocalAppData, "Mozilla", "sccache", "0"));
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
 
         Populate(Child("0"));
 
-        Assert.True(await CreateProvider().IsPresentAsync());
+        Assert.True(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public sealed class SccacheProviderTests : IDisposable
     {
         CreateCache();
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [Child("0"), Child("a"), Child("preprocessor")],
@@ -118,7 +118,7 @@ public sealed class SccacheProviderTests : IDisposable
         CreateCache();
         var stranger = Populate(Child("ab"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(stranger, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(stranger, StringComparison.OrdinalIgnoreCase));
@@ -143,9 +143,9 @@ public sealed class SccacheProviderTests : IDisposable
         _environment.WithEnvironmentVariable(SccacheProvider.CacheVariable, moved);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(moved, "f")], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(moved, StringComparison.OrdinalIgnoreCase));
@@ -163,10 +163,10 @@ public sealed class SccacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.DoesNotContain(provider.ToolRoots, root => root.Path.Equals(_environment.UserProfile, StringComparison.OrdinalIgnoreCase));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(shared, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n => n.Message.Contains("will not treat that as sccache's cache", StringComparison.Ordinal));
@@ -180,7 +180,7 @@ public sealed class SccacheProviderTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(Root)!);
         SymbolicLink.ToDirectory(Root, outside);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(Directory.Exists(stranger));
@@ -199,8 +199,8 @@ public sealed class SccacheProviderTests : IDisposable
         var inspector = ServerThatStops();
 
         var provider = CreateProvider(inspector);
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         var stop = Assert.Single(_runner.Invocations);
         Assert.Equal(Sccache, stop.FileName);
@@ -229,16 +229,16 @@ public sealed class SccacheProviderTests : IDisposable
         var clock = new ManualTimeProvider();
 
         var provider = CreateProvider(inspector, clock);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        var running = provider.ExecuteAsync(plan);
+        var running = provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         // The server exits only once the clean has looked, found it still running, and waited.
         await clock.WhenWaitingAsync(TimeSpan.FromSeconds(30));
         inspector.WithoutRunning("sccache");
         clock.Advance(TimeSpan.FromSeconds(1));
 
-        var result = await running.WaitAsync(TimeSpan.FromSeconds(30));
+        var result = await running.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
         Assert.Single(_runner.Invocations);
         Assert.True(result.Succeeded);
@@ -257,7 +257,7 @@ public sealed class SccacheProviderTests : IDisposable
         _environment.WithExecutable("sccache");
 
         var provider = CreateProvider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(_runner.Invocations);
         Assert.True(result.Succeeded);
@@ -278,10 +278,10 @@ public sealed class SccacheProviderTests : IDisposable
         var inspector = new FakeProcessInspector("sccache");
 
         var provider = CreateProvider(inspector);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         inspector.WithoutRunning("sccache");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(_runner.Invocations);
         Assert.True(result.Succeeded);
@@ -301,9 +301,9 @@ public sealed class SccacheProviderTests : IDisposable
         var clock = new ManualTimeProvider();
 
         var provider = CreateProvider(new FakeProcessInspector("sccache"), clock);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        var running = provider.ExecuteAsync(plan);
+        var running = provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         // The release waits on the clock between looks for the server to exit, so the clock is moved on
         // each time it does, and the release gives up once the clock passes its limit.
@@ -317,11 +317,11 @@ public sealed class SccacheProviderTests : IDisposable
             }
             else
             {
-                await Task.Delay(10);
+                await Task.Delay(10, TestContext.Current.CancellationToken);
             }
         }
 
-        var result = await running.WaitAsync(TimeSpan.FromSeconds(1));
+        var result = await running.WaitAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
 
         Assert.Single(_runner.Invocations);
         Assert.All(result.Steps, step => Assert.False(step.Succeeded));
@@ -342,10 +342,10 @@ public sealed class SccacheProviderTests : IDisposable
         var inspector = new FakeProcessInspector();
 
         var provider = CreateProvider(inspector);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         inspector.WithRunning("sccache").PassTheReadingLimit();
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(_runner.Invocations);
         Assert.True(Directory.Exists(Child("0")));
@@ -357,7 +357,7 @@ public sealed class SccacheProviderTests : IDisposable
     {
         CreateCache();
 
-        var plan = await CreateProvider(ServerThatStops()).PlanAsync();
+        var plan = await CreateProvider(ServerThatStops()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n =>
             n.Severity == PlanNoteSeverity.Information && n.Message.Contains("--stop-server", StringComparison.Ordinal));
@@ -369,7 +369,7 @@ public sealed class SccacheProviderTests : IDisposable
     {
         CreateCache();
 
-        var plan = await CreateProvider(new FakeProcessInspector("sccache")).PlanAsync();
+        var plan = await CreateProvider(new FakeProcessInspector("sccache")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n =>
             n.Severity == PlanNoteSeverity.Warning && n.Message.Contains("cannot find sccache", StringComparison.Ordinal));

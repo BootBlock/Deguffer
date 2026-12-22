@@ -21,7 +21,7 @@ public sealed class ScannedVolumeTests
         var volumes = new FakeVolumeInventory().With(@"D:\", totalBytes: 12_000, freeBytes: 6_000);
         var hidden = new FakeHiddenSpaceSource { Answer = Shadow(allocated: 1_000) };
 
-        var volume = await ScannedVolume.Start(volumes, hidden, @"\\?\D:\", default).SpaceAsync(Tree(@"\\?\D:\", Svi.Absent));
+        var volume = await ScannedVolume.Start(volumes, hidden, @"\\?\D:\", TestContext.Current.CancellationToken).SpaceAsync(Tree(@"\\?\D:\", Svi.Absent));
 
         Assert.Equal([@"D:\"], hidden.Asked);
         Assert.Equal(new VolumeSpace(12_000, 6_000, Shadow(allocated: 1_000)), volume);
@@ -37,7 +37,7 @@ public sealed class ScannedVolumeTests
         var volumes = new FakeVolumeInventory().With(@"D:\", totalBytes: 12_000, freeBytes: 6_000);
         var hidden = new FakeHiddenSpaceSource();
 
-        ScannedVolume.Start(volumes, hidden, @"D:\", default);
+        ScannedVolume.Start(volumes, hidden, @"D:\", TestContext.Current.CancellationToken);
 
         Assert.True(SpinWait.SpinUntil(() => hidden.Asked.Count > 0, Patience), "Windows was never asked while the scan ran.");
         Assert.Equal([@"D:\"], hidden.Asked);
@@ -56,7 +56,7 @@ public sealed class ScannedVolumeTests
 
         var starting = Task.Run(() => ScannedVolume.Start(volumes, new FakeHiddenSpaceSource(), @"D:\", default));
 
-        Assert.Same(starting, await Task.WhenAny(starting, Task.Delay(Patience)));
+        Assert.Same(starting, await Task.WhenAny(starting, Task.Delay(Patience, TestContext.Current.CancellationToken)));
 
         gate.Set();
 
@@ -74,10 +74,10 @@ public sealed class ScannedVolumeTests
     {
         var volumes = new FakeVolumeInventory().With(@"D:\", totalBytes: 12_000, freeBytes: 6_000, volumeName: Named);
 
-        Assert.Equal(name, await ScannedVolume.Start(volumes, new FakeHiddenSpaceSource(), root, default).WholeVolumeNameAsync());
+        Assert.Equal(name, await ScannedVolume.Start(volumes, new FakeHiddenSpaceSource(), root, TestContext.Current.CancellationToken).WholeVolumeNameAsync());
 
         var unnamed = new FakeVolumeInventory().With(@"E:\", totalBytes: 12_000, freeBytes: 6_000);
-        Assert.Null(await ScannedVolume.Start(unnamed, new FakeHiddenSpaceSource(), @"E:\", default).WholeVolumeNameAsync());
+        Assert.Null(await ScannedVolume.Start(unnamed, new FakeHiddenSpaceSource(), @"E:\", TestContext.Current.CancellationToken).WholeVolumeNameAsync());
     }
 
     /// <summary>
@@ -89,9 +89,9 @@ public sealed class ScannedVolumeTests
     public async Task NamingTheVolumeNeverWaitsForTheHiddenSpace()
     {
         var volumes = new FakeVolumeInventory().With(@"D:\", totalBytes: 12_000, freeBytes: 6_000, volumeName: Named);
-        var naming = ScannedVolume.Start(volumes, new HiddenSpaceHeld(), @"D:\", default).WholeVolumeNameAsync();
+        var naming = ScannedVolume.Start(volumes, new HiddenSpaceHeld(), @"D:\", TestContext.Current.CancellationToken).WholeVolumeNameAsync();
 
-        Assert.Same(naming, await Task.WhenAny(naming, Task.Delay(Patience)));
+        Assert.Same(naming, await Task.WhenAny(naming, Task.Delay(Patience, TestContext.Current.CancellationToken)));
         Assert.Equal(Named, await naming);
     }
 
@@ -110,7 +110,7 @@ public sealed class ScannedVolumeTests
         var volumes = new FakeVolumeInventory().With(@"D:\", totalBytes: 12_000, freeBytes: 6_000);
         var hidden = new FakeHiddenSpaceSource { Answer = Shadow(allocated: 1_000) };
 
-        var volume = await ScannedVolume.Start(volumes, hidden, @"D:\work", default).SpaceAsync(Tree(@"D:\work", Svi.Absent));
+        var volume = await ScannedVolume.Start(volumes, hidden, @"D:\work", TestContext.Current.CancellationToken).SpaceAsync(Tree(@"D:\work", Svi.Absent));
 
         Assert.Empty(hidden.Asked);
         Assert.Equal(VolumeSpace.None, volume);
@@ -129,7 +129,7 @@ public sealed class ScannedVolumeTests
     public async Task TheFreeSpaceIsReadAsTheScanEnds()
     {
         var volumes = new FakeVolumeInventory().With(@"D:\", totalBytes: 12_000, freeBytes: 6_000);
-        var reading = ScannedVolume.Start(volumes, new FakeHiddenSpaceSource(), @"D:\", default);
+        var reading = ScannedVolume.Start(volumes, new FakeHiddenSpaceSource(), @"D:\", TestContext.Current.CancellationToken);
 
         volumes.FreeNow(@"D:\", 5_000);
 
@@ -146,9 +146,9 @@ public sealed class ScannedVolumeTests
         var volumes = new FakeVolumeInventory().With(@"D:\", totalBytes: 12_000, freeBytes: 6_000);
         var release = volumes.HoldRefreshes();
 
-        var space = ScannedVolume.Start(volumes, new FakeHiddenSpaceSource(), @"D:\", default).SpaceAsync(Tree(@"D:\", Svi.Absent));
+        var space = ScannedVolume.Start(volumes, new FakeHiddenSpaceSource(), @"D:\", TestContext.Current.CancellationToken).SpaceAsync(Tree(@"D:\", Svi.Absent));
 
-        Assert.Same(space, await Task.WhenAny(space, Task.Delay(Patience)));
+        Assert.Same(space, await Task.WhenAny(space, Task.Delay(Patience, TestContext.Current.CancellationToken)));
         Assert.Equal(1, volumes.RefreshCount);
 
         release();
@@ -167,7 +167,7 @@ public sealed class ScannedVolumeTests
             .With(@"D:\", totalBytes: 12_000, freeBytes: 6_000)
             .Substituting(@"T:\", @"D:\");
 
-        var volume = await ScannedVolume.Start(volumes, new FakeHiddenSpaceSource(), @"T:\", default).SpaceAsync(Tree(@"T:\", Svi.Absent));
+        var volume = await ScannedVolume.Start(volumes, new FakeHiddenSpaceSource(), @"T:\", TestContext.Current.CancellationToken).SpaceAsync(Tree(@"T:\", Svi.Absent));
 
         Assert.Equal(new VolumeSpace(12_000, 6_000), volume);
     }
@@ -186,7 +186,7 @@ public sealed class ScannedVolumeTests
     {
         var volumes = new FakeVolumeInventory().With(@"D:\", totalBytes: 12_000, freeBytes: 6_000);
 
-        var volume = await ScannedVolume.Start(volumes, new FakeHiddenSpaceSource(), @"D:\", default).SpaceAsync(Tree(@"D:\", state));
+        var volume = await ScannedVolume.Start(volumes, new FakeHiddenSpaceSource(), @"D:\", TestContext.Current.CancellationToken).SpaceAsync(Tree(@"D:\", state));
 
         Assert.Equal(counted, volume.CountedSystemVolumeInformation);
     }
@@ -202,7 +202,7 @@ public sealed class ScannedVolumeTests
         var volumes = new FakeVolumeInventory().With(@"D:\", volumeName: @"\\?\Volume{d}\");
         var release = volumes.HoldRefreshes();
 
-        var naming = ScannedVolume.Start(volumes, new FakeHiddenSpaceSource(), @"D:\work", default).NameAsync();
+        var naming = ScannedVolume.Start(volumes, new FakeHiddenSpaceSource(), @"D:\work", TestContext.Current.CancellationToken).NameAsync();
 
         Assert.False(naming.IsCompleted);
 

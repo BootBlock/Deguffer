@@ -35,7 +35,7 @@ public sealed class CacheLevelWalkTests
         temp.CreateDirectory("root", "cache", Recognised);
         temp.CreateDirectory("root", "cache", Stranger);
 
-        var walk = CacheLevelWalk.Under(Levels, Path.Combine(temp.Path, "root"));
+        var walk = CacheLevelWalk.Under(Levels, Path.Combine(temp.Path, "root"), TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(level, Recognised)], walk.Targets.Select(t => t.Path));
         Assert.Equal([Path.Combine(level, Stranger)], walk.Unrecognised.Select(u => u.Path));
@@ -54,7 +54,7 @@ public sealed class CacheLevelWalkTests
         var level = Path.Combine(temp.Path, "root", "cache");
         Junction.ToDirectory(level, elsewhere);
 
-        var walk = CacheLevelWalk.Under(Levels, Path.Combine(temp.Path, "root"));
+        var walk = CacheLevelWalk.Under(Levels, Path.Combine(temp.Path, "root"), TestContext.Current.CancellationToken);
 
         Assert.Empty(walk.Targets);
         Assert.Empty(walk.Unrecognised);
@@ -69,7 +69,7 @@ public sealed class CacheLevelWalkTests
         using var temp = new TempDirectory();
         temp.CreateDirectory("root");
 
-        var walk = CacheLevelWalk.Under(Levels, Path.Combine(temp.Path, "root"));
+        var walk = CacheLevelWalk.Under(Levels, Path.Combine(temp.Path, "root"), TestContext.Current.CancellationToken);
 
         Assert.Empty(walk.Targets);
         Assert.Empty(walk.Declined);
@@ -90,7 +90,7 @@ public sealed class CacheLevelWalkTests
 
         using var denied = DeniedDirectory.WithUnreadableAttributes(level);
 
-        var walk = CacheLevelWalk.Under(Levels, Path.Combine(temp.Path, "root"));
+        var walk = CacheLevelWalk.Under(Levels, Path.Combine(temp.Path, "root"), TestContext.Current.CancellationToken);
 
         Assert.Empty(walk.Targets);
         Assert.Empty(walk.Declined);
@@ -113,7 +113,7 @@ public sealed class CacheLevelWalkTests
         var link = Path.Combine(level, "link");
         Junction.ToDirectory(link, stranger);
 
-        var walk = CacheLevelWalk.Under(Levels, Path.Combine(temp.Path, "root"));
+        var walk = CacheLevelWalk.Under(Levels, Path.Combine(temp.Path, "root"), TestContext.Current.CancellationToken);
 
         Assert.All([recognised, stranger, link], path => Assert.True(walk.Listed!.TryGet(path, out _), path));
         Assert.False(walk.Listed!.TryGet(level, out _));

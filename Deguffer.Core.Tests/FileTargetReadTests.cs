@@ -45,7 +45,7 @@ public sealed class FileTargetReadTests : IDisposable
             return LongPath.ReadEntry(path, out reading);
         });
 
-        var measured = await scanner.MeasureManyAsync([new(file), new(directory), new(absent)]);
+        var measured = await scanner.MeasureManyAsync([new(file), new(directory), new(absent)], ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([8192, 4096, 0], measured.Select(result => result.Size.Reclaimable));
         Assert.Equal(ScanStrategy.DirectRead, measured[0].Strategy);
@@ -73,7 +73,7 @@ public sealed class FileTargetReadTests : IDisposable
             return PathPresence.Present;
         }, TunedTo(2));
 
-        var measured = await scanner.MeasureManyAsync([.. paths.Select(path => new ScanRequest(path))]);
+        var measured = await scanner.MeasureManyAsync([.. paths.Select(path => new ScanRequest(path))], ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([true, true], met);
         Assert.Equal([100, 100], measured.Select(result => result.Size.Reclaimable));
@@ -105,7 +105,7 @@ public sealed class FileTargetReadTests : IDisposable
                 return PathPresence.Present;
             }, TunedTo(paths.Length));
 
-            var measured = await scanner.MeasureManyAsync([.. paths.Select(path => new ScanRequest(path))]);
+            var measured = await scanner.MeasureManyAsync([.. paths.Select(path => new ScanRequest(path))], ct: TestContext.Current.CancellationToken);
 
             Assert.Equal([10, 20, 30], measured.Select(result => result.Size.Reclaimable));
         }
@@ -129,8 +129,8 @@ public sealed class FileTargetReadTests : IDisposable
         var old = TempDirectory.Age(_temp.CreateFile(4096, "logs", "old.log"), TimeSpan.FromDays(30));
         var guard = MinimumAge.WithinHours(8, DateTime.UtcNow);
 
-        var guarded = await ParallelEnumerationScanner.Default.MeasureManyAsync([new(recent), new(old)], guard);
-        var unguarded = await ParallelEnumerationScanner.Default.MeasureAsync(recent);
+        var guarded = await ParallelEnumerationScanner.Default.MeasureManyAsync([new(recent), new(old)], guard, ct: TestContext.Current.CancellationToken);
+        var unguarded = await ParallelEnumerationScanner.Default.MeasureAsync(recent, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal((true, true, 0L), (guarded[0].FileKept, guarded[0].WithheldRecent, guarded[0].Size.Reclaimable));
         Assert.Equal((false, false, 4096L), (guarded[1].FileKept, guarded[1].WithheldRecent, guarded[1].Size.Reclaimable));
@@ -149,7 +149,7 @@ public sealed class FileTargetReadTests : IDisposable
         var link = Path.Combine(_temp.CreateDirectory("logs"), "recent-link.bin");
         SymbolicLink.ToFile(link, target);
 
-        var guarded = await ParallelEnumerationScanner.Default.MeasureAsync(link, MinimumAge.WithinHours(8, DateTime.UtcNow));
+        var guarded = await ParallelEnumerationScanner.Default.MeasureAsync(link, MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, guarded.Size.Reclaimable);
         Assert.False(guarded.WithheldRecent);
@@ -167,7 +167,7 @@ public sealed class FileTargetReadTests : IDisposable
         var file = _temp.CreateFile(4096, "locked", "dump.dmp");
         using var denied = DeniedDirectory.WithUnreadableFile(file);
 
-        var measured = await ParallelEnumerationScanner.Default.MeasureAsync(file, MinimumAge.WithinHours(8, DateTime.UtcNow));
+        var measured = await ParallelEnumerationScanner.Default.MeasureAsync(file, MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(RootReach.NotDescribed, measured.Root);
         Assert.Equal(0, measured.Size.Reclaimable);
@@ -183,7 +183,7 @@ public sealed class FileTargetReadTests : IDisposable
     {
         var store = _temp.CreateFile(8192, "Documents", "archive.pst");
 
-        var measured = await ParallelEnumerationScanner.Default.MeasureAsync(store, MinimumAge.WithinHours(8, DateTime.UtcNow));
+        var measured = await ParallelEnumerationScanner.Default.MeasureAsync(store, MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([store], measured.MailStores);
         Assert.False(measured.WithheldRecent);
@@ -200,7 +200,7 @@ public sealed class FileTargetReadTests : IDisposable
         var recent = _temp.CreateFile(4096, "store", "recent.bin");
         var guard = MinimumAge.WithinHours(8, DateTime.UtcNow);
 
-        var aged = await HardLinkAwareScanner.Default.MeasureAgedAsync(recent, guard);
+        var aged = await HardLinkAwareScanner.Default.MeasureAgedAsync(recent, guard, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal((false, false), (aged.Whole.FileKept, aged.Whole.WithheldRecent));
         Assert.Equal((true, true), (aged.Aged.FileKept, aged.Aged.WithheldRecent));

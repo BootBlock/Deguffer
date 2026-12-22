@@ -87,7 +87,7 @@ public sealed class LocalCopyReleaseTests : IDisposable
             new FakeUserEnvironment(_root));
 
         return new LocalCopyRelease(_cloud).RunAsync(
-            new StepRun(plan, new StepClock(clock, WindowsFileSystem.Default), progress), step, CancellationToken.None);
+            new StepRun(plan, new StepClock(clock, WindowsFileSystem.Default), progress), step, TestContext.Current.CancellationToken);
     }
 
     private static CleanupPlan PlanOf(ReleaseLocalCopiesStep step) => new()
@@ -208,7 +208,7 @@ public sealed class LocalCopyReleaseTests : IDisposable
             FakeProcessInspector.NothingRunning,
             new FakeDirectoryScanner());
         var step = Step(LocalCopyRelease.ReleasesAtOnce * 4);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Equal(step.Files.Count, Assert.IsType<ReleaseLocalCopiesStep>(Assert.Single(plan.Steps)).Files.Count);
 
         var named = step.Files.Select(f => f.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -238,7 +238,7 @@ public sealed class LocalCopyReleaseTests : IDisposable
             }
         };
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         // Asked from the pool, as an async caller does once it has resumed there, so the proof's own
         // calling thread is only off the pool where the verification starts it off the pool.
         var verified = await Task.Run(() => provider.VerifyAsync(plan));

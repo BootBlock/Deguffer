@@ -35,15 +35,15 @@ public sealed class RegistryBackupsTests : IDisposable
         var backups = new RegistryBackups(new ProcessRunner(_temp.CreateDirectory("tools")), Folder, RegExe, TimeProvider.System);
         var keyPath = $@"HKEY_CURRENT_USER\{scratch.Path}\Tool";
 
-        var exported = await backups.ExportAsync(keyPath, "Tool", CancellationToken.None);
+        var exported = await backups.ExportAsync(keyPath, "Tool", TestContext.Current.CancellationToken);
         Assert.True(exported.Succeeded, exported.Message);
 
-        var file = Assert.Single(backups.List(CancellationToken.None));
+        var file = Assert.Single(backups.List(TestContext.Current.CancellationToken));
         Assert.Equal(keyPath, file.KeyPath);
         Assert.Equal("Tool \"Pro\" \\ Edition", file.DisplayName);
 
         scratch.Key.DeleteSubKeyTree("Tool");
-        var imported = await backups.ImportAsync(file, CancellationToken.None);
+        var imported = await backups.ImportAsync(file, TestContext.Current.CancellationToken);
         Assert.True(imported.Succeeded, imported.Message);
 
         using var restored = scratch.Key.OpenSubKey("Tool");
@@ -57,10 +57,10 @@ public sealed class RegistryBackupsTests : IDisposable
     {
         var backups = new RegistryBackups(new ProcessRunner(_temp.CreateDirectory("tools")), Folder, RegExe, TimeProvider.System);
 
-        var exported = await backups.ExportAsync(@"HKEY_CURRENT_USER\Software\Deguffer.Tests.Missing\Nothing", "Nothing", CancellationToken.None);
+        var exported = await backups.ExportAsync(@"HKEY_CURRENT_USER\Software\Deguffer.Tests.Missing\Nothing", "Nothing", TestContext.Current.CancellationToken);
 
         Assert.False(exported.Succeeded);
-        Assert.Empty(backups.List(CancellationToken.None));
+        Assert.Empty(backups.List(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class RegistryBackupsTests : IDisposable
         var runner = new FakeProcessRunner().Responding(RegExe, "export", string.Empty);
         var backups = new RegistryBackups(runner, Folder, RegExe, TimeProvider.System);
 
-        var exported = await backups.ExportAsync(new UninstallKey(UninstallScope.CurrentUser, "Odd\"Name"), CancellationToken.None);
+        var exported = await backups.ExportAsync(new UninstallKey(UninstallScope.CurrentUser, "Odd\"Name"), TestContext.Current.CancellationToken);
 
         Assert.False(exported.Succeeded);
         Assert.Empty(runner.Invocations);
@@ -100,7 +100,7 @@ public sealed class RegistryBackupsTests : IDisposable
             return null;
         });
 
-        var imported = await backups.ImportAsync(Assert.Single(backups.List(CancellationToken.None)), CancellationToken.None);
+        var imported = await backups.ImportAsync(Assert.Single(backups.List(TestContext.Current.CancellationToken)), TestContext.Current.CancellationToken);
 
         Assert.True(imported.Succeeded, imported.Message);
         Assert.Equal(["write refused", "delete refused"], attempts);
@@ -132,8 +132,8 @@ public sealed class RegistryBackupsTests : IDisposable
         });
 
         var key = new UninstallKey(UninstallScope.CurrentUser, "Tool");
-        var first = await backups.ExportAsync(key, CancellationToken.None);
-        var second = await backups.ExportAsync(key, CancellationToken.None);
+        var first = await backups.ExportAsync(key, TestContext.Current.CancellationToken);
+        var second = await backups.ExportAsync(key, TestContext.Current.CancellationToken);
 
         Assert.NotEqual(first.Path, second.Path);
     }

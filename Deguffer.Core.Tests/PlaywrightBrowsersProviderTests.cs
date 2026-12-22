@@ -63,9 +63,9 @@ public sealed class PlaywrightBrowsersProviderTests : IDisposable
         // The probe follows the link, so the row is present with nothing to reclaim — and without
         // the flag below the shell renders that as "Already clear", about gigabytes of browser
         // builds nobody looked at.
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(Directory.Exists(stranger));
@@ -97,9 +97,9 @@ public sealed class PlaywrightBrowsersProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -114,8 +114,8 @@ public sealed class PlaywrightBrowsersProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     [Fact]
@@ -123,7 +123,7 @@ public sealed class PlaywrightBrowsersProviderTests : IDisposable
     {
         var root = CreateRoot("chromium-1228", "firefox-1532", "ffmpeg-1011");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(3, plan.Steps.Count);
         Assert.Contains(Path.Combine(root, "chromium-1228"), plan.TargetedPaths);
@@ -140,7 +140,7 @@ public sealed class PlaywrightBrowsersProviderTests : IDisposable
     {
         var root = CreateRoot("chromium-1228", "chromium_tip_of_tree-1229", "firefox-1532");
 
-        var steps = (await CreateProvider().PlanAsync()).Steps
+        var steps = (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps
             .OfType<DeleteStep>()
             .ToDictionary(step => step.Path, StringComparer.OrdinalIgnoreCase);
 
@@ -172,7 +172,7 @@ public sealed class PlaywrightBrowsersProviderTests : IDisposable
     {
         var root = CreateRoot(name);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(Path.Combine(root, name), plan.TargetedPaths);
     }
@@ -195,7 +195,7 @@ public sealed class PlaywrightBrowsersProviderTests : IDisposable
     {
         CreateRoot("chromium-1228", name);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(
             plan.TargetedPaths,
@@ -220,7 +220,7 @@ public sealed class PlaywrightBrowsersProviderTests : IDisposable
         Directory.CreateDirectory(links);
         File.WriteAllText(Path.Combine(links, "ccbdd79442b392e1537885a7c223b9749312fa2b"), "example");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(root, plan.TargetedPaths);
         Assert.DoesNotContain(links, plan.TargetedPaths);
@@ -253,8 +253,8 @@ public sealed class PlaywrightBrowsersProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
-        Assert.Contains(Path.Combine(elsewhere, "chromium-1228"), (await provider.PlanAsync()).TargetedPaths);
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Contains(Path.Combine(elsewhere, "chromium-1228"), (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     [Fact]
@@ -290,9 +290,9 @@ public sealed class PlaywrightBrowsersProviderTests : IDisposable
         var provider = CreateProvider();
 
         Assert.Null(provider.ResolveRoot());
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Empty(plan.TargetedPaths);
     }
@@ -314,9 +314,9 @@ public sealed class PlaywrightBrowsersProviderTests : IDisposable
         var provider = CreateProvider();
 
         Assert.Null(provider.ResolveRoot());
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Empty(plan.TargetedPaths);
 
@@ -339,9 +339,9 @@ public sealed class PlaywrightBrowsersProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains(root));
@@ -374,7 +374,7 @@ public sealed class PlaywrightBrowsersProviderTests : IDisposable
 
         _environment.WithEnvironmentVariable(PlaywrightBrowsersProvider.LocationVariable, deep);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(browser, plan.TargetedPaths);
         Assert.True(plan.EstimatedBytes > 0, "A browser build past MAX_PATH was measured as empty.");
@@ -395,7 +395,7 @@ public sealed class PlaywrightBrowsersProviderTests : IDisposable
         var liveTrees = FakeLiveTreeInspector.NothingLive
             .WithProgram("chrome", executable: Path.Combine(running, "chrome-win", "chrome.exe"));
 
-        var plan = await CreateProvider(liveTrees).PlanAsync();
+        var plan = await CreateProvider(liveTrees).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [Path.Combine(root, "firefox-1532"), Path.Combine(root, "webkit-2210")],
@@ -422,14 +422,14 @@ public sealed class PlaywrightBrowsersProviderTests : IDisposable
 
         var liveTrees = FakeLiveTreeInspector.NothingLive;
         var provider = CreateProvider(liveTrees);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(busy, plan.TargetedPaths);
         Assert.Contains(idle, plan.TargetedPaths);
 
         liveTrees.WithProgram("chrome", Path.Combine(busy, "chrome-win", "chrome.exe"), _temp.Path).PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(busy), "a build a browser started running from was removed");
         Assert.False(Directory.Exists(idle), "a build nothing took up was kept");
@@ -449,7 +449,7 @@ public sealed class PlaywrightBrowsersProviderTests : IDisposable
     {
         var build = Path.Combine(CreateRoot("chromium-1228"), "chromium-1228");
 
-        var plan = await CreateProvider(FakeLiveTreeInspector.CannotTell).PlanAsync();
+        var plan = await CreateProvider(FakeLiveTreeInspector.CannotTell).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined, "a row holding its only build back read as already clear");

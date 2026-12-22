@@ -48,7 +48,7 @@ public sealed class RecordedRefusalsTests : IDisposable
         Record.Replace(step, [.. sizes.Keys.Select(name => Path.Combine(step, name))]);
 
         var plan = Plan(new ClearDirectoryStep(step, "Scratch files") { Estimated = ScanSize.FromLengths(20_000) });
-        var applied = RecordedRefusals.Apply(plan, Record, new RefusingFileSystem(WindowsFileSystem.Default, refused), default);
+        var applied = RecordedRefusals.Apply(plan, Record, new RefusingFileSystem(WindowsFileSystem.Default, refused), TestContext.Current.CancellationToken);
 
         var note = Assert.Single(applied.Notes, n => n.Severity == PlanNoteSeverity.Warning);
 
@@ -73,7 +73,7 @@ public sealed class RecordedRefusalsTests : IDisposable
 
         var plan = Plan(new EmptyRecycleBinStep(bin, "A Recycle Bin") { Estimated = ScanSize.FromLengths(4096) });
 
-        Assert.Same(plan, RecordedRefusals.Apply(plan, Record, recorder, default));
+        Assert.Same(plan, RecordedRefusals.Apply(plan, Record, recorder, TestContext.Current.CancellationToken));
         Assert.Empty(recorder.Probed);
     }
 
@@ -101,7 +101,7 @@ public sealed class RecordedRefusalsTests : IDisposable
             plan,
             Record,
             new RefusingFileSystem(WindowsFileSystem.Default, new Dictionary<string, RefusalReason> { [held] = RefusalReason.InUse }),
-            default);
+            TestContext.Current.CancellationToken);
 
         var step = Assert.Single(applied.Steps);
 
@@ -128,7 +128,7 @@ public sealed class RecordedRefusalsTests : IDisposable
             plan,
             Record,
             new RefusingFileSystem(WindowsFileSystem.Default, new Dictionary<string, RefusalReason> { [held] = RefusalReason.Denied }),
-            default);
+            TestContext.Current.CancellationToken);
 
         var step = Assert.Single(applied.Steps);
 
@@ -155,7 +155,7 @@ public sealed class RecordedRefusalsTests : IDisposable
             plan,
             Record,
             new RefusingFileSystem(WindowsFileSystem.Default, new Dictionary<string, RefusalReason> { [held] = RefusalReason.InUse }),
-            default);
+            TestContext.Current.CancellationToken);
 
         // Taken: free.txt. Left: held.txt and session. The scratch folder itself was never counted.
         Assert.Equal(1, Assert.Single(applied.Steps).Estimated.Entries);
@@ -177,7 +177,7 @@ public sealed class RecordedRefusalsTests : IDisposable
 
         var plan = Plan(new ClearDirectoryStep(step, "Scratch files") { Estimated = ScanSize.FromLengths(20_000) });
         var applied = RecordedRefusals.Apply(
-            plan, Record, new UndescribableDirectoryFileSystem(WindowsFileSystem.Default, profile), default);
+            plan, Record, new UndescribableDirectoryFileSystem(WindowsFileSystem.Default, profile), TestContext.Current.CancellationToken);
 
         var note = Assert.Single(applied.Notes, n => n.Severity == PlanNoteSeverity.Warning);
 
@@ -202,7 +202,7 @@ public sealed class RecordedRefusalsTests : IDisposable
 
         var plan = Plan(new ClearDirectoryStep(step, "Scratch files") { Estimated = ScanSize.FromLengths(20_000) });
         var applied = RecordedRefusals.Apply(
-            plan, Record, new UndescribableDirectoryFileSystem(WindowsFileSystem.Default, step), default);
+            plan, Record, new UndescribableDirectoryFileSystem(WindowsFileSystem.Default, step), TestContext.Current.CancellationToken);
 
         var note = Assert.Single(applied.Notes, n => n.Severity == PlanNoteSeverity.Warning);
 

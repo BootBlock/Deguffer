@@ -52,7 +52,7 @@ public sealed class CleanupPlannerCancellationTests : IDisposable
         };
 
         var planner = new CleanupPlanner([first, second, proof]);
-        var results = await planner.ExecuteAsync(await planner.PlanAllAsync(), ct: cts.Token);
+        var results = await planner.ExecuteAsync(await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken), ct: cts.Token);
 
         Assert.Equal(["first", "second", "proof"], results.Select(r => r.ProviderId));
 
@@ -89,7 +89,7 @@ public sealed class CleanupPlannerCancellationTests : IDisposable
         var underway = new ProgressRecorder<CommandUnderway?>();
 
         var planner = new CleanupPlanner([store]);
-        await planner.ExecuteAsync(await planner.PlanAllAsync(), reporters: new() { Underway = underway });
+        await planner.ExecuteAsync(await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken), reporters: new() { Underway = underway }, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([running, null], underway.Reports);
     }
@@ -120,7 +120,7 @@ public sealed class CleanupPlannerCancellationTests : IDisposable
         };
 
         var planner = new CleanupPlanner([cleaning, proof]);
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         using var cts = new CancellationTokenSource();
         await cts.CancelAsync();
@@ -150,9 +150,9 @@ public sealed class CleanupPlannerCancellationTests : IDisposable
         var costly = new FakeCleanupProvider("sdk", SafetyTier.RegenerableWithCost) { Steps = [Step(sdk, 1_000)] };
 
         var planner = new CleanupPlanner([first, costly]);
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
-        await Assert.ThrowsAsync<ConfirmationRequiredException>(() => planner.ExecuteAsync(findings));
+        await Assert.ThrowsAsync<ConfirmationRequiredException>(() => planner.ExecuteAsync(findings, ct: TestContext.Current.CancellationToken));
 
         Assert.Empty(first.Executed);
         Assert.True(Directory.Exists(cache));

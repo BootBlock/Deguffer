@@ -22,7 +22,7 @@ public sealed class DuplicateKeepingTests : DuplicateMarkingScene
         var provider = new FakeCleanupProvider("fake") { Name = "Fake cache", Cleaned = [CleanedPlace.Whole(cache)] };
         var protections = await Protections(provider);
 
-        Assert.Equal([new StorageClean(CleanedPlace.Whole(cache), "Fake cache")], await protections.StorageCleansAsync());
+        Assert.Equal([new StorageClean(CleanedPlace.Whole(cache), "Fake cache")], await protections.StorageCleansAsync(TestContext.Current.CancellationToken));
 
         var cached = Copy(Path.Combine(cache, "a.bin"));
         var marks = await MarksAsync(Result([cached, Copy(Path.Combine(Documents, "a.bin"))]), protections);
@@ -138,7 +138,7 @@ public sealed class DuplicateKeepingTests : DuplicateMarkingScene
         var oneDrive = Path.Combine(_tree.Environment.UserProfile, "OneDrive");
         _cloud.Root("OneDrive!S-1!Personal", oneDrive, "OneDrive - Personal");
         var releases = new CloudLocalCopiesProvider(_cloud, _tree.Environment);
-        _cleans.AddRange((await releases.CleanedPlacesAsync()).Select(place => new StorageClean(place, releases.Name)));
+        _cleans.AddRange((await releases.CleanedPlacesAsync(TestContext.Current.CancellationToken)).Select(place => new StorageClean(place, releases.Name)));
 
         var marks = Marks([Copy(Path.Combine(oneDrive, "a.jpg"), role: LocationRole.Reference), Copy(Path.Combine(Documents, "a.jpg"))]);
 
@@ -176,7 +176,7 @@ public sealed class DuplicateKeepingTests : DuplicateMarkingScene
         Assert.NotNull(marks.Keeping.WhyNotKept(files[0]));
         Assert.NotNull(marks.Keeping.CloudFolderOf(files[0]));
         Assert.Null(marks.Keeping.WhyNotKept(files[1]));
-        Assert.Equal(0, marks.Run(new MarkingRule.KeepNewest()).Marked);
+        Assert.Equal(0, marks.Run(new MarkingRule.KeepNewest(), TestContext.Current.CancellationToken).Marked);
     }
 
     [Fact]

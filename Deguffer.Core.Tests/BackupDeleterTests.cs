@@ -24,7 +24,7 @@ public sealed class BackupDeleterTests : IDisposable
     private BackupDeleter Deleter(IFileSystem? fileSystem = null) => new(Folder, fileSystem ?? WindowsFileSystem.Default);
 
     private IReadOnlyList<RegistryBackupFile> Listed() =>
-        new RegistryBackups(new FakeProcessRunner(), Folder, RegExe, TimeProvider.System).List(CancellationToken.None);
+        new RegistryBackups(new FakeProcessRunner(), Folder, RegExe, TimeProvider.System).List(TestContext.Current.CancellationToken);
 
     /// <summary>Write a backup of <paramref name="name"/>'s entry, as reg.exe would.</summary>
     private string Write(string file, string name, string? folder = null)
@@ -50,7 +50,7 @@ public sealed class BackupDeleterTests : IDisposable
         File.WriteAllText(stranger, "kept");
         var restoring = Write(".restoring-0123.reg", "Tool");
 
-        var report = await Deleter().DeleteAsync([ListedAs(chosen)], CancellationToken.None);
+        var report = await Deleter().DeleteAsync([ListedAs(chosen)], TestContext.Current.CancellationToken);
 
         Assert.True(report.IsComplete, report.Summary);
         Assert.False(File.Exists(chosen));
@@ -71,7 +71,7 @@ public sealed class BackupDeleterTests : IDisposable
         var chosen = Write("tool.reg", "Tool");
         var recorder = new RecordingFileSystem(WindowsFileSystem.Default);
 
-        await Deleter(recorder).DeleteAsync([ListedAs(chosen)], CancellationToken.None);
+        await Deleter(recorder).DeleteAsync([ListedAs(chosen)], TestContext.Current.CancellationToken);
 
         Assert.Contains(LongPath.Extended(chosen), recorder.Paths);
         Assert.All(recorder.Paths, path => Assert.StartsWith(@"\\?\", path, StringComparison.Ordinal));
@@ -94,7 +94,7 @@ public sealed class BackupDeleterTests : IDisposable
             new(LongPath.Display(copy), key, "Tool", File.GetLastWriteTimeUtc(copy), IsConfined: true),
         ];
 
-        var report = await Deleter().DeleteAsync(chosen, CancellationToken.None);
+        var report = await Deleter().DeleteAsync(chosen, TestContext.Current.CancellationToken);
 
         Assert.Empty(report.Deleted);
         Assert.True(File.Exists(elsewhere));
@@ -110,7 +110,7 @@ public sealed class BackupDeleterTests : IDisposable
         var listed = ListedAs(chosen);
         File.SetLastWriteTimeUtc(chosen, listed.Written.UtcDateTime.AddMinutes(5));
 
-        var report = await Deleter().DeleteAsync([listed], CancellationToken.None);
+        var report = await Deleter().DeleteAsync([listed], TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(chosen));
         Assert.Contains("changed after it was listed", Assert.Single(report.NotDeleted).Message, StringComparison.Ordinal);
@@ -126,7 +126,7 @@ public sealed class BackupDeleterTests : IDisposable
         var deleter = Deleter();
         File.Delete(chosen);
 
-        var report = await deleter.DeleteAsync([listed], CancellationToken.None);
+        var report = await deleter.DeleteAsync([listed], TestContext.Current.CancellationToken);
 
         Assert.Empty(report.Deleted);
         Assert.Contains("already gone", Assert.Single(report.NotDeleted).Message, StringComparison.Ordinal);
@@ -150,7 +150,7 @@ public sealed class BackupDeleterTests : IDisposable
             File.Delete(other);
         });
 
-        var report = await Deleter(hooked).DeleteAsync([ListedAs(chosen), changed], CancellationToken.None);
+        var report = await Deleter(hooked).DeleteAsync([ListedAs(chosen), changed], TestContext.Current.CancellationToken);
 
         Assert.False(report.Verification.Passed);
         Assert.Equal(LongPath.Display(beside), Assert.Single(report.Verification.Failures).Subject);
@@ -173,7 +173,7 @@ public sealed class BackupDeleterTests : IDisposable
 
         using (new DeniedDirectory(Folder))
         {
-            report = await Deleter().DeleteAsync([listed], CancellationToken.None);
+            report = await Deleter().DeleteAsync([listed], TestContext.Current.CancellationToken);
         }
 
         Assert.Single(report.Deleted);
@@ -216,10 +216,10 @@ public sealed class BackupDeleterTests : IDisposable
         var folder = CaseSensitiveFolder.Create(Path.Combine(_temp.Path, "exact"));
         var chosen = Write("tool.reg", "Tool", folder);
         var twin = Write("TOOL.reg", "Tool", folder);
-        var listed = new RegistryBackups(new FakeProcessRunner(), folder, RegExe, TimeProvider.System).List(CancellationToken.None);
+        var listed = new RegistryBackups(new FakeProcessRunner(), folder, RegExe, TimeProvider.System).List(TestContext.Current.CancellationToken);
 
         var report = await new BackupDeleter(folder, WindowsFileSystem.Default)
-            .DeleteAsync([listed.Single(b => b.Path == LongPath.Display(chosen))], CancellationToken.None);
+            .DeleteAsync([listed.Single(b => b.Path == LongPath.Display(chosen))], TestContext.Current.CancellationToken);
 
         Assert.Single(report.Deleted);
         Assert.True(File.Exists(twin));
@@ -255,7 +255,7 @@ public sealed class BackupDeleterTests : IDisposable
 
         using (new FileStream(chosen, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
-            var report = await Deleter().DeleteAsync([listed], CancellationToken.None);
+            var report = await Deleter().DeleteAsync([listed], TestContext.Current.CancellationToken);
 
             Assert.Contains("Another program has the file open", Assert.Single(report.NotDeleted).Message, StringComparison.Ordinal);
             Assert.False(report.IsComplete);

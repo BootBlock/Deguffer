@@ -120,9 +120,9 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
-        Assert.Empty(await provider.DiscoverToolRootsAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
+        Assert.Empty(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -148,9 +148,9 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([CacheOf(catalog)], plan.Steps.OfType<DeleteStep>().Select(s => s.Path));
 
@@ -166,14 +166,14 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
             Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(survivor, StringComparison.OrdinalIgnoreCase));
         }
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
 
         Assert.False(LongPath.DirectoryExists(CacheOf(catalog)));
         Assert.True(LongPath.FileExists(Path.Combine(catalog, "Weddings.cocatalogdb")));
         Assert.True(LongPath.FileExists(Path.Combine(catalog, "Originals", "2024", "06", "01", "IMG_0001.CR3")));
         Assert.True(LongPath.FileExists(Path.Combine(catalog, "Adjustments", "LAM", "mask.comask")));
         Assert.True(LongPath.FileExists(stranger));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>
@@ -187,7 +187,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
         var cache = Populate(CacheOf(catalog));
         List(catalog);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -207,7 +207,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
         List(Path.Combine(session, "2024-06-01.cosessiondb"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [
@@ -231,7 +231,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
             Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(survivor, StringComparison.OrdinalIgnoreCase));
         }
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
 
         foreach (var images in new[] { "Capture", "Selects" })
         {
@@ -243,7 +243,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
         Assert.True(LongPath.FileExists(Path.Combine(session, "2024-06-01.cosessiondb")));
         Assert.True(LongPath.DirectoryExists(Path.Combine(session, "Output")));
         Assert.True(LongPath.DirectoryExists(Path.Combine(session, "Trash")));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>
@@ -259,7 +259,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
         List(Path.Combine(outer, "Outer.cosessiondb"), Path.Combine(inner, "Inner.cosessiondb"));
 
         var liveTrees = new FakeLiveTreeInspector().WithHeldFile(Path.Combine(inner, "Inner.cosessiondb"), "CaptureOne");
-        var plan = await CreateProvider(liveTrees).PlanAsync();
+        var plan = await CreateProvider(liveTrees).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [
@@ -278,7 +278,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
         List(Path.Combine(session, "Studio.cosessiondb"));
 
         var liveTrees = new FakeLiveTreeInspector().WithHeldFile(Path.Combine(session, "Studio.cosessiondb"), "CaptureOne");
-        var plan = await CreateProvider(liveTrees).PlanAsync();
+        var plan = await CreateProvider(liveTrees).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(CacheOf(Path.Combine(session, "Capture", "CaptureOne")), StringComparison.OrdinalIgnoreCase));
@@ -296,7 +296,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
         List(Path.Combine(session, "Studio.cosessiondb"));
         var cache = CacheOf(Path.Combine(session, "Capture", "CaptureOne"));
 
-        var plan = await CreateProvider(FakeLiveTreeInspector.CannotTell).PlanAsync();
+        var plan = await CreateProvider(FakeLiveTreeInspector.CannotTell).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p =>
@@ -321,7 +321,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
         SymbolicLink.ToDirectory(Path.Combine(session, "Capture"), elsewhere);
         List(Path.Combine(session, "Linked.cosessiondb"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -341,7 +341,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
         Directory.CreateDirectory(Path.Combine(session, "Exports", "CaptureOne", "SettingsBackup"));
         List(Path.Combine(session, "Plain.cosessiondb"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -375,7 +375,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
         Populate(Path.Combine(sidecar, "Cache"));
         List(Path.Combine(folder, "Stray.cosessiondb"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(folder, StringComparison.OrdinalIgnoreCase));
@@ -396,7 +396,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
         var styles = Path.Join(letter, Path.GetRelativePath(_temp.Path, _environment.LocalAppData), "CaptureOne", "Styles");
         List(Path.Join(profile, "Stray.cosessiondb"), Path.Join(styles, "Stray.cosessiondb"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
 
@@ -423,7 +423,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
         WriteFile(Path.Combine(mount, "Stray.cosessiondb"));
         List(Path.Combine(mount, "Stray.cosessiondb"), Path.Combine(shoot, "Shoot.cosessiondb"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [
@@ -459,16 +459,16 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
         List(Path.Combine(styles, "Stray.cosessiondb"), Path.Combine(shoot, "Shoot.cosessiondb"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([cache], plan.Steps.OfType<DeleteStep>().Select(s => s.Path));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(styles, StringComparison.OrdinalIgnoreCase));
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.False(LongPath.DirectoryExists(cache));
         Assert.True(LongPath.FileExists(image));
         Assert.True(LongPath.FileExists(edits));
         Assert.True(LongPath.DirectoryExists(presets));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>
@@ -487,7 +487,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
         var cache = Populate(Path.Combine(inside, "Capture", "CaptureOne", "Cache"));
         List(Path.Combine(above, "Above.cosessiondb"), Path.Combine(inside, "Shoot.cosessiondb"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([cache], plan.Steps.OfType<DeleteStep>().Select(s => s.Path));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(above, StringComparison.OrdinalIgnoreCase));
@@ -518,7 +518,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
             Path.Combine(_environment.UserProfile, "Stray.cosessiondb"),
             Path.Combine(plain, "Plain.cosessiondb"));
 
-        Assert.Empty(await CreateProvider().DiscoverToolRootsAsync());
+        Assert.Empty(await CreateProvider().DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -533,7 +533,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
         var cache = Populate(CacheOf(folder));
         List(Path.Combine(folder, "Copy.cocatalogdb"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(folder, StringComparison.OrdinalIgnoreCase));
@@ -551,7 +551,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
         var own = Populate(Path.Combine(session, "Output", "Cache"));
         List(Path.Combine(session, "Studio.cosessiondb"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(plan.Steps.OfType<DeleteStep>(), s => s.Path.Equals(own, StringComparison.OrdinalIgnoreCase));
         Assert.Equal(2, plan.Steps.Count);
@@ -565,7 +565,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
         File.Delete(Path.Combine(session, "Gone.cosessiondb"));
         List(Path.Combine(session, "Gone.cosessiondb"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(session, StringComparison.OrdinalIgnoreCase));
@@ -581,7 +581,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
         SymbolicLink.ToDirectory(CacheOf(catalog), elsewhere);
         List(catalog);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(CacheOf(catalog), StringComparison.OrdinalIgnoreCase));
@@ -600,7 +600,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
         List(open, closed);
 
         var liveTrees = new FakeLiveTreeInspector().WithHeldFile(Path.Combine(open, "Open.cocatalogdb"), "CaptureOne");
-        var plan = await CreateProvider(liveTrees).PlanAsync();
+        var plan = await CreateProvider(liveTrees).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([CacheOf(closed)], plan.Steps.OfType<DeleteStep>().Select(s => s.Path));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(CacheOf(open), StringComparison.OrdinalIgnoreCase));
@@ -616,12 +616,12 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
 
         var liveTrees = new FakeLiveTreeInspector();
         var provider = CreateProvider(liveTrees);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(plan.Steps);
 
         liveTrees.WithHeldFile(Path.Combine(catalog, "Later.cocatalogdb"), "CaptureOne");
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(LongPath.DirectoryExists(CacheOf(catalog)));
     }
@@ -635,7 +635,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
         List(catalog);
 
         var liveTrees = new FakeLiveTreeInspector().WithHeldFile(Path.Combine(catalog, "writelock"), "CaptureOne");
-        var plan = await CreateProvider(liveTrees).PlanAsync();
+        var plan = await CreateProvider(liveTrees).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
     }
@@ -650,7 +650,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
         var missing = Path.Combine(ShelfDrive, "Shoots", "Away.cocatalog");
         List(missing);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -668,7 +668,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
         var missing = Path.Combine(ShelfDrive, "Shoots", "Away.cocatalog");
         List(present, missing);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(plan.Steps);
         Assert.Contains(plan.Notes, n => n.Message.Contains(missing, StringComparison.Ordinal));
@@ -684,7 +684,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
         _volumes.With(Path.GetPathRoot(ShootDrive)!);
         List(Path.Combine(ShootDrive, "Deleted.cocatalog"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.False(plan.WasNotExamined);
@@ -700,9 +700,9 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning);
@@ -722,9 +722,9 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains(company, StringComparison.Ordinal));
@@ -741,7 +741,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
         var session = Session("Studio");
         List(catalog, Path.Combine(session, "Studio.cosessiondb"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(3, plan.Steps.Count);
         Assert.Single(plan.Steps.OfType<DeleteStep>().SelectMany(s => s.Facets).Select(f => f.Label).Distinct());
@@ -756,7 +756,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
         Directory.CreateDirectory(Path.Combine(catalog, "Cache", "Thumbnails"));
         List(catalog);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
     }
@@ -767,7 +767,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
     {
         List(Catalog("Weddings"));
 
-        var plan = await CreateProvider(inspector: new FakeProcessInspector("CaptureOne")).PlanAsync();
+        var plan = await CreateProvider(inspector: new FakeProcessInspector("CaptureOne")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Message.Contains("CaptureOne", StringComparison.Ordinal));
     }
@@ -783,7 +783,7 @@ public sealed class CaptureOneCacheProviderTests : IDisposable
         var session = Session("Studio");
         List(catalog, Path.Combine(session, "Studio.cosessiondb"));
 
-        var roots = await CreateProvider().DiscoverToolRootsAsync();
+        var roots = await CreateProvider().DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         var catalogRoot = Assert.Single(roots, r => r.Path.Equals(catalog, StringComparison.OrdinalIgnoreCase));
         Assert.True(catalogRoot.RecognisesFolder("Cache"));

@@ -71,7 +71,7 @@ public sealed class PlanExecutorStepOverlapTests : IDisposable
             activity: null,
             progress: null,
             underway: null,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         Assert.True(firstSawSecond, "The first folder was removed alone: the second had not started.");
         Assert.True(secondSawFirst, "The second folder was removed alone: the first had not started.");
@@ -120,7 +120,7 @@ public sealed class PlanExecutorStepOverlapTests : IDisposable
             activity: null,
             progress: null,
             underway: null,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         var order = fs.Deleted.ToList();
         var lastOfInner = order.FindLastIndex(path => LongPath.Contains(inner, path));
@@ -157,7 +157,7 @@ public sealed class PlanExecutorStepOverlapTests : IDisposable
             activity: null,
             progress: null,
             underway: null,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         Assert.All(result.Steps, step => Assert.True(step.Succeeded, step.Message));
         Assert.All(trees, tree => Assert.False(Directory.Exists(tree)));
@@ -196,7 +196,7 @@ public sealed class PlanExecutorStepOverlapTests : IDisposable
             activity: null,
             progress: null,
             underway: null,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         Assert.True(check.AskedWhileTheOtherDeleted, "The use check was asked before the other step began deleting.");
 

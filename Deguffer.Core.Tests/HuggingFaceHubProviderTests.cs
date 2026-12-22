@@ -148,7 +148,7 @@ public sealed class HuggingFaceHubProviderTests : IDisposable
         var environment = new FakeUserEnvironment(_temp.Path);
         Install((Gpt2, 548_000_000));
 
-        Assert.False(await new HuggingFaceHubProvider(environment, _runner, liveTrees: _liveTrees).IsPresentAsync());
+        Assert.False(await new HuggingFaceHubProvider(environment, _runner, liveTrees: _liveTrees).IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -187,8 +187,8 @@ public sealed class HuggingFaceHubProviderTests : IDisposable
     [Fact]
     public async Task IsNotPresentWhereTheToolHasDownloadedNothing()
     {
-        Assert.False(await CreateProvider().IsPresentAsync());
-        Assert.True((await CreateProvider().PlanAsync()).IsEmpty);
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>A version too old to be asked still shows the row, because the plan says why it offers nothing.</summary>
@@ -198,7 +198,7 @@ public sealed class HuggingFaceHubProviderTests : IDisposable
         Version = "1.31.0";
         Install((Gpt2, 548_000_000));
 
-        Assert.True(await CreateProvider().IsPresentAsync());
+        Assert.True(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -216,7 +216,7 @@ public sealed class HuggingFaceHubProviderTests : IDisposable
         Version = version;
         Install((Gpt2, 548_000_000));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(offered, plan.Steps.Count == 1);
 
@@ -232,7 +232,7 @@ public sealed class HuggingFaceHubProviderTests : IDisposable
     {
         Install((Gpt2, 3_100_000_000), (Whisper, 484_000_000), (Squad, 89_500_000));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(SafetyTier.UserData, plan.Tier);
         Assert.Empty(plan.TargetedPaths);
@@ -267,7 +267,7 @@ public sealed class HuggingFaceHubProviderTests : IDisposable
     {
         Install((Gpt2, 548_000_000));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.Cast<RunCommandStep>());
         Assert.DoesNotContain(@"\\?\", step.Arguments, StringComparison.Ordinal);
@@ -289,7 +289,7 @@ public sealed class HuggingFaceHubProviderTests : IDisposable
         Directory.CreateDirectory(Path.Combine(unlisted, "blobs"));
         File.WriteAllBytes(Path.Combine(unlisted, "blobs", "partial.incomplete"), new byte[4096]);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var survivor in new[]
                  {
@@ -316,10 +316,10 @@ public sealed class HuggingFaceHubProviderTests : IDisposable
         Install((Gpt2, 548_000_000));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         _listed[Gpt2] = 612_000_000;
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         var outcome = Assert.Single(result.Steps);
         Assert.True(outcome.Succeeded);
@@ -344,7 +344,7 @@ public sealed class HuggingFaceHubProviderTests : IDisposable
         OnRemove = _ => Directory.Delete(Path.Combine(Hub, beside), recursive: true);
 
         var provider = CreateProvider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.NotNull(result.Verification);
         Assert.False(result.Verification.Passed);
@@ -358,14 +358,14 @@ public sealed class HuggingFaceHubProviderTests : IDisposable
         Install((Gpt2, 548_000_000), (Whisper, 484_000_000));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var chosen = plan.Steps.Single(step => step.Subjects.Contains(Folder(Gpt2)));
         var narrowed = await plan.NarrowedToAsync([chosen]);
 
         Assert.Contains(narrowed.ProtectedPaths, p => p.Path == Folder(Whisper));
 
         OnRemove = _ => Directory.Delete(Folder(Whisper), recursive: true);
-        var result = await provider.ExecuteAsync(narrowed);
+        var result = await provider.ExecuteAsync(narrowed, ct: TestContext.Current.CancellationToken);
 
         Assert.NotNull(result.Verification);
         Assert.Contains(result.Verification.Failures, check => check.Subject == Folder(Whisper));
@@ -376,7 +376,7 @@ public sealed class HuggingFaceHubProviderTests : IDisposable
     {
         Install((Gpt2, 548_000_000), (Whisper, 484_000_000));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
         var kept = plan.WithKeepList(new HashSet<string>([Whisper], StringComparer.OrdinalIgnoreCase));
 
         Assert.Equal([Folder(Gpt2)], kept.Steps.Select(step => step.Subjects.Single()));
@@ -390,7 +390,7 @@ public sealed class HuggingFaceHubProviderTests : IDisposable
         Install((Gpt2, 548_000_000), (Whisper, 484_000_000));
         _liveTrees.WithHeldFile(SnapshotFile(Whisper), "python.exe");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Folder(Gpt2)], plan.Steps.Select(step => step.Subjects.Single()));
         Assert.Contains(plan.Notes, note => note.Severity == PlanNoteSeverity.Warning && note.Message.Contains(Whisper, StringComparison.Ordinal));
@@ -403,7 +403,7 @@ public sealed class HuggingFaceHubProviderTests : IDisposable
         Install((Gpt2, 548_000_000));
         _liveTrees.CannotTellFromNow();
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == Folder(Gpt2));
@@ -421,7 +421,7 @@ public sealed class HuggingFaceHubProviderTests : IDisposable
 
         using var denied = DeniedDirectory.WithUnreadableAttributes(Path.Combine(Folder(Gpt2), "snapshots"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, note => note.Severity == PlanNoteSeverity.Warning);
@@ -437,10 +437,10 @@ public sealed class HuggingFaceHubProviderTests : IDisposable
         Install((Gpt2, 548_000_000));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         _liveTrees.WithHeldFile(SnapshotFile(Gpt2), "python.exe");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         var outcome = Assert.Single(result.Steps);
         Assert.False(outcome.Succeeded);
@@ -459,7 +459,7 @@ public sealed class HuggingFaceHubProviderTests : IDisposable
             ? new CommandOutcome(exitCode, output, string.Empty)
             : Reply(arguments));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -475,7 +475,7 @@ public sealed class HuggingFaceHubProviderTests : IDisposable
         SymbolicLink.ToDirectory(Folder(Gpt2), outside);
         _listed[Gpt2] = 548_000_000;
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, note => note.Message.Contains("link to somewhere else", StringComparison.Ordinal));
@@ -488,7 +488,7 @@ public sealed class HuggingFaceHubProviderTests : IDisposable
         Install();
         _listed[Gpt2] = 548_000_000;
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, note => note.Message.Contains($"Leaving {Gpt2} alone", StringComparison.Ordinal));
@@ -501,7 +501,7 @@ public sealed class HuggingFaceHubProviderTests : IDisposable
         Install((Gpt2, 548_000_000));
         ReportedHub = _environment.UserProfile;
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, note => note.Message.Contains("will not run 'hf cache rm' there", StringComparison.Ordinal));

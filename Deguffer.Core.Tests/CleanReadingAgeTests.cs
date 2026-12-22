@@ -54,7 +54,7 @@ public sealed class CleanReadingAgeTests : IDisposable
         var scratch = Path.GetDirectoryName(busy)!;
 
         // The preview's reading, with nothing working in the folder.
-        Assert.Empty((await inspector.FindLiveChildrenAsync([scratch])).Live);
+        Assert.Empty((await inspector.FindLiveChildrenAsync([scratch], TestContext.Current.CancellationToken)).Live);
 
         _calls.With(new FakeListedProcess
         {
@@ -151,7 +151,7 @@ public sealed class CleanReadingAgeTests : IDisposable
                 activity: null,
                 progress: null,
                 underway: null,
-                ct: CancellationToken.None);
+                ct: TestContext.Current.CancellationToken);
 
     private static StoppedOnDispose Start(string program)
     {

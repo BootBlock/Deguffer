@@ -47,7 +47,7 @@ public sealed class DuplicateCsvTests : IDisposable
         };
         var saved = Path.Combine(_temp.Path, "results.csv");
 
-        var saving = await DuplicateCsv.SaveAsync(saved, groups, default);
+        var saving = await DuplicateCsv.SaveAsync(saved, groups, TestContext.Current.CancellationToken);
 
         Assert.True(saving.Saved, saving.Summary);
         var rows = Parse(saved);
@@ -88,7 +88,7 @@ public sealed class DuplicateCsvTests : IDisposable
     {
         var saved = Path.Combine(_temp.Path, "results.csv");
 
-        await DuplicateCsv.SaveAsync(saved, [Group(checksum: null, @"C:\Фото\a.jpg", @"C:\b.jpg")], default);
+        await DuplicateCsv.SaveAsync(saved, [Group(checksum: null, @"C:\Фото\a.jpg", @"C:\b.jpg")], TestContext.Current.CancellationToken);
 
         var bytes = File.ReadAllBytes(saved);
         Assert.Equal([0xEF, 0xBB, 0xBF], bytes[..3]);
@@ -111,7 +111,7 @@ public sealed class DuplicateCsvTests : IDisposable
         File.WriteAllText(saved, "an older export");
         File.WriteAllText(saved + ".tmp", "the user's own file");
 
-        var saving = await DuplicateCsv.SaveAsync(saved, [Group(checksum: null, @"C:\a.jpg", @"C:\b.jpg")], default);
+        var saving = await DuplicateCsv.SaveAsync(saved, [Group(checksum: null, @"C:\a.jpg", @"C:\b.jpg")], TestContext.Current.CancellationToken);
 
         Assert.True(saving.Saved);
         Assert.Equal("Saved 1 group and 2 copies as results.csv.", saving.Summary);
@@ -152,7 +152,7 @@ public sealed class DuplicateCsvTests : IDisposable
             },
             CsvFiles.Windows.Delete);
 
-        var saving = await DuplicateCsv.SaveAsync(saved, [Group(checksum: null, @"C:\a.jpg", @"C:\b.jpg")], files, default);
+        var saving = await DuplicateCsv.SaveAsync(saved, [Group(checksum: null, @"C:\a.jpg", @"C:\b.jpg")], files, TestContext.Current.CancellationToken);
 
         Assert.True(saving.Saved, saving.Summary);
         Assert.Equal(3, handed.Count);
@@ -168,7 +168,7 @@ public sealed class DuplicateCsvTests : IDisposable
         var saved = Path.Combine(folder, "results.csv");
         using var held = new FileStream(saved, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
 
-        var saving = await DuplicateCsv.SaveAsync(saved, [Group(checksum: null, @"C:\a.jpg", @"C:\b.jpg")], default);
+        var saving = await DuplicateCsv.SaveAsync(saved, [Group(checksum: null, @"C:\a.jpg", @"C:\b.jpg")], TestContext.Current.CancellationToken);
 
         Assert.False(saving.Saved);
         Assert.StartsWith("The results were not saved: ", saving.Summary, StringComparison.Ordinal);

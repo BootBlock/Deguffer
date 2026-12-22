@@ -103,7 +103,7 @@ public sealed class ClaudeCodeCommandSnapshotProviderTests : IDisposable
     {
         Write(Path.Combine(_environment.TempPath, "claude", ProjectFolder, SessionA, "tasks"), "a.output", 128);
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -119,9 +119,9 @@ public sealed class ClaudeCodeCommandSnapshotProviderTests : IDisposable
         var unrecognised = Write(Path.Combine(Snapshots, "notes"), "keep.txt", 512);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(SafetyTier.RegenerableCache, plan.Tier);
         Assert.Equal([ended], Offered(plan));
@@ -129,7 +129,7 @@ public sealed class ClaudeCodeCommandSnapshotProviderTests : IDisposable
         AssertKept(plan, Snapshots);
         AssertKept(plan, Path.GetDirectoryName(unrecognised)!);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(ended), "a snapshot no running session can have made survived");
@@ -157,7 +157,7 @@ public sealed class ClaudeCodeCommandSnapshotProviderTests : IDisposable
         SessionStarted(SessionB);
         var kept = Snapshot(After);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         AssertKept(plan, kept);
@@ -173,7 +173,7 @@ public sealed class ClaudeCodeCommandSnapshotProviderTests : IDisposable
         SessionStarted();
         var close = Snapshot(Started - TimeSpan.FromMinutes(90));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         AssertKept(plan, close);
@@ -192,12 +192,12 @@ public sealed class ClaudeCodeCommandSnapshotProviderTests : IDisposable
         var abandoned = Snapshot(After, removalBegun: true);
         var provider = CreateProvider();
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([abandoned], Offered(plan));
         AssertKept(plan, inUse);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(abandoned), "the clean held back a snapshot Claude Code had begun to remove");
         Assert.True(Directory.Exists(inUse), "a snapshot a running session may be using was removed");
@@ -212,7 +212,7 @@ public sealed class ClaudeCodeCommandSnapshotProviderTests : IDisposable
         var old = Snapshot(Before);
 
         var plan = await CreateProvider(FakeProcessInspector.NothingRunning.WithProcess(SessionProcess, ProcessLiveness.Undetermined))
-            .PlanAsync();
+            .PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         AssertKept(plan, old);
@@ -235,7 +235,7 @@ public sealed class ClaudeCodeCommandSnapshotProviderTests : IDisposable
         var old = Snapshot(Before);
         var abandoned = Snapshot(Before, removalBegun: true);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([abandoned], Offered(plan));
         AssertKept(plan, old);
@@ -254,11 +254,11 @@ public sealed class ClaudeCodeCommandSnapshotProviderTests : IDisposable
         var snapshot = Snapshot(Before);
         var provider = CreateProvider(SessionRunning.WithProcess(SessionProcess + 1, ProcessLiveness.Running(Before - TimeSpan.FromHours(1))));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Equal([snapshot], Offered(plan));
 
         _claude.Registered(SessionProcess + 1, SessionB, Before - TimeSpan.FromHours(1));
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(snapshot), "the clean removed a snapshot a session running by then may be using");
         Assert.Equal(0, result.BytesReclaimed);
@@ -275,11 +275,11 @@ public sealed class ClaudeCodeCommandSnapshotProviderTests : IDisposable
         var snapshot = Snapshot(Before);
         var provider = CreateProvider();
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Equal([snapshot], Offered(plan));
 
         Directory.Delete(_claude.Sessions, recursive: true);
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(snapshot), "the clean took a snapshot on a list Claude Code no longer keeps");
     }
@@ -294,7 +294,7 @@ public sealed class ClaudeCodeCommandSnapshotProviderTests : IDisposable
         Snapshot(Before);
         Write(Path.Combine(_environment.TempPath, "claude", ProjectFolder, SessionA, "scratchpad"), "notes.md", 128);
 
-        var claimed = await CreateProvider().ClaimedEntriesAsync([_environment.TempPath]);
+        var claimed = await CreateProvider().ClaimedEntriesAsync([_environment.TempPath], TestContext.Current.CancellationToken);
 
         Assert.Equal([Snapshots], claimed);
     }
@@ -309,11 +309,11 @@ public sealed class ClaudeCodeCommandSnapshotProviderTests : IDisposable
         SymbolicLink.ToDirectory(Snapshots, outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(kept));
     }

@@ -67,7 +67,7 @@ public sealed class PlanRouteTests
     {
         var providers = new[] { new FakeCleanupProvider("npm"), new FakeCleanupProvider("conda") };
 
-        var tally = await new PlanRoute(new CleanupPlanner(providers)).Timed.Run(CancellationToken.None);
+        var tally = await new PlanRoute(new CleanupPlanner(providers)).Timed.Run(TestContext.Current.CancellationToken);
 
         Assert.Equal(2, tally.Items);
         Assert.True(tally.Complete);
@@ -96,8 +96,8 @@ public sealed class PlanRouteTests
         };
         var route = new PlanRoute(new CleanupPlanner([asking, new FakeCleanupProvider("quiet")])).Timed;
 
-        var first = (await route.Run(CancellationToken.None)).Planning!;
-        var second = (await route.Run(CancellationToken.None)).Planning!;
+        var first = (await route.Run(TestContext.Current.CancellationToken)).Planning!;
+        var second = (await route.Run(TestContext.Current.CancellationToken)).Planning!;
 
         Assert.Equal(2, first.Of(MachineCall.ProcessTable).Calls);
         Assert.Equal(2, second.Of(MachineCall.ProcessTable).Calls);
@@ -123,8 +123,8 @@ public sealed class PlanRouteTests
         };
         var route = new PlanRoute(new CleanupPlanner([asking])).Timed;
 
-        var first = (await route.Run(CancellationToken.None)).Planning!;
-        var second = (await route.Run(CancellationToken.None)).Planning!;
+        var first = (await route.Run(TestContext.Current.CancellationToken)).Planning!;
+        var second = (await route.Run(TestContext.Current.CancellationToken)).Planning!;
 
         Assert.Equal([('C', 1, 1), ('D', 1, 0)], first.Builds.Select(build => (build.DriveLetter, build.TableAnswers, build.WalkAnswers)));
         Assert.Equal(first.Builds.Select(build => (build.DriveLetter, build.TableAnswers, build.WalkAnswers)), second.Builds.Select(build => (build.DriveLetter, build.TableAnswers, build.WalkAnswers)));

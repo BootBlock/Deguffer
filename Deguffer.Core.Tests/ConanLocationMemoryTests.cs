@@ -110,7 +110,7 @@ public sealed class ConanLocationMemoryTests : RowLocationMemoryTests
         var provider = await TrustAsync();
 
         provider.InvalidateCaches();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Equal(0, Starts);
@@ -129,7 +129,7 @@ public sealed class ConanLocationMemoryTests : RowLocationMemoryTests
 
         Configure(Environment.UserProfile);
         provider.InvalidateCaches();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Equal(0, Starts);
@@ -145,7 +145,7 @@ public sealed class ConanLocationMemoryTests : RowLocationMemoryTests
         var provider = await TrustAsync();
 
         provider.InvalidateCaches();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, Starts);
         Assert.Single(plan.Steps.OfType<RunCommandStep>());

@@ -62,7 +62,7 @@ public sealed class HuggingFaceLocationMemoryTests : RowLocationMemoryTests
         for (var pass = 0; pass < 2; pass++)
         {
             provider.InvalidateCaches();
-            await provider.PlanAsync();
+            await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         }
 
         Assert.Equal(0, Starts);

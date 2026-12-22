@@ -280,7 +280,7 @@ public class ExploreTreeTests
             created: new ExploreTimestamp[6],
             modified: new ExploreTimestamp[6],
             visibility: new FileVisibility[6],
-            childOrder: ExploreChildOrder.BySize);
+            childOrder: ExploreChildOrder.BySize, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(100, tree.TotalBytes);
         Assert.Equal(150, tree.TotalLength);

@@ -32,8 +32,8 @@ public sealed class IvyCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public sealed class IvyCacheProviderTests : IDisposable
     {
         CreateAt(Home, @"cache\org.scala-lang", 4096);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(Home, "cache")], plan.TargetedPaths);
         Assert.True(plan.EstimatedBytes > 0);
@@ -61,7 +61,7 @@ public sealed class IvyCacheProviderTests : IDisposable
 
         Assert.Equal(SafetyTier.DoNotTouch, IvyCacheProvider.Children.Classify("local").Tier);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.All(plan.TargetedPaths, path => Assert.False(LongPath.Contains(path, local), $"{path} would take {local} with it."));
         Assert.Contains(plan.ProtectedPaths, p =>
@@ -77,7 +77,7 @@ public sealed class IvyCacheProviderTests : IDisposable
         CreateAt(Home, "cache", 1024);
         var unknown = CreateAt(Home, "something-else", 4096);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(unknown, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.ProtectedPaths, p =>
@@ -93,12 +93,12 @@ public sealed class IvyCacheProviderTests : IDisposable
         File.WriteAllText(credentials, "realm=Example\nhost=repo.example.test\nuser=someone\npassword=<YOUR_PASSWORD>");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(credentials, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(Path.Combine(Home, "cache")));
@@ -114,11 +114,11 @@ public sealed class IvyCacheProviderTests : IDisposable
         var local = CreateAt(Home, "local", 1024);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Directory.Delete(local, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(local, StringComparison.OrdinalIgnoreCase));
@@ -132,7 +132,7 @@ public sealed class IvyCacheProviderTests : IDisposable
         var stranger = CreateAt(outside, "cache", 4096);
         DirectoryLink.Create(kind, Home, outside);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(Directory.Exists(stranger));
@@ -144,7 +144,7 @@ public sealed class IvyCacheProviderTests : IDisposable
     {
         CreateAt(Home, "cache", 1024);
 
-        var plan = await CreateProvider(new FakeProcessInspector("java")).PlanAsync();
+        var plan = await CreateProvider(new FakeProcessInspector("java")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning);
     }
@@ -202,14 +202,14 @@ public sealed class IvyCacheProviderTests : IDisposable
             FakeProcessInspector.NothingRunning,
             FakeDirectoryScanner.RemovingOnFirstMeasure(notes));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(notes));
         Assert.Equal(
             PathPresence.Present,
             Assert.Single(plan.ProtectedPaths, p => p.Path.Equals(notes, StringComparison.OrdinalIgnoreCase)).PresenceBefore);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             VerificationOutcome.RemovedFromOutside,

@@ -57,7 +57,7 @@ public sealed class ScanFoldersOnSeveralDisksTests
         var sources = new CompanyMftSourceFactory(Deadline, ('X', Photos()), ('Y', Photos()));
         var tuner = Tuner(new FakeStorageQueries().Volume(@"X:\", 1).Volume(@"Y:\", 2), @"X:\", @"Y:\");
 
-        var scans = await new ExploreScanner(sources, tuning: tuner).ScanFoldersAsync([@"X:\Photos", @"Y:\Photos"]);
+        var scans = await new ExploreScanner(sources, tuning: tuner).ScanFoldersAsync([@"X:\Photos", @"Y:\Photos"], ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, sources.MostAtOnce);
         Assert.Equal([@"X:\Photos\a.jpg", @"Y:\Photos\a.jpg"], scans.Select(scan => scan.Tree.PathOf(Assert.Single(scan.Tree.ChildrenOf(scan.Node).ToArray()))));
@@ -71,7 +71,7 @@ public sealed class ScanFoldersOnSeveralDisksTests
         var sources = new CompanyMftSourceFactory(Company, ('X', Photos()), ('Y', Photos()));
         var tuner = Tuner(new FakeStorageQueries().Volume(@"X:\", 1).Volume(@"Y:\", 1), @"X:\", @"Y:\");
 
-        await new ExploreScanner(sources, tuning: tuner).ScanFoldersAsync([@"X:\Photos", @"Y:\Photos"]);
+        await new ExploreScanner(sources, tuning: tuner).ScanFoldersAsync([@"X:\Photos", @"Y:\Photos"], ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, sources.MostAtOnce);
         Assert.Equal(2, sources.OpenCount);
@@ -84,7 +84,7 @@ public sealed class ScanFoldersOnSeveralDisksTests
         var sources = new CompanyMftSourceFactory(Company, ('X', Photos()), ('Y', Photos()));
         var tuner = Tuner(new FakeStorageQueries().Volume(@"X:\", 1), @"X:\", @"Y:\");
 
-        await new ExploreScanner(sources, tuning: tuner).ScanFoldersAsync([@"X:\Photos", @"Y:\Photos"]);
+        await new ExploreScanner(sources, tuning: tuner).ScanFoldersAsync([@"X:\Photos", @"Y:\Photos"], ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, sources.MostAtOnce);
     }
@@ -102,9 +102,9 @@ public sealed class ScanFoldersOnSeveralDisksTests
         var sources = new FailingMftSourceFactory(Photos(), failing: 'Y', held: 'X');
         var tuner = Tuner(new FakeStorageQueries().Volume(@"X:\", 1).Volume(@"Y:\", 2), @"X:\", @"Y:\");
 
-        var scan = new ExploreScanner(sources, tuning: tuner).ScanFoldersAsync([@"X:\Photos", @"Y:\Photos"]).AsTask();
+        var scan = new ExploreScanner(sources, tuning: tuner).ScanFoldersAsync([@"X:\Photos", @"Y:\Photos"], ct: TestContext.Current.CancellationToken).AsTask();
 
-        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => scan.WaitAsync(TimeSpan.FromSeconds(30)));
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => scan.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
         Assert.Equal(FailingMftSourceFactory.Failure, thrown.Message);
     }
 }

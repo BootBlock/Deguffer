@@ -49,7 +49,7 @@ public sealed class RecentFileStepTests : IDisposable
         var floor = MinimumAge.Within(TimeSpan.FromDays(30), DateTime.UtcNow);
 
         var plan = await new TargetsProvider(Profile(), new FakeDirectoryScanner(), Target(file)) { Floor = floor }
-            .PlanAsync(Hours8);
+            .PlanAsync(Hours8, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Equal(floor, plan.Keep);
@@ -64,7 +64,7 @@ public sealed class RecentFileStepTests : IDisposable
         var floor = MinimumAge.Within(TimeSpan.FromDays(30), DateTime.UtcNow);
 
         var plan = await new TargetsProvider(Profile(), new FakeDirectoryScanner(), Target(file)) { Floor = floor }
-            .PlanAsync(Hours8);
+            .PlanAsync(Hours8, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(file, Assert.IsType<DeleteFileStep>(Assert.Single(plan.Steps)).Path);
     }
@@ -95,7 +95,7 @@ public sealed class RecentFileStepTests : IDisposable
         var link = Path.Combine(_temp.CreateDirectory("logs"), "recent-link.bin");
         SymbolicLink.ToFile(link, target);
 
-        var plan = await new TargetsProvider(Profile(), new FakeDirectoryScanner(), Target(link)).PlanAsync(Hours8);
+        var plan = await new TargetsProvider(Profile(), new FakeDirectoryScanner(), Target(link)).PlanAsync(Hours8, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         AssertWithheldAsRecent(plan, link);
@@ -111,7 +111,7 @@ public sealed class RecentFileStepTests : IDisposable
     {
         var store = _temp.CreateFile(8192, "Documents", "archive.pst");
 
-        var plan = await new TargetsProvider(Profile(), new FakeDirectoryScanner(), Target(store)).PlanAsync(Hours8);
+        var plan = await new TargetsProvider(Profile(), new FakeDirectoryScanner(), Target(store)).PlanAsync(Hours8, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Equal(Withholding.MailStore, Assert.Single(plan.ProtectedPaths, p => p.Path == store).Withheld);
@@ -124,7 +124,7 @@ public sealed class RecentFileStepTests : IDisposable
         var file = TempDirectory.Age(_temp.CreateFile(4096, "logs", "tool.log"), TimeSpan.FromDays(30));
         var guard = Hours8;
 
-        var plan = await new TargetsProvider(Profile(), new FakeDirectoryScanner(), Target(file)).PlanAsync(guard);
+        var plan = await new TargetsProvider(Profile(), new FakeDirectoryScanner(), Target(file)).PlanAsync(guard, ct: TestContext.Current.CancellationToken);
 
         var step = Assert.IsType<DeleteFileStep>(Assert.Single(plan.Steps));
         Assert.Equal(new FileAgeVerdict(guard, Keeps: false), step.AgeVerdict);

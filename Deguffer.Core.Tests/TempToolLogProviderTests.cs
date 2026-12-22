@@ -53,13 +53,13 @@ public sealed class TempToolLogProviderTests : IDisposable
         var telemetry = Entry(64, "VSTelem", "NgenPdb", "x.pdb");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(4096 + 2048 + 1024 + 512, plan.EstimatedBytes);
         Assert.Equal(3, plan.Steps.OfType<ClearDirectoryStep>().Count());
         Assert.Single(plan.Steps.OfType<DeleteFileStep>());
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(Path.Combine(UserTemp, "DiagOutputDir", "RdClientAutoTrace")), "a log folder was removed rather than emptied");
         Assert.True(Directory.Exists(Path.Combine(UserTemp, "servicehub", "logs")), "a log folder was removed rather than emptied");
@@ -89,7 +89,7 @@ public sealed class TempToolLogProviderTests : IDisposable
         var log = Entry(1, "vscode-inno-updater-1756000000.log");
         Entry(1, "VSTelem", "x");
 
-        var claimed = await CreateProvider().ClaimedEntriesAsync([UserTemp]);
+        var claimed = await CreateProvider().ClaimedEntriesAsync([UserTemp], TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { Path.Combine(UserTemp, "DiagOutputDir"), Path.Combine(UserTemp, "servicehub"), log }.Order(StringComparer.Ordinal),

@@ -79,8 +79,8 @@ public sealed class AdobeMediaCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -92,7 +92,7 @@ public sealed class AdobeMediaCacheProviderTests : IDisposable
     {
         Write(Path.Combine(Common, "LUTs", "Input", "graded.cube"));
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -105,9 +105,9 @@ public sealed class AdobeMediaCacheProviderTests : IDisposable
         var (cached, kept) = CreateLayout();
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(SafetyTier.RegenerableWithCost, plan.Tier);
         Assert.Equal([Files, Peaks, Database], plan.TargetedPaths);
@@ -125,7 +125,7 @@ public sealed class AdobeMediaCacheProviderTests : IDisposable
                 p.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.All(cached, path => Assert.False(File.Exists(path), $"{path} was left behind."));
@@ -156,7 +156,7 @@ public sealed class AdobeMediaCacheProviderTests : IDisposable
         var besideTheDatabase = Write(Path.Combine(database, "Exports", "final.mp4"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [
@@ -168,7 +168,7 @@ public sealed class AdobeMediaCacheProviderTests : IDisposable
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(chosen, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(database, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(File.Exists(movedFile));
@@ -202,7 +202,7 @@ public sealed class AdobeMediaCacheProviderTests : IDisposable
         var unrelated = Write(Path.Combine(other, AdobeMediaCacheLayout.FilesFolder, "c.cfa"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [
@@ -211,7 +211,7 @@ public sealed class AdobeMediaCacheProviderTests : IDisposable
             ],
             plan.TargetedPaths);
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(File.Exists(unrelated));
     }
 
@@ -229,14 +229,14 @@ public sealed class AdobeMediaCacheProviderTests : IDisposable
         var shared = Write(Path.Combine(share, AdobeMediaCacheLayout.FilesFolder, "a.cfa"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains(Path.Combine(share, AdobeMediaCacheLayout.FilesFolder), StringComparison.Ordinal));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(File.Exists(shared));
     }
 
@@ -249,7 +249,7 @@ public sealed class AdobeMediaCacheProviderTests : IDisposable
         _environment.WithRegistryValue(Release, AdobeMediaCacheLayout.FilesValue, cloud);
         Write(Path.Combine(cloud, AdobeMediaCacheLayout.FilesFolder, "a.cfa"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -264,13 +264,13 @@ public sealed class AdobeMediaCacheProviderTests : IDisposable
     {
         _volumes.Without(_temp.Path);
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
 
         var (cached, _) = CreateLayout();
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains(Files, StringComparison.Ordinal));
@@ -287,9 +287,9 @@ public sealed class AdobeMediaCacheProviderTests : IDisposable
         _environment.WithRegistryValue(Release, AdobeMediaCacheLayout.FilesValue, @"Adobe\Cache");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains(@"'Adobe\Cache'", StringComparison.Ordinal));
@@ -312,7 +312,7 @@ public sealed class AdobeMediaCacheProviderTests : IDisposable
         var (cached, _) = CreateLayout();
 
         var provider = CreateProvider(new FakeProcessInspector(process));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -324,16 +324,16 @@ public sealed class AdobeMediaCacheProviderTests : IDisposable
             Assert.Single(plan.ProtectedPaths, p => p.Path.Equals(folder, StringComparison.OrdinalIgnoreCase)).Reason,
             StringComparison.Ordinal));
 
-        var roots = await provider.DiscoverToolRootsAsync();
+        var roots = await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         Assert.False(Assert.Single(roots, r => r.Path.Equals(Common, StringComparison.OrdinalIgnoreCase))
             .RecognisesFolder(AdobeMediaCacheLayout.FilesFolder));
         Assert.False(Assert.Single(roots, r => r.Path.Equals(Files, StringComparison.OrdinalIgnoreCase))
             .RecognisesFolder("interview.wav 48000.cfa"));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.All(cached, path => Assert.True(File.Exists(path)));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>The clean asks again, so Premiere Pro opened while the preview was on screen holds the cache back.</summary>
@@ -344,12 +344,12 @@ public sealed class AdobeMediaCacheProviderTests : IDisposable
 
         var inspector = FakeProcessInspector.NothingRunning;
         var provider = CreateProvider(inspector);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Files, Peaks, Database], plan.TargetedPaths);
 
         inspector.WithRunning("Adobe Premiere Pro").PassTheReadingLimit();
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.All(cached, path => Assert.True(File.Exists(path), $"{path} was removed under a Premiere Pro started after the preview."));
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -364,7 +364,7 @@ public sealed class AdobeMediaCacheProviderTests : IDisposable
         Directory.CreateDirectory(Common);
         SymbolicLink.ToDirectory(Files, elsewhere);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -389,7 +389,7 @@ public sealed class AdobeMediaCacheProviderTests : IDisposable
         CreateLayout();
 
         var root = Assert.Single(
-            await CreateProvider().DiscoverToolRootsAsync(),
+            await CreateProvider().DiscoverToolRootsAsync(TestContext.Current.CancellationToken),
             r => r.Path.Equals(Common, StringComparison.OrdinalIgnoreCase));
 
         Assert.Equal(recognised, root.RecognisesFolder(child));
@@ -411,7 +411,7 @@ public sealed class AdobeMediaCacheProviderTests : IDisposable
         _environment.WithRegistryValue(Release, AdobeMediaCacheLayout.FilesValue, chosen);
 
         var policy = new ExploreActionPolicy(
-            [], [], new FakeVolumeInventory(), probedRoots: await CreateProvider().DiscoverToolRootsAsync());
+            [], [], new FakeVolumeInventory(), probedRoots: await CreateProvider().DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.False(policy.MayRemove(Common).IsAllowed);
         Assert.False(policy.MayRemove(Path.Combine(Common, "LUTs")).IsAllowed);
@@ -432,7 +432,7 @@ public sealed class AdobeMediaCacheProviderTests : IDisposable
         SymbolicLink.ToDirectory(Files, Path.Combine(_temp.Path, "elsewhere"));
 
         var policy = new ExploreActionPolicy(
-            [], [], new FakeVolumeInventory(), probedRoots: await CreateProvider().DiscoverToolRootsAsync());
+            [], [], new FakeVolumeInventory(), probedRoots: await CreateProvider().DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.False(policy.MayRemove(Files).IsAllowed);
     }
@@ -450,11 +450,11 @@ public sealed class AdobeMediaCacheProviderTests : IDisposable
         var nested = Write(Path.Combine(Files, AdobeMediaCacheLayout.FilesFolder, "nested.cfa"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Files, Peaks, Database], plan.TargetedPaths);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(File.Exists(nested));
@@ -487,19 +487,19 @@ public sealed class AdobeMediaCacheProviderTests : IDisposable
 
         var provider = new AdobeMediaCacheProvider(
             _environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning, volumes: volumes);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Files, Peaks, Database, Path.Combine(other, AdobeMediaCacheLayout.DatabaseFolder)], plan.TargetedPaths);
         Assert.Single(plan.ProtectedPaths, p => p.Path.Equals(Path.Combine(Common, "LUTs"), StringComparison.OrdinalIgnoreCase));
 
-        var explore = new ExploreActionPolicy([], [], volumes, probedRoots: await provider.DiscoverToolRootsAsync());
+        var explore = new ExploreActionPolicy([], [], volumes, probedRoots: await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.False(explore.MayRemove(Path.Combine(mirror, "LUTs")).IsAllowed);
         Assert.False(explore.MayRemove(Path.Combine(Common, "LUTs")).IsAllowed);
         Assert.True(explore.MayRemove(Path.Combine(mirror, AdobeMediaCacheLayout.FilesFolder)).IsAllowed);
         Assert.True(explore.MayRemove(Path.Combine(other, "LUTs")).IsAllowed);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.All(cached, path => Assert.False(File.Exists(path), $"{path} was left behind."));
@@ -527,12 +527,12 @@ public sealed class AdobeMediaCacheProviderTests : IDisposable
 
         var provider = new AdobeMediaCacheProvider(
             _environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning, volumes: volumes);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Files, Peaks, Database], plan.TargetedPaths);
         Assert.DoesNotContain(plan.ProtectedPaths, p => p.Path.Equals(named, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.All(cached, path => Assert.False(File.Exists(path)));
@@ -549,16 +549,16 @@ public sealed class AdobeMediaCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        await provider.IsPresentAsync();
+        await provider.IsPresentAsync(TestContext.Current.CancellationToken);
         var reads = _environment.RegistryReads;
 
-        await provider.PlanAsync();
-        await provider.DiscoverToolRootsAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(reads, _environment.RegistryReads);
 
         provider.InvalidateCaches();
-        await provider.IsPresentAsync();
+        await provider.IsPresentAsync(TestContext.Current.CancellationToken);
 
         Assert.True(_environment.RegistryReads > reads, "a rescan reused settings read before it.");
     }

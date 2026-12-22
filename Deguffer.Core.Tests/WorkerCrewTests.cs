@@ -50,7 +50,7 @@ public sealed class WorkerCrewTests
             Interlocked.Increment(ref claimed);
         }
 
-        var reached = allAtWork.Wait(HangGuard);
+        var reached = allAtWork.Wait(HangGuard, TestContext.Current.CancellationToken);
         var atWork = Helpers - allAtWork.CurrentCount;
         released.Set();
         crew.Finish();
@@ -91,7 +91,7 @@ public sealed class WorkerCrewTests
             started += (first.TryStartHelper() ? 1 : 0) + (second.TryStartHelper() ? 1 : 0);
         }
 
-        var reached = atWork.Wait(HangGuard);
+        var reached = atWork.Wait(HangGuard, TestContext.Current.CancellationToken);
         released.Set();
         first.Finish();
         second.Finish();
@@ -120,10 +120,10 @@ public sealed class WorkerCrewTests
         var crew = new WorkerCrew(2, () => static () => { }, () => true, _ => throw refused);
 
         var started = crew.TryStartHelper();
-        var finished = Task.Run(crew.Finish);
+        var finished = Task.Run(crew.Finish, TestContext.Current.CancellationToken);
 
         Assert.False(started);
         Assert.True(crew.Failed);
-        Assert.Same(refused, await Assert.ThrowsAsync<OutOfMemoryException>(() => finished.WaitAsync(TimeSpan.FromSeconds(10))));
+        Assert.Same(refused, await Assert.ThrowsAsync<OutOfMemoryException>(() => finished.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)));
     }
 }

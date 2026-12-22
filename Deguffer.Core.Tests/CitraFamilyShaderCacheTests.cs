@@ -84,9 +84,9 @@ public sealed class CitraFamilyShaderCacheTests : IDisposable
         var saves = WriteFile(Path.Combine(AzaharRoot, "sdmc", "Nintendo 3DS", "save.bin"));
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { precompiled, pipeline, global }.Order(StringComparer.OrdinalIgnoreCase),
@@ -101,7 +101,7 @@ public sealed class CitraFamilyShaderCacheTests : IDisposable
         Assert.Contains(plan.Notes, n => n.Message.Contains(Path.GetDirectoryName(vkTransferable)!, StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains(Path.Combine(shaders, "vulkan", "pipeline") + "'", StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(precompiled));
@@ -127,7 +127,7 @@ public sealed class CitraFamilyShaderCacheTests : IDisposable
         var lime = Precompiled(CitraFamily(Path.Combine(_environment.RoamingAppData, "Lime3DS")));
         var citra = WriteFile(Path.Combine(CitraFamily(Path.Combine(_environment.RoamingAppData, "Citra")), "shaders", "vulkan", "10de2684.bin"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { azahar, lime, citra }.Order(StringComparer.OrdinalIgnoreCase),
@@ -152,7 +152,7 @@ public sealed class CitraFamilyShaderCacheTests : IDisposable
         var precompiled = Precompiled(CitraFamily(Path.Combine(install, "user")));
         Declare(install);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([precompiled], plan.TargetedPaths);
         Assert.Equal([fork], plan.Steps.Select(step => step.Group).Distinct());
@@ -169,12 +169,12 @@ public sealed class CitraFamilyShaderCacheTests : IDisposable
         Declare(install);
 
         var provider = CreateProvider(new FakeProcessInspector("azahar"));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("Azahar", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(lookalike));
     }
@@ -195,7 +195,7 @@ public sealed class CitraFamilyShaderCacheTests : IDisposable
         WriteFile(Path.Combine(shaders, "opengl", "transferable", Title + ".bin"));
         WriteFile(Path.Combine(shaders, "bloom.glsl"));
 
-        var explore = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: await CreateProvider().DiscoverToolRootsAsync());
+        var explore = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: await CreateProvider().DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.True(explore.MayRemove(precompiled).IsAllowed);
         Assert.True(explore.MayRemove(pipeline).IsAllowed);
@@ -216,12 +216,12 @@ public sealed class CitraFamilyShaderCacheTests : IDisposable
         var citra = Precompiled(CitraFamily(Path.Combine(_environment.RoamingAppData, "Citra")));
 
         var provider = CreateProvider(new FakeProcessInspector("azahar"));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([citra], plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains("Azahar", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(precompiled));
         Assert.True(result.Verification!.Passed, result.Verification.Summary);

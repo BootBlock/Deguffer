@@ -25,8 +25,8 @@ public sealed class NpmCacheProviderTests : IDisposable
     {
         var provider = new NpmCacheProvider(_environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning);
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>#450: npm is asked where its cache is as the pass begins, and the plan awaits that answer.</summary>
@@ -55,8 +55,8 @@ public sealed class NpmCacheProviderTests : IDisposable
         var runner = new FakeProcessRunner().Responding(Npm, "config get cache", string.Empty);
         var provider = new NpmCacheProvider(_environment, runner, FakeProcessInspector.NothingRunning);
 
-        Assert.True(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public sealed class NpmCacheProviderTests : IDisposable
         var runner = new FakeProcessRunner().Responding(Npm, "config get cache", NpmConfig(relocated));
         var provider = new NpmCacheProvider(_environment, runner, FakeProcessInspector.NothingRunning);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var command = Assert.IsType<RunCommandStep>(Assert.Single(plan.Steps));
 
         Assert.Equal("config get cache userconfig globalconfig prefix", Assert.Single(runner.Invocations, i => i.Arguments.StartsWith("config", StringComparison.Ordinal)).Arguments);
@@ -128,7 +128,7 @@ public sealed class NpmCacheProviderTests : IDisposable
 
         _environment.WithExecutable("npm");
         var runner = new FakeProcessRunner().Responding(Npm, "config get cache", cache);
-        var plan = await new NpmCacheProvider(_environment, runner, FakeProcessInspector.NothingRunning).PlanAsync();
+        var plan = await new NpmCacheProvider(_environment, runner, FakeProcessInspector.NothingRunning).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Equal(0, plan.EstimatedBytes);
@@ -164,12 +164,12 @@ public sealed class NpmCacheProviderTests : IDisposable
             });
         var provider = new NpmCacheProvider(_environment, runner, FakeProcessInspector.NothingRunning);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(cache, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(npx, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
-        var verification = await provider.VerifyAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(4096, result.BytesReclaimed);
         Assert.True(verification.Passed);
@@ -216,7 +216,7 @@ public sealed class NpmCacheProviderTests : IDisposable
         var plan = await PlanWithPopulatedCache();
         var provider = new NpmCacheProvider(_environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(verification.Passed);
         Assert.Contains(verification.Checks, c => c.Detail.Contains("Not present before", StringComparison.Ordinal));
@@ -276,7 +276,7 @@ public sealed class NpmCacheProviderTests : IDisposable
         var runner = new FakeProcessRunner().Responding(Npm, "config get cache", NpmConfig(first));
         var provider = new NpmCacheProvider(_environment, runner, FakeProcessInspector.NothingRunning, null, new ToolAnswerMemory(clock));
 
-        var before = await provider.PlanAsync();
+        var before = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Contains(before.Steps.OfType<RunCommandStep>(), s => s.MeasuredPaths.Contains(Path.Combine(first, "_cacache")));
 
         // npm's cache config moved between scans; the planner invalidates before replanning.
@@ -284,7 +284,7 @@ public sealed class NpmCacheProviderTests : IDisposable
         runner.Responding(Npm, "config get cache", NpmConfig(moved));
         provider.InvalidateCaches();
 
-        var after = await provider.PlanAsync();
+        var after = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(after.Steps.OfType<RunCommandStep>(), s => s.MeasuredPaths.Contains(Path.Combine(moved, "_cacache")));
         Assert.DoesNotContain(after.Steps.OfType<RunCommandStep>(), s => s.MeasuredPaths.Contains(Path.Combine(first, "_cacache")));
@@ -333,7 +333,7 @@ public sealed class NpmCacheProviderTests : IDisposable
 
         _environment.WithExecutable("npm");
         var runner = new FakeProcessRunner().Responding(Npm, "config get cache", NpmConfig(printed), exitCode: 1);
-        var plan = await new NpmCacheProvider(_environment, runner, FakeProcessInspector.NothingRunning).PlanAsync();
+        var plan = await new NpmCacheProvider(_environment, runner, FakeProcessInspector.NothingRunning).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var command = Assert.IsType<RunCommandStep>(Assert.Single(plan.Steps));
         Assert.Equal([Path.Combine(cache, "_cacache")], command.MeasuredPaths);
@@ -351,7 +351,7 @@ public sealed class NpmCacheProviderTests : IDisposable
 
         _environment.WithExecutable("npm");
         var runner = new FakeProcessRunner().Responding(Npm, "config get cache", NpmConfig(relocated));
-        var plan = await new NpmCacheProvider(_environment, runner, FakeProcessInspector.NothingRunning).PlanAsync();
+        var plan = await new NpmCacheProvider(_environment, runner, FakeProcessInspector.NothingRunning).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n =>
             n.Message.StartsWith($"npm reports its cache directory as {relocated}.", StringComparison.Ordinal));
@@ -364,7 +364,7 @@ public sealed class NpmCacheProviderTests : IDisposable
     {
         _environment.WithExecutable("npm");
         var runner = new FakeProcessRunner().Responding(Npm, "config get cache", string.Empty, exitCode: 1);
-        var plan = await new NpmCacheProvider(_environment, runner, FakeProcessInspector.NothingRunning).PlanAsync();
+        var plan = await new NpmCacheProvider(_environment, runner, FakeProcessInspector.NothingRunning).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         var note = Assert.Single(plan.Notes);

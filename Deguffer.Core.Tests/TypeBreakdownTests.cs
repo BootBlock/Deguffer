@@ -21,7 +21,7 @@ public sealed class TypeBreakdownTests
     {
         var tree = Tree();
 
-        var breakdown = TypeBreakdown.Measure(tree, tree.RootNode);
+        var breakdown = TypeBreakdown.Measure(tree, tree.RootNode, TestContext.Current.CancellationToken);
 
         Assert.Equal(tree.SizeOf(tree.RootNode), breakdown.Shares.Sum(share => share.Bytes));
         Assert.Equal(Files(tree, tree.RootNode), breakdown.Shares.Sum(share => share.Files));
@@ -34,7 +34,7 @@ public sealed class TypeBreakdownTests
     {
         var tree = Tree();
 
-        var breakdown = TypeBreakdown.Measure(tree, tree.RootNode);
+        var breakdown = TypeBreakdown.Measure(tree, tree.RootNode, TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [
@@ -55,7 +55,7 @@ public sealed class TypeBreakdownTests
         var tree = Tree();
         var videos = Child(tree, tree.RootNode, "Videos");
 
-        var breakdown = TypeBreakdown.Measure(tree, videos);
+        var breakdown = TypeBreakdown.Measure(tree, videos, TestContext.Current.CancellationToken);
 
         var share = Assert.Single(breakdown.Shares);
         Assert.Equal((FileCategory.Video, 7_000L, 2), (share.Category, share.Bytes, share.Files));
@@ -69,8 +69,8 @@ public sealed class TypeBreakdownTests
     [Fact]
     public void ATieIsOrderedTheSameWayWhicheverComesFirst()
     {
-        var archivesFirst = TypeBreakdown.Measure(Flat(("a.zip", 50), ("b.mp3", 50)), ExploreTreeBuilder.RootNode);
-        var audioFirst = TypeBreakdown.Measure(Flat(("b.mp3", 50), ("a.zip", 50)), ExploreTreeBuilder.RootNode);
+        var archivesFirst = TypeBreakdown.Measure(Flat(("a.zip", 50), ("b.mp3", 50)), ExploreTreeBuilder.RootNode, TestContext.Current.CancellationToken);
+        var audioFirst = TypeBreakdown.Measure(Flat(("b.mp3", 50), ("a.zip", 50)), ExploreTreeBuilder.RootNode, TestContext.Current.CancellationToken);
 
         Assert.Equal([FileCategory.Audio, FileCategory.Archives], archivesFirst.Shares.Select(share => share.Category));
         Assert.Equal([FileCategory.Audio, FileCategory.Archives], audioFirst.Shares.Select(share => share.Category));
@@ -87,7 +87,7 @@ public sealed class TypeBreakdownTests
             ("a.MP4", 30), ("b.mp4", 20), ("c.mkv", 40), ("d.avi", 4), ("e.mov", 3), ("f.wmv", 2), ("g.webm", 1),
             ("README", 7), ("data.xyz", 9));
 
-        var breakdown = TypeBreakdown.Measure(tree, ExploreTreeBuilder.RootNode);
+        var breakdown = TypeBreakdown.Measure(tree, ExploreTreeBuilder.RootNode, TestContext.Current.CancellationToken);
 
         var video = breakdown.Shares.Single(share => share.Category == FileCategory.Video);
         Assert.Equal(
@@ -115,7 +115,7 @@ public sealed class TypeBreakdownTests
         builder.AddChildren(folder, [File("b.pdf", 10)]);
         var tree = builder.Build(ExploreChildOrder.BySize);
 
-        var breakdown = TypeBreakdown.Measure(tree, tree.RootNode);
+        var breakdown = TypeBreakdown.Measure(tree, tree.RootNode, TestContext.Current.CancellationToken);
 
         Assert.Equal(174, tree.SizeOf(tree.RootNode));
         Assert.Equal(
@@ -130,7 +130,7 @@ public sealed class TypeBreakdownTests
         builder.AddChildren(ExploreTreeBuilder.RootNode, [Folder("Empty")]);
         var tree = builder.Build(ExploreChildOrder.BySize);
 
-        Assert.Empty(TypeBreakdown.Measure(tree, tree.RootNode).Shares);
+        Assert.Empty(TypeBreakdown.Measure(tree, tree.RootNode, TestContext.Current.CancellationToken).Shares);
     }
 
     [Fact]

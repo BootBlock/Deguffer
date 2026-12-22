@@ -72,7 +72,7 @@ public sealed class BunLocationMemoryTests() : RowLocationMemoryTests("bun")
 
         Reported = Moved;
         provider.InvalidateCaches();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, Starts);
         Assert.Contains($"--cache-dir \"{DefaultCache}\"", Assert.Single(plan.Steps.OfType<RunCommandStep>()).Arguments, StringComparison.OrdinalIgnoreCase);

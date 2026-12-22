@@ -54,7 +54,7 @@ public sealed class ExploreFolderRaceTests
 
         try
         {
-            var scan = await Scanner(sources, walk).ScanAsync(Folder).AsTask().WaitAsync(Bound);
+            var scan = await Scanner(sources, walk).ScanAsync(Folder, ct: TestContext.Current.CancellationToken).AsTask().WaitAsync(Bound, TestContext.Current.CancellationToken);
 
             Assert.Equal(ScanStrategy.ParallelEnumeration, scan.Strategy);
             Assert.Equal(FallbackReason.WalkAnsweredFirst, scan.Fallback);
@@ -81,10 +81,10 @@ public sealed class ExploreFolderRaceTests
         var sources = new HeldMftSourceFactory(Letter, ExploreScannerTests.Volume());
         var walk = new StandInWalk((root, _, _) => Refused(root));
 
-        var scanning = Scanner(sources, walk).ScanAsync(Folder).AsTask();
-        await walk.Ended.WaitAsync(Bound);
+        var scanning = Scanner(sources, walk).ScanAsync(Folder, ct: TestContext.Current.CancellationToken).AsTask();
+        await walk.Ended.WaitAsync(Bound, TestContext.Current.CancellationToken);
         sources.Release();
-        var scan = await scanning.WaitAsync(Bound);
+        var scan = await scanning.WaitAsync(Bound, TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.MasterFileTable, scan.Strategy);
         Assert.Equal(FallbackReason.None, scan.Fallback);
@@ -104,7 +104,7 @@ public sealed class ExploreFolderRaceTests
         var sources = FakeMftSourceFactory.Serving(Letter, ExploreScannerTests.Volume());
         var walk = new StandInWalk((root, _, _) => Refused(root));
 
-        var scan = await Scanner(sources, walk).ScanAsync(missing).AsTask().WaitAsync(Bound);
+        var scan = await Scanner(sources, walk).ScanAsync(missing, ct: TestContext.Current.CancellationToken).AsTask().WaitAsync(Bound, TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.ParallelEnumeration, scan.Strategy);
         Assert.Equal(FallbackReason.MasterFileTableIncomplete, scan.Fallback);
@@ -124,7 +124,7 @@ public sealed class ExploreFolderRaceTests
         var sources = FakeMftSourceFactory.Serving(Letter, ExploreScannerTests.Volume());
         var walk = new StandInWalk((_, ct, _) => UntilStopped(ct));
 
-        var scan = await Scanner(sources, walk).ScanAsync(Folder).AsTask().WaitAsync(Bound);
+        var scan = await Scanner(sources, walk).ScanAsync(Folder, ct: TestContext.Current.CancellationToken).AsTask().WaitAsync(Bound, TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.MasterFileTable, scan.Strategy);
         Assert.Equal(FallbackReason.None, scan.Fallback);
@@ -143,7 +143,7 @@ public sealed class ExploreFolderRaceTests
         var sources = FakeMftSourceFactory.Serving(Letter, ExploreScannerTests.Volume());
         var walk = new StandInWalk((root, _, _) => Listed(root));
 
-        var scan = await Scanner(sources, walk).ScanAsync($@"{Letter}:\").AsTask().WaitAsync(Bound);
+        var scan = await Scanner(sources, walk).ScanAsync($@"{Letter}:\", ct: TestContext.Current.CancellationToken).AsTask().WaitAsync(Bound, TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.MasterFileTable, scan.Strategy);
         Assert.Empty(walk.Walked);
@@ -160,10 +160,10 @@ public sealed class ExploreFolderRaceTests
         var walk = new StandInWalk((root, _, _) => Listed(root));
         var scanner = new ExploreScanner(sources, tuning: Tuner(ScanRoute.Table)) { Walker = walk.Walk };
 
-        var scanning = scanner.ScanAsync(Folder).AsTask();
-        await Task.Delay(TimeSpan.FromMilliseconds(250));
+        var scanning = scanner.ScanAsync(Folder, ct: TestContext.Current.CancellationToken).AsTask();
+        await Task.Delay(TimeSpan.FromMilliseconds(250), TestContext.Current.CancellationToken);
         sources.Release();
-        var scan = await scanning.WaitAsync(Bound);
+        var scan = await scanning.WaitAsync(Bound, TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.MasterFileTable, scan.Strategy);
         Assert.Empty(walk.Walked);
@@ -186,7 +186,7 @@ public sealed class ExploreFolderRaceTests
         });
         var (scanner, progress, reports, assembled) = Timed(sources, walk);
 
-        var scan = await scanner.ScanAsync(Folder, progress).AsTask().WaitAsync(Bound);
+        var scan = await scanner.ScanAsync(Folder, progress, ct: TestContext.Current.CancellationToken).AsTask().WaitAsync(Bound, TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.MasterFileTable, scan.Strategy);
         Assert.Equal(new ExploreProgress(1, Total: null, BytesSeen: 10), Assert.Single(reports));
@@ -208,10 +208,10 @@ public sealed class ExploreFolderRaceTests
         });
         var (scanner, progress, reports, _) = Timed(sources, walk);
 
-        var scanning = scanner.ScanAsync(Folder, progress).AsTask();
-        await walk.Ended.WaitAsync(Bound);
+        var scanning = scanner.ScanAsync(Folder, progress, ct: TestContext.Current.CancellationToken).AsTask();
+        await walk.Ended.WaitAsync(Bound, TestContext.Current.CancellationToken);
         sources.Release();
-        var scan = await scanning.WaitAsync(Bound);
+        var scan = await scanning.WaitAsync(Bound, TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.MasterFileTable, scan.Strategy);
         Assert.Null(reports[0].Total);

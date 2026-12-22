@@ -83,7 +83,7 @@ public sealed class ToolOutputEncodingTests : IDisposable
         var repository = _temp.CreateDirectory("repo");
         var file = Path.Combine(repository, "Übung", "obj", "committed.props");
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        await File.WriteAllTextAsync(file, "<Project />");
+        await File.WriteAllTextAsync(file, "<Project />", TestContext.Current.CancellationToken);
 
         // An empty template, so the machine's own hooks are not installed into the scratch repository.
         await GitAsync(repository, "init --quiet --template=");
@@ -93,7 +93,7 @@ public sealed class ToolOutputEncodingTests : IDisposable
         var candidate = Path.GetDirectoryName(file)!;
 
         var findings = await new TrackedFileCheck(new FakeUserEnvironment(_temp.Path).WithExecutable("git", Git), _runner)
-            .FindTrackedAsync([candidate]);
+            .FindTrackedAsync([candidate], TestContext.Current.CancellationToken);
 
         Assert.Equal([candidate], findings.Tracked);
         Assert.Empty(findings.Unanswered);
@@ -105,12 +105,12 @@ public sealed class ToolOutputEncodingTests : IDisposable
         var file = Path.Combine(_temp.Path, "utf8.txt");
         File.WriteAllBytes(file, Encoding.UTF8.GetBytes(NonAscii));
 
-        return _runner.RunAsync(Cmd, $"/d /c type \"{file}\"", run, CancellationToken.None);
+        return _runner.RunAsync(Cmd, $"/d /c type \"{file}\"", run, TestContext.Current.CancellationToken);
     }
 
     private async Task GitAsync(string repository, string arguments)
     {
-        var outcome = await _runner.RunAsync(Git, $"{Isolated} -C \"{repository}\" {arguments}", ToolRun.Query, CancellationToken.None);
+        var outcome = await _runner.RunAsync(Git, $"{Isolated} -C \"{repository}\" {arguments}", ToolRun.Query, TestContext.Current.CancellationToken);
 
         Assert.True(outcome.Succeeded, $"git {arguments} failed: {outcome.Message}");
     }

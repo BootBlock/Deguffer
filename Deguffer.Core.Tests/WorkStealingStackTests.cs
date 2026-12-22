@@ -117,7 +117,7 @@ public sealed class WorkStealingStackTests
         }
 
         Volatile.Write(ref ownerDone, 1);
-        await Task.WhenAll(thieves).WaitAsync(TimeSpan.FromSeconds(30));
+        await Task.WhenAll(thieves).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
         Assert.Equal(Enumerable.Range(0, 2 * Pushes), taken.Order());
     }

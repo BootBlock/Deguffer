@@ -158,7 +158,7 @@ public class CleanViewModelRetrimTests
 
         RetrimRequest request = new([new(page.VolumeRoot, VolumeName), new(@"Z:\", @"\\?\Volume{99999999-9999-9999-9999-999999999999}\")]);
 
-        UiThread.Run(() => page.ViewModel.Retrim.RunRequestedAsync(request, CancellationToken.None));
+        UiThread.Run(() => page.ViewModel.Retrim.RunRequestedAsync(request, TestContext.Current.CancellationToken));
 
         Assert.Equal([VolumeName], page.Retrim.Asked);
         Assert.Equal(

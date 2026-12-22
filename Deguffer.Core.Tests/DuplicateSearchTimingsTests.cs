@@ -78,7 +78,7 @@ public sealed class DuplicateSearchTimingsTests : IDisposable
         var store = ChecksumCache.FileOf(_tree.Environment);
         var first = new ChecksumCache(store, _clock);
         await SearchAsync(new DuplicateSearchTimings(_clock), first);
-        await first.WhenStoredAsync(CancellationToken.None);
+        await first.WhenStoredAsync(TestContext.Current.CancellationToken);
         var timings = new DuplicateSearchTimings(_clock);
 
         await SearchAsync(timings, new ChecksumCache(store, _clock));
@@ -97,7 +97,7 @@ public sealed class DuplicateSearchTimingsTests : IDisposable
         await _tree.Searcher((file, part, checksum, ct) => file.Name == "d1.bin"
                 ? ContentReading.LeftOut(ContentReadResult.Changed)
                 : ContentReader.Default.Read(file, part, checksum, ct))
-            .SearchAsync(Search(), _tree.Policy(), timings: timings);
+            .SearchAsync(Search(), _tree.Policy(), timings: timings, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal((9, 1), (timings.Ends.Files, timings.Ends.LeftOut));
         Assert.Equal((3 * 5000) + (5 * 2 * Block), timings.Ends.Bytes);

@@ -435,7 +435,7 @@ public sealed class DuplicateRemovalRunTests : DuplicateRemovalScene
         Assert.Empty(confirmation.Copies);
 
         var (plan, dropped) = DuplicateRemover.Plan(marks.Groups, confirmation.Copies, marks.Keeping);
-        var report = Remover().Remove(plan, dropped, marks.Keeping, confirmation.Mode, CancellationToken.None);
+        var report = Remover().Remove(plan, dropped, marks.Keeping, confirmation.Mode, TestContext.Current.CancellationToken);
 
         Assert.Empty(report.Copies);
         Assert.True(File.Exists(copy.Path));
@@ -453,7 +453,7 @@ public sealed class DuplicateRemovalRunTests : DuplicateRemovalScene
 
         var later = KeepingWithDocumentsCleaned(kept);
         var (plan, dropped) = DuplicateRemover.Plan(marks.Groups, confirmation.Copies, later);
-        var report = Remover().Remove(plan, dropped, later, confirmation.Mode, CancellationToken.None);
+        var report = Remover().Remove(plan, dropped, later, confirmation.Mode, TestContext.Current.CancellationToken);
 
         Assert.Equal(RemovalCheck.MarkNoLongerStands, Assert.Single(report.Copies).Check);
         Assert.True(File.Exists(copy.Path));

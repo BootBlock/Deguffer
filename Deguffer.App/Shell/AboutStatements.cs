@@ -32,12 +32,12 @@ public static class AboutStatements
     /// (<see cref="DestinationPurposes"/>), in the rail's order.
     /// </summary>
     public static readonly IReadOnlyList<PageStatement> Purposes =
-    [
+    (PageStatement[])[
         .. Enum.GetValues<Destination>()
             .Where(destination => destination != Destination.About)
             .Select(destination => new PageStatement(
                 DestinationNames.Of(destination),
-                [DestinationPurposes.Of(destination) + "."])),
+                (string[])[DestinationPurposes.Of(destination) + "."])),
     ];
 
     /// <summary>
@@ -45,7 +45,7 @@ public static class AboutStatements
     /// words the badge explains itself with.
     /// </summary>
     public static readonly IReadOnlyList<TierStatement> Tiers =
-    [
+    (TierStatement[])[
         .. Enum.GetValues<SafetyTier>()
             .Select(tier => new TierStatement(tier, tier.ToDisplayName(), tier.ToExplanation())),
     ];
@@ -58,9 +58,9 @@ public static class AboutStatements
     /// that needs undoing.
     /// </summary>
     public static readonly IReadOnlyList<PageStatement> Safeguards =
-    [
+    (PageStatement[])[
         new(DestinationNames.Of(Destination.Storage),
-        [
+        (string[])[
             "Nothing is cleaned until a scan has shown you what it is, and the exact steps are inspectable on every row before you agree to them.",
             "It asks a tool to clear its own cache wherever the tool offers that, rather than deleting the folder behind its back.",
             "It never targets a tool's root directory, only the children it recognises, because configuration and credentials routinely sit beside the cache.",
@@ -68,32 +68,32 @@ public static class AboutStatements
             "A clean cannot be undone. What you agree to is removed outright rather than moved anywhere first, so it is gone.",
         ]),
         new(DestinationNames.Of(Destination.Explore),
-        [
+        (string[])[
             "Measuring a drive changes nothing on it.",
             "Delete moves what you picked to the Recycle Bin, where you can put it back. Only Delete permanently removes it outright, and it says so before it does.",
         ]),
         new(DestinationNames.Of(Destination.Duplicates),
-        [
+        (string[])[
             "Searching changes nothing, and every group keeps at least one copy.",
             "Move marked to Recycle Bin moves the copies you marked to the Recycle Bin, where you can put them back. Only Delete permanently removes them outright.",
         ]),
         new(DestinationNames.Of(Destination.Health),
-        [
+        (string[])[
             "It only reads what each drive reports, and sends a drive nothing that could change it.",
         ]),
         new(DestinationNames.Of(Destination.InstalledApps),
-        [
+        (string[])[
             "Removing an entry deletes only its registry key: nothing is uninstalled and no file is touched.",
             "Each entry is backed up first unless you turn that off, and you can restore a backup from the page's Backups tab.",
             "Delete on the Backups tab removes a backup file permanently, after asking, and changes nothing in the registry.",
             "Uninstall runs the program's own uninstaller, which is the program's to undo or not.",
         ]),
         new(DestinationNames.Of(Destination.Startup),
-        [
+        (string[])[
             "Disable stops an entry starting at sign-in and removes nothing. Enable lets it start again.",
         ]),
         new(DestinationNames.Of(Destination.Memory),
-        [
+        (string[])[
             "Ask to close asks a program to close itself, as its own close button would, and nothing more. The program can refuse, and Deguffer never forces it or closes a service.",
         ]),
     ];

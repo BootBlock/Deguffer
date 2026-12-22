@@ -137,7 +137,7 @@ public sealed class ArduinoLocationMemoryTests() : RowLocationMemoryTests("ardui
         Assert.False(Names(await DeclaredAsync(provider), Moved));
         Assert.Equal(0, Starts);
         provider.InvalidateCaches();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(StartsPerAsk, Starts);
         var measured = plan.Steps.SelectMany(step => step.Reaches).ToList();

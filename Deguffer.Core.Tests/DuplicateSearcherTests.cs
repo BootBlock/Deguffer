@@ -38,7 +38,7 @@ public sealed class DuplicateSearcherTests : IDisposable
         _tree.File(Random(5000, 2), "Data", "different.bin");
 
         var result = await _tree.Searcher().SearchAsync(
-            new DuplicateSearch(MatchCriteria.Content, [Searched("Data")], ChecksumAlgorithm.Sha256), _tree.Policy());
+            new DuplicateSearch(MatchCriteria.Content, [Searched("Data")], ChecksumAlgorithm.Sha256), _tree.Policy(), ct: TestContext.Current.CancellationToken);
 
         var group = Assert.Single(result.Groups);
         Assert.Equal(["a.bin", "copy.bin"], group.Files.Select(file => file.Name).Order());
@@ -77,7 +77,7 @@ public sealed class DuplicateSearcherTests : IDisposable
             }
 
             return ContentReader.Default.Read(file, part, checksum, ct);
-        }).SearchAsync(new DuplicateSearch(MatchCriteria.Content, [Searched("Data")]), _tree.Policy());
+        }).SearchAsync(new DuplicateSearch(MatchCriteria.Content, [Searched("Data")]), _tree.Policy(), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(["a.bin", "copy.bin"], Assert.Single(result.Groups).Files.Select(file => file.Name).Order());
         Assert.Equal(["a.bin", "copy.bin", "middle.bin"], readInFull.Order());
@@ -115,7 +115,7 @@ public sealed class DuplicateSearcherTests : IDisposable
             }
 
             return ContentReader.Default.Read(file, part, checksum, ct);
-        }).SearchAsync(new DuplicateSearch(MatchCriteria.Content, [Searched("Data")], algorithm), _tree.Policy());
+        }).SearchAsync(new DuplicateSearch(MatchCriteria.Content, [Searched("Data")], algorithm), _tree.Policy(), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [(Of(algorithm, large), "large1.bin, large2.bin"), (Of(algorithm, small), "small1.bin, small2.bin")],
@@ -181,7 +181,7 @@ public sealed class DuplicateSearcherTests : IDisposable
                 await Task.Delay(50);
                 handed = finding;
                 Happened("handed over");
-            });
+            }, ct: TestContext.Current.CancellationToken);
 
         Assert.Same(result.Finding, handed);
         Assert.Equal("handed over", happened[0]);
@@ -201,7 +201,7 @@ public sealed class DuplicateSearcherTests : IDisposable
             .SearchAsync(
                 new DuplicateSearch(MatchCriteria.Name, [Searched("Data")]),
                 _tree.Policy(),
-                new CallbackProgress<DuplicateGroup>(streamed.Add));
+                new CallbackProgress<DuplicateGroup>(streamed.Add), ct: TestContext.Current.CancellationToken);
 
         var group = Assert.Single(result.Groups);
         Assert.Null(group.Checksum);
@@ -331,7 +331,7 @@ public sealed class DuplicateSearcherTests : IDisposable
                 }
 
                 return ContentReader.Default.Read(file, part, checksum, ct);
-            }).SearchAsync(new DuplicateSearch(MatchCriteria.Content, [Searched("Data")]), _tree.Policy());
+            }).SearchAsync(new DuplicateSearch(MatchCriteria.Content, [Searched("Data")]), _tree.Policy(), ct: TestContext.Current.CancellationToken);
 
             Assert.Equal(["a.bin", "b.bin"], Assert.Single(result.Groups).Files.Select(file => file.Name).Order());
             Assert.Equal(2, result.LeftOut.ReadFailed);

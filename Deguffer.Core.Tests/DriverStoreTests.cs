@@ -40,7 +40,7 @@ public sealed class DriverStoreTests : IDisposable
     {
         var runner = new FakeProcessRunner().Responding(PnpUtil, "/enum-drivers", "<PnpUtil />");
 
-        var listing = await new DriverStore(runner, _system, NoDevices, _folders).ListAsync(CancellationToken.None);
+        var listing = await new DriverStore(runner, _system, NoDevices, _folders).ListAsync(TestContext.Current.CancellationToken);
 
         var (fileName, arguments, _) = Assert.Single(runner.Invocations);
         Assert.Equal(Path.Combine(_system.WindowsDirectory, "System32", "pnputil.exe"), fileName);
@@ -55,7 +55,7 @@ public sealed class DriverStoreTests : IDisposable
     {
         var runner = new FakeProcessRunner().Responding(PnpUtil, "/enum-drivers", "<PnpUtil />");
 
-        var listing = await new DriverStore(runner, _system, FakeDeviceDriverReader.Unreadable, _folders).ListAsync(CancellationToken.None);
+        var listing = await new DriverStore(runner, _system, FakeDeviceDriverReader.Unreadable, _folders).ListAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(
             ["/enum-drivers /format xml", "/enum-drivers /devices /format xml"],
@@ -79,7 +79,7 @@ public sealed class DriverStoreTests : IDisposable
             .Responding(PnpUtil, "/enum-drivers", ExtensionListing);
 
         var listing = await new DriverStore(runner, _system, new FakeDeviceDriverReader(new DeviceDriverProperties("usbaudio.inf", [])), _folders)
-            .ListAsync(CancellationToken.None);
+            .ListAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(2, runner.Invocations.Count);
         Assert.True(Assert.Single(listing.Packages).InUse);
@@ -91,7 +91,7 @@ public sealed class DriverStoreTests : IDisposable
         var runner = new FakeProcessRunner().Responding(PnpUtil, "/enum-drivers", ExtensionListing);
         var devices = new FakeDeviceDriverReader(new DeviceDriverProperties("usbaudio.inf", ["oem100.inf:USB\\0,Install"]));
 
-        var listing = await new DriverStore(runner, _system, devices, _folders).ListAsync(CancellationToken.None);
+        var listing = await new DriverStore(runner, _system, devices, _folders).ListAsync(TestContext.Current.CancellationToken);
 
         Assert.Single(runner.Invocations);
         var package = Assert.Single(listing.Packages);
@@ -104,7 +104,7 @@ public sealed class DriverStoreTests : IDisposable
     {
         var runner = new FakeProcessRunner().Replying(PnpUtil, _ => new CommandOutcome(5, string.Empty, "Access is denied."));
 
-        var listing = await new DriverStore(runner, _system, NoDevices, _folders).ListAsync(CancellationToken.None);
+        var listing = await new DriverStore(runner, _system, NoDevices, _folders).ListAsync(TestContext.Current.CancellationToken);
 
         Assert.Contains("Access is denied.", listing.Failure, StringComparison.Ordinal);
     }
@@ -116,7 +116,7 @@ public sealed class DriverStoreTests : IDisposable
             ? new CommandOutcome(5, string.Empty, "Access is denied.")
             : new CommandOutcome(0, "<PnpUtil />", string.Empty));
 
-        var listing = await new DriverStore(runner, _system, FakeDeviceDriverReader.Unreadable, _folders).ListAsync(CancellationToken.None);
+        var listing = await new DriverStore(runner, _system, FakeDeviceDriverReader.Unreadable, _folders).ListAsync(TestContext.Current.CancellationToken);
 
         Assert.Contains("Access is denied.", listing.Failure, StringComparison.Ordinal);
         Assert.Empty(listing.Packages);
@@ -128,7 +128,7 @@ public sealed class DriverStoreTests : IDisposable
     {
         var runner = new FakeProcessRunner().Responding(PnpUtil, "/enum-drivers", "Microsoft PnP Utility\r\n\r\nPNPUTIL [/add-driver <...>");
 
-        var listing = await new DriverStore(runner, _system, NoDevices, _folders).ListAsync(CancellationToken.None);
+        var listing = await new DriverStore(runner, _system, NoDevices, _folders).ListAsync(TestContext.Current.CancellationToken);
 
         Assert.NotNull(listing.Failure);
         Assert.Empty(listing.Packages);

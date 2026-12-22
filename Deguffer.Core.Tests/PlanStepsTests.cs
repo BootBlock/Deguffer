@@ -41,7 +41,7 @@ public sealed class PlanStepsTests
                 return Outcome(steps[index]);
             },
             progress: null,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(steps.Select(step => step.Description), run.Outcomes.Select(outcome => outcome.Description));
         Assert.False(run.Interrupted);
@@ -78,7 +78,7 @@ public sealed class PlanStepsTests
                 return Task.FromResult(Outcome(steps[index]));
             },
             progress: null,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(steps.Count, run.Outcomes.Count);
         Assert.Equal(PlanSteps.MostAtOnce, mostAtOnce);
@@ -128,7 +128,7 @@ public sealed class PlanStepsTests
                 return Outcome(steps[index]);
             },
             progress: null,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         Assert.Empty(besideTheCommand);
     }
@@ -260,7 +260,7 @@ public sealed class PlanStepsTests
                 }
             },
             progress: null,
-            CancellationToken.None));
+            TestContext.Current.CancellationToken));
 
         Assert.Same(thrown, failure);
         Assert.Equal(0, Volatile.Read(ref stillRunning));
@@ -301,7 +301,7 @@ public sealed class PlanStepsTests
                 return Task.FromResult(Outcome(steps[index]));
             },
             bar,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(1.0, reports[^1], precision: 9);
         Assert.All(reports.Zip(reports.Skip(1)), pair => Assert.True(pair.Second >= pair.First, $"{pair.Second} followed {pair.First}"));

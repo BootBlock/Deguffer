@@ -25,11 +25,11 @@ public sealed partial class CleanConfirmationViewModel : ObservableObject
             rows[item] = new ConfirmationRowViewModel(item);
         }
 
-        Rows = [.. confirmation.Items.Select(item => rows[item])];
+        Rows = (ConfirmationRowViewModel[])[.. confirmation.Items.Select(item => rows[item])];
         Groups =
-        [
+        (ConfirmationGroupViewModel[])[
             .. confirmation.Groups.Select(group =>
-                new ConfirmationGroupViewModel(group, [.. group.Items.Select(item => rows[item])])),
+                new ConfirmationGroupViewModel(group, (ConfirmationRowViewModel[])[.. group.Items.Select(item => rows[item])])),
         ];
 
         foreach (var row in Rows)
@@ -45,7 +45,7 @@ public sealed partial class CleanConfirmationViewModel : ObservableObject
     /// <summary>Every row, in the order selected.</summary>
     public IReadOnlyList<ConfirmationRowViewModel> Rows { get; }
 
-    public IReadOnlyList<CleanConfirmationReply> Replies => [.. Rows.Select(row => row.Reply)];
+    public IReadOnlyList<CleanConfirmationReply> Replies => (CleanConfirmationReply[])[.. Rows.Select(row => row.Reply)];
 
     public string Title => Confirmation.TitleOf(Replies);
 

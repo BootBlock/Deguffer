@@ -1,4 +1,4 @@
-#:package Microsoft.Diagnostics.Tracing.TraceEvent@3.2.8
+#:package Microsoft.Diagnostics.Tracing.TraceEvent@4.0.2
 
 // Reads the Deguffer-Shell events out of a .nettrace file that dotnet-trace recorded, and prints
 // how long each of the shell's milestones took. See docs/tracing-the-shell.md.

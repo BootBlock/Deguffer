@@ -44,9 +44,9 @@ public sealed class DartAnalysisServerProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Equal(0, plan.EstimatedBytes);
     }
@@ -58,7 +58,7 @@ public sealed class DartAnalysisServerProviderTests : IDisposable
         CreateAt(root, ".analysis-driver", 8192);
         CreateAt(root, ".pub-package-details-cache", 1024);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [Path.Combine(root, ".analysis-driver"), Path.Combine(root, ".pub-package-details-cache")],
@@ -83,7 +83,7 @@ public sealed class DartAnalysisServerProviderTests : IDisposable
         var provider = CreateProvider();
         CreateAt(provider.RootPath, ".analysis-driver", 1024);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(provider.RootPath, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.All(plan.TargetedPaths, path => Assert.NotEqual(
@@ -104,7 +104,7 @@ public sealed class DartAnalysisServerProviderTests : IDisposable
         CreateAt(root, ".analysis-driver", 1024);
         var prompts = CreateAt(root, ".prompts", 64);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(prompts, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.All(plan.TargetedPaths, path =>
@@ -134,7 +134,7 @@ public sealed class DartAnalysisServerProviderTests : IDisposable
             SafetyTier.DoNotTouch,
             DartAnalysisServerProvider.DisposableChildren.Classify(name).Tier);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(unknown, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n => n.Message.Contains(name, StringComparison.Ordinal));
@@ -185,14 +185,14 @@ public sealed class DartAnalysisServerProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("link to somewhere else", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         Assert.True(Directory.Exists(stranger), "The run deleted through the link it said it was leaving alone.");
 
         // Not HasUnreadableRoot: Windows refused nothing here. Deguffer declined, and the two
@@ -222,9 +222,9 @@ public sealed class DartAnalysisServerProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -236,7 +236,7 @@ public sealed class DartAnalysisServerProviderTests : IDisposable
 
         // Executed, for the reason given on the test above: the emptiness assertion covers the
         // planner, and the run is what extends the check to the executor.
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         Assert.True(Directory.Exists(stranger), "The run deleted through the link it said it was leaving alone.");
     }
 
@@ -253,9 +253,9 @@ public sealed class DartAnalysisServerProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.False(plan.WasNotExamined);
@@ -274,7 +274,7 @@ public sealed class DartAnalysisServerProviderTests : IDisposable
 
         var provider = new DartAnalysisServerProvider(
             _environment, new FakeProcessRunner(), new FakeProcessInspector("dart"));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning);
     }
@@ -287,12 +287,12 @@ public sealed class DartAnalysisServerProviderTests : IDisposable
         var prompts = CreateAt(root, ".prompts", 64);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // Simulate the over-broad rule §5.6 exists to catch.
         Directory.Delete(prompts, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(prompts, StringComparison.OrdinalIgnoreCase));
@@ -309,8 +309,8 @@ public sealed class DartAnalysisServerProviderTests : IDisposable
         var plugins = CreateAt(root, ".plugin_manager", 64);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(result.BytesReclaimed > 0);
@@ -340,9 +340,9 @@ public sealed class DartAnalysisServerProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains(root));

@@ -23,7 +23,7 @@ public sealed class FoldersRouteTests : IDisposable
         var second = _temp.CreateDirectory("second");
         _temp.CreateFile(10, "second", "three.bin");
 
-        var tally = FoldersRoute.Run(FakeMftSourceFactory.Unavailable(FallbackReason.NotElevated), [first, second], CancellationToken.None);
+        var tally = FoldersRoute.Run(FakeMftSourceFactory.Unavailable(FallbackReason.NotElevated), [first, second], TestContext.Current.CancellationToken);
 
         // one.bin, a and two.bin in the first, and three.bin in the second.
         Assert.Equal(4, tally.Items);
@@ -40,7 +40,7 @@ public sealed class FoldersRouteTests : IDisposable
 
         using var denied = new DeniedDirectory(refused);
 
-        var tally = FoldersRoute.Run(FakeMftSourceFactory.Unavailable(FallbackReason.NotElevated), [first, second], CancellationToken.None);
+        var tally = FoldersRoute.Run(FakeMftSourceFactory.Unavailable(FallbackReason.NotElevated), [first, second], TestContext.Current.CancellationToken);
 
         Assert.False(tally.Complete);
     }

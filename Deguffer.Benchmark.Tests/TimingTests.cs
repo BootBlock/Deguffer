@@ -26,7 +26,7 @@ public sealed class TimingTests
     public async Task MeasuresWhatTheResultKeepsAndLetsItGo()
     {
         var sample = await Timing.MeasureAsync(
-            _ => ValueTask.FromResult(new RunTally(1, 0, Complete: true, Kept: new KeptResult(new byte[Held]))), CancellationToken.None);
+            _ => ValueTask.FromResult(new RunTally(1, 0, Complete: true, Kept: new KeptResult(new byte[Held]))), TestContext.Current.CancellationToken);
 
         Assert.InRange(sample.KeptBytes, Held - Tolerance, Held + Tolerance);
         Assert.Null(sample.Tally.Kept);
@@ -47,7 +47,7 @@ public sealed class TimingTests
                     _leftBehind = new byte[Held];
                     return ValueTask.FromResult(new RunTally(1, 0, Complete: true, Kept: new KeptResult(new byte[Held / 4])));
                 },
-                CancellationToken.None);
+                TestContext.Current.CancellationToken);
 
             Assert.InRange(sample.KeptBytes, (Held / 4) - Tolerance, (Held / 4) + Tolerance);
         }
@@ -66,14 +66,14 @@ public sealed class TimingTests
     {
         Spin(TimeSpan.FromMilliseconds(400));
 
-        var idle = await Timing.MeasureAsync(_ => ValueTask.FromResult(new RunTally(1, 0, Complete: true)), CancellationToken.None);
+        var idle = await Timing.MeasureAsync(_ => ValueTask.FromResult(new RunTally(1, 0, Complete: true)), TestContext.Current.CancellationToken);
         var busy = await Timing.MeasureAsync(
             _ =>
             {
                 Spin(TimeSpan.FromMilliseconds(200));
                 return ValueTask.FromResult(new RunTally(1, 0, Complete: true));
             },
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         Assert.InRange(idle.ProcessorTime, TimeSpan.Zero, TimeSpan.FromMilliseconds(150));
         Assert.True(busy.ProcessorTime >= TimeSpan.FromMilliseconds(200), $"{busy.ProcessorTime} of processor time");
@@ -81,7 +81,7 @@ public sealed class TimingTests
 
     [Fact]
     public async Task ARunThatKeepsNothingKeepsNothing() =>
-        Assert.Equal(0, (await Timing.MeasureAsync(_ => ValueTask.FromResult(new RunTally(1, 0, Complete: true)), CancellationToken.None)).KeptBytes);
+        Assert.Equal(0, (await Timing.MeasureAsync(_ => ValueTask.FromResult(new RunTally(1, 0, Complete: true)), TestContext.Current.CancellationToken)).KeptBytes);
 
     /// <summary>
     /// Keeps the processor busy until the process has spent <paramref name="processor"/> of it, which on
