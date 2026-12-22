@@ -8,7 +8,8 @@
 > filed as #691 to #710 and #737 to #743, a fifth audit of every hot path again, filed as #1014
 > to #1046, and a sixth audit of finding providers' files and cleaning them, filed as #1057 to
 > #1075 and tracked by #1076, and a seventh audit of the elevated file-table read, filed as #1079
-> to #1084 and tracked by #1085. Work each in its own order below:
+> to #1084 and tracked by #1085, and an eighth audit of the providers and the clean, filed as #1103
+> to #1111 and tracked by #1112. Work each in its own order below:
 > the measurements in each stage 0 decide the larger items after them. Flip to ✅ COMPLETE and
 > `git mv` into `done/` when every issue below is closed or rejected, or supersede it with a newer
 > plan.
@@ -637,3 +638,68 @@ to walks of its own volume, which #478 never measured.
 | Keeping a volume handle across scans to skip the flush at record 0 | The flush keeps the raw read in step with the cache (#543, #544). |
 | Building the lists from extension records' back-pointers instead of reading them | The list is what proves every name is found; a missed hard link would leave a folder short with nothing to say so. |
 | Per-query resolution, subtree tallies, and the stages after the lists in an index build | Under 2 % of a build together, or covered by #480, #1002, #1024 and #1025. |
+
+## Eighth audit: finding providers' files and cleaning them, on a loaded machine
+
+An eighth audit read the providers in two halves, the clean from the press of the button to the
+re-plan, and the planning pass, and timed the shipped rows one by one with `Deguffer.Benchmark plan`,
+a sampled trace and throwaway scripts against the Release `Deguffer.Core.dll`, planning only. It also
+read the planning times the app records for itself (`PlanTimeHistory`), over ten full scans on
+different days. The machine was under heavy load throughout, so each issue gives ranges, and counts
+where it can. Each finding was checked against the code and against every open and closed issue, and the
+survivors were filed as #1103 to #1111, each with an estimated before-and-after benchmark. #1112
+tracks them.
+
+### What it found, in one paragraph
+
+**What a scan waits on now is other programs starting and answering, not the disk.** An elevated scan
+keeps Clean off for DISM's analysis, 28.6-71.1 s in the app's own history, where no other row took
+more than 7.7 s. The git tracked-file check is most of the `obj` and `.vs` rows, 7-10 s for six or
+seven repositories, because each start of git took up to a second or more. The Temporary files row,
+which ended most warm passes, starts NuGet's query only when its own turn comes. A clean follows each
+step's folder twice, one step at a time, before its first deletion.
+
+### Order of work
+
+| Issue | Note |
+| --- | --- |
+| #1105 | NuGet's claim query starts late, since #1059 split it from the early start. Measured: `dotnet` took 1.4-2.9 s. `safety`. |
+| #1108 | `StepOverlap.Of` follows every step in series, twice each. Measured: 1.12-1.43 s for 2,001 steps. `safety`. |
+| #1104 | Remember git's answer while the repository's index has not changed. The check measured 7.2-10.1 s a row. `safety`. |
+| #444 | Already open, now measured: ask the repositories at once and share one check. |
+| #1109 | A held row waits out Deguffer's own servicing session with other rows behind it. Check on a real machine first. `safety`. |
+| #1107 | Transcript placements are kept only while the app runs. Split the cold time first: warm, reading 7,683 heads takes about 0.25 s. |
+| #1106 | Hugging Face, Conan, Composer, Arduino, Go, ccache and Bun never joined `ToolAnswerMemory`. `safety`. |
+
+### Waiting on a decision
+
+| Issue | The decision |
+| --- | --- |
+| #1103 | Let the component-store rows land after the preview is ready, so an elevated scan does not wait for DISM. `safety`. |
+| #1110 | Let the re-plan after a component-store clean start from the clean's own last analysis. `safety`. |
+| #1111 | Start the countdown for Shut down, Restart, Log off and Exit beside the re-plan. |
+
+### Added to open issues
+
+| Issue | What was added |
+| --- | --- |
+| #535 | One version question is now three Yarn starts, and the Yarn 2 row asks afresh on every pass. |
+| #1041 | Reading the `.vs` folders is about 15 ms of the row. The git check is most of it. |
+| #1068 | Pipenv and the Mozilla rows also measure two parts in turn. |
+
+### Checked and not filed
+
+| Finding | Why no issue |
+| --- | --- |
+| Session folders of the Claude Code rows listed once for their age and again for §5.6 | Disproved: none of 7,002 folders was asked twice. Each listing of all of them took 0.15-0.23 s warm. |
+| The unelevated component-store row starts DISM to be told 740 | The fourth audit's verdict stands. 78 ms to 1.2 s a start here, and 3.0 s in a pass, but the row never ended one. |
+| The walk of `%TEMP%` itself: 1.05 million entries in 428,000 folders, 7.3-8.4 s | About 110 µs of processor time a folder, in the kernel. More threads were level (`AutoTuning.WalkThreads`). |
+| Measuring source-tree rows beside git and the live-tree check | #444 and #1104 remove most of the wait. Measure again after them. |
+| The live-tree check follows each candidate's two paths in series | Under 0.1 s for about 200 `obj` folders. |
+| Bun's cache recognised one folder at a time | Not installed, and the third audit put its listings at 5-40 ms. |
+| `git ls-files` with no pathspec, or literal ones, to spare git's matching | No difference: git used 16-78 ms of processor time in every form. |
+| 32 deletion threads, removal walks at the default tuning, one Restart Manager session per `.vs` step at a clean | Earlier verdicts stand, or Auto gives the same number on every kind of drive. |
+
+A trap for the next audit: `dotnet-trace collect -- <command>` hands its diagnostic port to every
+.NET process the command starts, and `dotnet nuget locals` then hangs until its time limit. The
+Temporary files row read 127 s under the tracer. A sampled trace cannot count calls either.
