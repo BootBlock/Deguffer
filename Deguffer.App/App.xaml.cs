@@ -9,6 +9,7 @@ using Deguffer.Core.Execution;
 using Deguffer.Core.Execution.Sizes;
 using Deguffer.Core.Exploring.History;
 using Deguffer.Core.Health;
+using Deguffer.Core.Providers;
 using Deguffer.Core.Safety;
 using Deguffer.Core.Scanning;
 using Deguffer.Core.Scanning.Media;
@@ -158,6 +159,13 @@ public partial class App : Application
     internal static void RememberScanEstimates() => ScanEstimateCache.For(UserEnvironment.Current).Save();
 
     /// <summary>
+    /// Get what Deguffer read of where each Claude Code conversation was held onto disk now, once the write
+    /// the last pass started has ended: the window closing, or <see cref="ElevatedRelaunch"/>, whose
+    /// replacement would otherwise open every conversation again on its first scan.
+    /// </summary>
+    internal static void RememberConversationPlacements() => ClaudeCodeTranscriptAnswers.For(UserEnvironment.Current).Save();
+
+    /// <summary>
     /// Get the checksums duplicate searches read onto disk now, once the write a search left running
     /// has ended, with the days values were last used, which no search writes alone: the window
     /// closing, or <see cref="ElevatedRelaunch"/>, whose replacement may search before this process
@@ -205,6 +213,7 @@ public partial class App : Application
         _shell.Closed += (_, _) =>
         {
             RememberScanEstimates();
+            RememberConversationPlacements();
             RememberChecksums();
             RememberSelections();
             Exit();
