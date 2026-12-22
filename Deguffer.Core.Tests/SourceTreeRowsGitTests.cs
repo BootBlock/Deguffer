@@ -1,5 +1,4 @@
 using Deguffer.Core.Configuration;
-using Deguffer.Core.Planning;
 using Deguffer.Core.Providers;
 using Deguffer.Core.Safety;
 using Deguffer.Core.Scanning;
@@ -59,8 +58,7 @@ public sealed class SourceTreeRowsGitTests : IDisposable
     }
 
     /// <summary>
-    /// A folder git declines and a program is using is reported once, for git's reason, as when git was asked
-    /// first. The one beside it that only a program is using is held back by the veto.
+    /// A folder git declines and a program is using is reported once, for git's reason. The one beside it that only a program is using is held back by the veto.
     /// </summary>
     [Theory]
     [MemberData(nameof(Rows))]

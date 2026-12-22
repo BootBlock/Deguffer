@@ -3,7 +3,7 @@ using Deguffer.Core.Safety;
 namespace Deguffer.Core.Providers;
 
 /// <summary>
-/// Everything <c>git ls-files</c> reads to say what a repository tracks, so
+/// Everything in a repository that <c>git ls-files</c> reads to say what is tracked there, so
 /// <see cref="ToolAnswerMemory"/> asks again the moment any of it changes (#1104).
 ///
 /// <para><b>The index</b> alone lists what is tracked, and git replaces the file whenever that changes, so
@@ -18,6 +18,10 @@ namespace Deguffer.Core.Providers;
 /// for a worktree, and <c>config.worktree</c> can move the work tree that paths are listed
 /// against. <c>HEAD</c> says nothing about what is tracked, and without it git reads no repository
 /// there at all, so a repository that loses it is asked about again.</para>
+///
+/// <para><b>The user's own and the system's configuration are left out.</b> git takes the work tree from
+/// the repository's configuration alone, so theirs can stop git answering (<c>safe.directory</c>) and
+/// cannot change what the index lists. An answer given before that is still what the index says.</para>
 /// </summary>
 internal static class GitIndexInputs
 {

@@ -204,27 +204,21 @@ public abstract class BuildDirectoryProvider : CleanupProviderBase
             }
         }
 
-        // Asked beside each other, because neither needs the other's answer and starting git is most of
-        // the wait. Asked after recognition, so both run over the handful recognised rather than every
-        // candidate.
-        var asked = Kind.DeclinesTrackedDirectories
-            ? _tracked.FindTrackedAsync([.. recognised.Select(r => r.Path)], ct)
+        // Asked after recognition, so both run over the handful recognised rather than every candidate.
+        var opinions = Kind.DeclinesTrackedDirectories
+            ? await SourceTreeOpinions.AskAsync(_tracked, [.. recognised.Select(r => (r.Path, r.Path))], VetoAsync, ct).ConfigureAwait(false)
             : null;
-        var veto = LiveTreeVeto.ApplyAsync(LiveTrees, recognised, Questions, ct);
+        var live = opinions?.Live ?? await VetoAsync().ConfigureAwait(false);
 
-        await Task.WhenAll(asked ?? Task.CompletedTask, veto).ConfigureAwait(false);
+        Task<LiveTreeVetoResult> VetoAsync() => LiveTreeVeto.ApplyAsync(LiveTrees, recognised, Questions, ct);
 
         // Counted before git's second opinion adds to the list, because each reason has its own
         // sentence, as DotNetObjProvider counts them.
         var unrecognised = declined.Count;
-        var git = asked is null ? null : await asked.ConfigureAwait(false);
-        var live = await veto.ConfigureAwait(false);
 
-        if (git is not null)
+        if (opinions is not null)
         {
-            var overruled = recognised.Select(r => r.Path).Where(git.Declines).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            declined.AddRange(overruled);
-            live = live.Without(overruled);
+            declined.AddRange(opinions.Overruled);
         }
 
         var parts = Kind.Parts is { } partsOf
@@ -256,7 +250,7 @@ public abstract class BuildDirectoryProvider : CleanupProviderBase
                 // its command line can move the log the veto asks about out of the project. Only
                 // where something is offered, as every cache provider says it.
                 [
-                    .. git is null ? [] : TrackedFilePlanNotes.ForGit(git.Tracked.Count, git.Unanswered.Count, git.Unasked.Count),
+                    .. opinions?.Git is { } git ? TrackedFilePlanNotes.ForGit(git.Tracked.Count, git.Unanswered.Count, git.Unasked.Count) : [],
                     .. steps.Count > 0 && BuildRunningProcessNote() is { } running ? [running] : Array.Empty<PlanNote>(),
                     .. unreadableParts.Select(UnreadableRoot.Note),
                 ]),

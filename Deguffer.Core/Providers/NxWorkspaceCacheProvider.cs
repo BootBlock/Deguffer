@@ -203,23 +203,18 @@ public sealed class NxWorkspaceCacheProvider : CleanupProviderBase
 
         // Nx ignores its cache in every workspace it creates, so a cache git tracks a file in is
         // somebody's fixture. Asked of the cache, never the folder: the Nx wrapper's files beside it are
-        // committed on purpose. The veto asks about the folder, beside git, because neither needs the
-        // other's answer and starting git is most of the wait.
-        var asked = _tracked.FindTrackedAsync([.. recognised.Select(folder => folder.Cache)], ct);
+        // committed on purpose. The veto asks about the folder.
+        var (git, overruled, live) = await SourceTreeOpinions.AskAsync(
+            _tracked,
+            [.. recognised.Select(folder => (folder.Path, folder.Cache))],
+            () => LiveTreeVeto.ApplyAsync(
+                _liveTrees,
+                [.. recognised.Select(folder => new RecognisedBuildDirectory(folder.Path, folder.Workspace))],
+                Questions,
+                ct),
+            ct).ConfigureAwait(false);
 
-        var veto = LiveTreeVeto.ApplyAsync(
-            _liveTrees,
-            [.. recognised.Select(folder => new RecognisedBuildDirectory(folder.Path, folder.Workspace))],
-            Questions,
-            ct);
-
-        await Task.WhenAll(asked, veto).ConfigureAwait(false);
-
-        var git = await asked.ConfigureAwait(false);
-        var overruled = recognised.Where(folder => git.Declines(folder.Cache)).ToList();
-        declined.AddRange(overruled.Select(folder => folder.Cache));
-        var live = (await veto.ConfigureAwait(false))
-            .Without(overruled.Select(folder => folder.Path).ToHashSet(StringComparer.OrdinalIgnoreCase));
+        declined.AddRange(overruled);
 
         var cleared = live.Cleared.ToDictionary(c => c.Path, StringComparer.OrdinalIgnoreCase);
         var examined = recognised.Where(folder => cleared.ContainsKey(folder.Path)).ToList();

@@ -5,25 +5,26 @@ using Deguffer.Core.Safety;
 namespace Deguffer.Core.Providers;
 
 /// <summary>
-/// Where each tool said it keeps something, kept for as long as everything the tool read to say so
-/// reads the same (#447).
+/// What a tool answered, most often where it keeps something, kept for as long as everything the tool
+/// read to say so reads the same (#447).
 ///
 /// <para><b>Why it outlives a pass.</b> Starting a package manager costs from a tenth of a second to
 /// a second, and every preview, every rescan, every Explore scan and every duplicate search asked each
 /// one again. Explore builds a fresh set of providers for each policy, so a memory kept by a provider
 /// would die with it: one memory serves every provider that asks through the same runner.</para>
 ///
-/// <para><b>Only where, never what.</b> A question about a cache's contents (a dry run, a listing)
-/// changes whenever the tool is used, and nothing here could notice. Those stay in the provider's
-/// <see cref="PassMemo{T}"/>.</para>
+/// <para><b>Only an answer its inputs decide.</b> What a cache holds (a dry run, a listing) changes
+/// whenever the tool is used, and nothing here could notice, so those questions stay in the provider's
+/// <see cref="PassMemo{T}"/>. What a repository tracks is written in its index, which is an input like
+/// any other, so git's answer is kept (<see cref="GitIndexInputs"/>).</para>
 ///
 /// <para><b>An answer is trusted only once its inputs read the same before the tool started and after
 /// it answered.</b> A file the tool read can be edited, deleted, or moved in or away while it runs,
 /// and only a reading from before the start can show that: a deleted file leaves no time to compare,
 /// and a moved one keeps its old times. Nor do the folders above the inputs say it reliably, because
 /// tools write in them as they answer (pnpm leaves an entry in its home folder and in the folder it
-/// runs in). The inputs to read beforehand are those the last answer named, so the first answer to a
-/// question is held untrusted, and the next ask confirms it only by giving the same answer: an answer
+/// runs in). Where only an answer names the inputs, those to read beforehand are the last answer's, so the
+/// first answer to a question is held untrusted, and the next ask confirms it only by giving the same answer: an answer
 /// given from a state that came and went during the ask, or that changed while every declared input
 /// stayed the same, is not one the inputs account for.</para>
 ///
@@ -38,7 +39,8 @@ namespace Deguffer.Core.Providers;
 ///
 /// <para><b>Two askers at once both ask.</b> Sharing one ask between them would hand one caller the
 /// cancellation of another, and two Explore builds rarely overlap. Either answer is right, so the
-/// later one stands.</para>
+/// later one stands, joined with the other's where each asked about its own parts
+/// (<see cref="AskForEachAsync{T}"/>).</para>
 /// </summary>
 public sealed class ToolAnswerMemory
 {

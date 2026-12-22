@@ -198,20 +198,18 @@ public sealed class VisualStudioSolutionCacheProvider : CleanupProviderBase
         // sentence, as DotNetObjProvider counts them.
         var unrecognised = declined.Count;
 
+        // Filled by the veto, whose question reads each folder first.
+        var readings = new Dictionary<string, VisualStudioListing>(StringComparer.OrdinalIgnoreCase);
+
         // A .vs folder git tracks a file in is somebody's committed fixture, whatever is inside it.
-        // Visual Studio's own templates ignore the folder, so its own output is never committed. Asked
-        // beside the readings and the veto, because none needs git's answer and starting it is most of the wait.
-        var asked = _tracked.FindTrackedAsync([.. recognised.Select(folder => folder.Path)], ct);
-        var veto = ReadAndVetoAsync(recognised, ct);
+        // Visual Studio's own templates ignore the folder, so its own output is never committed.
+        var (git, overruled, live) = await SourceTreeOpinions.AskAsync(
+            _tracked,
+            [.. recognised.Select(folder => (folder.Path, folder.Path))],
+            () => ReadAndVetoAsync(recognised, readings, ct),
+            ct).ConfigureAwait(false);
 
-        await Task.WhenAll(asked, veto).ConfigureAwait(false);
-
-        var git = await asked.ConfigureAwait(false);
-        var overruled = recognised.Select(folder => folder.Path).Where(git.Declines).ToHashSet(StringComparer.OrdinalIgnoreCase);
         declined.AddRange(overruled);
-
-        var (readings, unfiltered) = await veto.ConfigureAwait(false);
-        var live = unfiltered.Without(overruled);
 
         var cleared = live.Cleared.ToDictionary(c => c.Path, StringComparer.OrdinalIgnoreCase);
         var examined = recognised.Where(folder => cleared.ContainsKey(folder.Path)).ToList();
@@ -266,23 +264,24 @@ public sealed class VisualStudioSolutionCacheProvider : CleanupProviderBase
     }
 
     /// <summary>
-    /// One reading of each folder, which the veto's question and the examination both read, so the
-    /// preview lists nothing in it twice, and the veto's answer from it. The check at the clean reads it
-    /// again (<see cref="Questions"/>).
+    /// The veto's answer, from one reading of each folder kept in <paramref name="readings"/>. The
+    /// examination reads it there too, so the preview lists nothing in a folder twice. The check at the
+    /// clean reads it again (<see cref="Questions"/>).
     /// </summary>
-    private async Task<(Dictionary<string, VisualStudioListing> Readings, LiveTreeVetoResult Live)> ReadAndVetoAsync(
-        IReadOnlyList<VisualStudioSolutionFolder> recognised, CancellationToken ct)
+    private async Task<LiveTreeVetoResult> ReadAndVetoAsync(
+        IReadOnlyList<VisualStudioSolutionFolder> recognised, Dictionary<string, VisualStudioListing> readings, CancellationToken ct)
     {
-        var readings = recognised.ToDictionary(folder => folder.Path, folder => _reader.Read(folder.Path, ct), StringComparer.OrdinalIgnoreCase);
+        foreach (var folder in recognised)
+        {
+            readings.Add(folder.Path, _reader.Read(folder.Path, ct));
+        }
 
-        var live = await LiveTreeVeto.ApplyAsync(
+        return await LiveTreeVeto.ApplyAsync(
             _liveTrees,
             [.. recognised.Select(folder => new RecognisedBuildDirectory(folder.Path, folder.Folder))],
             new LiveTreeQuestion(candidate => VisualStudioCacheFiles.Query(candidate, readings[candidate.Path])),
             Questions,
             ct).ConfigureAwait(false);
-
-        return (readings, live);
     }
 
     /// <summary>

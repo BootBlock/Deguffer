@@ -4,7 +4,8 @@ namespace Deguffer.Core.Providers;
 
 /// <summary>
 /// What one path a tool reads held when it was looked at: whether it was there, its kind, its size,
-/// and its creation and last-write times, all from one attribute read.
+/// and its creation and last-write times, all from one attribute read. A stamp <see cref="Identified"/>
+/// makes also says which file it is, which takes handles of its own.
 ///
 /// <para><b>Both times, not the last-write time alone.</b> A configuration file replaced by a copy
 /// can keep the copied file's last-write time, and the copy is a new file with a new creation time.

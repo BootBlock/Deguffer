@@ -118,6 +118,25 @@ public sealed class TrackedFileMemoryTests : IDisposable
         Assert.Equal(4, runner.Invocations.Count);
     }
 
+    /// <summary>
+    /// Which file the index is, held apart from its times: replacing one also moves its change time, so the
+    /// test above cannot tell the two comparisons apart.
+    /// </summary>
+    [Fact]
+    public void AStampOfTheIndexSaysWhichFileItIs()
+    {
+        var copy = _index + ".copy";
+        File.Copy(_index, copy);
+
+        var stamp = InputStamp.Identified(_index);
+        var other = InputStamp.Identified(copy);
+
+        Assert.NotNull(stamp.Identity);
+        Assert.NotNull(other.Identity);
+        Assert.NotEqual(stamp, stamp with { Identity = other.Identity });
+        Assert.Equal(stamp, InputStamp.Identified(_index));
+    }
+
     /// <summary>A worktree or a submodule whose <c>.git</c> file comes to name another folder has another index.</summary>
     [Fact]
     public async Task AsksAgainOnceTheGitFileNamesAnotherFolder()

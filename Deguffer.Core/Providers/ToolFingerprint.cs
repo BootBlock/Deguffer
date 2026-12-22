@@ -32,7 +32,7 @@ internal sealed class ToolFingerprint
     /// <summary>False where Windows would not describe an input, which may then hold anything.</summary>
     public bool IsComplete { get; } = true;
 
-    /// <summary>The latest creation or last-write time of any input, as a FILETIME.</summary>
+    /// <summary>The latest time any input's stamp holds (<see cref="InputStamp.Newest"/>), as a FILETIME.</summary>
     public long Newest { get; }
 
     /// <summary>

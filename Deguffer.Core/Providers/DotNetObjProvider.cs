@@ -202,37 +202,33 @@ public sealed class DotNetObjProvider : CleanupProviderBase
         }
 
         // §7's second opinion, applied after recognition so it runs over a handful of directories
-        // rather than every candidate. Asked beside the veto, because neither needs the other's answer
-        // and starting git is most of the wait.
-        var asked = _tracked.FindTrackedAsync([.. targets.Select(t => t.Path)], ct);
-
-        // §5.3, and it carries more force here than for a cache: removing intermediate output under
-        // a live build breaks that build in flight rather than leaving stale state behind. This
-        // replaces the list of process names this provider used to carry, which asked a question
-        // that was wrong in both directions — one MSBuild anywhere on the machine warned about every
-        // project on the disk, while the compiler server actually holding a directory open need not
-        // be called any of them. Each step asks again at the clean, because a build started after the
-        // preview is exactly the one a removal breaks.
-        var veto = LiveTreeVeto.ApplyAsync(
-            _liveTrees,
-            [.. targets.Select(t => new RecognisedBuildDirectory(
-                t.Path,
-                Path.GetDirectoryName(t.Project.ProjectFilePath)!))],
-            Questions,
-            ct);
-
-        await Task.WhenAll(asked, veto).ConfigureAwait(false);
+        // rather than every candidate.
+        //
+        // The veto beside it is §5.3, and it carries more force here than for a cache: removing
+        // intermediate output under a live build breaks that build in flight rather than leaving stale
+        // state behind. A list of process names would ask a question that is wrong in both directions —
+        // one MSBuild anywhere on the machine would warn about every project on the disk, while the
+        // compiler server actually holding a directory open need not be called any of them. Each step
+        // asks again at the clean, because a build started after the preview is exactly the one a
+        // removal breaks.
+        var (git, overruled, live) = await SourceTreeOpinions.AskAsync(
+            _tracked,
+            [.. targets.Select(t => (t.Path, t.Path))],
+            () => LiveTreeVeto.ApplyAsync(
+                _liveTrees,
+                [.. targets.Select(t => new RecognisedBuildDirectory(
+                    t.Path,
+                    Path.GetDirectoryName(t.Project.ProjectFilePath)!))],
+                Questions,
+                ct),
+            ct).ConfigureAwait(false);
 
         // Counted before the cross-check adds to the list, because each reason gets its own sentence
         // in the plan. A directory recognition confirmed and git then overruled must not also be
         // reported as one recognition could not confirm — that states one directory as two, under a
         // reason that is untrue of it.
         var unrecognised = declined.Count;
-
-        var git = await asked.ConfigureAwait(false);
-        var overruled = targets.Select(t => t.Path).Where(git.Declines).ToHashSet(StringComparer.OrdinalIgnoreCase);
         declined.AddRange(overruled);
-        var live = (await veto.ConfigureAwait(false)).Without(overruled);
 
         var stillUnused = live.Cleared.ToDictionary(c => c.Path, c => c.StillUnused, StringComparer.OrdinalIgnoreCase);
         targets = [.. targets.Where(t => stillUnused.ContainsKey(t.Path))];
