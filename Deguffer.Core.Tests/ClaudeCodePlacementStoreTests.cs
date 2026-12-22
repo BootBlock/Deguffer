@@ -300,36 +300,47 @@ public sealed class ClaudeCodePlacementStoreTests : IDisposable
     }
 
     /// <summary>
-    /// As many conversations are read at once as the volume is tuned to list. Each open waits for the
-    /// rest of the bound's worth, so a smaller bound leaves the first of them waiting.
+    /// As many conversations are read at once as the volume is tuned to list, and never more. Each open
+    /// waits for the rest of the bound's worth, so a smaller bound leaves the first of them waiting, and
+    /// then stays open a while, so a larger one lets another in beside them.
     /// </summary>
     [Fact]
     public void ConversationsAreReadAsManyAtOnceAsTheVolumeIsTunedFor()
     {
-        const int Threads = 7;
+        const int Threads = 3;
 
         var tuning = new ScanTuner(new FakePreferences(AppPreferences.Default with
         {
             Scanning = ScanPreferences.Default.With(StorageMedia.Unknown, new MediaScanPreferences(WalkThreads: Threads)),
         }));
         using var together = new Barrier(Threads);
+        using var beyond = new ManualResetEventSlim();
+        var open = 0;
         var met = new ConcurrentBag<bool>();
         var answers = new ClaudeCodeTranscriptAnswers(new ClaudeCodeTranscriptReader(_ =>
         {
+            if (Interlocked.Increment(ref open) > Threads)
+            {
+                beyond.Set();
+            }
+
             met.Add(together.SignalAndWait(Patience));
+            beyond.Wait(TimeSpan.FromMilliseconds(100));
+            Interlocked.Decrement(ref open);
 
             return new MemoryStream(Encoding.UTF8.GetBytes("""{"cwd":"C:\\Users\\testuser\\src","timestamp":"2026-11-01T00:00:00Z"}"""));
         }));
 
         // On a share of the test's own, so no other test's walk takes this volume's slots.
-        var transcripts = Enumerable.Range(0, Threads)
+        var transcripts = Enumerable.Range(0, Threads * 4)
             .Select(index => new ClaudeCodeTranscript($@"\\placements.test\share\{index}.jsonl", $"{index}", DateTime.UnixEpoch, 1, IsLink: false))
             .ToList();
 
         var placed = answers.PlaceEach(transcripts, tuning, default);
 
-        Assert.Equal(Threads, met.Count);
+        Assert.Equal(transcripts.Count, met.Count);
         Assert.All(met, Assert.True);
+        Assert.False(beyond.IsSet, "more were read at once than the volume is tuned for");
         Assert.All(placed, placement => Assert.Equal(@"C:\Users\testuser\src", placement!.Project));
     }
 }

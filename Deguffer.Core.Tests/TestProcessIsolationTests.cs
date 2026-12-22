@@ -16,17 +16,18 @@ namespace Deguffer.Core.Tests;
 public sealed partial class TestProcessIsolationTests
 {
     /// <summary>
-    /// Every way a test reaches this machine's scanner or size cache: by name, through the planner the
+    /// Every way a test reaches this machine's scanner, size cache or transcript answers: by name, through the planner the
     /// app composes, and through a provider given no environment, which is the one a test writes
     /// without meaning to.
     /// </summary>
     [Fact]
-    public void ThisMachinesScannerAndSizeCacheAreClosedToATestProcess()
+    public void WhatThisMachinesScansShareIsClosedToATestProcess()
     {
         Refused(() => DirectoryScanner.For(UserEnvironment.Current));
         Refused(() => DirectoryScanner.CreateDefault(UserEnvironment.Current));
         Refused(() => ScanEstimateCache.For(UserEnvironment.Current));
         Refused(() => new ScanEstimateCache(UserEnvironment.Current));
+        Refused(() => ClaudeCodeTranscriptAnswers.For(UserEnvironment.Current));
         Refused(() => CleanupPlanner.CreateDefault());
         Refused(() => new NpmCacheProvider());
 

@@ -21,7 +21,7 @@ internal sealed class ClaudeCodePlacementStore
 {
     private const string FileName = "claude-code-placements.bin";
 
-    /// <summary>Several hundred thousand transcripts' worth. A longer file is not one this wrote.</summary>
+    /// <summary>Over a million transcripts' worth. A longer file is not one this wrote.</summary>
     private const long LongestStore = 128 * 1024 * 1024;
 
     private readonly string _file;
@@ -47,19 +47,9 @@ internal sealed class ClaudeCodePlacementStore
     {
         try
         {
-            // Shared for a delete as well, so a second Deguffer replacing the store is not refused.
-            using var stream = new FileStream(
-                LongPath.Extended(_file), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-
-            if (stream.Length > LongestStore)
-            {
-                return [];
-            }
-
-            var bytes = new byte[stream.Length];
-            stream.ReadExactly(bytes);
-
-            return ClaudeCodePlacementFormat.Read(bytes) ?? [];
+            return StoreFile.ReadBytes(_file, LongestStore) is { } bytes
+                ? ClaudeCodePlacementFormat.Read(bytes) ?? []
+                : [];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -79,8 +69,8 @@ internal sealed class ClaudeCodePlacementStore
     {
         if (Volatile.Read(ref _changed) != 0)
         {
-            // Not awaited: a write that ends in any fault is still owed, so the app's exit makes it again
-            // and meets the fault itself.
+            // Not awaited: a fault no write expects goes to the crash log with every other unobserved one,
+            // and the write is still owed, so the next pass or the app's exit makes it again.
             Task.Run(() => Write(placements));
         }
     }
