@@ -24,11 +24,18 @@ internal sealed record ToolInputs
     /// <summary>Folders whose entries are read as well as the folder itself.</summary>
     public IReadOnlyList<ListedFolder> Folders { get; init; } = [];
 
+    /// <summary>
+    /// Files the tool names after their own content and marks as used when it reads them. A change to one
+    /// is a new name, and the last-write time moves with every ask, so each is read without that time.
+    /// </summary>
+    public IReadOnlyList<string> NamedAfterContent { get; init; } = [];
+
     /// <summary>These inputs and <paramref name="more"/>'s.</summary>
     public ToolInputs And(ToolInputs more) => new()
     {
         Files = [.. Files, .. more.Files],
         Folders = [.. Folders, .. more.Folders],
+        NamedAfterContent = [.. NamedAfterContent, .. more.NamedAfterContent],
     };
 
     /// <summary>
@@ -106,11 +113,16 @@ internal sealed record ToolInputs
     /// <param name="environment">Every variable the tool is started with.</param>
     public ToolFingerprint Read(IReadOnlyDictionary<string, string> environment)
     {
-        var stamps = new List<InputStamp>(Files.Count + Folders.Count);
+        var stamps = new List<InputStamp>(Files.Count + Folders.Count + NamedAfterContent.Count);
 
         foreach (var file in Files)
         {
             stamps.Add(InputStamp.Of(file));
+        }
+
+        foreach (var file in NamedAfterContent)
+        {
+            stamps.Add(InputStamp.Of(file) with { Written = 0 });
         }
 
         foreach (var folder in Folders)

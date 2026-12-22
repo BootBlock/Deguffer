@@ -119,6 +119,76 @@ public sealed class ToolAnswerMemory
             ? AskAndHoldAsync(question, last, question.InputsOf(last).Read(question.Environment), ct)
             : AskAndHoldAsync(question, last: default, before: null, ct);
 
+    /// <summary>
+    /// The tool's answer for each of <paramref name="parts"/>: the remembered one where the tool's inputs
+    /// read as they did when it gave it, and the tool's own now for every other, asked in one go. The result
+    /// may hold parts nobody asked for this time, and leaves out each one the tool did not answer for.
+    ///
+    /// <para><b>The first answer is trusted here</b>, where <see cref="AskAsync{T}"/> waits for a second.
+    /// That one learns what the tool reads from its answer, so nothing was read before the first ask to
+    /// compare with. Here the inputs are found before the tool starts
+    /// (<see cref="ToolPartsQuestion{T}.ReadInputs"/>). Everything else that keeps an answer from being
+    /// trusted holds: inputs that differ after the ask, that could not all be read, or that were written
+    /// within <see cref="CoarseTimes"/> of its start.</para>
+    ///
+    /// <para><b>Callers with different parts add to one another.</b> Each row asks about its own folders in
+    /// the same repository, so an answer joins those held for the same inputs rather than replacing
+    /// them.</para>
+    /// </summary>
+    internal async Task<IReadOnlyDictionary<string, T>> AskForEachAsync<T>(
+        ToolPartsQuestion<T> question, IReadOnlyList<string> parts, CancellationToken ct)
+    {
+        var started = (_time.GetUtcNow() - CoarseTimes).ToFileTime();
+        var before = question.ReadInputs()?.Read(question.Environment);
+
+        var known = before is not null && _answers.TryGetValue(question.Key, out var held) ? PartsOf<T>(held, before) : null;
+        var missing = known is null ? parts : [.. parts.Where(part => !known.ContainsKey(part))];
+
+        if (missing.Count == 0)
+        {
+            return known ?? new Dictionary<string, T>();
+        }
+
+        var given = await question.Ask(missing, ct).ConfigureAwait(false);
+
+        if (given.Count > 0
+            && before is { IsComplete: true }
+            && before.Newest < started
+            && question.ReadInputs()?.Read(question.Environment) is { } after
+            && before.Matches(after))
+        {
+            _answers.AddOrUpdate(
+                question.Key,
+                _ => new Remembered(given, after, Trusted: true),
+                (_, held) => new Remembered(Joined(PartsOf<T>(held, after), given), after, Trusted: true));
+        }
+
+        return Joined(known, given);
+    }
+
+    /// <summary>The parts <paramref name="held"/> answers for, or null where the inputs no longer read as they did.</summary>
+    private static IReadOnlyDictionary<string, T>? PartsOf<T>(Remembered held, ToolFingerprint now) =>
+        held is { Trusted: true, Answer: IReadOnlyDictionary<string, T> parts } && now.Matches(held.Fingerprint) ? parts : null;
+
+    /// <summary>Both sets of parts, <paramref name="given"/> standing where they share one. A new set, because a held one is read by others.</summary>
+    private static IReadOnlyDictionary<string, T> Joined<T>(IReadOnlyDictionary<string, T>? known, IReadOnlyDictionary<string, T> given)
+    {
+        if (known is null)
+        {
+            return given;
+        }
+
+        // Paths, so a part asked for in another case is the same part.
+        var joined = new Dictionary<string, T>(known, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var (part, answer) in given)
+        {
+            joined[part] = answer;
+        }
+
+        return joined;
+    }
+
     /// <param name="last">The answer held before this ask, which the new one must equal to be trusted.</param>
     /// <param name="before">What the inputs <paramref name="last"/> named read before the tool started, or null where none is held.</param>
     private async Task<T> AskAndHoldAsync<T>(ToolQuestion<T> question, T? last, ToolFingerprint? before, CancellationToken ct)
