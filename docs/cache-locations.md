@@ -95,7 +95,8 @@ lists, and the files that choose which SDK answers.
 `NuGetScratch` sits in a temporary folder, and this row claims it, so
 [Windows temporary folders](#windows-temporary-folders) leaves it to NuGet. For that claim Deguffer
 asks NuGet again on every scan, whatever it remembers, because the claim decides what the other row
-deletes.
+deletes. The question starts as the scan begins, so the walk of the temporary folders does not wait
+for `dotnet` to start, and a scan that has no trusted answer uses the same answer for this row.
 
 A clean that you cancel while this command runs is left to finish. NuGet takes a package folder that
 holds its `.nupkg.metadata` file as installed, so a clean stopped part-way could leave a half-removed

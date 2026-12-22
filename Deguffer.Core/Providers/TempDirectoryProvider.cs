@@ -313,6 +313,14 @@ public sealed class TempDirectoryProvider : CleanupProviderBase
     public override Task<IReadOnlyList<CleanedPlace>> CleanedPlacesAsync(CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<CleanedPlace>>([.. DeclaredPaths().Select(CleanedPlace.Whole)]);
 
+    /// <summary>
+    /// What each tenant's claim waits on, started as the pass begins: this row walks nothing until every
+    /// claim has answered, and its turn comes near the end of the pass, so a tool a claim asks would
+    /// otherwise start only then, with the largest walk of the pass behind it.
+    /// </summary>
+    public override Task BeginPass(PassStart start) =>
+        Task.WhenAll(_tenants.Select(tenant => tenant.BeginClaim(start)));
+
     protected override async Task<CleanupPlan> BuildPlanAsync(MinimumAge keep, CancellationToken ct)
     {
         var days = ConfiguredDays;
@@ -345,9 +353,14 @@ public sealed class TempDirectoryProvider : CleanupProviderBase
 
         IReadOnlyList<string> folders = [.. scan.Targets.Select(t => t.Path)];
         var liveNow = _liveTrees.FindLiveChildrenAsync(folders, ct);
+
+        // Listed beside the claims, which it needs nothing from: a claim may wait on a tool.
+        var workNow = WorkerThreads.Shared.RunAsync(
+            () => folders.ToDictionary(folder => folder, TemporaryUserWork.In, StringComparer.OrdinalIgnoreCase),
+            ct);
         var owned = await TenantClaims.ReadAsync(_tenants, folders, ct).ConfigureAwait(false);
         var live = await liveNow.ConfigureAwait(false);
-        var work = folders.ToDictionary(folder => folder, TemporaryUserWork.In, StringComparer.OrdinalIgnoreCase);
+        var work = await workNow.ConfigureAwait(false);
         // The live entries above are the preview's. Each folder carries the same question to the
         // clean, which spares whatever a program has taken up since, and keeps any unsaved work begun
         // since. A folder whose question could not be asked in full is not offered: no entry in it can
