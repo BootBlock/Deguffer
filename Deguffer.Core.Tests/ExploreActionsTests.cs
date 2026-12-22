@@ -377,7 +377,7 @@ public sealed class ExploreActionsTests : IDisposable
         };
         var actions = Actions(_ => Task.FromResult(Policy()), new FakeExploreConfirmation(answer: false));
 
-        await actions.RemoveAsync([file], ExploreRemovalMode.RecycleBin, ct: TestContext.Current.CancellationToken);
+        await OnThePagesThread(() => actions.RemoveAsync([file], ExploreRemovalMode.RecycleBin, ct: TestContext.Current.CancellationToken), "the removal");
 
         Assert.NotNull(askedOn);
         Assert.NotEqual(caller, askedOn);
@@ -610,10 +610,38 @@ public sealed class ExploreActionsTests : IDisposable
 
         var caller = Environment.CurrentManagedThreadId;
 
-        await actions.NoteAsync([Item(file)], TestContext.Current.CancellationToken);
+        await OnThePagesThread(() => actions.NoteAsync([Item(file)], TestContext.Current.CancellationToken), "the note");
 
         Assert.NotEmpty(threads);
         Assert.DoesNotContain(caller, threads);
+    }
+
+    /// <summary>
+    /// Starts <paramref name="work"/> as a page does, and keeps this thread on the page's queue until
+    /// it has ended. A test that awaited instead would give its thread back to the pool, which could
+    /// then run the work under test on the very thread the test says it is kept off.
+    /// </summary>
+    private static T OnThePagesThread<T>(Func<T> work, string what)
+        where T : Task
+    {
+        var page = new QueuedContext();
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(page);
+
+        try
+        {
+            var running = work();
+
+            // What ends on the pool posts nothing to the page, so its end is posted here.
+            running.ContinueWith(_ => page.Post(static _ => { }, null), TaskScheduler.Default);
+            page.RunUntil(() => running.IsCompleted, what);
+
+            return running;
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
     }
 
     /// <summary>
@@ -635,7 +663,6 @@ public sealed class ExploreActionsTests : IDisposable
         var volumes = new FakeVolumeInventory();
         var prompt = new FakeExploreConfirmation(answer: true);
         var actions = Actions(_ => Task.FromResult(Policy(refusing: refusedFolder, volumes: volumes)), prompt);
-        var page = new QueuedContext();
         var pageThread = Environment.CurrentManagedThreadId;
         var asked = new ConcurrentQueue<(string Path, int Thread, bool AfterTheQuestion)>();
 
@@ -644,21 +671,9 @@ public sealed class ExploreActionsTests : IDisposable
         actions.Prepare();
         volumes.Asked = path => asked.Enqueue((LongPath.Display(path), Environment.CurrentManagedThreadId, prompt.FirstAsked.IsCompleted));
 
-        Task<ExploreRemovalReport?> removing;
-        var previous = SynchronizationContext.Current;
-        SynchronizationContext.SetSynchronizationContext(page);
-
-        try
-        {
-            removing = actions.RemoveAsync(items, ExploreRemovalMode.Permanent, acting: going => acting = going, ct: TestContext.Current.CancellationToken);
-            page.RunUntil(() => removing.IsCompleted, "the removal");
-        }
-        finally
-        {
-            SynchronizationContext.SetSynchronizationContext(previous);
-        }
-
-        var report = await removing;
+        var report = await OnThePagesThread(
+            () => actions.RemoveAsync(items, ExploreRemovalMode.Permanent, acting: going => acting = going, ct: TestContext.Current.CancellationToken),
+            "the removal");
 
         Assert.DoesNotContain(asked, question => question.Thread == pageThread);
         Assert.All(items, item =>
