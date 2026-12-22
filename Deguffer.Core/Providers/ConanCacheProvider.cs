@@ -50,6 +50,7 @@ public sealed class ConanCacheProvider : CleanupProviderBase
 
     private readonly ISystemDirectories _system;
     private readonly ConanRcWalk _conanRcWalk;
+    private readonly ToolAnswerMemory _memory;
     private readonly PassMemo<ConanHomeAnswer> _ownHome = new();
     private readonly PassMemo<Task<ConanLocation>> _location = new();
 
@@ -59,14 +60,19 @@ public sealed class ConanCacheProvider : CleanupProviderBase
         IProcessInspector? inspector = null,
         IDirectoryScanner? scanner = null,
         ISystemDirectories? system = null,
-        IVolumeInventory? volumes = null)
-        : this(ConanRcWalk.ToDriveRoot, environment, runner, inspector, scanner, system, volumes)
+        IVolumeInventory? volumes = null,
+        ToolAnswerMemory? memory = null)
+        : this(ConanRcWalk.ToDriveRoot, environment, runner, inspector, scanner, system, volumes, memory)
     {
     }
 
     /// <param name="conanRcWalk">
     /// How far above the folder Conan runs in a <c>.conanrc</c> is looked for: the drive's root, as
     /// Conan looks, everywhere but a test, which ends it inside the folder it made.
+    /// </param>
+    /// <param name="memory">
+    /// Where Conan's answers are kept while nothing it read has changed: the memory for
+    /// <paramref name="runner"/> when null, which is the process-wide one for the real runner.
     /// </param>
     internal ConanCacheProvider(
         ConanRcWalk conanRcWalk,
@@ -75,7 +81,8 @@ public sealed class ConanCacheProvider : CleanupProviderBase
         IProcessInspector? inspector = null,
         IDirectoryScanner? scanner = null,
         ISystemDirectories? system = null,
-        IVolumeInventory? volumes = null)
+        IVolumeInventory? volumes = null,
+        ToolAnswerMemory? memory = null)
         : base(
             environment ?? UserEnvironment.Current,
             runner ?? ProcessRunner.Default,
@@ -85,6 +92,7 @@ public sealed class ConanCacheProvider : CleanupProviderBase
     {
         _conanRcWalk = conanRcWalk;
         _system = system ?? SystemDirectories.Current;
+        _memory = memory ?? ToolAnswerMemory.For(runner);
     }
 
     public override string Id => "conan";
@@ -187,7 +195,11 @@ public sealed class ConanCacheProvider : CleanupProviderBase
     public override Task<bool> IsPresentAsync(CancellationToken ct = default) =>
         Task.FromResult(Environment.FindExecutable("conan") is not null);
 
-    /// <summary>A <c>.conanrc</c>, <c>CONAN_HOME</c> and <c>global.conf</c> can all move the home or the store between passes.</summary>
+    /// <summary>
+    /// A <c>.conanrc</c>, <c>CONAN_HOME</c> and <c>global.conf</c> can all move the home or the store
+    /// between passes, so both are worked out and judged again. Conan itself is asked again only where
+    /// something it read has changed (<see cref="ConanAnswer"/>).
+    /// </summary>
     public override void InvalidateCaches()
     {
         _ownHome.Forget();
@@ -387,7 +399,12 @@ public sealed class ConanCacheProvider : CleanupProviderBase
         {
             ConanConfReading.Plain plain when WhyNotOwned(plain.Store) is { } declined =>
                 Task.FromResult<ConanLocation>(new ConanLocation.StoreDeclined(own.Home, plain.Store, declined)),
-            ConanConfReading.Plain plain => ConanLocation.AskAsync(Runner, conan, own, plain, WhyNotOwned, ct),
+            ConanConfReading.Plain plain => ConanLocation.AskAsync(
+                (query, isAnswer) => _memory.AskAsync(
+                    ConanAnswer.Question(Runner, conan, Environment, own.Home, query, isAnswer), ct),
+                own,
+                plain,
+                WhyNotOwned),
             ConanConfReading.Unusable unusable => Task.FromResult<ConanLocation>(
                 new ConanLocation.Unknown($"{unusable.Why} Nothing is offered, and Conan was not started.")),
             _ => throw new UnreachableException("A reading of Conan's configuration is plain or unusable."),

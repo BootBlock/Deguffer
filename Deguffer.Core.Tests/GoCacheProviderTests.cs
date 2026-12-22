@@ -372,7 +372,7 @@ public sealed class GoCacheProviderTests : IDisposable
         await provider.PlanAsync();
 
         Assert.Single(runner.Invocations);
-        Assert.Equal("env GOCACHE GOMODCACHE GOPATH", runner.Invocations[0].Arguments);
+        Assert.Equal("env GOCACHE GOMODCACHE GOPATH GOROOT GOENV GOWORK", runner.Invocations[0].Arguments);
     }
 
     /// <summary>
