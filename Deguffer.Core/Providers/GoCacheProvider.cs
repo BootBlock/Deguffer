@@ -32,25 +32,30 @@ namespace Deguffer.Core.Providers;
 /// </summary>
 public sealed class GoCacheProvider : CleanupProviderBase
 {
-    /// <summary>
-    /// The three locations asked for in one <c>go env</c> invocation, in the order the answers come
-    /// back. Kept as one array because the parsing depends on that order.
-    /// </summary>
-    private static readonly string[] QueriedVariables = ["GOCACHE", "GOMODCACHE", "GOPATH"];
-
+    private readonly ToolAnswerMemory _memory;
     private readonly PassMemo<Task<GoLocations>> _locations = new();
 
+    /// <param name="environment">The profile, the PATH and the variables Go is started with.</param>
+    /// <param name="runner">Starts Go.</param>
+    /// <param name="inspector">Tells whether Go is running.</param>
+    /// <param name="scanner">Measures the caches.</param>
+    /// <param name="memory">
+    /// Where Go's answer about its folders is kept while nothing it read has changed: the memory for
+    /// <paramref name="runner"/> when null, which is the process-wide one for the real runner.
+    /// </param>
     public GoCacheProvider(
         IUserEnvironment? environment = null,
         IProcessRunner? runner = null,
         IProcessInspector? inspector = null,
-        IDirectoryScanner? scanner = null)
+        IDirectoryScanner? scanner = null,
+        ToolAnswerMemory? memory = null)
         : base(
             environment ?? UserEnvironment.Current,
             runner ?? ProcessRunner.Default,
             inspector ?? ProcessInspector.Default,
             scanner)
     {
+        _memory = memory ?? ToolAnswerMemory.For(runner);
     }
 
     public override string Id => "go";
@@ -187,7 +192,7 @@ public sealed class GoCacheProvider : CleanupProviderBase
     /// </summary>
     public override async Task<IReadOnlyList<CleanedPlace>> CleanedPlacesAsync(CancellationToken ct = default)
     {
-        List<string> caches = [DefaultBuildCache, ModuleCacheIn(DefaultGoPath)];
+        List<string> caches = [DefaultBuildCache, GoLocations.ModuleCacheIn(DefaultGoPath)];
 
         if (Environment.FindExecutable("go") is { } go)
         {
@@ -195,7 +200,7 @@ public sealed class GoCacheProvider : CleanupProviderBase
 
             caches.Add(located.BuildCache.Path);
             caches.Add(located.ModuleCache.Path);
-            caches.AddRange(located.GoPaths.Select(ModuleCacheIn));
+            caches.AddRange(located.GoPaths.Select(GoLocations.ModuleCacheIn));
         }
 
         return [.. caches.Distinct(StringComparer.OrdinalIgnoreCase).Select(CleanedPlace.Whole)];
@@ -205,9 +210,9 @@ public sealed class GoCacheProvider : CleanupProviderBase
         Task.FromResult(Environment.FindExecutable("go") is not null);
 
     /// <summary>
-    /// Every answer here is configuration — <c>go env -w</c> writes them to a file Go reads on every
-    /// run — so a remembered location would measure a directory Go has stopped using and would hand
-    /// the command a stale neighbour to protect.
+    /// Every answer here is configuration, which <c>go env -w</c> writes to a file Go reads on every run.
+    /// The next pass checks that file and everything else Go read (<see cref="GoInputs"/>), and asks Go
+    /// again where any of it changed.
     /// </summary>
     public override void InvalidateCaches()
     {
@@ -348,79 +353,16 @@ public sealed class GoCacheProvider : CleanupProviderBase
     };
 
     private Task<GoLocations> ResolveLocationsAsync(string go, CancellationToken ct) =>
-        _locations.Get(() => AskLocationsAsync(go, ct));
+        _locations.Get(() => _memory.AskAsync(LocationsQuestion(go), ct));
 
     /// <summary>
-    /// Ask Go where it keeps things. <c>go env</c> given several names prints one value per line in
-    /// the order it was asked, so the answers are read positionally — and a line that is not a
-    /// rooted path is treated as no answer at all, which is what an unset or disabled value looks
-    /// like.
+    /// The plan may read the memory, because <c>go clean</c> works out both folders again as it runs, so a
+    /// location Go has left misstates a figure and moves no deletion.
     /// </summary>
-    private async Task<GoLocations> AskLocationsAsync(string go, CancellationToken ct)
-    {
-        var outcome = await Runner
-            .RunAsync(go, "env " + string.Join(' ', QueriedVariables), ToolRun.Query, ct)
-            .ConfigureAwait(false);
-
-        var reported = outcome.Succeeded
-            ? outcome.StandardOutput.Split('\n', StringSplitOptions.TrimEntries)
-            : [];
-
-        var buildCache = Reported(reported, 0);
-        var moduleCache = Reported(reported, 1);
-        var workspaces = Workspaces(reported);
-
-        return new GoLocations(
-            AskedLocation.Of(buildCache, DefaultBuildCache),
-
-            // Go's own default for a list: the module cache is pkg\mod in the first workspace.
-            AskedLocation.Of(moduleCache, ModuleCacheIn(workspaces[0])),
-            workspaces);
-    }
-
-    /// <summary>
-    /// The workspaces <c>GOPATH</c> names, in Go's order.
-    ///
-    /// <para><b>A list, not a path.</b> On Windows <c>GOPATH</c> is separated by semicolons, and
-    /// <c>go env</c> prints it as it was set, so a machine with two workspaces answers with one line
-    /// that names no directory. Read whole, that line gave the plan a <c>bin</c> and a <c>src</c>
-    /// that do not exist to assert, and gave Explore a workspace to refuse that matches nothing, so
-    /// neither route protected either workspace.</para>
-    ///
-    /// <para>An entry that is not a rooted path is no answer, as a whole line is for the other two
-    /// variables, and a list with no usable entry falls back to the documented default.</para>
-    /// </summary>
-    private string[] Workspaces(string[] lines)
-    {
-        string[] listed = lines.Length > 2
-            ?
-            [
-                .. lines[2]
-                    .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                    .Where(Path.IsPathRooted),
-            ]
-            : [];
-
-        return listed.Length > 0 ? listed : [DefaultGoPath];
-    }
-
-    /// <summary>Where Go keeps things, and for each cache whether Go itself is what said so.</summary>
-    /// <param name="BuildCache">
-    /// <c>GOCACHE</c>, or the documented default where <c>go env</c> did not run or gave nothing
-    /// usable on that line.
-    /// </param>
-    /// <param name="ModuleCache">
-    /// <c>GOMODCACHE</c>, or the documented one inside the first workspace on the same terms.
-    /// </param>
-    /// <param name="GoPaths">Every workspace <c>GOPATH</c> lists, in Go's order. Never empty.</param>
-    private sealed record GoLocations(
-        AskedLocation BuildCache,
-        AskedLocation ModuleCache,
-        IReadOnlyList<string> GoPaths);
-
-    /// <summary>Where Go puts the module cache in a workspace when <c>GOMODCACHE</c> is unset.</summary>
-    private static string ModuleCacheIn(string workspace) => Path.Combine(workspace, "pkg", "mod");
-
-    private static string? Reported(string[] lines, int index) =>
-        index < lines.Length && Path.IsPathRooted(lines[index]) ? lines[index] : null;
+    private ToolQuestion<GoLocations> LocationsQuestion(string go) => new(
+        $"{GoLocations.Query}|{go}",
+        Environment.ToolEnvironment,
+        located => GoInputs.Of(go, located, Environment),
+        static located => located.Answered,
+        ct => GoLocations.AskAsync(Runner, go, DefaultBuildCache, DefaultGoPath, ct));
 }

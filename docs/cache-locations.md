@@ -710,6 +710,13 @@ knows how to take the cache apart.
 Each location is a separate row you can tick on its own, so you can clear the build cache and keep
 the downloaded modules, or the other way round.
 
+Deguffer remembers where Go said its folders are until one of these changes, and then asks again: the
+`go.exe` it runs, the file `go env -w` writes, `go.env` and `VERSION` in Go's own folder, a `go.mod` or
+`go.work` in the folder Deguffer runs tools in or any folder above it, and any environment variable.
+Go names its settings file, its own folder and the `go.work` in use in the same answer
+([Go's environment](https://pkg.go.dev/cmd/go#hdr-Environment_variables)). An answer that leaves out a
+cache or Go's own folder is used for that scan and never remembered.
+
 ### What is protected
 
 The Go workspace, `GOPATH\bin` and `GOPATH\src`. The module cache is `pkg\mod` *inside* the
@@ -1099,6 +1106,14 @@ It does not run the clear where ccache is set to keep its cache in a folder that
 own, such as the root of a drive, your profile, a temporary folder or a Windows folder, or where
 ccache answers with something other than a full Windows path, as an MSYS2 or Cygwin ccache does.
 ccache would clear that folder, so Deguffer says so and leaves it alone.
+
+Explore and the duplicate search use what Deguffer remembers ccache said, until one of these changes:
+the `ccache.exe` it runs, whether `%USERPROFILE%\.ccache` exists, any environment variable, or a
+`ccache.conf` that ccache can read. Those are the ones in the cache folder, in
+`%ALLUSERSPROFILE%\ccache`, `%LOCALAPPDATA%\ccache`, `%APPDATA%\ccache` and `%USERPROFILE%\.ccache`, in
+the folder `CCACHE_DIR` names, and in the folder Deguffer runs tools in or any folder above it, and the
+file `CCACHE_CONFIGPATH` names ([ccache's configuration](https://ccache.dev/manual/latest.html#_configuration)). The
+plan asks ccache again on every scan, because its check of the folder decides whether the clear runs.
 
 ### What is protected
 
@@ -1642,6 +1657,11 @@ where the default keeps those used in the last 30 days, and `--cache-dir` sends 
 Deguffer measured. A cache Deguffer would not accept as a tool's own folder, such as your profile or a
 drive root, is left alone, and so is a cache that is a link.
 
+Deguffer remembers Bun's version and cache folder until one of these changes, and then asks again: the
+`bun.exe` it runs, the Bun that npm installed beside it, `.bunfig.toml` or `.npmrc` in your profile, in
+`%HOME%` or in `%XDG_CONFIG_HOME%`, any environment variable, or a `package.json`, `bunfig.toml`, `.npmrc` or `.env` file in the folder Deguffer runs tools
+in or any folder above it ([bunfig.toml](https://bun.com/docs/runtime/bunfig)).
+
 Bun's prune decides by a folder's name, so a cache a setting points at could hold a folder of yours
 that only looks like a package, such as `client@acme`. Deguffer leaves the whole cache alone where a
 package-shaped folder has no `package.json`, or where one of Bun's index folders holds anything but
@@ -1715,6 +1735,12 @@ read-only is not offered, because the clear would remove nothing. Nor is the cac
 `COMPOSER` environment variable names a project file: Composer 2.11's `clear-cache` takes that
 project's cache settings, which the global settings Deguffer asks for never show.
 
+Explore and the duplicate search use what Deguffer remembers Composer said, until one of these changes:
+the Composer or the PHP it runs, `config.json` or `auth.json` in Composer's home, a `composer.json` in
+the folder Deguffer runs tools in, a `php.ini` PHP reads, or any environment variable
+([Composer's configuration](https://getcomposer.org/doc/06-config.md)). The plan asks Composer again on
+every scan, because the checks above decide whether the clear runs at all.
+
 Every Composer command runs with `--working-dir` naming Deguffer's own empty folder. Composer 2.11
 reads a project's `composer.json` from the working folder before its global settings, and with
 `use-parent-dir` set it moves to the nearest parent folder that has one, unless `--working-dir` is
@@ -1781,6 +1807,13 @@ once for the CLI's own configuration, and once with `--config-file` naming
 `%USERPROFILE%\.arduinoIDE\arduino-cli.yaml`, the file the IDE hands the CLI it bundles. Each
 configuration's downloads folder is cleared through the same file. The CLI is found on the `PATH`,
 or inside Arduino IDE 2's install folder.
+
+Explore and the duplicate search use what Deguffer remembers each CLI said, until one of these changes:
+the CLI it runs, the configuration file that CLI reads, an `arduino-cli.yaml` in the folder Deguffer
+runs tools in or any folder above it, where Windows keeps your Documents or local application data
+folder, or any environment variable
+([the CLI's configuration](https://arduino.github.io/arduino-cli/latest/configuration/)). The plan asks
+every CLI again on every scan, because it removes build-cache folders itself.
 
 A CLI Deguffer starts has the environment variables Deguffer started with. Where a variable has
 changed on the machine since then, Deguffer asks each configuration again, starting the CLI with
@@ -2154,6 +2187,13 @@ offered. Just before the clean runs, Deguffer asks again, and also checks that C
 because Conan reads its home and configuration afresh when it starts. Any change stops the clean,
 and scanning again shows what it would remove now. A clean you cancel while this command runs is
 left to finish, because Conan would build from a half-removed source or build folder.
+
+Deguffer remembers Conan's two answers until one of these changes, and then asks again: the Conan it
+runs, the Python that runs it and that Python's installed packages, a `.conanrc` in the folder Deguffer
+runs tools in or any folder above it, `global.conf` or `global_user.conf` in the home, or any
+environment variable. Deguffer still works out the home and store itself on every scan, and holds the
+remembered answers to them. A Conan installed as one program, with no Python beside it, is asked on
+every scan.
 
 ### What is protected
 
@@ -6810,6 +6850,11 @@ The cache moves with `HF_HUB_CACHE`, then `HUGGINGFACE_HUB_CACHE`, then `HF_HOME
 follows `XDG_CACHE_HOME`. Deguffer asks `hf env` where it is, rather than working it out, and tells
 every later command the same folder with `--cache-dir`, so what the preview examined is what the
 clean acts on.
+
+Deguffer remembers what `hf env` said until one of these changes, and then asks again: the `hf` it runs,
+the Python that runs it, that Python's installed packages, or any environment variable
+([the variables](https://huggingface.co/docs/huggingface_hub/package_reference/environment_variables)).
+The list of repositories is asked for again on every scan.
 
 ### What Deguffer does
 
