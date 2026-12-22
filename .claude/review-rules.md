@@ -9,7 +9,7 @@ irreversible data loss.
 
 - Always: the root `CLAUDE.md`, and the section of `docs/todo/_spec.md` that governs the change.
   Name that section in the step 3 brief: the spec outranks an issue's phrasing.
-- Memory notes are in `P:/Source/!Memories/Deguffer/`. Collect the ones for the kinds of change in
+- Memory notes are in the Deguffer folder of the maintainer's memory vault. Collect the ones for the kinds of change in
   the diff:
 
 | The diff changes | Collect |

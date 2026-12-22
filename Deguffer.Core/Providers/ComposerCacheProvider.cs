@@ -42,15 +42,26 @@ public sealed class ComposerCacheProvider : CleanupProviderBase
     ]);
 
     private readonly ISystemDirectories _system;
+    private readonly ToolAnswerMemory _memory;
+
+    /// <summary>Composer's settings as the memory gives them, for Explore and the duplicate search.</summary>
     private readonly PassMemo<Task<ComposerSettings?>> _settings = new();
 
+    /// <summary>Composer's settings asked of Composer now, for the plan.</summary>
+    private readonly PassMemo<Task<ComposerSettings?>> _askedSettings = new();
+
+    /// <param name="memory">
+    /// Where Composer's answers are kept while nothing it read has changed: the memory for
+    /// <paramref name="runner"/> when null, which is the process-wide one for the real runner.
+    /// </param>
     public ComposerCacheProvider(
         IUserEnvironment? environment = null,
         IProcessRunner? runner = null,
         IProcessInspector? inspector = null,
         IDirectoryScanner? scanner = null,
         ISystemDirectories? system = null,
-        IVolumeInventory? volumes = null)
+        IVolumeInventory? volumes = null,
+        ToolAnswerMemory? memory = null)
         : base(
             environment ?? UserEnvironment.Current,
             runner ?? ProcessRunner.Default,
@@ -59,6 +70,7 @@ public sealed class ComposerCacheProvider : CleanupProviderBase
             volumes: volumes)
     {
         _system = system ?? SystemDirectories.Current;
+        _memory = memory ?? ToolAnswerMemory.For(runner);
     }
 
     public override string Id => "composer";
@@ -159,10 +171,14 @@ public sealed class ComposerCacheProvider : CleanupProviderBase
     public override Task<bool> IsPresentAsync(CancellationToken ct = default) =>
         Task.FromResult(Environment.FindExecutable("composer") is not null);
 
-    /// <summary>Every answer is configuration, which the user can change between one scan and the next.</summary>
+    /// <summary>
+    /// Every answer is configuration, which the user can change between one scan and the next. Explore and a
+    /// duplicate search ask again only where something Composer read has changed (<see cref="ComposerInputs"/>).
+    /// </summary>
     public override void InvalidateCaches()
     {
         _settings.Forget();
+        _askedSettings.Forget();
         base.InvalidateCaches();
     }
 
@@ -174,7 +190,7 @@ public sealed class ComposerCacheProvider : CleanupProviderBase
     public override Task BeginPass(PassStart start) =>
         start.Ask(ct => Environment.FindExecutable("composer") is { } composer
             && string.IsNullOrWhiteSpace(Environment.GetToolEnvironmentVariable("COMPOSER"))
-                ? ResolveSettingsAsync(composer, ct)
+                ? AskSettingsAfreshAsync(composer, ct)
                 : Task.CompletedTask);
 
     protected override async Task<CleanupPlan> BuildPlanAsync(MinimumAge keep, CancellationToken ct)
@@ -194,7 +210,7 @@ public sealed class ComposerCacheProvider : CleanupProviderBase
                 + "project's cache settings, which Deguffer cannot check from here. It is leaving the cache alone.");
         }
 
-        if (await ResolveSettingsAsync(composer, ct).ConfigureAwait(false) is not { } settings)
+        if (await AskSettingsAfreshAsync(composer, ct).ConfigureAwait(false) is not { } settings)
         {
             return UnexaminedPlan(
                 "Composer did not say where its cache folders are, and its clear-cache empties every one of "
@@ -386,6 +402,31 @@ public sealed class ComposerCacheProvider : CleanupProviderBase
         return ProtectAsync([.. paths], ct);
     }
 
+    /// <summary>
+    /// Composer's settings for what Explore refuses and what a duplicate search leaves to Composer: this
+    /// pass's own where the plan has asked, or the memory's while nothing Composer read has changed.
+    /// </summary>
     private Task<ComposerSettings?> ResolveSettingsAsync(string composer, CancellationToken ct) =>
-        _settings.Get(() => ComposerSettings.AskAsync(Runner, composer, WorkingDirectory, ct));
+        _askedSettings.Held ?? _settings.Get(() => _memory.AskAsync(SettingsQuestion(composer), ct));
+
+    /// <summary>
+    /// Composer's settings asked of Composer now, once a pass, and then remembered: for the plan, whose
+    /// check that no cache folder holds Composer's home or anything else is what keeps
+    /// <c>clear-cache</c>, which empties four folders outright, from emptying it. An input the memory
+    /// missed would let a moved folder past that check (§5.2) rather than misstate a figure.
+    /// </summary>
+    private Task<ComposerSettings?> AskSettingsAfreshAsync(string composer, CancellationToken ct) =>
+        _askedSettings.Get(() => _memory.AskAfreshAsync(SettingsQuestion(composer), ct));
+
+    private ToolQuestion<ComposerSettings?> SettingsQuestion(string composer)
+    {
+        var variables = Environment.ToolEnvironment;
+
+        return new(
+            $"config --global|{composer}",
+            variables,
+            settings => ComposerInputs.Of(composer, settings!, Environment, variables),
+            static settings => settings is not null,
+            ct => ComposerSettings.AskAsync(Runner, composer, WorkingDirectory, ct));
+    }
 }

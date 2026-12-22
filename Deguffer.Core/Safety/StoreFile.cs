@@ -26,11 +26,33 @@ public static class StoreFile
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(file);
 
-        // Shared for reading, so a read beside the replace a moment later takes the whole of one or
-        // the other, never a mix: the replace moves a finished file over this one.
-        using var reader = new StreamReader(new FileStream(LongPath.Extended(file), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete));
+        using var reader = new StreamReader(Open(file));
 
         return reader.ReadToEnd();
+    }
+
+    /// <summary>
+    /// Every byte of <paramref name="file"/>, or null where it is longer than <paramref name="longest"/>,
+    /// the most its store writes: a longer file is not one Deguffer wrote. For a store written through
+    /// <see cref="Replace(string, Action{Stream})"/>.
+    /// </summary>
+    /// <exception cref="IOException">The file is missing, held or unreadable, as the caller's own policy then decides.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file is refused.</exception>
+    public static byte[]? ReadBytes(string file, long longest)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(file);
+
+        using var stream = Open(file);
+
+        if (stream.Length > longest)
+        {
+            return null;
+        }
+
+        var bytes = new byte[stream.Length];
+        stream.ReadExactly(bytes);
+
+        return bytes;
     }
 
     /// <summary>Replace <paramref name="file"/> with <paramref name="contents"/>, creating its folder where it has none.</summary>
@@ -69,6 +91,13 @@ public static class StoreFile
             throw;
         }
     }
+
+    /// <summary>
+    /// Shared for reading and for a delete, so a read beside the replace a moment later refuses it nothing
+    /// and takes the whole of one or the other, never a mix: the replace moves a finished file over this one.
+    /// </summary>
+    private static FileStream Open(string file) =>
+        new(LongPath.Extended(file), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
 
     private static void TryDelete(string written)
     {

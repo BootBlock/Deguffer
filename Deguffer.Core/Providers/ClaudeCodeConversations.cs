@@ -12,7 +12,8 @@ namespace Deguffer.Core.Providers;
 /// <param name="RetentionDays">
 /// How many days Claude Code keeps a conversation nobody uses, or null where Deguffer cannot tell.
 /// </param>
-/// <param name="Tuning">What the provider's walks run with, under which the session folders are dated.</param>
+/// <param name="Tuning">What the provider's walks run with, under which the session folders are
+/// dated and the conversations read.</param>
 /// <param name="Transcripts">Where each conversation's lines are read, or what they said when last read.</param>
 internal sealed record ClaudeCodeConversationEvidence(
     ClaudeCodeProjects Projects,
@@ -69,9 +70,6 @@ internal sealed record ClaudeCodeSortedConversations(
 /// </summary>
 internal static class ClaudeCodeConversations
 {
-    /// <summary>Enough to keep a disk busy while each read stays small. Most reads stop within a few lines.</summary>
-    internal const int ReadParallelism = 4;
-
     internal const string UnplacedReason =
         "Deguffer could not tell which project this conversation belongs to, so it cannot describe it well "
         + "enough for you to choose it.";
@@ -219,7 +217,8 @@ internal static class ClaudeCodeConversations
             }
         }
 
-        var placed = Placements(candidates, evidence.Transcripts, ct);
+        var placed = evidence.Transcripts.PlaceEach(
+            [.. candidates.Select(candidate => candidate.Session.Transcript)], evidence.Tuning, ct);
         var starts = new ClaudeCodeSessionStarts(transcripts, evidence.Transcripts);
         var occupancy = ClaudeCodeOccupancy.Of(evidence.Sessions, starts, ct);
         var offers = new List<ClaudeCodeConversationOffer>(candidates.Count);
@@ -286,25 +285,6 @@ internal static class ClaudeCodeConversations
         }
 
         return lastUsed;
-    }
-
-    /// <summary>
-    /// Every candidate's conversation placed at once, bounded (G4), in the candidates' order, on threads
-    /// of the read's own rather than the pool's: each read blocks its thread on the disk. See
-    /// <see cref="ListWorkers"/>.
-    /// </summary>
-    private static ClaudeCodePlacement?[] Placements(
-        List<Candidate> candidates, ClaudeCodeTranscriptAnswers transcripts, CancellationToken ct)
-    {
-        var placed = new ClaudeCodePlacement?[candidates.Count];
-
-        ListWorkers.Run(
-            candidates.Count,
-            ReadParallelism,
-            index => placed[index] = transcripts.Place(candidates[index].Session.Transcript, ct),
-            ct);
-
-        return placed;
     }
 
     private static void RefuseAll(ClaudeCodeClassificationBuilder sorting, IEnumerable<string> parts, string reason)

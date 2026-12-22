@@ -70,13 +70,18 @@ public sealed class ArduinoCacheProvider : CleanupProviderBase
     private readonly ArduinoFolderRules _rules;
     private readonly ArduinoInstallations _installations;
 
+    /// <param name="memory">
+    /// Where the CLIs' answers are kept while nothing they read has changed: the memory for
+    /// <paramref name="runner"/> when null, which is the process-wide one for the real runner.
+    /// </param>
     public ArduinoCacheProvider(
         IUserEnvironment? environment = null,
         IProcessRunner? runner = null,
         IProcessInspector? inspector = null,
         IDirectoryScanner? scanner = null,
         ISystemDirectories? system = null,
-        IVolumeInventory? volumes = null)
+        IVolumeInventory? volumes = null,
+        ToolAnswerMemory? memory = null)
         : base(
             environment ?? UserEnvironment.Current,
             runner ?? ProcessRunner.Default,
@@ -86,7 +91,7 @@ public sealed class ArduinoCacheProvider : CleanupProviderBase
     {
         _system = system ?? SystemDirectories.Current;
         _rules = new ArduinoFolderRules(Environment, _system, Volumes, Reach);
-        _installations = new ArduinoInstallations(Environment, Runner, [.. BundledClis], IdeConfigFile, DefaultData);
+        _installations = new ArduinoInstallations(Environment, Runner, memory ?? ToolAnswerMemory.For(runner), [.. BundledClis], IdeConfigFile, DefaultData);
     }
 
     public override string Id => "arduino";
@@ -167,7 +172,7 @@ public sealed class ArduinoCacheProvider : CleanupProviderBase
     {
         List<ToolRoot> roots = [];
 
-        foreach (var settings in (await _installations.AskAsync(ct).ConfigureAwait(false)).Answered)
+        foreach (var settings in (await _installations.ResolveAsync(ct).ConfigureAwait(false)).Answered)
         {
             var clearable = settings.Downloads.Folder is not null && _rules.WhyNotCleared(settings) is null;
 
@@ -202,7 +207,7 @@ public sealed class ArduinoCacheProvider : CleanupProviderBase
     {
         List<string> places = [Path.Combine(DefaultData, ArduinoSettings.DefaultDownloadsName), DefaultBuildCache];
 
-        foreach (var settings in (await _installations.AskAsync(ct).ConfigureAwait(false)).Answered)
+        foreach (var settings in (await _installations.ResolveAsync(ct).ConfigureAwait(false)).Answered)
         {
             if (settings.Downloads.Folder is { } downloads && _rules.WhyNotCleared(settings) is null)
             {
@@ -221,7 +226,10 @@ public sealed class ArduinoCacheProvider : CleanupProviderBase
     public override Task<bool> IsPresentAsync(CancellationToken ct = default) =>
         Task.FromResult(_installations.AnyCli);
 
-    /// <summary>Every answer is configuration, which the user can change between one scan and the next.</summary>
+    /// <summary>
+    /// Every answer is configuration, which the user can change between one scan and the next. Explore and a
+    /// duplicate search ask again only where something a CLI read has changed (<see cref="ArduinoInputs"/>).
+    /// </summary>
     public override void InvalidateCaches()
     {
         _installations.Forget();
@@ -234,11 +242,11 @@ public sealed class ArduinoCacheProvider : CleanupProviderBase
     /// which is up to sixteen and all of this row's wait before it can look at the disk. Where no CLI is
     /// found, the answers ask nothing.
     /// </summary>
-    public override Task BeginPass(PassStart start) => start.Ask(_installations.AskAsync);
+    public override Task BeginPass(PassStart start) => start.Ask(_installations.AskAfreshAsync);
 
     protected override async Task<CleanupPlan> BuildPlanAsync(MinimumAge keep, CancellationToken ct)
     {
-        var answers = await _installations.AskAsync(ct).ConfigureAwait(false);
+        var answers = await _installations.AskAfreshAsync(ct).ConfigureAwait(false);
         var installations = answers.Tool;
 
         if (installations.Count == 0)

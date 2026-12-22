@@ -53,6 +53,10 @@ internal abstract record ConanLocation
     /// is held to the files as they are once Conan has answered, provided they still name the store
     /// that was judged before Conan started.</para>
     /// </summary>
+    /// <param name="ask">
+    /// Puts one of <see cref="ConanAnswer"/>'s questions to Conan, told what counts as an answer. What it
+    /// gives may be remembered from an earlier pass, so everything it is held to here is read now.
+    /// </param>
     /// <param name="own">The home as Deguffer worked it out, and what named it.</param>
     /// <param name="configured">The store the home's configuration names, and the files it was read from.</param>
     /// <param name="whyNotOwned">
@@ -62,24 +66,23 @@ internal abstract record ConanLocation
     /// either.
     /// </param>
     public static async Task<ConanLocation> AskAsync(
-        IProcessRunner runner,
-        string conan,
+        Func<string, Func<string, bool>, Task<ConanAnswer>> ask,
         ConanHomeAnswer.Found own,
         ConanConfReading.Plain configured,
-        Func<string, string?> whyNotOwned,
-        CancellationToken ct)
+        Func<string, string?> whyNotOwned)
     {
-        var homeRun = await runner.RunAsync(conan, "config home", ToolRun.Query, ct).ConfigureAwait(false);
+        var homeRun = await ask(ConanAnswer.HomeQuery, static printed => ConanConfigOutput.ReadHome(printed) is not null)
+            .ConfigureAwait(false);
 
         if (!homeRun.Succeeded)
         {
             return new Unknown($"Conan did not say where its home is ({homeRun.Message}), so nothing is offered.");
         }
 
-        if (ConanConfigOutput.ReadHome(homeRun.StandardOutput) is not { } home)
+        if (ConanConfigOutput.ReadHome(homeRun.Output) is not { } home)
         {
             return new Unknown(
-                $"Conan reported its home as '{homeRun.StandardOutput.Trim()}', which is not one full path, "
+                $"Conan reported its home as '{homeRun.Output.Trim()}', which is not one full path, "
                 + "so nothing is offered.");
         }
 
@@ -95,11 +98,10 @@ internal abstract record ConanLocation
                 + "uses is not the one Deguffer checked, and nothing is offered.");
         }
 
-        var storeRun = await runner
-            .RunAsync(conan, $"config show {ConanConfigOutput.StoragePathSetting}", ToolRun.Query, ct)
+        var storeRun = await ask(ConanAnswer.StoreQuery, printed => ConanConfigOutput.ReadStore(printed, home) is not null)
             .ConfigureAwait(false);
 
-        if (!storeRun.Succeeded || ConanConfigOutput.ReadStore(storeRun.StandardOutput, home) is not { } store)
+        if (!storeRun.Succeeded || ConanConfigOutput.ReadStore(storeRun.Output, home) is not { } store)
         {
             return new Unknown(
                 $"Conan reports its home as {home}, but did not say where its package store is in a form "

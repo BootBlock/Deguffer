@@ -63,9 +63,14 @@ public sealed class HuggingFaceHubProvider : CleanupProviderBase
 
     private readonly ISystemDirectories _system;
     private readonly ILiveTreeInspector _liveTrees;
+    private readonly ToolAnswerMemory _memory;
     private readonly PassMemo<Task<HuggingFaceEnvironment?>> _environment = new();
     private readonly PassMemo<Task<CheckedAnswer<HuggingFaceHubListing>>> _listing = new();
 
+    /// <param name="memory">
+    /// Where <c>hf env</c>'s answer is kept while nothing the tool read has changed: the memory for
+    /// <paramref name="runner"/> when null, which is the process-wide one for the real runner.
+    /// </param>
     public HuggingFaceHubProvider(
         IUserEnvironment? environment = null,
         IProcessRunner? runner = null,
@@ -73,7 +78,8 @@ public sealed class HuggingFaceHubProvider : CleanupProviderBase
         IDirectoryScanner? scanner = null,
         ISystemDirectories? system = null,
         IVolumeInventory? volumes = null,
-        ILiveTreeInspector? liveTrees = null)
+        ILiveTreeInspector? liveTrees = null,
+        ToolAnswerMemory? memory = null)
         : base(
             environment ?? UserEnvironment.Current,
             runner ?? ProcessRunner.Default,
@@ -82,6 +88,7 @@ public sealed class HuggingFaceHubProvider : CleanupProviderBase
             volumes: volumes)
     {
         _system = system ?? SystemDirectories.Current;
+        _memory = memory ?? ToolAnswerMemory.For(runner);
         _liveTrees = liveTrees ?? LiveTreeInspector.Default;
     }
 
@@ -211,8 +218,10 @@ public sealed class HuggingFaceHubProvider : CleanupProviderBase
             || LongPath.ProbeDirectory(hub) is not PathPresence.Absent);
 
     /// <summary>
-    /// Every answer here is the tool's, which an update or a variable can change between one scan and
-    /// the next, and the process table changes all the time.
+    /// The cache's contents change whenever a program downloads a model, and the process table changes all
+    /// the time, so the listing is asked for again. <c>hf env</c>'s answer is only checked again: the
+    /// memory serves it while the variables, the interpreter and its packages read the same, and an
+    /// update or a variable that moves the cache shows there.
     /// </summary>
     public override void InvalidateCaches()
     {
@@ -363,7 +372,21 @@ public sealed class HuggingFaceHubProvider : CleanupProviderBase
             folder, Environment, _system, Volumes, TempRoots.Resolve(Environment, _system, Volumes).AccountFolders);
 
     private Task<HuggingFaceEnvironment?> ResolveEnvironmentAsync(string hf, CancellationToken ct) =>
-        _environment.Get(() => AskEnvironmentAsync(hf, ct));
+        _environment.Get(() => _memory.AskAsync(EnvironmentQuestion(hf), ct));
+
+    /// <summary>
+    /// <c>hf env</c>, which reads no configuration file: every folder it prints comes from the variables
+    /// (<c>constants.py</c>), which the fingerprint holds whole, and its version from the installed package.
+    /// The plan may read the memory, because every command after it names the folder with
+    /// <c>--cache-dir</c> and an answer from an older package is one <see cref="PythonProgramInputs"/>
+    /// shows.
+    /// </summary>
+    private ToolQuestion<HuggingFaceEnvironment?> EnvironmentQuestion(string hf) => new(
+        $"{HuggingFaceCommands.Environment}|{hf}",
+        Environment.ToolEnvironment,
+        _ => PythonProgramInputs.Of(hf, Environment).Inputs,
+        static reported => reported is { Version: not null, HubCache: not null },
+        ct => AskEnvironmentAsync(hf, ct));
 
     private Task<CheckedAnswer<HuggingFaceHubListing>> ResolveListingAsync(string hf, HuggingFaceEnvironment reported, CancellationToken ct) =>
         _listing.Get(() => AskListingAsync(hf, reported, ct));
