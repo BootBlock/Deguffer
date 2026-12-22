@@ -364,25 +364,16 @@ public sealed class TrackedFileCheckTests : IDisposable
         Assert.Equal([candidate], findings.Unanswered);
     }
 
-    /// <summary>The listing starts while git is still saying which repository it reads, so the question adds no wait.</summary>
+    /// <summary>The listing and the question of which repository git reads start together, so neither waits for the other.</summary>
     [Fact]
     public async Task ListsWhileGitSaysWhichRepositoryItReads()
     {
-        var listed = new TaskCompletionSource();
-        var runner = GitInItsRepository()
-            .Holding(Git, "rev-parse", listed.Task)
-            .Replying(Git, arguments =>
-            {
-                if (arguments.Contains("ls-files", StringComparison.Ordinal))
-                {
-                    listed.TrySetResult();
-                }
-
-                return null;
-            });
+        var both = new HeldRuns(2);
+        var runner = GitListingNothing().Holding(Git, "-C", both);
 
         var findings = await Create(runner).FindTrackedAsync(Candidates(1), TestContext.Current.CancellationToken);
 
+        Assert.True(both.StartedTogether);
         Assert.Empty(findings.Unanswered);
     }
 

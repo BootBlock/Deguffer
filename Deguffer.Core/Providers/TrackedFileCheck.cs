@@ -158,7 +158,7 @@ public sealed class TrackedFileCheck(IUserEnvironment environment, IProcessRunne
             // tracked" successfully for every candidate.
             var outcome = await runner.RunAsync(
                 git,
-                $"--no-literal-pathspecs -C \"{root}\" ls-files -z --{batch.Pathspecs}",
+                $"--no-literal-pathspecs {GitRun.In(root)} ls-files -z --{batch.Pathspecs}",
                 run,
                 ct).ConfigureAwait(false);
 

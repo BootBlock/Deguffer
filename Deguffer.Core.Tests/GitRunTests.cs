@@ -4,7 +4,8 @@ using Deguffer.Core.Safety;
 namespace Deguffer.Core.Tests;
 
 /// <summary>
-/// The variables every git Deguffer starts is started without, against the git on this machine.
+/// The variables every git Deguffer starts is started without, against the git on this machine, and the
+/// folder it is started in.
 ///
 /// <para>Git is required rather than skipped when absent, because a test that passes when git could
 /// not be found has proved nothing.</para>
@@ -32,4 +33,11 @@ public sealed class GitRunTests
 
         Assert.Equal(listed.Order(StringComparer.Ordinal), GitRun.Unset.Order(StringComparer.Ordinal));
     }
+
+    /// <summary>No <c>\</c> stands before the closing quote, where it would make the quote part of the path.</summary>
+    [Theory]
+    [InlineData(@"S:\", @"-C ""S:\.""")]
+    [InlineData(@"C:\Source\repo", @"-C ""C:\Source\repo""")]
+    public void NamesTheFolderSoThatADriveRootEndsAtItsQuote(string folder, string argument) =>
+        Assert.Equal(argument, GitRun.In(folder));
 }

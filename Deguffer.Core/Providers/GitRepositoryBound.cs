@@ -39,7 +39,7 @@ internal static class GitRepositoryBound
     public static async Task<bool> HoldsAsync(IProcessRunner runner, string git, string root, ToolRun run, CancellationToken ct)
     {
         var place = await runner
-            .RunAsync(git, $"-C \"{root}\" rev-parse --is-inside-work-tree --show-prefix --git-dir", run, ct)
+            .RunAsync(git, $"{GitRun.In(root)} rev-parse --is-inside-work-tree --show-prefix --git-dir", run, ct)
             .ConfigureAwait(false);
 
         // The way down from the top is the second line, empty at the top. It is empty outside a work tree
