@@ -93,13 +93,13 @@ public sealed class ListingBudgetTests
                             static (_, _, _) => { },
                             static _ => { },
                             TimeProvider.System,
-                            CancellationToken.None);
+                            TestContext.Current.CancellationToken);
 
                         innerFinished = true;
                     },
                     static _ => { },
                     TimeProvider.System,
-                    CancellationToken.None),
+                    TestContext.Current.CancellationToken),
                 TaskCreationOptions.LongRunning)
             .WaitAsync(Deadline);
 
@@ -277,7 +277,7 @@ public sealed class ListingBudgetTests
                 },
                 static _ => { },
                 TimeProvider.System,
-                CancellationToken.None),
+                TestContext.Current.CancellationToken),
             TaskCreationOptions.LongRunning);
 
     private static ListingEnd EmptyListing(string directory, ListingRequest request, List<WalkEntry> into) =>

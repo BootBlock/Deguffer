@@ -55,7 +55,7 @@ public sealed class DriveHealthReaderTests : IDisposable
         var drives = reader.List()!;
         var collected = new Collected<DriveHealth>();
 
-        await reader.ReadAsync(drives, collected, _placed, CancellationToken.None);
+        await reader.ReadAsync(drives, collected, _placed, TestContext.Current.CancellationToken);
         return [.. collected.Reports.OrderBy(report => report.Name, StringComparer.Ordinal)];
     }
 
@@ -197,7 +197,7 @@ public sealed class DriveHealthReaderTests : IDisposable
         var collected = new Collected<DriveHealth>();
 
         _probe.Remove(0);
-        await reader.ReadAsync(drives, collected, _placed, CancellationToken.None);
+        await reader.ReadAsync(drives, collected, _placed, TestContext.Current.CancellationToken);
 
         var report = Assert.Single(collected.Reports);
         Assert.Equal(DriveVerdict.Unknown, report.Verdict);
@@ -323,7 +323,7 @@ public sealed class DriveHealthReaderTests : IDisposable
             return StorageAnswer.Failed(FakeDriveProbe.ErrorInvalidFunction);
         });
 
-        Assert.Null(await Reader(TimeSpan.FromMilliseconds(50)).ListAsync(CancellationToken.None));
+        Assert.Null(await Reader(TimeSpan.FromMilliseconds(50)).ListAsync(TestContext.Current.CancellationToken));
 
         release.Set();
     }

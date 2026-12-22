@@ -331,7 +331,7 @@ public sealed class SteamAppManifestsTests : IDisposable
                     barrier.SignalAndWait();
                     return ids.Select((_, i) => reader.Describe(ids[(i + thread) % ids.Length])).OrderBy(a => a.Id).ToList();
                 },
-                CancellationToken.None,
+                TestContext.Current.CancellationToken,
                 TaskCreationOptions.LongRunning,
                 TaskScheduler.Default)));
 

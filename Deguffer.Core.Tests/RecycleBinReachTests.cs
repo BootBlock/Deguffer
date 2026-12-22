@@ -437,10 +437,10 @@ public sealed class RecycleBinReachTests : IDisposable
     [Fact]
     public void AnItemTheShellDeletedWithNoItemInTheBinIsReportedAsDeletedOutright()
     {
-        var sink = new BinnedItem(CancellationToken.None);
+        var sink = new BinnedItem(TestContext.Current.CancellationToken);
         sink.PostDeleteItem(flags: 0, item: null!, result: 0, created: null);
 
-        var outcome = ShellRecycleBin.Outcome(sink, failed: null, new StrongBox<bool>(), CancellationToken.None);
+        var outcome = ShellRecycleBin.Outcome(sink, failed: null, new StrongBox<bool>(), TestContext.Current.CancellationToken);
 
         Assert.True(outcome.DeletedOutright);
         Assert.True(outcome.Removed);
@@ -452,10 +452,10 @@ public sealed class RecycleBinReachTests : IDisposable
     [Fact]
     public void AnItemTheShellFailedToDeleteIsRefusedNotReportedAsDeletedOutright()
     {
-        var sink = new BinnedItem(CancellationToken.None);
+        var sink = new BinnedItem(TestContext.Current.CancellationToken);
         sink.PostDeleteItem(flags: 0, item: null!, result: unchecked((int)0x80070020), created: null);
 
-        var outcome = ShellRecycleBin.Outcome(sink, failed: null, new StrongBox<bool>(), CancellationToken.None);
+        var outcome = ShellRecycleBin.Outcome(sink, failed: null, new StrongBox<bool>(), TestContext.Current.CancellationToken);
 
         Assert.False(outcome.DeletedOutright);
         Assert.False(outcome.Removed);

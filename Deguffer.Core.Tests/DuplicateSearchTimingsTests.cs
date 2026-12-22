@@ -78,7 +78,7 @@ public sealed class DuplicateSearchTimingsTests : IDisposable
         var store = ChecksumCache.FileOf(_tree.Environment);
         var first = new ChecksumCache(store, _clock);
         await SearchAsync(new DuplicateSearchTimings(_clock), first);
-        await first.WhenStoredAsync(CancellationToken.None);
+        await first.WhenStoredAsync(TestContext.Current.CancellationToken);
         var timings = new DuplicateSearchTimings(_clock);
 
         await SearchAsync(timings, new ChecksumCache(store, _clock));

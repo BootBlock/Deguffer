@@ -47,8 +47,8 @@ public sealed class ChecksumTests
 
     /// <summary>
     /// FIPS 202's SHA3-256 of "abc" where Windows provides SHA3-256, and a refusal where it does not,
-    /// rather than a value from somewhere else. xUnit 2 cannot skip at run time, so the branch this
-    /// machine takes is the one asserted: Windows 11 build 25324 and later take the first.
+    /// rather than a value from somewhere else. One test asserts whichever answer this machine gives,
+    /// so none is skipped: Windows 11 build 25324 and later give the value.
     /// </summary>
     [Fact]
     public void Sha3_256AgreesWithItsPublishedValueOrIsRefusedWhereWindowsLacksIt()

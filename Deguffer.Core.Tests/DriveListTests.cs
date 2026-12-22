@@ -185,8 +185,8 @@ public sealed class DriveListTests
         var drives = new DriveList(volumes, new ManualTimeProvider(), NetworkDrives.Offered, new HealthByVolume());
         var release = volumes.HoldRefreshes();
 
-        var first = drives.ReadAsync(CancellationToken.None);
-        var second = drives.ReadAsync(CancellationToken.None);
+        var first = drives.ReadAsync(TestContext.Current.CancellationToken);
+        var second = drives.ReadAsync(TestContext.Current.CancellationToken);
 
         // Asked before the release, so a second reading that started would be held and fail here
         // rather than leave the test waiting on it.
@@ -436,7 +436,7 @@ public sealed class DriveListTests
     /// <summary>A reading and its rows, as a page that has nothing to guard between the two takes them.</summary>
     private static async Task<bool> Refresh(DriveList drives)
     {
-        if (await drives.ReadAsync(CancellationToken.None) is not { } read)
+        if (await drives.ReadAsync(TestContext.Current.CancellationToken) is not { } read)
         {
             return false;
         }

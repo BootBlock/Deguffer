@@ -41,7 +41,7 @@ public sealed class PipelinesAtOnceTests
                 await holding.Task;
                 throw new InvalidOperationException("The disk failed.");
             },
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => running.WaitAsync(Deadline));
 
@@ -66,7 +66,7 @@ public sealed class PipelinesAtOnceTests
 
                 await all.Task;
             },
-            CancellationToken.None).WaitAsync(Deadline);
+            TestContext.Current.CancellationToken).WaitAsync(Deadline);
 
         Assert.Equal(3, started);
     }

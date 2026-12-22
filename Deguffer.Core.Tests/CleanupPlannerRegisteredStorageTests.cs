@@ -95,7 +95,7 @@ public sealed class CleanupPlannerRegisteredStorageTests
         const string firstDisk = @"C:\Users\testuser\VMs\first.vhdx";
         const string secondDisk = @"C:\Users\testuser\VMs\second.vhdx";
 
-        var reading = RegisteredStorage.ReadAsync([first, second], new FakeVolumeInventory(), CancellationToken.None);
+        var reading = RegisteredStorage.ReadAsync([first, second], new FakeVolumeInventory(), TestContext.Current.CancellationToken);
 
         await second.Asked.WaitAsync(Deadline);
         second.Answer([new VirtualMachineStorage(secondDisk, "the second machine")]);

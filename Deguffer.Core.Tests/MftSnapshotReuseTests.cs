@@ -326,7 +326,7 @@ public sealed class MftSnapshotReuseTests
             rootPath,
             components,
             new MftExploreRooting.AssembledAs(ExploreChildOrder.BySize, LowerBound: false, MatchCaseOnly: false, Snapshot: null, scratch),
-            CancellationToken.None).Tree ?? throw new Xunit.Sdk.XunitException("The finished tree found no root.");
+            TestContext.Current.CancellationToken).Tree ?? throw new Xunit.Sdk.XunitException("The finished tree found no root.");
     }
 
     /// <summary>Every node by its number, each with its figures and its children by number, in order.</summary>
@@ -392,7 +392,7 @@ public sealed class MftSnapshotReuseTests
 
         if (own is not null)
         {
-            columns.CopyPresent(own, CancellationToken.None);
+            columns.CopyPresent(own, TestContext.Current.CancellationToken);
         }
 
         var rootName = names.Intern(rootPath);
@@ -405,7 +405,7 @@ public sealed class MftSnapshotReuseTests
             rootPath,
             components,
             new MftExploreRooting.AssembledAs(order, LowerBound: true, MatchCaseOnly: true, Snapshot: own, Scratch: own?.Scratch),
-            CancellationToken.None).Tree ?? throw new Xunit.Sdk.XunitException("The snapshot found no root.");
+            TestContext.Current.CancellationToken).Tree ?? throw new Xunit.Sdk.XunitException("The snapshot found no root.");
     }
 
     private static void Describe(

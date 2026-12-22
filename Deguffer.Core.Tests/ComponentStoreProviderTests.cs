@@ -691,7 +691,7 @@ public sealed class ComponentStoreProviderTests : IDisposable
                 clean,
                 progress: null,
                 underway: null,
-                CancellationToken.None);
+                TestContext.Current.CancellationToken);
     }
 
     private static string Called(string arguments) =>

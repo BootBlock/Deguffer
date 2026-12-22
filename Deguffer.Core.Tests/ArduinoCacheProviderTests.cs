@@ -657,7 +657,7 @@ public sealed class ArduinoCacheProviderTests : IDisposable
                 File.AppendAllText(config, "# edited\n");
             }
 
-            return answer.RunAsync(Cli, arguments, ToolRun.Query, CancellationToken.None).GetAwaiter().GetResult();
+            return answer.RunAsync(Cli, arguments, ToolRun.Query, TestContext.Current.CancellationToken).GetAwaiter().GetResult();
         }));
 
         var plan = await provider.PlanAsync();
@@ -768,7 +768,7 @@ public sealed class ArduinoCacheProviderTests : IDisposable
         var answer = CliAnswering();
         var provider = CreateProvider(new FakeProcessRunner().Replying(Cli, (arguments, run) =>
             run.Environment is null
-                ? answer.RunAsync(Cli, arguments, run, CancellationToken.None).GetAwaiter().GetResult()
+                ? answer.RunAsync(Cli, arguments, run, TestContext.Current.CancellationToken).GetAwaiter().GetResult()
                 : new CommandOutcome(1, string.Empty, "unreadable configuration")));
 
         var plan = await provider.PlanAsync();

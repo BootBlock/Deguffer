@@ -19,7 +19,7 @@ public sealed class PassStartTests
     public async Task NoMoreQueriesRunAtOnceThanTheBoundAllows()
     {
         const int bound = 3;
-        using var start = new PassStart(bound, CancellationToken.None);
+        using var start = new PassStart(bound, TestContext.Current.CancellationToken);
         var release = new TaskCompletionSource();
         var running = 0;
         var begun = new SemaphoreSlim(0);
@@ -82,7 +82,7 @@ public sealed class PassStartTests
     [Fact]
     public async Task AFailedQueryGivesItsPlaceBack()
     {
-        using var start = new PassStart(1, CancellationToken.None);
+        using var start = new PassStart(1, TestContext.Current.CancellationToken);
 
         var failed = start.Ask(_ => throw new InvalidOperationException("The tool could not be started."));
         await Assert.ThrowsAsync<InvalidOperationException>(() => failed.WaitAsync(Deadline));
@@ -98,7 +98,7 @@ public sealed class PassStartTests
     [Fact]
     public async Task AQuestionAskedAtOnceRunsWhileEveryPlaceIsHeld()
     {
-        using var start = new PassStart(1, CancellationToken.None);
+        using var start = new PassStart(1, TestContext.Current.CancellationToken);
         var release = new TaskCompletionSource();
 
         var holding = start.Ask(ct => release.Task.WaitAsync(ct));
@@ -136,7 +136,7 @@ public sealed class PassStartTests
     [Fact]
     public async Task AskingReturnsBeforeTheProvidersCheckHasRun()
     {
-        using var start = new PassStart(1, CancellationToken.None);
+        using var start = new PassStart(1, TestContext.Current.CancellationToken);
         using var check = new ManualResetEventSlim();
 
         var asked = start.Ask(_ =>

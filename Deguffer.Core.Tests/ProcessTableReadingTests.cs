@@ -46,7 +46,7 @@ public sealed class ProcessTableReadingTests : IDisposable
             .With(new FakeListedProcess { Id = 4400, WhileOpening = Meet })
             .With(new FakeListedProcess { Id = 4401, WhileOpening = Meet });
 
-        RunningProcessTable.Read(calls, threads: 2, CancellationToken.None);
+        RunningProcessTable.Read(calls, threads: 2, TestContext.Current.CancellationToken);
 
         Assert.Equal([true, true], met);
     }
@@ -87,10 +87,10 @@ public sealed class ProcessTableReadingTests : IDisposable
             });
         }
 
-        var one = RunningProcessTable.Read(calls, threads: 1, CancellationToken.None);
+        var one = RunningProcessTable.Read(calls, threads: 1, TestContext.Current.CancellationToken);
         lastOpened.Reset();
         holdFirst = true;
-        var many = RunningProcessTable.Read(calls, threads: 8, CancellationToken.None);
+        var many = RunningProcessTable.Read(calls, threads: 8, TestContext.Current.CancellationToken);
 
         Assert.Equal(Describe(one), Describe(many));
         Assert.Equal(

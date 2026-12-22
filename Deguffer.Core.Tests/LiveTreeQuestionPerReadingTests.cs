@@ -147,7 +147,7 @@ public sealed class LiveTreeQuestionPerReadingTests : IDisposable
     private static Task<IReadOnlyList<InUseNow>> AskAsync(CleanupPlan plan, string path)
     {
         var step = Assert.Single(plan.Steps.OfType<DeleteStep>(), s => s.Path.Equals(path, StringComparison.OrdinalIgnoreCase));
-        return step.UseCheck!.AskAsync(step, CancellationToken.None);
+        return step.UseCheck!.AskAsync(step, TestContext.Current.CancellationToken);
     }
 
     private static void AssertProvedStanding(CleanupResult result, string path)

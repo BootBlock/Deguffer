@@ -218,7 +218,7 @@ public sealed class TemporaryUserWorkTests : IDisposable
 
         using var denied = new DeniedDirectory(UserTemp);
 
-        var held = Assert.Single(await check.AskAsync(step, CancellationToken.None));
+        var held = Assert.Single(await check.AskAsync(step, TestContext.Current.CancellationToken));
         Assert.Equal(UserTemp, held.Path);
         Assert.False(held.IsUserWork);
     }

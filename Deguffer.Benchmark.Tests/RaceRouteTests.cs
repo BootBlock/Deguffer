@@ -60,7 +60,7 @@ public sealed class RaceRouteTests : IDisposable
             },
             beforePart: null);
 
-        var tally = route.Run(CancellationToken.None);
+        var tally = route.Run(TestContext.Current.CancellationToken);
 
         Assert.False(tally.Race!.Reversed);
         Assert.True(walkMetBuild);
@@ -78,9 +78,9 @@ public sealed class RaceRouteTests : IDisposable
         var log = new ConcurrentQueue<string>();
         var route = Logging(log, beforePart: null);
 
-        var first = route.Run(CancellationToken.None);
+        var first = route.Run(TestContext.Current.CancellationToken);
         var firstParts = Drain(log);
-        var second = route.Run(CancellationToken.None);
+        var second = route.Run(TestContext.Current.CancellationToken);
         var secondParts = Drain(log);
 
         Assert.False(first.Race!.Reversed);
@@ -104,7 +104,7 @@ public sealed class RaceRouteTests : IDisposable
         var log = new ConcurrentQueue<string>();
         var route = Logging(log, _ => log.Enqueue("command"));
 
-        route.Run(CancellationToken.None);
+        route.Run(TestContext.Current.CancellationToken);
         var parts = Drain(log);
 
         Assert.Equal(new[] { "walk", "command", "walk", "command", "build", "walk", "command" }, parts[..7]);
@@ -116,7 +116,7 @@ public sealed class RaceRouteTests : IDisposable
     {
         var log = new ConcurrentQueue<string>();
 
-        Logging(log, beforePart: null).Run(CancellationToken.None);
+        Logging(log, beforePart: null).Run(TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain("command", log);
     }
@@ -132,7 +132,7 @@ public sealed class RaceRouteTests : IDisposable
             _ => Tally(complete: Interlocked.Increment(ref builds) != 2),
             beforePart: null);
 
-        var tally = route.Run(CancellationToken.None);
+        var tally = route.Run(TestContext.Current.CancellationToken);
 
         Assert.True(tally.Race!.BuildAlone.Complete);
         Assert.False(tally.Race.BuildRaced.Complete);
@@ -158,7 +158,7 @@ public sealed class RaceRouteTests : IDisposable
         var route = RaceRoute.On(
             FakeMftSourceFactory.Serving(Drive, volume), root, Route.Walk, WalkTuning.Default, Drive, TableTuning.Default, buildYields: false, beforePart: null);
 
-        var tally = route.Run(CancellationToken.None);
+        var tally = route.Run(TestContext.Current.CancellationToken);
         var race = tally.Race!;
 
         // a, one.bin in it, and two.bin.
@@ -188,7 +188,7 @@ public sealed class RaceRouteTests : IDisposable
             buildYields: false,
             $"echo part>> \"{marker}\"");
 
-        route.Run(CancellationToken.None);
+        route.Run(TestContext.Current.CancellationToken);
 
         Assert.Equal(3, File.ReadAllLines(marker).Length);
     }
@@ -219,7 +219,7 @@ public sealed class RaceRouteTests : IDisposable
         var volume = new ServedVolume(new MftFixture().WithoutBitmap().Build());
         var (_, building) = WalkInsideBuild(volume, yields: true);
 
-        building(CancellationToken.None);
+        building(TestContext.Current.CancellationToken);
 
         Assert.Equal([ReadPriority.Low, ReadPriority.Normal], volume.Priorities);
     }
@@ -231,7 +231,7 @@ public sealed class RaceRouteTests : IDisposable
         var volume = new ServedVolume(new MftFixture().WithoutBitmap().Build());
         var (_, building) = WalkInsideBuild(volume, yields: false);
 
-        building(CancellationToken.None);
+        building(TestContext.Current.CancellationToken);
 
         Assert.Empty(volume.Priorities);
     }
@@ -250,8 +250,8 @@ public sealed class RaceRouteTests : IDisposable
             },
             yields: true);
 
-        walking(CancellationToken.None);
-        building(CancellationToken.None);
+        walking(TestContext.Current.CancellationToken);
+        building(TestContext.Current.CancellationToken);
 
         Assert.Empty(volume.Priorities);
     }

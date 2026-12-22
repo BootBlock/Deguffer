@@ -60,7 +60,7 @@ public sealed class DuplicateSearchRunTests : IDisposable
                 }
             }),
             progress: null,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         Assert.NotNull(made);
         Assert.Equal(0, groupsWhenMade);
@@ -115,7 +115,7 @@ public sealed class DuplicateSearchRunTests : IDisposable
             finding: null,
             found: null,
             progress: null,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         Assert.True(findingAlone > 0);
         Assert.Equal(findingAlone, opened);
@@ -157,7 +157,7 @@ public sealed class DuplicateSearchRunTests : IDisposable
             finding: null,
             found: null,
             progress: null,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         var expected = searchesTheProfile ? FolderReach.Reached : FolderReach.Outside;
 

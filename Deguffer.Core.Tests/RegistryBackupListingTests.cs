@@ -40,7 +40,7 @@ public sealed class RegistryBackupListingTests : IDisposable
 
     private static FileStream Hold(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.None);
 
-    private IReadOnlyList<RegistryBackupFile> List() => _backups.List(CancellationToken.None);
+    private IReadOnlyList<RegistryBackupFile> List() => _backups.List(TestContext.Current.CancellationToken);
 
     [Fact]
     public void AFileListedBeforeIsNotOpenedAgainWhileItIsUnchanged()

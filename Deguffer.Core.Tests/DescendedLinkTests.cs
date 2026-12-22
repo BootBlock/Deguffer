@@ -44,7 +44,7 @@ public sealed class DescendedLinkTests : IDisposable
             },
             static _ => { },
             TimeProvider.System,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         Assert.True(LongPath.IsReparsePoint(folder), "the folder was never swapped for a junction");
         Assert.Contains("inside.bin", seen);

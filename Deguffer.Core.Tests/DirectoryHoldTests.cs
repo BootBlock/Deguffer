@@ -127,7 +127,7 @@ public sealed class DirectoryHoldTests : IDisposable
             },
             static _ => { },
             TimeProvider.System,
-            CancellationToken.None));
+            TestContext.Current.CancellationToken));
 
         Assert.NotEqual(0, whileFailing);
         Assert.True(closedWhileWalking);
@@ -199,7 +199,7 @@ public sealed class DirectoryHoldTests : IDisposable
             },
             onProgress,
             TimeProvider.System,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
     /// <summary>The listing from the disk, keeping the worker's holder in <paramref name="holder"/>.</summary>
     private static ListDirectory Capturing(ListedDirectoryHandle[] holder) => (directory, request, into) =>

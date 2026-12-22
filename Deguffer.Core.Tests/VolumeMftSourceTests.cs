@@ -87,7 +87,7 @@ public class VolumeMftSourceTests
             var planned = source.BatchLength(first, 8);
 
             Assert.Equal(planned, source.ReadBatch(first, buffer.Span));
-            Assert.Equal(planned, await source.ReadBatchAsync(first, buffer.Memory, CancellationToken.None));
+            Assert.Equal(planned, await source.ReadBatchAsync(first, buffer.Memory, TestContext.Current.CancellationToken));
         }
     }
 
@@ -115,7 +115,7 @@ public class VolumeMftSourceTests
             using var second = new VolumeReadBuffer(4096);
             using var third = new VolumeReadBuffer(4096);
 
-            var reads = new[] { volume.ReadAsync(first.Memory, 0, CancellationToken.None), volume.ReadAsync(second.Memory, 4096, CancellationToken.None) };
+            var reads = new[] { volume.ReadAsync(first.Memory, 0, TestContext.Current.CancellationToken), volume.ReadAsync(second.Memory, 4096, TestContext.Current.CancellationToken) };
             Assert.Equal(4096, volume.Read(third.Span, 8192));
 
             Assert.All(await Task.WhenAll(reads.Select(r => r.AsTask())), read => Assert.Equal(4096, read));

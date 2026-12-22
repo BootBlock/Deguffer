@@ -158,7 +158,7 @@ public sealed class ScansReadTheirTuningTests : IDisposable
             },
             static () => { },
             TimeProvider.System,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         return listing.Count;
     }

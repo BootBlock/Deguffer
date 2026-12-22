@@ -204,7 +204,7 @@ public sealed class ClaudeCodeSessionReadingAgeTests : IDisposable
                 activity: null,
                 progress: null,
                 underway: null,
-                ct: CancellationToken.None);
+                ct: TestContext.Current.CancellationToken);
 
     private static void AssertProvedStanding(CleanupResult result, string path)
     {

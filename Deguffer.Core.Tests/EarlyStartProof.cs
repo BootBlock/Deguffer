@@ -107,7 +107,7 @@ internal static class EarlyStartProof
 
     private static async Task BeginAsync(ICleanupProvider provider)
     {
-        using var start = new PassStart(1, CancellationToken.None);
+        using var start = new PassStart(1, TestContext.Current.CancellationToken);
 
         await provider.BeginPass(start).WaitAsync(TimeSpan.FromSeconds(10));
     }

@@ -129,7 +129,7 @@ public sealed class CleanViewModelSizeTests
         Assert.True(page.Row("cache").HasChange);
 
         var settings = new SizeHistorySettingsViewModel(page.Sizes);
-        await settings.RefreshAsync(CancellationToken.None);
+        await settings.RefreshAsync(TestContext.Current.CancellationToken);
         Assert.True(settings.HasAny);
 
         settings.RemoveAll();

@@ -151,7 +151,7 @@ public sealed class CleanReadingAgeTests : IDisposable
                 activity: null,
                 progress: null,
                 underway: null,
-                ct: CancellationToken.None);
+                ct: TestContext.Current.CancellationToken);
 
     private static StoppedOnDispose Start(string program)
     {

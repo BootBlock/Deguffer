@@ -30,7 +30,7 @@ public sealed class TenantClaimsTests
         var first = new Tenant("First", () => Task.FromResult(Survey(@"C:\Users\testuser\AppData\Local\Temp\first")));
         var second = new Tenant("Second", () => Task.FromResult(Survey(@"C:\Users\testuser\AppData\Local\Temp\second")));
 
-        var claims = await TenantClaims.ReadAsync([first, second], Folders, CancellationToken.None).WaitAsync(Deadline * 2);
+        var claims = await TenantClaims.ReadAsync([first, second], Folders, TestContext.Current.CancellationToken).WaitAsync(Deadline * 2);
 
         Assert.Equal(["First", "Second"], claims.Rows);
     }
@@ -54,7 +54,7 @@ public sealed class TenantClaimsTests
             return Task.FromResult<IReadOnlyList<string>>([@"C:\Users\testuser\AppData\Local\Temp\second"]);
         });
 
-        var claims = await TenantClaims.ReadAsync([first, second], Folders, CancellationToken.None).WaitAsync(Deadline);
+        var claims = await TenantClaims.ReadAsync([first, second], Folders, TestContext.Current.CancellationToken).WaitAsync(Deadline);
 
         Assert.Equal(["First", "Second"], claims.Rows);
     }
@@ -81,7 +81,7 @@ public sealed class TenantClaimsTests
             return Task.FromResult<IReadOnlyList<string>>([@"C:\Users\testuser\AppData\Local\Temp\fast"]);
         });
 
-        var claims = await TenantClaims.ReadAsync([slow, none, fast], Folders, CancellationToken.None).WaitAsync(Deadline);
+        var claims = await TenantClaims.ReadAsync([slow, none, fast], Folders, TestContext.Current.CancellationToken).WaitAsync(Deadline);
 
         Assert.Equal(["Slow", "Fast"], claims.Rows);
         Assert.Equal(3, claims.Paths.Count);
@@ -107,7 +107,7 @@ public sealed class TenantClaimsTests
             return [];
         });
 
-        var reading = TenantClaims.ReadAsync([failing, slow], Folders, CancellationToken.None);
+        var reading = TenantClaims.ReadAsync([failing, slow], Folders, TestContext.Current.CancellationToken);
         await Task.Delay(50);
         Assert.False(reading.IsCompleted);
 

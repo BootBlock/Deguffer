@@ -86,7 +86,7 @@ public sealed class RemovalAllowanceTests : IDisposable
             TimeProvider.System,
             gathered: null,
             allowance,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         Assert.True(outcome.RootRemoved);
         Assert.Equal(2, watched.MostAtOnce);

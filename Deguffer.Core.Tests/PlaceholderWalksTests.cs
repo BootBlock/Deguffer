@@ -70,7 +70,7 @@ public sealed class PlaceholderWalksTests
     private static bool IsFile(string path) => path.EndsWith(".bin", StringComparison.Ordinal);
 
     private static Task<IReadOnlyList<ReleaseSelection>> WalkAsync(ICloudFiles cloud, ScanTuner tuner, params string[] roots) =>
-        PlaceholderWalks.OfAsync(cloud, roots, MinimumAge.Off, tuner, CancellationToken.None);
+        PlaceholderWalks.OfAsync(cloud, roots, MinimumAge.Off, tuner, TestContext.Current.CancellationToken);
 
     /// <summary>
     /// Three roots on one volume tuned to two threads: two are read at once, because they share one

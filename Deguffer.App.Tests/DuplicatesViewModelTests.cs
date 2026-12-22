@@ -105,7 +105,7 @@ public sealed class DuplicatesViewModelTests : DuplicatesPageScene
     public void TheLocationsAreHandedOverInTheirRoles() => UiThread.Run(async () =>
     {
         var page = Page();
-        await page.Locations.RefreshDrivesAsync(CancellationToken.None);
+        await page.Locations.RefreshDrivesAsync(TestContext.Current.CancellationToken);
         page.Locations.SelectedDrive = page.Locations.Drives.Single(drive => drive.RootPath == @"D:\");
         page.Locations.AddDriveCommand.Execute(null);
         page.Locations.AddFolder(Photos);

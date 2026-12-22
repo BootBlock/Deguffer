@@ -42,8 +42,8 @@ public sealed class LiveTreeQuestionSourceTests : IDisposable
             return finish.Task;
         });
 
-        var first = source.ForAsync(First, CancellationToken.None);
-        var second = source.ForAsync(First, CancellationToken.None);
+        var first = source.ForAsync(First, TestContext.Current.CancellationToken);
+        var second = source.ForAsync(First, TestContext.Current.CancellationToken);
         finish.SetResult(Question());
 
         Assert.Same(await first.WaitAsync(Patience), await second.WaitAsync(Patience));
@@ -72,10 +72,10 @@ public sealed class LiveTreeQuestionSourceTests : IDisposable
             return Task.FromResult(Question());
         });
 
-        var held = Task.Run(() => source.ForAsync(First, CancellationToken.None));
+        var held = Task.Run(() => source.ForAsync(First, TestContext.Current.CancellationToken));
         Assert.True(_building.Wait(Patience));
 
-        var newer = Task.Run(() => source.ForAsync(Second, CancellationToken.None));
+        var newer = Task.Run(() => source.ForAsync(Second, TestContext.Current.CancellationToken));
         var finished = await Task.WhenAny(newer, Task.Delay(Patience));
 
         _release.Set();
@@ -95,9 +95,9 @@ public sealed class LiveTreeQuestionSourceTests : IDisposable
             ? Task.FromException<LiveTreeQuestion>(new IOException("The solution could not be read."))
             : Task.FromResult(Question()));
 
-        await Assert.ThrowsAsync<IOException>(() => source.ForAsync(First, CancellationToken.None));
+        await Assert.ThrowsAsync<IOException>(() => source.ForAsync(First, TestContext.Current.CancellationToken));
 
-        Assert.NotNull(await source.ForAsync(First, CancellationToken.None));
+        Assert.NotNull(await source.ForAsync(First, TestContext.Current.CancellationToken));
         Assert.Equal(2, built);
     }
 
@@ -125,7 +125,7 @@ public sealed class LiveTreeQuestionSourceTests : IDisposable
 
         var cancelled = source.ForAsync(First, starter.Token);
         await started.Task.WaitAsync(Patience);
-        var waiting = source.ForAsync(First, CancellationToken.None);
+        var waiting = source.ForAsync(First, TestContext.Current.CancellationToken);
         await starter.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled.WaitAsync(Patience));

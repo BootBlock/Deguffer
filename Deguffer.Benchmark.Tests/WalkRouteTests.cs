@@ -32,7 +32,7 @@ public sealed class WalkRouteTests : IDisposable
         _temp.CreateDirectory("root", "b");
         Junction.ToDirectory(Path.Combine(root, "link"), target);
 
-        var tally = WalkRoute.Run(root, WalkTuning.Default, CancellationToken.None);
+        var tally = WalkRoute.Run(root, WalkTuning.Default, TestContext.Current.CancellationToken);
 
         // a, b and link at the top, and the two files in a.
         Assert.Equal(5, tally.Items);
@@ -52,7 +52,7 @@ public sealed class WalkRouteTests : IDisposable
         _temp.CreateDirectory("root", "b");
         _temp.CreateDirectory("root", "a", "c");
 
-        var tally = WalkRoute.Run(root, new WalkTuning(1, WalkTuning.MinimumListingBuffer), CancellationToken.None);
+        var tally = WalkRoute.Run(root, new WalkTuning(1, WalkTuning.MinimumListingBuffer), TestContext.Current.CancellationToken);
 
         Assert.Equal(1, tally.PeakListings);
     }
@@ -67,7 +67,7 @@ public sealed class WalkRouteTests : IDisposable
 
         using var denied = new DeniedDirectory(refused);
 
-        var tally = WalkRoute.Run(root, WalkTuning.Default, CancellationToken.None);
+        var tally = WalkRoute.Run(root, WalkTuning.Default, TestContext.Current.CancellationToken);
 
         // open, refused and the file in open. Nothing inside the refused folder.
         Assert.Equal(3, tally.Items);

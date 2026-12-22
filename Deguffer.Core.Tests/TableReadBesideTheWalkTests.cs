@@ -38,7 +38,7 @@ public sealed class TableReadBesideTheWalkTests
                     asking = Environment.CurrentManagedThreadId;
                     return cache.Get(letter);
                 },
-                CancellationToken.None,
+                TestContext.Current.CancellationToken,
                 TaskCreationOptions.LongRunning,
                 TaskScheduler.Default).WaitAsync(Patience);
 

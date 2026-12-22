@@ -584,7 +584,7 @@ public sealed class ExploreActionsTests : IDisposable
         Assert.False(actions.TryNote(items, out _));
         Assert.Equal(built, volumes.MountPointQueries.Count);
 
-        var asked = await actions.NoteAsync(items, CancellationToken.None);
+        var asked = await actions.NoteAsync(items, TestContext.Current.CancellationToken);
         var questions = volumes.MountPointQueries.Count;
 
         Assert.Equal($"One of these 2 items will not be removed: {Reason}", asked);
@@ -610,7 +610,7 @@ public sealed class ExploreActionsTests : IDisposable
 
         var caller = Environment.CurrentManagedThreadId;
 
-        await actions.NoteAsync([Item(file)], CancellationToken.None);
+        await actions.NoteAsync([Item(file)], TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(threads);
         Assert.DoesNotContain(caller, threads);

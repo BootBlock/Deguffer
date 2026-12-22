@@ -66,7 +66,7 @@ public sealed class SymbolStoreExaminationTests : IDisposable
         string[] storeLevel = twoLevel ? [.. FolderEntries.Of(Store)!.Select(item => LongPath.Display(item.FullName))] : [];
 
         var store = new SymbolStore(Store, SymbolStoreFeed.Microsoft, [], ["a test"]);
-        var examination = SymbolStoreExamination.Of([store], [store], _volumes, CancellationToken.None);
+        var examination = SymbolStoreExamination.Of([store], [store], _volumes, TestContext.Current.CancellationToken);
 
         Assert.Equal(offered, examination.Entries.Select(entry => entry.Path));
         Assert.Equal([Store, .. storeLevel, .. unrecognised], examination.Survivors.Select(survivor => survivor.Path));

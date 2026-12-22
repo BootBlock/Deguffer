@@ -276,7 +276,7 @@ public sealed class WindowsUpdateLeftoverProviderTests : IDisposable
             new UnlistableFileSystem(WindowsFileSystem.Default, scratch),
             TimeProvider.System,
             new ThreadAllowance(DirectoryRemover.MostAtOnce),
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         Assert.False(outcome.Succeeded);
         Assert.StartsWith($"Nothing was removed: Windows would not let Deguffer look inside {scratch},", outcome.Message, StringComparison.Ordinal);

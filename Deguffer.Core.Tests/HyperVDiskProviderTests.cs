@@ -218,7 +218,7 @@ public sealed class HyperVDiskProviderTests : IDisposable
             .Machine("Dev", Off, [At("Dev_B.avhdx")], [At("Dev_A.avhdx")], [At("Dev_X.avhdx")])
             .Machine("Build", Saved, [At("Build_1.avhdx")], [At("Build_1.avhdx")]);
 
-        var inventory = new HyperVMachines(_system, _environment, hyperV).Read(CancellationToken.None);
+        var inventory = new HyperVMachines(_system, _environment, hyperV).Read(TestContext.Current.CancellationToken);
 
         var dev = new VirtualMachineRecord("Dev", 2, false);
         var build = new VirtualMachineRecord("Build", 1, true);
@@ -271,7 +271,7 @@ public sealed class HyperVDiskProviderTests : IDisposable
             .Settings(new HyperVSettingsRow("DEV-ID", "Microsoft:Hyper-V:Snapshot:Replica:Standard", []))
             .Disk(disk);
 
-        var inventory = new HyperVMachines(_system, _environment, hyperV).Read(CancellationToken.None);
+        var inventory = new HyperVMachines(_system, _environment, hyperV).Read(TestContext.Current.CancellationToken);
 
         Assert.Equal([disk, recovery], inventory.Disks.Select(found => found.Path));
         Assert.Equal(new VirtualMachineRecord("Dev", 2, false), Assert.IsType<HyperVDisk>(inventory.Disks[0].Owner).Machine);
@@ -297,7 +297,7 @@ public sealed class HyperVDiskProviderTests : IDisposable
             .Machine("One", Off, [At("A.avhdx")])
             .Machine("Two", Off, [At("B.avhdx"), At("Loop1.avhdx")]);
 
-        var inventory = new HyperVMachines(_system, _environment, hyperV).Read(CancellationToken.None);
+        var inventory = new HyperVMachines(_system, _environment, hyperV).Read(TestContext.Current.CancellationToken);
 
         Assert.Single(hyperV.Described, path => path == At("Base.vhdx"));
         Assert.Equal(hyperV.Described.Count, hyperV.Described.Distinct(StringComparer.OrdinalIgnoreCase).Count());
@@ -315,7 +315,7 @@ public sealed class HyperVDiskProviderTests : IDisposable
         var plain = Path.Combine(_temp.Path, "Hyper-V", "Dev", "Dev.vhdx");
         var hyperV = new FakeHyperV().Disk(plain).Disk(@"\\?\" + plain).Machine("Dev", Off, [@"\\?\" + plain], [plain]);
 
-        var inventory = new HyperVMachines(_system, _environment, hyperV).Read(CancellationToken.None);
+        var inventory = new HyperVMachines(_system, _environment, hyperV).Read(TestContext.Current.CancellationToken);
 
         var disk = Assert.Single(inventory.Disks);
         Assert.Equal(plain, disk.Path);
@@ -340,7 +340,7 @@ public sealed class HyperVDiskProviderTests : IDisposable
             .Answering(disk, new HyperVDiskAnswer(error, returnValue, settingData ?? FakeHyperV.SettingData(disk, null)))
             .Machine("Dev", Off, [disk]);
 
-        var inventory = new HyperVMachines(_system, _environment, hyperV).Read(CancellationToken.None);
+        var inventory = new HyperVMachines(_system, _environment, hyperV).Read(TestContext.Current.CancellationToken);
 
         Assert.Contains(disk, Assert.Single(inventory.Problems), StringComparison.Ordinal);
         Assert.Equal(disk, Assert.Single(inventory.Disks).Path);

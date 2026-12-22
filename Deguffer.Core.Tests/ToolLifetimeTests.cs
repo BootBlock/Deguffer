@@ -77,7 +77,7 @@ public sealed class ToolLifetimeTests : IDisposable
         var limit = TimeSpan.FromSeconds(15);
         var started = Stopwatch.StartNew();
 
-        var run = Runner().RunAsync(tool.Shim, string.Empty, ToolRun.QueryWithin(limit), CancellationToken.None);
+        var run = Runner().RunAsync(tool.Shim, string.Empty, ToolRun.QueryWithin(limit), TestContext.Current.CancellationToken);
         var child = await ChildAsync(tool, run);
         var outcome = await run;
 
@@ -112,7 +112,7 @@ public sealed class ToolLifetimeTests : IDisposable
         var lifetime = ToolJob.Create(killOnClose: true);
         var tool = Shim();
 
-        var run = Runner(() => lifetime).RunAsync(tool.Shim, string.Empty, ToolRun.Command(CancelledCommand.Ended), CancellationToken.None);
+        var run = Runner(() => lifetime).RunAsync(tool.Shim, string.Empty, ToolRun.Command(CancelledCommand.Ended), TestContext.Current.CancellationToken);
         var child = await ChildAsync(tool, run);
 
         lifetime.Dispose();
@@ -127,7 +127,7 @@ public sealed class ToolLifetimeTests : IDisposable
         var lifetime = ToolJob.Create(killOnClose: true);
         var tool = Shim();
 
-        var run = Runner(() => lifetime).RunAsync(tool.Shim, string.Empty, ToolRun.Command(CancelledCommand.Finishes), CancellationToken.None);
+        var run = Runner(() => lifetime).RunAsync(tool.Shim, string.Empty, ToolRun.Command(CancelledCommand.Finishes), TestContext.Current.CancellationToken);
         await ChildAsync(tool, run);
 
         // Released only after the job is closed, so the command is still at work when it closes.
@@ -160,7 +160,7 @@ public sealed class ToolLifetimeTests : IDisposable
         var shim = Path.Combine(_temp.CreateDirectory("asks"), "asks.cmd");
         File.WriteAllText(shim, "@set /p answer=Continue? \r\n@echo went on\r\n");
 
-        var outcome = await Runner().RunAsync(shim, string.Empty, ToolRun.QueryWithin(TimeSpan.FromSeconds(30)), CancellationToken.None);
+        var outcome = await Runner().RunAsync(shim, string.Empty, ToolRun.QueryWithin(TimeSpan.FromSeconds(30)), TestContext.Current.CancellationToken);
 
         Assert.Equal("Continue? went on", outcome.StandardOutput.Trim());
     }
@@ -168,7 +168,7 @@ public sealed class ToolLifetimeTests : IDisposable
     [Fact]
     public async Task AProgramNamedWithoutAFullPathIsNotRun()
     {
-        var outcome = await Runner().RunAsync("cmd.exe", "/d /c echo ran", ToolRun.Query, CancellationToken.None);
+        var outcome = await Runner().RunAsync("cmd.exe", "/d /c echo ran", ToolRun.Query, TestContext.Current.CancellationToken);
 
         Assert.Equal(-1, outcome.ExitCode);
         Assert.Equal("Not run, because 'cmd.exe' is not a full path.", outcome.StandardError);
@@ -187,7 +187,7 @@ public sealed class ToolLifetimeTests : IDisposable
         const string Bytes = "0xEF,0xBB,0xBF,0x41,0xC3,0xA9,0x82,0x0A,0x42,0x0D,0x0A,0x43,0x0D,0x44";
         var arguments = $"-NoProfile -NonInteractive -Command \"$o=[Console]::OpenStandardOutput(); $b=[byte[]]({Bytes}); $o.Write($b,0,$b.Length); $o.Flush()\"";
 
-        var outcome = await Runner().RunAsync(PowerShell, arguments, ToolRun.Query, CancellationToken.None);
+        var outcome = await Runner().RunAsync(PowerShell, arguments, ToolRun.Query, TestContext.Current.CancellationToken);
 
         using var process = new Process
         {

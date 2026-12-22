@@ -192,7 +192,7 @@ public class ExploreTreeBuilderTests
                     released.Wait();
                 }
             },
-            CancellationToken.None,
+            TestContext.Current.CancellationToken,
             TaskCreationOptions.LongRunning,
             TaskScheduler.Default);
         Assert.True(entered.Wait(TimeSpan.FromSeconds(30)), "The lock was never taken.");

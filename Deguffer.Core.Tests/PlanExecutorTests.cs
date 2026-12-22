@@ -96,7 +96,7 @@ public sealed class PlanExecutorTests : IDisposable
             with { Keep = MinimumAge.WithinHours(8, DateTime.UtcNow) };
 
         var result = await new PlanExecutor(new FakeProcessRunner(), ParallelEnumerationScanner.Default, RefusalLog)
-            .ExecuteAsync(plan, runReach: null, residue: null, activity: null, progress: null, underway: null, ct: CancellationToken.None);
+            .ExecuteAsync(plan, runReach: null, residue: null, activity: null, progress: null, underway: null, ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(result.Steps);
 
@@ -1223,7 +1223,7 @@ public sealed class PlanExecutorTests : IDisposable
         };
 
         var result = await new PlanExecutor(new FakeProcessRunner(), ParallelEnumerationScanner.Default, RefusalLog)
-            .ExecuteAsync(plan, runReach: null, residue: null, activity: null, progress: null, underway: null, ct: CancellationToken.None);
+            .ExecuteAsync(plan, runReach: null, residue: null, activity: null, progress: null, underway: null, ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(result.Steps);
 
@@ -1254,7 +1254,7 @@ public sealed class PlanExecutorTests : IDisposable
         var plan = PlanDeleting(new DeleteDirectoryStep(cache, "A cache")) with { Keep = MinimumAge.WithinHours(8, DateTime.UtcNow) };
 
         var result = await new PlanExecutor(new FakeProcessRunner(), ParallelEnumerationScanner.Default, RefusalLog)
-            .ExecuteAsync(plan, runReach: null, residue: null, activity: null, progress: null, underway: null, ct: CancellationToken.None);
+            .ExecuteAsync(plan, runReach: null, residue: null, activity: null, progress: null, underway: null, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(expected, Assert.Single(result.Steps).Message);
         Assert.True(Directory.Exists(cache), "the guard kept every file and the folder around them went");
@@ -1281,7 +1281,7 @@ public sealed class PlanExecutorTests : IDisposable
         };
 
         var result = await new PlanExecutor(new FakeProcessRunner(), ParallelEnumerationScanner.Default, RefusalLog)
-            .ExecuteAsync(plan, runReach: null, residue: null, activity: null, progress: null, underway: null, ct: CancellationToken.None);
+            .ExecuteAsync(plan, runReach: null, residue: null, activity: null, progress: null, underway: null, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result.Steps.Sum(step => step.Kept));
         Assert.Equal(4096, result.BytesReclaimed);
@@ -1310,7 +1310,7 @@ public sealed class PlanExecutorTests : IDisposable
         };
 
         var result = await new PlanExecutor(new FakeProcessRunner(), ParallelEnumerationScanner.Default, RefusalLog)
-            .ExecuteAsync(plan, runReach: null, residue: null, activity: null, progress: null, underway: null, ct: CancellationToken.None);
+            .ExecuteAsync(plan, runReach: null, residue: null, activity: null, progress: null, underway: null, ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(result.Steps);
 
@@ -1615,7 +1615,7 @@ public sealed class PlanExecutorTests : IDisposable
                 activity: null,
                 progress: null,
                 underway: null,
-                ct: CancellationToken.None);
+                ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, result.Steps[0].EntriesRemoved);
         Assert.Equal(1, result.Steps[1].EntriesRemoved);
@@ -1677,7 +1677,7 @@ public sealed class PlanExecutorTests : IDisposable
         };
 
         var result = await new PlanExecutor(new FakeProcessRunner(), ParallelEnumerationScanner.Default, RefusalLog)
-            .ExecuteAsync(plan, runReach: null, residue: null, activity: null, progress: null, underway: null, ct: CancellationToken.None);
+            .ExecuteAsync(plan, runReach: null, residue: null, activity: null, progress: null, underway: null, ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(result.Steps);
 
@@ -1701,7 +1701,7 @@ public sealed class PlanExecutorTests : IDisposable
             activity: null,
             progress: null,
             underway: null,
-            ct: CancellationToken.None);
+            ct: TestContext.Current.CancellationToken);
 
     /// <summary>A target check that finds nothing wrong the first time it is asked, and <paramref name="why"/> every time after.</summary>
     private sealed class ChangesAnswerAfterFirstAsk(string why) : ICommandTargetCheck

@@ -26,8 +26,8 @@ public sealed class ProtectRouteTests : IDisposable
 
         for (var run = 0; run < 2; run++)
         {
-            await route.Before!(CancellationToken.None);
-            var tally = await route.Run(CancellationToken.None);
+            await route.Before!(TestContext.Current.CancellationToken);
+            var tally = await route.Run(TestContext.Current.CancellationToken);
             await route.After!();
 
             Assert.True(tally.Complete);
@@ -48,9 +48,9 @@ public sealed class ProtectRouteTests : IDisposable
         var site = RemovalSite.Create(Path.Combine(_temp.Path, "site"), out _)!;
         var route = new ProtectRoute(site, Folders, listed: false, ScanTuner.Shipped).Timed;
 
-        await route.Before!(CancellationToken.None);
+        await route.Before!(TestContext.Current.CancellationToken);
         Directory.Delete(site.Place("f5"));
-        await route.Before!(CancellationToken.None);
+        await route.Before!(TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(site.Place("f5")));
         Assert.Equal(Folders - 1, Directory.EnumerateDirectories(site.Root, "f*").Count());
@@ -69,9 +69,9 @@ public sealed class ProtectRouteTests : IDisposable
         var site = RemovalSite.Create(Path.Combine(_temp.Path, "site"), out _)!;
         var route = new ProtectRoute(site, Folders, listed, ScanTuner.Shipped).Timed;
 
-        await route.Before!(CancellationToken.None);
+        await route.Before!(TestContext.Current.CancellationToken);
         File.WriteAllBytes(Path.Combine(site.Place("f3"), "stray.bin"), [1]);
-        await route.Run(CancellationToken.None);
+        await route.Run(TestContext.Current.CancellationToken);
 
         Assert.Contains("§5.6", (await Assert.ThrowsAsync<InvalidOperationException>(async () => await route.After!())).Message, StringComparison.Ordinal);
     }

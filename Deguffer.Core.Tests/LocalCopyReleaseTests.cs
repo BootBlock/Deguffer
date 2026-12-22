@@ -87,7 +87,7 @@ public sealed class LocalCopyReleaseTests : IDisposable
             new FakeUserEnvironment(_root));
 
         return new LocalCopyRelease(_cloud).RunAsync(
-            new StepRun(plan, new StepClock(clock, WindowsFileSystem.Default), progress), step, CancellationToken.None);
+            new StepRun(plan, new StepClock(clock, WindowsFileSystem.Default), progress), step, TestContext.Current.CancellationToken);
     }
 
     private static CleanupPlan PlanOf(ReleaseLocalCopiesStep step) => new()

@@ -32,9 +32,9 @@ public sealed class CountingMftSourceTests
         using var source = new CountingMftSource(Table(records: 10, unreadableFrom: 6));
         var buffer = new byte[4 * BytesPerRecord];
 
-        Assert.Equal(4, await source.ReadBatchAsync(0, buffer, CancellationToken.None));
-        Assert.Equal(2, await source.ReadBatchAsync(4, buffer, CancellationToken.None));
-        Assert.Equal(0, await source.ReadBatchAsync(6, buffer, CancellationToken.None));
+        Assert.Equal(4, await source.ReadBatchAsync(0, buffer, TestContext.Current.CancellationToken));
+        Assert.Equal(2, await source.ReadBatchAsync(4, buffer, TestContext.Current.CancellationToken));
+        Assert.Equal(0, await source.ReadBatchAsync(6, buffer, TestContext.Current.CancellationToken));
 
         Assert.Equal(6, source.RecordsRead);
         Assert.Equal(6 * BytesPerRecord, source.BytesRead);
@@ -65,8 +65,8 @@ public sealed class CountingMftSourceTests
         var buffer = new byte[4 * BytesPerRecord];
 
         source.ReadBatch(0, buffer);
-        await source.ReadBatchAsync(4, buffer, CancellationToken.None);
-        await source.ReadBatchAsync(6, buffer, CancellationToken.None);
+        await source.ReadBatchAsync(4, buffer, TestContext.Current.CancellationToken);
+        await source.ReadBatchAsync(6, buffer, TestContext.Current.CancellationToken);
         source.TryReadClusters(0, new byte[4096]);
 
         Assert.Equal(3, source.Reads);
@@ -82,8 +82,8 @@ public sealed class CountingMftSourceTests
         using var source = new CountingMftSource(Table(records: 1, unreadableFrom: 1));
 
         source.TryReadClusters(0, new byte[4096]);
-        await source.TryReadClustersAsync(1, new byte[4096], CancellationToken.None);
-        await source.TryReadClustersAsync(2, new byte[100], CancellationToken.None);
+        await source.TryReadClustersAsync(1, new byte[4096], TestContext.Current.CancellationToken);
+        await source.TryReadClustersAsync(2, new byte[100], TestContext.Current.CancellationToken);
 
         Assert.Equal(3, source.ClusterReads);
         Assert.Equal(0, source.Reads);
@@ -105,7 +105,7 @@ public sealed class CountingMftSourceTests
 
         for (var cluster = 1; cluster <= 4; cluster++)
         {
-            await source.TryReadClustersAsync(cluster, new byte[4096], CancellationToken.None);
+            await source.TryReadClustersAsync(cluster, new byte[4096], TestContext.Current.CancellationToken);
         }
 
         // Two reads' worth of four, because a timer can fire up to a 15.6 ms tick early. A span timed

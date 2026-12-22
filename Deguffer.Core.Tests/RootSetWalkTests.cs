@@ -43,7 +43,7 @@ public sealed class RootSetWalkTests
                 static (_, _, _, _) => new object(),
                 static () => { },
                 TimeProvider.System,
-                CancellationToken.None),
+                TestContext.Current.CancellationToken),
             TaskCreationOptions.LongRunning);
 
         var reached = tree.WaitForFullCount(HangGuard);
@@ -236,7 +236,7 @@ public sealed class RootSetWalkTests
             },
             static () => { },
             TimeProvider.System,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         return [.. visits.OrderBy(visit => visit.Item1).ThenBy(visit => visit.Item2, StringComparer.Ordinal)];
     }

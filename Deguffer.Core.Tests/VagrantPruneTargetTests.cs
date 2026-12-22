@@ -48,7 +48,7 @@ public sealed class VagrantPruneTargetTests : IDisposable
     }
 
     private static Task<string?> WhyNotAsync(RunCommandStep step) =>
-        Assert.IsType<VagrantPruneTarget>(step.TargetCheck).WhyNotAsync(step, CancellationToken.None);
+        Assert.IsType<VagrantPruneTarget>(step.TargetCheck).WhyNotAsync(step, TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task RunsWhileTheBoxesAndMachinesAreAsThePlanSawThem()

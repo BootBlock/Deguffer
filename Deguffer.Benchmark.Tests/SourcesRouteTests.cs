@@ -35,7 +35,7 @@ public sealed class SourcesRouteTests : IDisposable
         _temp.CreateDirectory("root", "web", "node_modules", "left-pad", "obj");
         _temp.CreateDirectory("root", "tool", "src");
 
-        var tally = SourcesRoute.Run(root, WalkTuning.Default, CancellationToken.None);
+        var tally = SourcesRoute.Run(root, WalkTuning.Default, TestContext.Current.CancellationToken);
 
         Assert.Equal(2, tally.Items);
         Assert.Equal(0, tally.BytesRead);
@@ -52,7 +52,7 @@ public sealed class SourcesRouteTests : IDisposable
 
         using var denied = new DeniedDirectory(refused);
 
-        var tally = SourcesRoute.Run(root, WalkTuning.Default, CancellationToken.None);
+        var tally = SourcesRoute.Run(root, WalkTuning.Default, TestContext.Current.CancellationToken);
 
         Assert.Equal(1, tally.Items);
         Assert.False(tally.Complete);

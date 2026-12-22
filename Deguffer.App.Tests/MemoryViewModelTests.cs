@@ -378,7 +378,7 @@ public sealed class MemoryViewModelTests : IDisposable
     {
         var page = Page(new QueuedMemorySource(First()) { RefusesFrom = 1 });
 
-        await page.WatchAsync(CancellationToken.None).WaitAsync(Patience);
+        await page.WatchAsync(TestContext.Current.CancellationToken).WaitAsync(Patience);
 
         Assert.StartsWith("Windows would not answer: ", page.Failure, StringComparison.Ordinal);
         Assert.True(page.HasFailure);
@@ -395,7 +395,7 @@ public sealed class MemoryViewModelTests : IDisposable
         var page = Page(new ScriptedMemorySource(read => read == 1 ? First() : throw new InvalidOperationException("torn")));
         var shown = ShownAsync(page);
 
-        var watching = page.WatchAsync(CancellationToken.None);
+        var watching = page.WatchAsync(TestContext.Current.CancellationToken);
         await shown;
         await _clock.WhenWaitingAsync(Patience);
         _clock.Advance(MemoryFeed.Cadence);
@@ -427,7 +427,7 @@ public sealed class MemoryViewModelTests : IDisposable
     {
         var page = Page(new ScriptedMemorySource(read => read == 1 ? throw new Win32Exception(5) : First()));
 
-        await page.WatchAsync(CancellationToken.None).WaitAsync(Patience);
+        await page.WatchAsync(TestContext.Current.CancellationToken).WaitAsync(Patience);
         Assert.True(page.HasFailure);
 
         var failures = new List<string>();
