@@ -192,7 +192,7 @@ public sealed class GoCacheProvider : CleanupProviderBase
     /// </summary>
     public override async Task<IReadOnlyList<CleanedPlace>> CleanedPlacesAsync(CancellationToken ct = default)
     {
-        List<string> caches = [DefaultBuildCache, ModuleCacheIn(DefaultGoPath)];
+        List<string> caches = [DefaultBuildCache, GoLocations.ModuleCacheIn(DefaultGoPath)];
 
         if (Environment.FindExecutable("go") is { } go)
         {
@@ -200,7 +200,7 @@ public sealed class GoCacheProvider : CleanupProviderBase
 
             caches.Add(located.BuildCache.Path);
             caches.Add(located.ModuleCache.Path);
-            caches.AddRange(located.GoPaths.Select(ModuleCacheIn));
+            caches.AddRange(located.GoPaths.Select(GoLocations.ModuleCacheIn));
         }
 
         return [.. caches.Distinct(StringComparer.OrdinalIgnoreCase).Select(CleanedPlace.Whole)];

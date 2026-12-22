@@ -12,8 +12,8 @@ namespace Deguffer.Core.Providers;
 /// </param>
 /// <param name="GoPaths">Every workspace <c>GOPATH</c> lists, in Go's order. Never empty.</param>
 /// <param name="GoRoot"><c>GOROOT</c>, whose <c>go.env</c> holds settings of its own, or null where Go did not say.</param>
-/// <param name="SettingsFile"><c>GOENV</c>, the file <c>go env -w</c> writes, or null where Go reads none.</param>
-/// <param name="WorkFile"><c>GOWORK</c>, the <c>go.work</c> in use, or null where there is none.</param>
+/// <param name="SettingsFile"><c>GOENV</c> as Go printed it, the file <c>go env -w</c> writes, or null where Go reads none.</param>
+/// <param name="WorkFile"><c>GOWORK</c> as Go printed it, the <c>go.work</c> in use, or null where there is none.</param>
 internal sealed record GoLocations(
     AskedLocation BuildCache,
     AskedLocation ModuleCache,
@@ -62,8 +62,8 @@ internal sealed record GoLocations(
             AskedLocation.Of(Reported(reported, 1), ModuleCacheIn(workspaces[0])),
             workspaces,
             Reported(reported, 3),
-            Reported(reported, 4),
-            Reported(reported, 5));
+            FileNamed(reported, 4),
+            FileNamed(reported, 5));
     }
 
     /// <summary>
@@ -93,10 +93,17 @@ internal sealed record GoLocations(
     }
 
     /// <summary>Where Go puts the module cache in a workspace when <c>GOMODCACHE</c> is unset.</summary>
-    private static string ModuleCacheIn(string workspace) => Path.Combine(workspace, "pkg", "mod");
+    public static string ModuleCacheIn(string workspace) => Path.Combine(workspace, "pkg", "mod");
 
     private static string? Reported(string[] lines, int index) =>
         index < lines.Length && Path.IsPathRooted(lines[index]) ? lines[index] : null;
+
+    /// <summary>
+    /// The file one line names, or null where Go reads none. A relative name is kept, because Go opens it
+    /// from the folder it runs in: dropped, the file would decide the answer and nothing would watch it.
+    /// </summary>
+    private static string? FileNamed(string[] lines, int index) =>
+        index < lines.Length && lines[index] is not ("" or "off") ? lines[index] : null;
 
     /// <summary>
     /// The workspaces are compared by content, which a record compares by reference.
