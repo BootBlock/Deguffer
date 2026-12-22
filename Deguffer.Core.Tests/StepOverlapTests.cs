@@ -1,6 +1,7 @@
 using Deguffer.Core.Execution;
 using Deguffer.Core.Providers;
 using Deguffer.Core.Safety;
+using Deguffer.Core.Scanning;
 using Deguffer.Testing;
 
 namespace Deguffer.Core.Tests;
@@ -18,9 +19,9 @@ public sealed class StepOverlapTests : IDisposable
     public void Dispose() => _temp.Dispose();
 
     [Fact]
-    public void RemovalsOfFoldersApartMayRunTogether()
+    public async Task RemovalsOfFoldersApartMayRunTogether()
     {
-        var overlap = Overlap(
+        var overlap = await OverlapAsync(
             new DeleteDirectoryStep($@"{Source}\app\obj", "obj"),
             new ClearDirectoryStep($@"{Source}\lib\cache", "cache"),
             new DeleteFileStep($@"{Source}\lib\crash.dmp", "dump"));
@@ -35,9 +36,9 @@ public sealed class StepOverlapTests : IDisposable
     /// <c>obj</c>.
     /// </summary>
     [Fact]
-    public void AFolderInsideAnotherOrTheSameFolderIsNeverRemovedBesideIt()
+    public async Task AFolderInsideAnotherOrTheSameFolderIsNeverRemovedBesideIt()
     {
-        var overlap = Overlap(
+        var overlap = await OverlapAsync(
             new DeleteDirectoryStep($@"{Source}\app\obj", "obj"),
             new DeleteDirectoryStep($@"{Source}\app\obj\Debug", "Debug"),
             new DeleteDirectoryStep($@"{Source}\APP\OBJ", "obj again"),
@@ -54,9 +55,9 @@ public sealed class StepOverlapTests : IDisposable
     /// the index waits for it as one inside the folder does.
     /// </summary>
     [Fact]
-    public void EveryPathAStepDestroysIsCompared()
+    public async Task EveryPathAStepDestroysIsCompared()
     {
-        var overlap = Overlap(
+        var overlap = await OverlapAsync(
             new DeleteDirectoryStep($@"{Source}\app\out", "out") { IndexedBy = [$@"{Source}\app\.index"] },
             new DeleteDirectoryStep($@"{Source}\app\.index\shards", "shards"));
 
@@ -68,13 +69,15 @@ public sealed class StepOverlapTests : IDisposable
     /// text alone does not say.
     /// </summary>
     [Fact]
-    public void AFolderReachedThroughASubstitutedDriveIsTheSameFolder()
+    public async Task AFolderReachedThroughASubstitutedDriveIsTheSameFolder()
     {
         var volumes = new FakeVolumeInventory().Substituting(@"T:\", Source);
-        var overlap = StepOverlap.Of(
+        var overlap = await StepOverlap.OfAsync(
             [new DeleteDirectoryStep($@"{Source}\app\obj", "obj"), new DeleteDirectoryStep(@"T:\app\obj\Debug", "Debug")],
             volumes,
-            EmptyFileSystem.Instance);
+            EmptyFileSystem.Instance,
+            ScanTuner.Shipped,
+            TestContext.Current.CancellationToken);
 
         Assert.False(overlap.MayStartBeside(1, [0]));
     }
@@ -84,17 +87,19 @@ public sealed class StepOverlapTests : IDisposable
     /// leads, so a removal through the junction waits for a removal of the folder it leads into.
     /// </summary>
     [Fact]
-    public void AFolderReachedThroughAJunctionIsTheSameFolder()
+    public async Task AFolderReachedThroughAJunctionIsTheSameFolder()
     {
         var real = _temp.CreateDirectory("src", "app", "obj");
         _temp.CreateDirectory("src", "app", "obj", "Debug");
         var work = Path.Combine(_temp.Path, "work");
         Junction.ToDirectory(work, Path.Combine(_temp.Path, "src"));
 
-        var overlap = StepOverlap.Of(
+        var overlap = await StepOverlap.OfAsync(
             [new DeleteDirectoryStep(real, "obj"), new DeleteDirectoryStep(Path.Combine(work, "app", "obj", "Debug"), "Debug")],
             new FakeVolumeInventory(),
-            WindowsFileSystem.Default);
+            WindowsFileSystem.Default,
+            ScanTuner.Shipped,
+            TestContext.Current.CancellationToken);
 
         Assert.False(overlap.MayStartBeside(1, [0]));
         Assert.False(overlap.MayStartBeside(0, [1]));
@@ -106,9 +111,9 @@ public sealed class StepOverlapTests : IDisposable
     /// before every step after it.
     /// </summary>
     [Fact]
-    public void AStepDegufferDoesNotWalkRunsAlone()
+    public async Task AStepDegufferDoesNotWalkRunsAlone()
     {
-        var overlap = Overlap(
+        var overlap = await OverlapAsync(
             new DeleteDirectoryStep($@"{Source}\app\obj", "obj"),
             new RunCommandStep("tool", "clean", "Clean") { WhenCancelled = CancelledCommand.Ended },
             new EmptyRecycleBinStep(@"D:\$Recycle.Bin\S-1-5-21-0", "bin"),
@@ -128,12 +133,12 @@ public sealed class StepOverlapTests : IDisposable
     /// shares the check, so a step beside it would be held back by a program about to stop.
     /// </summary>
     [Fact]
-    public void ARemovalWhoseCheckReleasesAProgramRunsAlone()
+    public async Task ARemovalWhoseCheckReleasesAProgramRunsAlone()
     {
         var releasing = new ReleasingProcessCheck(
             "sccache", "--stop-server", ["sccache"], new FakeProcessRunner(), new FakeProcessInspector(), TimeProvider.System);
 
-        var overlap = Overlap(
+        var overlap = await OverlapAsync(
             new DeleteDirectoryStep($@"{Source}\app\obj", "obj"),
             new ClearDirectoryStep(@"C:\Users\testuser\AppData\Local\Mozilla\sccache", "sccache") { UseCheck = releasing });
 
@@ -146,9 +151,9 @@ public sealed class StepOverlapTests : IDisposable
     /// is the same folder, and a removal on one runs alone.
     /// </summary>
     [Fact]
-    public void ARemovalOnAShareRunsAlone()
+    public async Task ARemovalOnAShareRunsAlone()
     {
-        var overlap = Overlap(
+        var overlap = await OverlapAsync(
             new DeleteDirectoryStep($@"{Source}\app\obj", "obj"),
             new DeleteDirectoryStep(@"\\localhost\C$\Users\testuser\src\lib\obj", "obj on a share"));
 
@@ -156,6 +161,6 @@ public sealed class StepOverlapTests : IDisposable
         Assert.False(overlap.MayStartBeside(0, [1]));
     }
 
-    private static StepOverlap Overlap(params CleanupStep[] steps) =>
-        StepOverlap.Of(steps, new FakeVolumeInventory(), EmptyFileSystem.Instance);
+    private static Task<StepOverlap> OverlapAsync(params CleanupStep[] steps) => StepOverlap.OfAsync(
+        steps, new FakeVolumeInventory(), EmptyFileSystem.Instance, ScanTuner.Shipped, TestContext.Current.CancellationToken);
 }

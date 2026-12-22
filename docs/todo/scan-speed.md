@@ -663,8 +663,8 @@ step's folder twice, one step at a time, before its first deletion.
 
 | Issue | Note |
 | --- | --- |
-| #1105 | NuGet's claim query starts late, since #1059 split it from the early start. Measured: `dotnet` took 1.4-2.9 s. `safety`. |
-| #1108 | `StepOverlap.Of` follows every step in series, twice each. Measured: 1.12-1.43 s for 2,001 steps. `safety`. |
+| #1105 | NuGet's claim query starts late, since #1059 split it from the early start. Measured: `dotnet` took 1.4-2.9 s. `safety`. Done: the Temporary files row's `BeginPass` starts NuGet's fresh query, NuGet's own plan shares it where no trusted answer is held, and the unsaved work is read beside the claims. A first pass starts `dotnet` once instead of twice. |
+| #1108 | `StepOverlap.Of` follows every step in series, twice each. Measured: 1.12-1.43 s for 2,001 steps. `safety`. Done: a path with no link on the way is followed once, and the steps' paths are followed through `DiskBoundWork`, all of them before the first step starts. @@FIG@@ |
 | #1104 | Remember git's answer while the repository's index has not changed. The check measured 7.2-10.1 s a row. `safety`. |
 | #444 | Already open, now measured: ask the repositories at once and share one check. |
 | #1109 | A held row waits out Deguffer's own servicing session with other rows behind it. `safety`. Done: rows that need not wait run first, then the held rows, then the DISM rows, and the status line says when a row waits. Whether a Disk Cleanup handler or `pnputil` starts the stack itself is still unknown, so a stack that starts while one works is waited out. The time saved is unmeasured: it needs an elevated clean. |
