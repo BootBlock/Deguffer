@@ -106,6 +106,16 @@ public sealed class TrackedFileCheck(IUserEnvironment environment, IProcessRunne
                 continue;
             }
 
+            var run = GitRepositoryBound.QueryAt(root);
+
+            // An answer from any other repository says nothing about these, so where git may read another
+            // they are declined as a question git would not answer.
+            if (!await GitRepositoryBound.HoldsAsync(runner, git, root, run, ct).ConfigureAwait(false))
+            {
+                unanswered.UnionWith(repository);
+                continue;
+            }
+
             var relative = repository.ToDictionary(
                 candidate => ToGitPath(root, candidate),
                 candidate => candidate,
@@ -122,7 +132,7 @@ public sealed class TrackedFileCheck(IUserEnvironment environment, IProcessRunne
                 var outcome = await runner.RunAsync(
                     git,
                     $"--no-literal-pathspecs -C \"{root}\" ls-files -z --{batch.Pathspecs}",
-                    GitRun.Query,
+                    run,
                     ct).ConfigureAwait(false);
 
                 if (!outcome.Succeeded)

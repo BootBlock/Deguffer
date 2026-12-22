@@ -147,6 +147,7 @@ public sealed class TrackedFileCheckGitTests : IDisposable
     [InlineData("GIT_DIR")]
     [InlineData("GIT_WORK_TREE")]
     [InlineData("GIT_INDEX_FILE")]
+    [InlineData("GIT_COMMON_DIR")]
     public async Task FindsTrackedFilesWhenTheEnvironmentNamesAnotherRepository(string variable)
     {
         await CommitAsync(Path.Combine("Proj", "obj", "committed.props"));
@@ -154,7 +155,7 @@ public sealed class TrackedFileCheckGitTests : IDisposable
         var elsewhere = await AnotherRepositoryAsync();
         var value = variable switch
         {
-            "GIT_DIR" => Path.Combine(elsewhere, ".git"),
+            "GIT_DIR" or "GIT_COMMON_DIR" => Path.Combine(elsewhere, ".git"),
             "GIT_WORK_TREE" => Path.GetDirectoryName(_repository)!,
             _ => Path.Combine(elsewhere, "no-such-index"),
         };

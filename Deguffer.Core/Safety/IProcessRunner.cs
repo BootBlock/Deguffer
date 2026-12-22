@@ -220,12 +220,12 @@ public sealed class ProcessRunner : IProcessRunner
 
     /// <summary>
     /// Every variable the tool is to start with, or null where it inherits this process's own block
-    /// unchanged. A run that unsets a variable is given a block of its own even when it names none,
+    /// unchanged. A run that sets or unsets a variable is given a block of its own even when it names none,
     /// because inheriting would hand the tool the very value it was to start without.
     /// </summary>
     private static IReadOnlyDictionary<string, string>? EnvironmentFor(ToolRun run)
     {
-        if (run.Unset.Count == 0)
+        if (run.Unset.Count == 0 && run.Set.Count == 0)
         {
             return run.Environment;
         }
@@ -234,10 +234,17 @@ public sealed class ProcessRunner : IProcessRunner
 
         foreach (var (name, value) in run.Environment ?? UserEnvironment.ProcessEnvironment())
         {
-            if (!run.Unset.Contains(name))
+            // A variable the run sets is left out in every spelling it was inherited in, because Windows
+            // compares names without regard to case and a block holding two would give the tool either.
+            if (!run.Unset.Contains(name) && !run.Set.ContainsKey(name))
             {
                 kept[name] = value;
             }
+        }
+
+        foreach (var (name, value) in run.Set)
+        {
+            kept[name] = value;
         }
 
         return kept;
