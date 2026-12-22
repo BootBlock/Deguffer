@@ -389,36 +389,7 @@ public sealed class TempDirectoryProvider : CleanupProviderBase
             notes.Add(unsearched);
         }
 
-        // Three sentences, because there are three states and the difference between them is a rule
-        // and its absence. Saying "only what nothing has touched for 0 days is offered" would read
-        // like a safeguard and describe none.
-        //
-        // The alarming one is chosen on the guard actually in force rather than on this provider's
-        // own, which is the distinction that made it wrong: with no floor but a guard the user set,
-        // recent files are held back after all, and a warning saying otherwise contradicts the note
-        // CleanupProviderBase adds a moment later.
-        notes.Add((floor.IsOn, effective.IsOn) switch
-        {
-            (true, _) => new PlanNote(
-                PlanNoteSeverity.Information,
-                $"Only what nothing has touched for {floor.Describe()} is offered. A temporary "
-                + "folder holds live working files among abandoned ones, and there is nothing but "
-                + "age to tell them apart."),
-
-            // No limit of its own, and the user's guard is the whole of what holds anything back.
-            // Information rather than a warning, because something does.
-            (false, true) => new PlanNote(
-                PlanNoteSeverity.Information,
-                "No age limit is set for temporary files, so the only thing holding anything back "
-                + "here is your guard on recently changed files."),
-
-            _ => new PlanNote(
-                PlanNoteSeverity.Warning,
-                "No age limit is set, so everything in these folders is offered however recently it "
-                + "was written. A temporary folder holds live working files among abandoned ones, "
-                + "and age is the only thing that tells them apart. Anything a running program is "
-                + "working in, or holds open, is still left alone."),
-        });
+        notes.Add(TemporaryFileAgeNote.For(floor, effective));
 
         // Named by the entry alone. LiveTreeVeto's default names a directory by the project folder
         // holding it, which a scratch entry does not have. An entry another row owns is left out:
