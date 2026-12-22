@@ -102,6 +102,10 @@ internal static partial class TemporaryUserWork
         return new UserWorkScan(entries ?? [], Unreadable: entries is null);
     }
 
+    /// <summary>What <see cref="In"/> finds in each of <paramref name="folders"/>, by the folder.</summary>
+    public static IReadOnlyDictionary<string, UserWorkScan> InEach(IReadOnlyList<string> folders) =>
+        folders.ToDictionary(folder => folder, In, StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
     /// Why a temporary folder that could not be searched for unsaved work is left alone whole, in the
     /// plan and in Explore.

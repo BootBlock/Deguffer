@@ -203,6 +203,10 @@ public sealed class ToolAnswerMemoryTests : IDisposable
 
         await TrustAsync(inputs);
         File.WriteAllText(file, "two");
+
+        // Set rather than left to the clock: the two contents are the same length, and two writes in one
+        // tick of the file-time clock are given the same time.
+        File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddSeconds(5));
         await AskAsync(inputs);
 
         Assert.Equal(1, _asked);

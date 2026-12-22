@@ -1,5 +1,6 @@
 using Deguffer.Core.Execution;
 using Deguffer.Core.Safety;
+using Deguffer.Core.Scanning;
 using Deguffer.Testing;
 
 namespace Deguffer.Core.Tests;
@@ -26,7 +27,7 @@ public sealed class PlanStepsTests
 
         var run = await PlanSteps.RunAsync(
             steps,
-            Overlap(steps),
+            await OverlapAsync(steps),
             async (index, _, _) =>
             {
                 if (index == 0)
@@ -62,7 +63,7 @@ public sealed class PlanStepsTests
 
         var run = await PlanSteps.RunAsync(
             steps,
-            Overlap(steps),
+            await OverlapAsync(steps),
             (index, _, _) =>
             {
                 var now = Interlocked.Increment(ref running);
@@ -105,7 +106,7 @@ public sealed class PlanStepsTests
 
         await PlanSteps.RunAsync(
             steps,
-            Overlap(steps),
+            await OverlapAsync(steps),
             async (index, _, _) =>
             {
                 lock (running)
@@ -148,7 +149,7 @@ public sealed class PlanStepsTests
 
         var run = await PlanSteps.RunAsync(
             steps,
-            Overlap(steps),
+            await OverlapAsync(steps),
             async (index, _, stop) =>
             {
                 Interlocked.Increment(ref started);
@@ -196,7 +197,7 @@ public sealed class PlanStepsTests
 
         var run = await PlanSteps.RunAsync(
             steps,
-            Overlap(steps),
+            await OverlapAsync(steps),
             async (index, _, _) =>
             {
                 lock (started)
@@ -230,9 +231,11 @@ public sealed class PlanStepsTests
         var stillRunning = 0;
         var toldToStop = 0;
 
+        var overlap = await OverlapAsync(steps);
+
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => PlanSteps.RunAsync(
             steps,
-            Overlap(steps),
+            overlap,
             async (index, _, stop) =>
             {
                 Interlocked.Increment(ref started);
@@ -287,7 +290,7 @@ public sealed class PlanStepsTests
 
         await PlanSteps.RunAsync(
             steps,
-            Overlap(steps),
+            await OverlapAsync(steps),
             (index, progress, _) =>
             {
                 for (var tenth = 1; tenth <= 10; tenth++)
@@ -320,8 +323,8 @@ public sealed class PlanStepsTests
     private static IReadOnlyList<CleanupStep> Apart(int count) =>
         [.. Enumerable.Range(0, count).Select(index => new DeleteDirectoryStep($@"C:\Users\testuser\src\p{index}\obj", $"step {index}"))];
 
-    private static StepOverlap Overlap(IReadOnlyList<CleanupStep> steps) =>
-        StepOverlap.Of(steps, new FakeVolumeInventory(), EmptyFileSystem.Instance);
+    private static Task<StepOverlap> OverlapAsync(IReadOnlyList<CleanupStep> steps) => StepOverlap.OfAsync(
+        steps, new FakeVolumeInventory(), EmptyFileSystem.Instance, ScanTuner.Shipped, TestContext.Current.CancellationToken);
 
     private static StepOutcome Outcome(CleanupStep step) =>
         new(step.Description, Succeeded: true, BytesReclaimed: 0, Refusals.None, "Removed.");

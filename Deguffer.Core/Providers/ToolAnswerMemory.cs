@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using Deguffer.Core.Safety;
 
 namespace Deguffer.Core.Providers;
@@ -86,6 +87,25 @@ public sealed class ToolAnswerMemory
         return held.Trusted && now.Matches(held.Fingerprint)
             ? last
             : await AskAndHoldAsync(question, last, now, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The trusted answer where the tool's inputs read as they did when it gave it, and nothing asked of
+    /// the tool where they do not: for a caller that shares one ask of the tool with another
+    /// (<see cref="AskAfreshAsync{T}"/>) rather than have this memory start a second.
+    /// </summary>
+    internal bool TryRecall<T>(ToolQuestion<T> question, [MaybeNullWhen(false)] out T answer)
+    {
+        if (_answers.TryGetValue(question.Key, out var held)
+            && held is { Trusted: true, Answer: T last }
+            && question.InputsOf(last).Read(question.Environment).Matches(held.Fingerprint))
+        {
+            answer = last;
+            return true;
+        }
+
+        answer = default;
+        return false;
     }
 
     /// <summary>

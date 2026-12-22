@@ -1,3 +1,5 @@
+using Deguffer.Core.Execution;
+
 namespace Deguffer.Core.Providers;
 
 /// <summary>
@@ -30,6 +32,16 @@ public interface ITemporaryFolderTenant
     /// </summary>
     /// <param name="folders">This machine's temporary folders, as <see cref="TempRoots"/> resolves them.</param>
     Task<IReadOnlyList<string>> ClaimedEntriesAsync(IReadOnlyList<string> folders, CancellationToken ct = default);
+
+    /// <summary>
+    /// Starts what <see cref="ClaimedEntriesAsync"/> waits on that is slow enough to start as the pass
+    /// begins, which is a tool's answer. The temporary-folder row asks this at the top of every pass
+    /// that plans it, because it walks nothing until every claim has answered. Nothing for a tenant
+    /// whose claim is a survey of the folders, which needs them listed first.
+    /// </summary>
+    /// <param name="start">The pass's token and its bound on the tools started early.</param>
+    /// <returns>The work started, as <see cref="ICleanupProvider.BeginPass"/> returns it.</returns>
+    Task BeginClaim(PassStart start) => Task.CompletedTask;
 
     /// <summary>
     /// Drops what the claim was worked out from, so the next one looks at the folder again. The

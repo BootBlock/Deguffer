@@ -1,6 +1,7 @@
 using Deguffer.Core.Exploring.Acting;
 using Deguffer.Core.Providers;
 using Deguffer.Core.Safety;
+using Deguffer.Core.Scanning;
 
 namespace Deguffer.Core.Execution;
 
@@ -31,7 +32,9 @@ namespace Deguffer.Core.Execution;
 /// <para><b>Every step's folders are found before the first step starts.</b> Following a path opens
 /// a handle on it, and a handle opened on a later step's folder while an earlier step removed the
 /// folder holding it could stand in that removal's way. Each step is followed once, and a step that
-/// runs alone is not followed at all.</para>
+/// runs alone is not followed at all. The paths are followed several at once
+/// (<see cref="DiskBoundWork"/>), because a row of conversations is a plan of two thousand steps and
+/// nothing is removed until the last of them is followed.</para>
 /// </summary>
 internal sealed class StepOverlap
 {
@@ -40,15 +43,58 @@ internal sealed class StepOverlap
 
     private StepOverlap(IReadOnlyList<ReachedFolder>[] folders) => _folders = folders;
 
-    /// <summary>Which of <paramref name="steps"/> may run together, found before any of them runs.</summary>
+    /// <summary>
+    /// Which of <paramref name="steps"/> may run together, found before any of them runs. Never throws
+    /// for <paramref name="ct"/>: where it is cancelled first, every step is one that runs alone, the
+    /// answer for folders nobody could tell apart, and <see cref="PlanSteps"/> starts none of them.
+    /// </summary>
     /// <param name="volumes">Asked every other path each folder is reachable at.</param>
     /// <param name="fileSystem">Asked where each path leads once its links are followed.</param>
-    public static StepOverlap Of(IReadOnlyList<CleanupStep> steps, IVolumeInventory volumes, IFileSystem fileSystem)
+    /// <param name="tuning">How many paths of each volume are followed at once.</param>
+    public static async Task<StepOverlap> OfAsync(
+        IReadOnlyList<CleanupStep> steps,
+        IVolumeInventory volumes,
+        IFileSystem fileSystem,
+        ScanTuner tuning,
+        CancellationToken ct)
     {
         var remembered = new RememberedMountPoints(volumes);
         var places = new FinalPlaces(fileSystem, remembered);
+        var followed = new IReadOnlyList<string>[steps.Count];
+        var paths = new List<string>(steps.Count);
 
-        return new StepOverlap([.. steps.Select(step => FoldersOf(step, remembered, places))]);
+        for (var step = 0; step < steps.Count; step++)
+        {
+            paths.AddRange(followed[step] = FollowedOf(steps[step], remembered));
+        }
+
+        IReadOnlyList<ReachedFolder> found;
+
+        try
+        {
+            found = await DiskBoundWork.EachAsync(paths, tuning, places.Rule, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return new StepOverlap([.. steps.Select(_ => (IReadOnlyList<ReachedFolder>)[])]);
+        }
+
+        var folders = new IReadOnlyList<ReachedFolder>[steps.Count];
+        var next = 0;
+
+        for (var step = 0; step < steps.Count; step++)
+        {
+            var own = new ReachedFolder[followed[step].Count];
+
+            for (var path = 0; path < own.Length; path++)
+            {
+                own[path] = found[next++];
+            }
+
+            folders[step] = own;
+        }
+
+        return new StepOverlap(folders);
     }
 
     /// <summary>Whether the step at <paramref name="step"/> may start while every step in <paramref name="underway"/> runs.</summary>
@@ -58,20 +104,16 @@ internal sealed class StepOverlap
     private static bool Apart(IReadOnlyList<ReachedFolder> one, IReadOnlyList<ReachedFolder> other) =>
         other.Count > 0 && one.All(folder => other.All(theirs => !folder.Holds(theirs) && !theirs.Holds(folder)));
 
-    private static IReadOnlyList<ReachedFolder> FoldersOf(CleanupStep step, IVolumeInventory volumes, FinalPlaces places)
+    /// <summary>Every path <paramref name="step"/> destroys, or none where it runs alone whatever its folders are.</summary>
+    private static IReadOnlyList<string> FollowedOf(CleanupStep step, IVolumeInventory volumes)
     {
         if (step is not (DeleteDirectoryStep or ClearDirectoryStep or DeleteFileStep) || step is DeleteStep { UseCheck: ReleasingProcessCheck })
         {
             return [];
         }
 
-        var destroys = ((DeleteStep)step).Destroys;
+        IReadOnlyList<string> destroys = [.. ((DeleteStep)step).Destroys];
 
-        if (destroys.Any(path => HostVolume.Unopened(volumes, path) is UnopenedPlace.Share))
-        {
-            return [];
-        }
-
-        return [.. destroys.Select(places.Rule)];
+        return destroys.Any(path => HostVolume.Unopened(volumes, path) is UnopenedPlace.Share) ? [] : destroys;
     }
 }

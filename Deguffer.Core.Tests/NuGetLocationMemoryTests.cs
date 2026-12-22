@@ -273,6 +273,57 @@ public sealed class NuGetLocationMemoryTests : IDisposable
     }
 
     /// <summary>
+    /// A pass with no trusted answer starts <c>dotnet</c> once for the plan and the claim, whichever
+    /// asks first: the plan awaits the ask the claim makes, and the claim's ask is still of NuGet now.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task APassWithNoTrustedAnswerAsksNuGetOnceForThePlanAndTheClaim(bool claimFirst)
+    {
+        var provider = CreateProvider();
+
+        if (claimFirst)
+        {
+            await provider.ClaimedEntriesAsync([_environment.TempPath], TestContext.Current.CancellationToken);
+            await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        }
+        else
+        {
+            await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+            await provider.ClaimedEntriesAsync([_environment.TempPath], TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(1, Asked);
+    }
+
+    /// <summary>
+    /// A plan the memory can answer does not wait for the claim's ask, which is still under way here:
+    /// NuGet's row shows its figure at once, whatever order the pass starts the two in.
+    /// </summary>
+    [Fact]
+    public async Task ThePlanFromATrustedAnswerDoesNotWaitForTheClaimsAsk()
+    {
+        var provider = CreateProvider();
+        await TrustAsync(provider);
+
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _runner.Holding(_dotnet, "locals all --list", release.Task);
+        provider.InvalidateCaches();
+
+        using var start = new PassStart(1, TestContext.Current.CancellationToken);
+        var claim = provider.BeginClaim(start);
+
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.False(claim.IsCompleted);
+
+        release.SetResult();
+        await claim.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, Asked);
+    }
+
+    /// <summary>
     /// §5.6 when the caches moved between two passes, as a <c>NuGet.Config</c> edit moves them: the clear
     /// measures the new packages folder and not the old, nothing is targeted, and NuGet's configuration
     /// and its own folders are still named as what must survive.

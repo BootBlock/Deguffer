@@ -15,10 +15,16 @@ namespace Deguffer.Core.Providers;
 /// </summary>
 public sealed class NuGetCacheProvider : CleanupProviderBase, ITemporaryFolderTenant
 {
-    /// <summary>NuGet's locations as the memory gives them, for the plan, Explore and the duplicate search.</summary>
+    /// <summary>
+    /// NuGet's locations for the plan, Explore and the duplicate search: the memory's where it trusts
+    /// its answer, and otherwise the pass's one ask of NuGet (<see cref="_askedLocals"/>).
+    /// </summary>
     private readonly PassMemo<Task<NuGetLocals>> _resolvedLocals = new();
 
-    /// <summary>NuGet's locations asked of NuGet now, for the temporary-folder row's claim.</summary>
+    /// <summary>
+    /// NuGet's locations asked of NuGet now, for the temporary-folder row's claim, and for the plan
+    /// where the memory cannot answer, so one start of <c>dotnet</c> serves both.
+    /// </summary>
     private readonly PassMemo<Task<NuGetLocals>> _askedLocals = new();
 
     private readonly ISystemDirectories _systemDirectories;
@@ -187,6 +193,15 @@ public sealed class NuGetCacheProvider : CleanupProviderBase, ITemporaryFolderTe
     /// </summary>
     public override Task BeginPass(PassStart start) =>
         start.Ask(ct => Environment.FindExecutable("dotnet") is { } dotnet ? ResolveLocalsAsync(dotnet, ct) : Task.CompletedTask);
+
+    /// <summary>
+    /// NuGet's list asked afresh as the pass begins, for the claim below: the temporary-folder row
+    /// walks nothing until the claim answers, and that row's turn comes near the end of the pass. Started
+    /// for that row rather than by <see cref="BeginPass"/>, so a pass that plans the temporary folders
+    /// alone has it, and a pass without them does not start <c>dotnet</c> where the memory answers.
+    /// </summary>
+    public Task BeginClaim(PassStart start) =>
+        start.Ask(ct => Environment.FindExecutable("dotnet") is { } dotnet ? AskLocalsAfreshAsync(dotnet, ct) : Task.CompletedTask);
 
     /// <summary>
     /// NuGet's scratch folder, <c>NuGetScratch</c>, which its own command clears and which sits in
@@ -368,9 +383,14 @@ public sealed class NuGetCacheProvider : CleanupProviderBase, ITemporaryFolderTe
     /// <summary>
     /// The plan only sends NuGet its own clear (§5.1), so it may plan from a remembered answer: a missed
     /// input there misstates the figure and the survivors it asserts, and never moves what is removed.
+    ///
+    /// <para>Where the memory cannot answer, the plan awaits the ask the claim makes rather than
+    /// starting <c>dotnet</c> beside it, whichever of the two comes first in the pass.</para>
     /// </summary>
     private Task<NuGetLocals> ResolveLocalsAsync(string dotnet, CancellationToken ct) =>
-        _resolvedLocals.Get(() => _memory.AskAsync(LocalsQuestion(dotnet), ct));
+        _resolvedLocals.Get(() => _memory.TryRecall(LocalsQuestion(dotnet), out var remembered)
+            ? Task.FromResult(remembered)
+            : AskLocalsAfreshAsync(dotnet, ct));
 
     private Task<NuGetLocals> AskLocalsAfreshAsync(string dotnet, CancellationToken ct) =>
         _askedLocals.Get(() => _memory.AskAfreshAsync(LocalsQuestion(dotnet), ct));

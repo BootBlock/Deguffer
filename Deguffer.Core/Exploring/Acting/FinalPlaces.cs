@@ -53,7 +53,16 @@ internal sealed class FinalPlaces(IFileSystem fileSystem, IVolumeInventory volum
     {
         var folder = ReachedFolder.At(path, volumes);
 
-        return ReachedFolder.FollowedTo(path, volumes, _finalPath) is { } followed ? folder.Joined(followed) : folder;
+        if (ReachedFolder.FinalNameOf(path, volumes, _finalPath) is not { } final)
+        {
+            return folder;
+        }
+
+        // Windows gave the folder back as it was asked, the ordinary case, so no link is on the way and
+        // the final name is reachable at the places already found.
+        return final.Equals(Path.TrimEndingDirectorySeparator(LongPath.Display(path)), StringComparison.OrdinalIgnoreCase)
+            ? folder
+            : folder.Joined(ReachedFolder.At(final, volumes));
     }
 
     /// <summary>
