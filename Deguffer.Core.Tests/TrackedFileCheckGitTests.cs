@@ -111,8 +111,8 @@ public sealed class TrackedFileCheckGitTests : IDisposable
     /// <para>Set on this process, which every tool it starts inherits. xUnit runs the tests of one class
     /// one at a time. Of the other test classes that start a real git, <see cref="ToolOutputEncodingTests"/>
     /// runs alone, <see cref="GitRunTests"/> asks git only for a list nothing set here changes, and
-    /// <see cref="TrackedFileCheckNestedRepositoryTests"/> starts every git without these variables and with
-    /// no pathspec magic of its own.</para>
+    /// every class that uses <see cref="ScratchGit"/> starts git without these variables and with no pathspec
+    /// magic of its own.</para>
     /// </summary>
     [Fact]
     public async Task FindsTrackedFilesWhenTheEnvironmentAsksForLiteralPathspecs()

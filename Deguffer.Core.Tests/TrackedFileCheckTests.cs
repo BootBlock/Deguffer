@@ -394,14 +394,15 @@ public sealed class TrackedFileCheckTests : IDisposable
     /// that the repository holds no object. Each other row is one of them saying otherwise, or not saying.
     /// </summary>
     [Theory]
-    [InlineData("", 0, "count: 0\nsize: 0\nin-pack: 0\npacks: 0\n", 0, true)]
-    [InlineData("0123456789abcdef0123456789abcdef01234567\n", 0, "count: 0\nin-pack: 0\n", 0, false)]
-    [InlineData("", 128, "count: 0\nin-pack: 0\n", 0, false)]
-    [InlineData("", 0, "count: 3\nin-pack: 0\n", 0, false)]
-    [InlineData("", 0, "count: 0\nin-pack: 3\n", 0, false)]
-    [InlineData("", 0, "count: 0\nin-pack: 0\nalternate: C:/Source/shared/objects\n", 0, false)]
+    [InlineData("", 0, "count: 0\nsize: 0\nin-pack: 0\npacks: 0\ngarbage: 0\n", 0, true)]
+    [InlineData("0123456789abcdef0123456789abcdef01234567\n", 0, "count: 0\nin-pack: 0\ngarbage: 0\n", 0, false)]
+    [InlineData("", 128, "count: 0\nin-pack: 0\ngarbage: 0\n", 0, false)]
+    [InlineData("", 0, "count: 3\nin-pack: 0\ngarbage: 0\n", 0, false)]
+    [InlineData("", 0, "count: 0\nin-pack: 3\ngarbage: 0\n", 0, false)]
+    [InlineData("", 0, "count: 0\nin-pack: 0\ngarbage: 0\nalternate: C:/Source/shared/objects\n", 0, false)]
+    [InlineData("", 0, "count: 0\nin-pack: 0\ngarbage: 1\n", 0, false)]
     [InlineData("", 0, "", 0, false)]
-    [InlineData("", 0, "count: 0\nin-pack: 0\n", 128, false)]
+    [InlineData("", 0, "count: 0\nin-pack: 0\ngarbage: 0\n", 128, false)]
     public async Task WithNoIndexAnEmptyListingCountsOnlyWhereNothingWasEverAdded(
         string commits, int commitsExit, string objects, int objectsExit, bool believed)
     {
@@ -417,19 +418,50 @@ public sealed class TrackedFileCheckTests : IDisposable
         Assert.Empty(findings.Tracked);
     }
 
-    /// <summary>An empty answer with a warning beside it does not confirm that there is no commit.</summary>
-    [Fact]
-    public async Task WithNoIndexAWarningAboutTheCommitsDeclines()
+    /// <summary>An empty answer with a warning beside it does not confirm that nothing was ever added.</summary>
+    [Theory]
+    [InlineData("rev-list", "warning: ignoring broken ref refs/heads/main")]
+    [InlineData("count-objects", "error: object directory C:/Source/shared/objects does not exist")]
+    public async Task WithNoIndexAWarningBesideEitherAnswerDeclines(string command, string warning)
     {
         File.Delete(Path.Combine(_repository, ".git", "index"));
         var candidates = Candidates(1);
-        var runner = GitListingNothing()
-            .Responding(Git, "count-objects", "count: 0\nin-pack: 0\n")
-            .Replying(Git, arguments => arguments.Contains("rev-list", StringComparison.Ordinal)
-                ? new CommandOutcome(0, string.Empty, "warning: ignoring broken ref refs/heads/main")
-                : null);
+        var runner = GitListingNothing().Replying(Git, arguments =>
+            !arguments.Contains("rev-list", StringComparison.Ordinal) && !arguments.Contains("count-objects", StringComparison.Ordinal)
+                ? null
+                : new CommandOutcome(
+                    0,
+                    arguments.Contains("count-objects", StringComparison.Ordinal) ? "count: 0\nin-pack: 0\ngarbage: 0\n" : string.Empty,
+                    arguments.Contains(command, StringComparison.Ordinal) ? warning : string.Empty));
 
         var findings = await Create(runner).FindTrackedAsync(candidates, TestContext.Current.CancellationToken);
+
+        Assert.Equal(candidates, findings.Unanswered);
+    }
+
+    /// <summary>
+    /// An index Windows will not describe, and one that is a link to a file that is gone, may each be the
+    /// index of a repository with commits, whatever git says it holds.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DeclinesEveryCandidateWhereTheIndexCannotBeSeenToBeThere(bool refused)
+    {
+        var index = Path.Combine(_repository, ".git", "index");
+        using var denied = refused ? DeniedDirectory.WithUnreadableFile(index) : null;
+
+        if (!refused)
+        {
+            // The link is proved to be one Windows follows before its target goes.
+            var target = Path.Combine(_temp.Path, "target");
+            File.Move(index, target);
+            SymbolicLink.ToFile(index, target);
+            File.Delete(target);
+        }
+
+        var candidates = Candidates(1);
+        var findings = await Create(GitListingNothing()).FindTrackedAsync(candidates, TestContext.Current.CancellationToken);
 
         Assert.Equal(candidates, findings.Unanswered);
     }

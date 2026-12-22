@@ -27,9 +27,14 @@ internal static class GitIndex
         ToolRun run,
         CancellationToken ct)
     {
-        if (LongPath.ProbeEntry(Path.Combine(own, "index")) is var presence and not PathPresence.Absent)
+        var index = Path.Combine(own, "index");
+        var presence = LongPath.ProbeEntry(index, out _, out bool? isLink);
+
+        if (presence is not PathPresence.Absent)
         {
-            return presence is PathPresence.Present;
+            // Git follows a link, and one that leads nowhere is a missing index to it.
+            return presence is PathPresence.Present
+                && (isLink is false || FileInformation.Default.FinalPath(index) is not null);
         }
 
         // Both, because either alone can miss what was tracked. A branch that was lost with the index leaves
@@ -48,10 +53,13 @@ internal static class GitIndex
         && string.IsNullOrWhiteSpace(commits.StandardOutput)
         && string.IsNullOrWhiteSpace(commits.StandardError);
 
-    /// <summary>None of its own, loose or packed, and no other store it borrows them from.</summary>
+    /// <summary>
+    /// None of its own, loose or packed, and no other store it borrows them from. A pack that lost its own
+    /// index is counted as garbage, and a store that is gone is only a warning, so each of those is unclear.
+    /// </summary>
     private static bool HoldsNoObject(CommandOutcome objects)
     {
-        if (!objects.Succeeded)
+        if (!objects.Succeeded || !string.IsNullOrWhiteSpace(objects.StandardError))
         {
             return false;
         }
@@ -60,6 +68,7 @@ internal static class GitIndex
 
         return lines.Contains("count: 0")
             && lines.Contains("in-pack: 0")
+            && lines.Contains("garbage: 0")
             && !lines.Any(line => line.StartsWith("alternate:", StringComparison.Ordinal));
     }
 }
