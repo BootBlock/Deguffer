@@ -12,7 +12,7 @@ public static class ThirdPartyNotices
     private static readonly Uri Mit = new("https://licenses.nuget.org/MIT");
 
     public static readonly IReadOnlyList<ThirdPartyComponent> Components =
-    [
+    (ThirdPartyComponent[])[
         new(".NET", "MIT", new("https://github.com/dotnet/runtime/blob/main/LICENSE.TXT")),
         new("Windows App SDK", "Microsoft Software License Terms", new("https://www.nuget.org/packages/Microsoft.WindowsAppSDK")),
         new("Win2D", "Microsoft Software License Terms", new("https://www.microsoft.com/web/webpi/eula/eula_win2d_10012014.htm")),
