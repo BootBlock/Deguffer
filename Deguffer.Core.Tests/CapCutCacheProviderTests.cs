@@ -66,8 +66,8 @@ public sealed class CapCutCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -80,9 +80,9 @@ public sealed class CapCutCacheProviderTests : IDisposable
         CreateLayout();
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { Thumbnails, Subtitles }.Order(StringComparer.OrdinalIgnoreCase),
@@ -101,7 +101,7 @@ public sealed class CapCutCacheProviderTests : IDisposable
         var unknown = Populate(Path.Combine(Cache, "SomethingNew"), "state.bin");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var path in new[] { CapCut, Effects, Imported, Path.Combine(CapCut, "User Data", "Projects"), Config, Path.Combine(CapCut, "Apps") })
         {
@@ -109,7 +109,7 @@ public sealed class CapCutCacheProviderTests : IDisposable
                 p.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(Thumbnails));
@@ -126,11 +126,11 @@ public sealed class CapCutCacheProviderTests : IDisposable
         CreateLayout();
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Directory.Delete(Path.Combine(CapCut, "User Data", "Projects"), recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
     }
@@ -143,7 +143,7 @@ public sealed class CapCutCacheProviderTests : IDisposable
         Populate(Path.Combine(jianying, "audioWave"), "wave.bin");
         var effect = Populate(Path.Combine(jianying, "effect"), "a3f9.bundle");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(jianying, "audioWave")], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(effect, StringComparison.OrdinalIgnoreCase));
@@ -158,12 +158,12 @@ public sealed class CapCutCacheProviderTests : IDisposable
         DirectoryLink.Create(kind, Thumbnails, outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(Path.Combine(outside, "irreplaceable.bin")), "a linked cache folder was deleted through.");
     }
@@ -174,17 +174,17 @@ public sealed class CapCutCacheProviderTests : IDisposable
         CreateLayout();
 
         var provider = CreateProvider(new FakeProcessInspector("CapCut"));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains("CapCut is running", StringComparison.Ordinal));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(Thumbnails, StringComparison.OrdinalIgnoreCase));
 
-        var discovered = await provider.DiscoverToolRootsAsync();
+        var discovered = await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
         Assert.False(new ExploreActionPolicy([], [.. provider.ToolRoots, .. discovered], new FakeVolumeInventory()).MayRemove(Thumbnails).IsAllowed);
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(Directory.Exists(Thumbnails));
     }
 
@@ -195,12 +195,12 @@ public sealed class CapCutCacheProviderTests : IDisposable
 
         var inspector = FakeProcessInspector.NothingRunning;
         var provider = CreateProvider(inspector);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(plan.TargetedPaths);
 
         inspector.WithRunning("JianyingPro").PassTheReadingLimit();
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(Thumbnails), "a cache folder was removed under an editor started after the preview");
         Assert.True(Directory.Exists(Subtitles), "a cache folder was removed under an editor started after the preview");

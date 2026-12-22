@@ -43,7 +43,7 @@ public sealed class UninstallQueueTests : IDisposable
         var queue = new[] { Installed("A"), Installed("B"), Installed("C") };
         var steps = new List<UninstallStep>();
 
-        var report = await Queue.RunAsync(queue, new CallbackProgress<UninstallStep>(steps.Add), CancellationToken.None);
+        var report = await Queue.RunAsync(queue, new CallbackProgress<UninstallStep>(steps.Add), TestContext.Current.CancellationToken);
 
         Assert.Equal(["A", "B", "C"], Started);
         Assert.Equal(["Uninstall 'B' next?", "Uninstall 'C' next?"], _prompt.Prompts.Select(p => p.Title));
@@ -59,7 +59,7 @@ public sealed class UninstallQueueTests : IDisposable
     {
         var steps = new List<UninstallStep>();
 
-        await Queue.RunAsync([Installed("A")], new CallbackProgress<UninstallStep>(steps.Add), CancellationToken.None);
+        await Queue.RunAsync([Installed("A")], new CallbackProgress<UninstallStep>(steps.Add), TestContext.Current.CancellationToken);
 
         Assert.Null(Assert.Single(steps).Fraction);
     }
@@ -71,7 +71,7 @@ public sealed class UninstallQueueTests : IDisposable
         var first = Installed("A");
         _launcher.WhileRunning = _ => _registry.Remove(first.Entry.Key);
 
-        await Queue.RunAsync([first, Installed("B")], new CallbackProgress<UninstallStep>(_ => { }), CancellationToken.None);
+        await Queue.RunAsync([first, Installed("B")], new CallbackProgress<UninstallStep>(_ => { }), TestContext.Current.CancellationToken);
 
         Assert.Contains("'A' is no longer in the list", Assert.Single(_prompt.Prompts).Consequence, StringComparison.Ordinal);
     }
@@ -81,7 +81,7 @@ public sealed class UninstallQueueTests : IDisposable
     {
         _prompt.Answer = false;
 
-        var report = await Queue.RunAsync([Installed("A"), Installed("B"), Installed("C")], new CallbackProgress<UninstallStep>(_ => { }), CancellationToken.None);
+        var report = await Queue.RunAsync([Installed("A"), Installed("B"), Installed("C")], new CallbackProgress<UninstallStep>(_ => { }), TestContext.Current.CancellationToken);
 
         Assert.Equal(["A"], Started);
         Assert.Equal(1, _prompt.Asked);
@@ -138,7 +138,7 @@ public sealed class UninstallQueueTests : IDisposable
     [Fact]
     public async Task OneProgramAsksNothingFurther()
     {
-        await Queue.RunAsync([Installed("A")], new CallbackProgress<UninstallStep>(_ => { }), CancellationToken.None);
+        await Queue.RunAsync([Installed("A")], new CallbackProgress<UninstallStep>(_ => { }), TestContext.Current.CancellationToken);
 
         Assert.Equal(0, _prompt.Asked);
     }

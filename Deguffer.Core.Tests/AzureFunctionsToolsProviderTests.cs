@@ -68,8 +68,8 @@ public sealed class AzureFunctionsToolsProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -83,9 +83,9 @@ public sealed class AzureFunctionsToolsProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("no releases", StringComparison.Ordinal));
@@ -102,7 +102,7 @@ public sealed class AzureFunctionsToolsProviderTests : IDisposable
         var releases = CreateReleases("1.13.2", "2.60.0", "3.40.0", "4.18.1");
         RecordTag("v4", "4.18.1");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(4, plan.Steps.Count);
         Assert.Contains(Path.Combine(releases, "1.13.2"), plan.TargetedPaths);
@@ -124,7 +124,7 @@ public sealed class AzureFunctionsToolsProviderTests : IDisposable
     {
         var releases = CreateReleases("1.13.2", "4.18.1");
 
-        var steps = (await CreateProvider().PlanAsync()).Steps
+        var steps = (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps
             .OfType<DeleteStep>()
             .ToDictionary(step => step.Path, StringComparer.OrdinalIgnoreCase);
 
@@ -142,7 +142,7 @@ public sealed class AzureFunctionsToolsProviderTests : IDisposable
     {
         var releases = CreateReleases(name);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(Path.Combine(releases, name), plan.TargetedPaths);
     }
@@ -164,7 +164,7 @@ public sealed class AzureFunctionsToolsProviderTests : IDisposable
     {
         CreateReleases("4.18.1", name);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(
             plan.TargetedPaths,
@@ -188,7 +188,7 @@ public sealed class AzureFunctionsToolsProviderTests : IDisposable
 
         var tags = Path.Combine(Root, AzureFunctionsToolTags.DirectoryName);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(Root, plan.TargetedPaths);
         Assert.DoesNotContain(Releases, plan.TargetedPaths);
@@ -225,7 +225,7 @@ public sealed class AzureFunctionsToolsProviderTests : IDisposable
         CreateReleases("4.0.5455", "4.18.1");
         RecordTag("v4", "4.18.1");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var current = plan.Steps.OfType<DeleteStep>().Single(s => s.Path.EndsWith("4.18.1", StringComparison.Ordinal));
         var superseded = plan.Steps.OfType<DeleteStep>().Single(s => s.Path.EndsWith("4.0.5455", StringComparison.Ordinal));
@@ -244,7 +244,7 @@ public sealed class AzureFunctionsToolsProviderTests : IDisposable
     {
         CreateReleases("4.18.1");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<DeleteStep>());
 
@@ -272,7 +272,7 @@ public sealed class AzureFunctionsToolsProviderTests : IDisposable
         var tags = Path.Combine(Root, AzureFunctionsToolTags.DirectoryName);
         SymbolicLink.ToDirectory(Path.Combine(tags, "v2"), outside);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, plan.Steps.Count);
         Assert.All(
@@ -291,7 +291,7 @@ public sealed class AzureFunctionsToolsProviderTests : IDisposable
         using var denied = new DeniedDirectory(
             Path.Combine(Root, AzureFunctionsToolTags.DirectoryName, "v2"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, plan.Steps.Count);
         Assert.All(
@@ -329,9 +329,9 @@ public sealed class AzureFunctionsToolsProviderTests : IDisposable
         ];
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(Path.Combine(Releases, "4.18.1")));
@@ -353,7 +353,7 @@ public sealed class AzureFunctionsToolsProviderTests : IDisposable
     {
         CreateReleases("4.18.1");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps);
 
@@ -381,9 +381,9 @@ public sealed class AzureFunctionsToolsProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(Directory.Exists(stranger));
@@ -407,7 +407,7 @@ public sealed class AzureFunctionsToolsProviderTests : IDisposable
         Directory.CreateDirectory(Root);
         SymbolicLink.ToDirectory(Releases, outside);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(Directory.Exists(stranger));
@@ -433,9 +433,9 @@ public sealed class AzureFunctionsToolsProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -456,9 +456,9 @@ public sealed class AzureFunctionsToolsProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains(Releases));
@@ -491,7 +491,7 @@ public sealed class AzureFunctionsToolsProviderTests : IDisposable
         Directory.CreateDirectory(LongPath.Extended(deep));
         File.WriteAllBytes(LongPath.Extended(Path.Combine(deep, "worker.dll")), new byte[65536]);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(Path.Combine(Releases, "4.18.1"), plan.TargetedPaths);
         Assert.True(plan.EstimatedBytes > 65536, "A release's nested content was not measured.");
@@ -514,7 +514,7 @@ public sealed class AzureFunctionsToolsProviderTests : IDisposable
         var liveTrees = FakeLiveTreeInspector.NothingLive
             .WithProgram("func", executable: Path.Combine(running, "cli_x64", "func.exe"));
 
-        var plan = await CreateProvider(liveTrees).PlanAsync();
+        var plan = await CreateProvider(liveTrees).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [Path.Combine(Releases, "2.60.0"), Path.Combine(Releases, "4.0.5455")],
@@ -542,14 +542,14 @@ public sealed class AzureFunctionsToolsProviderTests : IDisposable
 
         var liveTrees = FakeLiveTreeInspector.NothingLive;
         var provider = CreateProvider(liveTrees);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(busy, plan.TargetedPaths);
         Assert.Contains(idle, plan.TargetedPaths);
 
         liveTrees.WithProgram("func", Path.Combine(busy, "cli_x64", "func.exe"), _temp.Path).PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(busy), "a release a host started running from was removed");
         Assert.False(Directory.Exists(idle), "a release nothing took up was kept");
@@ -570,7 +570,7 @@ public sealed class AzureFunctionsToolsProviderTests : IDisposable
         CreateReleases("4.18.1");
         var release = Path.Combine(Releases, "4.18.1");
 
-        var plan = await CreateProvider(FakeLiveTreeInspector.CannotTell).PlanAsync();
+        var plan = await CreateProvider(FakeLiveTreeInspector.CannotTell).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined, "a row holding its only release back read as already clear");

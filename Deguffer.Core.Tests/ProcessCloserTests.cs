@@ -215,7 +215,7 @@ public sealed class ProcessCloserTests
 
         // A refusal returns rather than going on to watch anything, so this needs no clock. The
         // wait is what says so: a close that reached the watch would hold here instead.
-        var attempt = await closer.CloseAsync(Target(before), OneWindow).WaitAsync(TimeSpan.FromSeconds(10));
+        var attempt = await closer.CloseAsync(Target(before), OneWindow, ct: TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         Assert.False(attempt.Verdict.IsAllowed);
         Assert.Null(attempt.Report);
@@ -265,7 +265,7 @@ public sealed class ProcessCloserTests
 
         // Bounded for the reason the creation-time test is: a close that reached the watch would
         // hold here for ever, and a hang is not a failure anybody can read.
-        var attempt = await closer.CloseAsync(Target(before), OneWindow).WaitAsync(TimeSpan.FromSeconds(10));
+        var attempt = await closer.CloseAsync(Target(before), OneWindow, ct: TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         Assert.Empty(windows.Posted);
         Assert.Null(attempt.Report);
@@ -312,7 +312,7 @@ public sealed class ProcessCloserTests
 
         // Bounded for the reason the creation-time test is: a close that reached the watch would
         // hold here for ever.
-        var attempt = await closer.CloseAsync(Target(before), OneWindow).WaitAsync(TimeSpan.FromSeconds(10));
+        var attempt = await closer.CloseAsync(Target(before), OneWindow, ct: TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         Assert.Empty(windows.Posted);
         Assert.Null(attempt.Report);
@@ -331,7 +331,7 @@ public sealed class ProcessCloserTests
         var windows = Desktop(new FakeWindow { Handle = TargetWindow, ProcessId = TargetId, ClassName = "AnotherWindow" });
         var closer = Closer(Processes(), windows, new QueuedMemorySource(before, After(Shell, Compositor, Own)));
 
-        var attempt = await closer.CloseAsync(Target(before), OneWindow).WaitAsync(TimeSpan.FromSeconds(10));
+        var attempt = await closer.CloseAsync(Target(before), OneWindow, ct: TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         Assert.Empty(windows.Posted);
         Assert.Null(attempt.Report);
@@ -373,7 +373,7 @@ public sealed class ProcessCloserTests
         var closer = Closer(
             Processes(target), Desktop(Window()), new QueuedMemorySource(before, After(Shell, Compositor, Own)), clock);
 
-        var closing = closer.CloseAsync(Target(before), OneWindow);
+        var closing = closer.CloseAsync(Target(before), OneWindow, ct: TestContext.Current.CancellationToken);
 
         await clock.WhenWaitingAsync(TimeSpan.FromSeconds(5));
         Assert.False(closing.IsCompleted);
@@ -455,7 +455,7 @@ public sealed class ProcessCloserTests
         var closer = Closer(
             Processes(target), Desktop(Window()), new QueuedMemorySource(before, After(Shell, Compositor, Own)), clock);
 
-        var closing = closer.CloseAsync(Target(before), OneWindow);
+        var closing = closer.CloseAsync(Target(before), OneWindow, ct: TestContext.Current.CancellationToken);
 
         for (var hour = 0; hour < 48; hour++)
         {
@@ -496,7 +496,7 @@ public sealed class ProcessCloserTests
             Processes(target), Desktop(Window()), new QueuedMemorySource(before, After(Shell, Compositor, Own)), clock);
 
         var held = false;
-        var closing = closer.CloseAsync(Target(before), OneWindow, new CallbackProgress<CloseReport>(_ => held = !target.Disposed));
+        var closing = closer.CloseAsync(Target(before), OneWindow, new CallbackProgress<CloseReport>(_ => held = !target.Disposed), TestContext.Current.CancellationToken);
 
         await clock.WhenWaitingAsync(TimeSpan.FromSeconds(5));
         target.Exited = true;
@@ -526,7 +526,7 @@ public sealed class ProcessCloserTests
         var windows = Desktop(Window());
         var closer = Closer(processes, windows, new QueuedMemorySource(degraded));
 
-        var attempt = await closer.CloseAsync(Target(before), OneWindow).WaitAsync(TimeSpan.FromSeconds(10));
+        var attempt = await closer.CloseAsync(Target(before), OneWindow, ct: TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         Assert.False(attempt.Verdict.IsAllowed);
         Assert.Null(attempt.Report);
@@ -550,7 +550,7 @@ public sealed class ProcessCloserTests
         var memory = new QueuedMemorySource(before) { RefusesFrom = 2 };
         var closer = Closer(Processes(target), windows, memory, clock);
 
-        var closing = closer.CloseAsync(Target(before), OneWindow);
+        var closing = closer.CloseAsync(Target(before), OneWindow, ct: TestContext.Current.CancellationToken);
 
         await clock.WhenWaitingAsync(TimeSpan.FromSeconds(5));
         target.Exited = true;
@@ -639,7 +639,7 @@ public sealed class ProcessCloserTests
 
         var attempt = await closer
             .CloseAsync(Target(before), OneWindow, watching: null, stop.Token)
-            .WaitAsync(TimeSpan.FromSeconds(10));
+            .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         var report = Assert.IsType<CloseReport>(attempt.Report);
 

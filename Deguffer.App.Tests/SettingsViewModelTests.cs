@@ -241,7 +241,7 @@ public sealed class SettingsViewModelTests : IDisposable
 
         Directory.CreateDirectory(Path.Combine(Settings, "source-roots.json"));
         _prompt.Picked = Path.Combine(_temp.Path, "src");
-        await page.AddSourceRootAsync(CancellationToken.None);
+        await page.AddSourceRootAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal([nameof(SettingsViewModel.SourceRootsSave)], FailedRows.Of(page));
         Assert.Empty(page.SourceRoots);
@@ -415,7 +415,7 @@ public sealed class SettingsViewModelTests : IDisposable
         var (page, _) = Page();
         _prompt.Picked = Path.Combine(_temp.Path, "src");
 
-        await page.AddSourceRootAsync(CancellationToken.None);
+        await page.AddSourceRootAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _volumes.RefreshCount);
         Assert.Equal(0, _volumes.InvalidateCount);
@@ -431,20 +431,20 @@ public sealed class SettingsViewModelTests : IDisposable
         var (page, _) = Page();
 
         _prompt.Picked = string.Empty;
-        await page.AddSourceRootAsync(CancellationToken.None);
+        await page.AddSourceRootAsync(TestContext.Current.CancellationToken);
 
         Assert.Empty(page.SourceRoots);
         Assert.True(page.SourceRootNotOnDisk);
         Assert.False(page.EmulatorFolderNotOnDisk);
 
         _prompt.Picked = null;
-        await page.AddSourceRootAsync(CancellationToken.None);
+        await page.AddSourceRootAsync(TestContext.Current.CancellationToken);
 
         Assert.True(page.SourceRootNotOnDisk);
 
         var folder = Path.Combine(_temp.Path, "src");
         _prompt.Picked = folder;
-        await page.AddSourceRootAsync(CancellationToken.None);
+        await page.AddSourceRootAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal([folder], page.SourceRoots.Select(root => root.Path));
         Assert.False(page.SourceRootNotOnDisk);
@@ -462,13 +462,13 @@ public sealed class SettingsViewModelTests : IDisposable
         _prompt.Picked = @"V:\work";
 
         _prompt.Accepts = false;
-        await page.AddSourceRootAsync(CancellationToken.None);
+        await page.AddSourceRootAsync(TestContext.Current.CancellationToken);
 
         Assert.Empty(page.SourceRoots);
         Assert.Equal(SourceRootApproval.RemoteStorageWarning, Assert.Single(_prompt.Asked).Warning);
 
         _prompt.Accepts = true;
-        await page.AddSourceRootAsync(CancellationToken.None);
+        await page.AddSourceRootAsync(TestContext.Current.CancellationToken);
 
         Assert.True(Assert.Single(page.SourceRoots).RemoteStorageApproved);
     }

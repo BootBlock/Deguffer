@@ -86,7 +86,7 @@ public sealed class NamedStreamListingTests : IDisposable
     private static ((RemovalCheck Check, string Why)? Check, IReadOnlyList<NamedStream> Streams) Compare(
         SafeFileHandle kept, SafeFileHandle copy, long length)
     {
-        var check = CopyComparison.Compare(kept, length, copy, length, out var streams, CancellationToken.None);
+        var check = CopyComparison.Compare(kept, length, copy, length, out var streams, TestContext.Current.CancellationToken);
         return (check, streams);
     }
 

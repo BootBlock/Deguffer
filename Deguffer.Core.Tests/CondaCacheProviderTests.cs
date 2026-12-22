@@ -91,8 +91,8 @@ public sealed class CondaCacheProviderTests : IDisposable
             FakeProcessInspector.NothingRunning,
             systemDirectories: _system);
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -140,7 +140,7 @@ public sealed class CondaCacheProviderTests : IDisposable
     {
         Populate(PackageCache);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<RunCommandStep>());
         Assert.Equal(Conda, step.FileName);
@@ -161,7 +161,7 @@ public sealed class CondaCacheProviderTests : IDisposable
     {
         Populate(PackageCache, bytes: 65536);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(10_000, plan.EstimatedBytes);
         Assert.True(plan.Estimated.IsApproximate);
@@ -180,7 +180,7 @@ public sealed class CondaCacheProviderTests : IDisposable
         // launched.
         Populate(Path.Combine(PackageCache, "cache"), bytes: 4096);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // Logical, which is also the reclaimable figure. Allocated rounds to the volume's cluster
         // size, so an exact expectation on it would be a claim about the disk the test happens to
@@ -198,7 +198,7 @@ public sealed class CondaCacheProviderTests : IDisposable
     {
         Populate(PackageCache, bytes: 65536);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<RunCommandStep>());
         Assert.Equal(Conda, step.FileName);
@@ -234,8 +234,8 @@ public sealed class CondaCacheProviderTests : IDisposable
         });
 
         var provider = CreateProvider(runner);
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(65536, result.BytesReclaimed);
         Assert.DoesNotContain("grew", Assert.Single(result.Steps).Message, StringComparison.Ordinal);
@@ -262,9 +262,9 @@ public sealed class CondaCacheProviderTests : IDisposable
 
             // conda is installed, so the row is present with nothing to reclaim — and 64 KB of
             // cache sits behind a plan the shell would otherwise render as "Already clear".
-            Assert.True(await provider.IsPresentAsync());
+            Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-            var plan = await provider.PlanAsync();
+            var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
             Assert.True(plan.IsEmpty);
             Assert.Contains(plan.Notes, n =>
@@ -278,9 +278,9 @@ public sealed class CondaCacheProviderTests : IDisposable
     {
         var provider = CreateProvider(Reporting(info: "not json"));
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains("did not describe", StringComparison.Ordinal));
@@ -294,7 +294,7 @@ public sealed class CondaCacheProviderTests : IDisposable
     [Fact]
     public async Task SaysSoWhenCondaHasCachedNothingYet()
     {
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains("cached nothing yet", StringComparison.Ordinal));
@@ -309,7 +309,7 @@ public sealed class CondaCacheProviderTests : IDisposable
     {
         Populate(PackageCache, bytes: 65536);
 
-        var plan = await CreateProvider(Reporting(clean: CleanJson(tarballs: 0, packages: 0))).PlanAsync();
+        var plan = await CreateProvider(Reporting(clean: CleanJson(tarballs: 0, packages: 0))).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains("nothing unused", StringComparison.Ordinal));
@@ -328,7 +328,7 @@ public sealed class CondaCacheProviderTests : IDisposable
         Populate(Environments);
         File.WriteAllText(Path.Combine(_environment.UserProfile, ".condarc"), "channels: []");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var path in (string[])
                  [RootPrefix, Environments, PackageCache, Path.Combine(_environment.UserProfile, ".condarc")])
@@ -345,12 +345,12 @@ public sealed class CondaCacheProviderTests : IDisposable
         var environments = Populate(Environments);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // Simulate the over-broad command §5.6 exists to catch.
         Directory.Delete(environments, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c =>
@@ -368,7 +368,7 @@ public sealed class CondaCacheProviderTests : IDisposable
         Populate(PackageCache);
         Populate(second);
 
-        var plan = await CreateProvider(Reporting(packageCaches: [PackageCache, second])).PlanAsync();
+        var plan = await CreateProvider(Reporting(packageCaches: [PackageCache, second])).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<RunCommandStep>());
         Assert.Equal(Conda, step.FileName);
@@ -402,7 +402,7 @@ public sealed class CondaCacheProviderTests : IDisposable
         Populate(PackageCache);
 
         var plan = await CreateProvider(
-            Reporting(packageCaches: [PackageCache, Path.Combine(_temp.Path, "absent-pkgs")])).PlanAsync();
+            Reporting(packageCaches: [PackageCache, Path.Combine(_temp.Path, "absent-pkgs")])).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<RunCommandStep>());
         Assert.Equal(Conda, step.FileName);
@@ -426,10 +426,10 @@ public sealed class CondaCacheProviderTests : IDisposable
         var provider = new CondaCacheProvider(
             environment, Reporting(conda: exe), FakeProcessInspector.NothingRunning, systemDirectories: _system);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
         // The step runs the conda CONDA_EXE names: found is only half of it if the clean ran another.
-        var step = Assert.Single((await provider.PlanAsync()).Steps.OfType<RunCommandStep>());
+        var step = Assert.Single((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).Steps.OfType<RunCommandStep>());
         Assert.Equal(exe, step.FileName);
     }
 
@@ -453,9 +453,9 @@ public sealed class CondaCacheProviderTests : IDisposable
 
         using var denied = DeniedDirectory.WithUnreadableFile(exe);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var step = Assert.Single((await provider.PlanAsync()).Steps.OfType<RunCommandStep>());
+        var step = Assert.Single((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).Steps.OfType<RunCommandStep>());
         Assert.Equal(exe, step.FileName);
     }
 
@@ -485,7 +485,7 @@ public sealed class CondaCacheProviderTests : IDisposable
         using var file = DeniedDirectory.WithUnreadableFile(refused);
         using var directory = DeniedDirectory.WithUnreadableAttributes(scripts);
 
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(runner.Invocations, call => call.FileName.Equals(installed, StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(runner.Invocations, call => call.FileName.Equals(refused, StringComparison.OrdinalIgnoreCase));
@@ -506,9 +506,9 @@ public sealed class CondaCacheProviderTests : IDisposable
 
         using var denied = DeniedDirectory.WithUnreadableFile(exe);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var step = Assert.Single((await provider.PlanAsync()).Steps.OfType<RunCommandStep>());
+        var step = Assert.Single((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).Steps.OfType<RunCommandStep>());
         Assert.Equal(exe, step.FileName);
     }
 
@@ -525,11 +525,11 @@ public sealed class CondaCacheProviderTests : IDisposable
         var provider = new CondaCacheProvider(
             environment, Reporting(conda: exe), FakeProcessInspector.NothingRunning, systemDirectories: _system);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
         // The step runs the conda found at the install location, so the location queries and the
         // clean all reach the same program.
-        var step = Assert.Single((await provider.PlanAsync()).Steps.OfType<RunCommandStep>());
+        var step = Assert.Single((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).Steps.OfType<RunCommandStep>());
         Assert.Equal(exe, step.FileName);
     }
 
@@ -540,9 +540,9 @@ public sealed class CondaCacheProviderTests : IDisposable
         var runner = Reporting();
         var provider = CreateProvider(runner);
 
-        await provider.IsPresentAsync();
-        await provider.PlanAsync();
-        await provider.PlanAsync();
+        await provider.IsPresentAsync(TestContext.Current.CancellationToken);
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(runner.Invocations, i => i.Arguments == "info --json");
     }
@@ -559,10 +559,10 @@ public sealed class CondaCacheProviderTests : IDisposable
         var runner = Reporting();
         var provider = CreateProvider(runner);
 
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         File.WriteAllText(Path.Combine(_environment.UserProfile, ".condarc"), @"pkgs_dirs: [D:\pkgs]");
         provider.InvalidateCaches();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, runner.Invocations.Count(i => i.Arguments == "info --json"));
     }
@@ -579,9 +579,9 @@ public sealed class CondaCacheProviderTests : IDisposable
         var runner = Reporting();
         var provider = CreateProvider(runner);
 
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         provider.InvalidateCaches();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, runner.Invocations.Count(i => i.Arguments.Contains("--dry-run", StringComparison.Ordinal)));
     }
@@ -594,7 +594,7 @@ public sealed class CondaCacheProviderTests : IDisposable
         var provider = new CondaCacheProvider(
             _environment, Reporting(), new FakeProcessInspector("conda"), systemDirectories: _system);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning);
     }
@@ -620,7 +620,7 @@ public sealed class CondaCacheProviderTests : IDisposable
         Directory.CreateDirectory(LongPath.Extended(deep));
         File.WriteAllBytes(LongPath.Extended(Path.Combine(deep, "payload.bin")), new byte[8192]);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<RunCommandStep>());
         Assert.Equal(Conda, step.FileName);
@@ -640,7 +640,7 @@ public sealed class CondaCacheProviderTests : IDisposable
         var runner = new FakeProcessRunner()
             .Responding(Conda, "info --json", InfoJson(), exitCode: 1)
             .Responding(Conda, "--dry-run", CleanJson(tarballs: 1_000, packages: 9_000));
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.True(plan.WasNotExamined);
@@ -671,8 +671,8 @@ public sealed class CondaCacheProviderTests : IDisposable
             + ", \"envs_dirs\": [" + Quote(Environments) + ", " + Quote(elsewhere) + "] }";
 
         var provider = CreateProvider(Reporting(info: info));
-        var plan = await provider.PlanAsync();
-        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider]);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(elsewhere, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(outsideCache, StringComparison.OrdinalIgnoreCase));
@@ -701,7 +701,7 @@ public sealed class CondaCacheProviderTests : IDisposable
 
         using var denied = DeniedDirectory.WithUnreadableAttributes(PackageCache);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Empty(plan.Steps);
@@ -723,7 +723,7 @@ public sealed class CondaCacheProviderTests : IDisposable
 
         using var denied = DeniedDirectory.WithUnreadableAttributes(refused);
 
-        var plan = await CreateProvider(Reporting(packageCaches: [PackageCache, refused])).PlanAsync();
+        var plan = await CreateProvider(Reporting(packageCaches: [PackageCache, refused])).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<RunCommandStep>());
         Assert.Equal(Conda, step.FileName);
@@ -747,7 +747,7 @@ public sealed class CondaCacheProviderTests : IDisposable
         var scanner = new FakeDirectoryScanner();
 
         var plan = await new CondaCacheProvider(
-            _environment, Reporting(), FakeProcessInspector.NothingRunning, scanner, _system).PlanAsync();
+            _environment, Reporting(), FakeProcessInspector.NothingRunning, scanner, _system).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<RunCommandStep>());
         Assert.Equal(1, scanner.MeasureManyCalls);

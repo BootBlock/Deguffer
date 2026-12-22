@@ -141,12 +141,12 @@ public sealed class LinkCountRouteTests : IDisposable
     {
         var store = CreateStore();
 
-        var byName = await new HardLinkAwareScanner(ScanTuner.Shipped, Answering(answer: null)).MeasureAsync(store);
+        var byName = await new HardLinkAwareScanner(ScanTuner.Shipped, Answering(answer: null)).MeasureAsync(store, ct: TestContext.Current.CancellationToken);
         Assert.Empty(_opened);
         Assert.Equal(3, _askedByName.Count);
         _askedByName.Clear();
 
-        var byHandle = await new HardLinkAwareScanner(ScanTuner.Shipped, Answering(ByNameReading.Unsupported)).MeasureAsync(store);
+        var byHandle = await new HardLinkAwareScanner(ScanTuner.Shipped, Answering(ByNameReading.Unsupported)).MeasureAsync(store, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(14_096, byName.Size.Logical);
         Assert.Equal(byName.Size, byHandle.Size);
@@ -165,7 +165,7 @@ public sealed class LinkCountRouteTests : IDisposable
     {
         var store = CreateStore();
 
-        await new HardLinkAwareScanner(ScanTuner.Shipped, Answering(answer: null)).MeasureAsync(store);
+        await new HardLinkAwareScanner(ScanTuner.Shipped, Answering(answer: null)).MeasureAsync(store, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [("a", "sole.bin"), ("b", "shared.bin"), ("b", "sole.bin")],
@@ -181,10 +181,10 @@ public sealed class LinkCountRouteTests : IDisposable
     public async Task AFileRefusedByNameRelativeToItsFolderIsReadThroughAHandleOpenedByItsFullPath()
     {
         var store = CreateStore();
-        var byName = await new HardLinkAwareScanner(ScanTuner.Shipped, Answering(answer: null)).MeasureAsync(store);
+        var byName = await new HardLinkAwareScanner(ScanTuner.Shipped, Answering(answer: null)).MeasureAsync(store, ct: TestContext.Current.CancellationToken);
         _askedByName.Clear();
 
-        var refused = await new HardLinkAwareScanner(ScanTuner.Shipped, Answering(ByNameReading.Refused)).MeasureAsync(store);
+        var refused = await new HardLinkAwareScanner(ScanTuner.Shipped, Answering(ByNameReading.Refused)).MeasureAsync(store, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(byName.Size, refused.Size);
         Assert.Equal(3, _askedByName.Count);
@@ -218,7 +218,7 @@ public sealed class LinkCountRouteTests : IDisposable
     {
         var file = _temp.CreateFile(8192, "loose", "blob.bin");
 
-        var result = await new HardLinkAwareScanner(ScanTuner.Shipped, Answering(ByNameReading.Unsupported)).MeasureAsync(file);
+        var result = await new HardLinkAwareScanner(ScanTuner.Shipped, Answering(ByNameReading.Unsupported)).MeasureAsync(file, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(8192, result.Size.Logical);
         Assert.Equal([LongPath.Extended(file)], _opened);

@@ -27,7 +27,7 @@ public sealed class DiskBoundWorkTests
     {
         using var both = new Barrier(2);
 
-        var met = await DiskBoundWork.EachAsync(Paths(2), ScanTuner.Shipped, _ => both.SignalAndWait(Patience), default);
+        var met = await DiskBoundWork.EachAsync(Paths(2), ScanTuner.Shipped, _ => both.SignalAndWait(Patience), TestContext.Current.CancellationToken);
 
         Assert.Equal([true, true], met);
     }
@@ -66,7 +66,7 @@ public sealed class DiskBoundWorkTests
                     finished[index].Set();
                     return (path, waited);
                 },
-                default);
+                TestContext.Current.CancellationToken);
 
             Assert.Equal(Enumerable.Range(0, Count).Reverse(), order);
             Assert.Equal(paths, answers.Select(answer => answer.path));
@@ -108,7 +108,7 @@ public sealed class DiskBoundWorkTests
                 Interlocked.Decrement(ref running);
                 return now;
             },
-            default);
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(threads, peak);
     }
@@ -150,7 +150,7 @@ public sealed class DiskBoundWorkTests
             Paths(4),
             ScanTuner.Shipped,
             path => path.Contains("Project2", StringComparison.Ordinal) ? throw failure : 0,
-            default));
+            TestContext.Current.CancellationToken));
 
         Assert.Same(failure, thrown);
     }

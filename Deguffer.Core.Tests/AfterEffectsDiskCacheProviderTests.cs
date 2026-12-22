@@ -95,9 +95,9 @@ public sealed class AfterEffectsDiskCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
-        Assert.Empty(await provider.DiscoverToolRootsAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
+        Assert.Empty(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -129,9 +129,9 @@ public sealed class AfterEffectsDiskCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { current, older }.Order(StringComparer.OrdinalIgnoreCase),
@@ -152,7 +152,7 @@ public sealed class AfterEffectsDiskCacheProviderTests : IDisposable
         // The chosen folder is the user's, and naming it would refuse everything in it in Explore.
         Assert.DoesNotContain(plan.ProtectedPaths, p => p.Path.Equals(Chosen, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(current));
@@ -177,7 +177,7 @@ public sealed class AfterEffectsDiskCacheProviderTests : IDisposable
         var otherComputer = Cache(Chosen, Version, AfterEffectsDiskCacheLayout.CacheName("RENDERNODE"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         await AssertProtectedAndRefusedAsync(provider, plan, otherComputer);
@@ -195,13 +195,13 @@ public sealed class AfterEffectsDiskCacheProviderTests : IDisposable
         var otherComputer = Cache(Chosen, Version, AfterEffectsDiskCacheLayout.CacheName("RENDERNODE"));
 
         var provider = CreateProvider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
         Assert.False(Directory.Exists(current));
 
         provider.InvalidateCaches();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         await AssertProtectedAndRefusedAsync(provider, plan, otherComputer);
@@ -234,7 +234,7 @@ public sealed class AfterEffectsDiskCacheProviderTests : IDisposable
         Preferences(Version, Chosen, fileName);
         var cache = Cache(Chosen, Version, CacheName);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([cache], plan.TargetedPaths);
     }
@@ -249,7 +249,7 @@ public sealed class AfterEffectsDiskCacheProviderTests : IDisposable
         Preferences(Version, folder: null);
         var guessed = Cache(_environment.TempPath, Version, CacheName);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -267,7 +267,7 @@ public sealed class AfterEffectsDiskCacheProviderTests : IDisposable
         var preferences = Preferences(Version, Chosen);
         File.WriteAllBytes(preferences, new byte[(4 * 1024 * 1024) + 1]);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.HasUnreadableRoot);
@@ -284,13 +284,13 @@ public sealed class AfterEffectsDiskCacheProviderTests : IDisposable
         var cache = Cache(Chosen, Version, CacheName);
 
         var provider = CreateProvider(new FakeProcessInspector(process));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(cache, StringComparison.OrdinalIgnoreCase));
 
-        var root = Assert.Single(await provider.DiscoverToolRootsAsync(), r => r.Path == Path.GetDirectoryName(cache));
+        var root = Assert.Single(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken), r => r.Path == Path.GetDirectoryName(cache));
         Assert.False(root.RecognisesFolder(CacheName));
     }
 
@@ -309,7 +309,7 @@ public sealed class AfterEffectsDiskCacheProviderTests : IDisposable
         var otherVersion = Cache(Chosen, "23.0", AfterEffectsDiskCacheLayout.CacheName("RENDERNODE"));
         var versions = AfterEffectsDiskCacheLayout.VersionsUnder(Chosen);
 
-        var roots = await CreateProvider().DiscoverToolRootsAsync();
+        var roots = await CreateProvider().DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
         var policy = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: roots);
 
         Assert.True(policy.MayRemove(cache).IsAllowed, policy.MayRemove(cache).Reason);
@@ -340,7 +340,7 @@ public sealed class AfterEffectsDiskCacheProviderTests : IDisposable
         Preferences(Version, Chosen);
         var cache = Cache(Chosen, Version, CacheName);
 
-        var roots = await CreateProvider(new FakeProcessInspector().WithRunning("AfterFX")).DiscoverToolRootsAsync();
+        var roots = await CreateProvider(new FakeProcessInspector().WithRunning("AfterFX")).DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
         var verdict = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: roots).MayRemove(cache);
 
         Assert.False(verdict.IsAllowed);
@@ -356,12 +356,12 @@ public sealed class AfterEffectsDiskCacheProviderTests : IDisposable
         var inspector = new FakeProcessInspector();
 
         var provider = CreateProvider(inspector);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([cache], plan.TargetedPaths);
 
         inspector.WithRunning("AfterFX").PassTheReadingLimit();
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(Path.Combine(cache, "0a", "frame-000123.bin")), "the cache was removed while After Effects ran");
     }
@@ -375,7 +375,7 @@ public sealed class AfterEffectsDiskCacheProviderTests : IDisposable
     {
         var preferences = Preferences(Version, "D:\\Jos\"C3\"");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains(preferences, StringComparison.Ordinal));
@@ -396,7 +396,7 @@ public sealed class AfterEffectsDiskCacheProviderTests : IDisposable
         Directory.CreateDirectory(Chosen);
         SymbolicLink.ToDirectory(Path.Combine(Chosen, "Adobe"), Path.Combine(outside, "Adobe"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -415,7 +415,7 @@ public sealed class AfterEffectsDiskCacheProviderTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(link)!);
         SymbolicLink.ToDirectory(link, Path.GetDirectoryName(outside)!);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(link, StringComparison.OrdinalIgnoreCase));
@@ -440,10 +440,10 @@ public sealed class AfterEffectsDiskCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.Equal([cache], await provider.ClaimedEntriesAsync([folder]));
-        Assert.Empty(await provider.ClaimedEntriesAsync([Path.Combine(_temp.Path, "unrelated")]));
+        Assert.Equal([cache], await provider.ClaimedEntriesAsync([folder], TestContext.Current.CancellationToken));
+        Assert.Empty(await provider.ClaimedEntriesAsync([Path.Combine(_temp.Path, "unrelated")], TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([cache], plan.TargetedPaths);
         Assert.DoesNotContain(plan.ProtectedPaths, p => LongPath.Contains(folder, p.Path));
@@ -472,10 +472,10 @@ public sealed class AfterEffectsDiskCacheProviderTests : IDisposable
 
         Assert.Equal(
             [Path.Combine(temp, Path.GetRelativePath(named, cache))],
-            await provider.ClaimedEntriesAsync([temp]));
-        Assert.Empty(await provider.ClaimedEntriesAsync([Path.Combine(_temp.Path, "unrelated")]));
+            await provider.ClaimedEntriesAsync([temp], TestContext.Current.CancellationToken));
+        Assert.Empty(await provider.ClaimedEntriesAsync([Path.Combine(_temp.Path, "unrelated")], TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([cache], plan.TargetedPaths);
         Assert.DoesNotContain(plan.ProtectedPaths, p => LongPath.Contains(named, p.Path));
@@ -510,8 +510,8 @@ public sealed class AfterEffectsDiskCacheProviderTests : IDisposable
             preferences: new FakePreferences(AppPreferences.Default),
             tenants: [afterEffects]);
 
-        var cachePlan = await afterEffects.PlanAsync();
-        var temporaryPlan = await temporary.PlanAsync();
+        var cachePlan = await afterEffects.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var temporaryPlan = await temporary.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(4096, cachePlan.EstimatedBytes);
         Assert.Equal(1024, temporaryPlan.EstimatedBytes);
@@ -524,7 +524,7 @@ public sealed class AfterEffectsDiskCacheProviderTests : IDisposable
 
         foreach (var (provider, plan) in order)
         {
-            var result = await provider.ExecuteAsync(plan, reach, residue);
+            var result = await provider.ExecuteAsync(plan, reach, residue, ct: TestContext.Current.CancellationToken);
             Assert.True(result.Verification!.Passed, $"{provider.Name}: {result.Verification.Summary}");
         }
 

@@ -100,8 +100,8 @@ public sealed class AffinityModelCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -116,9 +116,9 @@ public sealed class AffinityModelCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, plan.Steps.Count);
         Assert.Contains(ModelCache(ProfileRoot, "2.0"), plan.TargetedPaths);
@@ -137,9 +137,9 @@ public sealed class AffinityModelCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.False(plan.WasNotExamined);
@@ -159,7 +159,7 @@ public sealed class AffinityModelCacheProviderTests : IDisposable
         CreateVersion(RoamingRoot, "3.0");
         CreateWhatSitsBesideTheModels(RoamingRoot, "3.0");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(RoamingRoot, plan.TargetedPaths);
         Assert.DoesNotContain(Common(RoamingRoot), plan.TargetedPaths);
@@ -184,7 +184,7 @@ public sealed class AffinityModelCacheProviderTests : IDisposable
         var unheardOf = Path.Combine(Version(RoamingRoot, "3.0"), "something-new");
         Directory.CreateDirectory(unheardOf);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.All(
             [.. beside, unheardOf],
@@ -214,7 +214,7 @@ public sealed class AffinityModelCacheProviderTests : IDisposable
             Path.Combine(stranger, AffinityModelCacheProvider.ModelCacheName, "model.onnx"),
             new byte[65536]);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(plan.TargetedPaths, p => LongPath.Contains(stranger, p));
         Assert.Contains(plan.Notes, n => n.Message.Contains($"Leaving '{name}' alone", StringComparison.Ordinal));
@@ -259,7 +259,7 @@ public sealed class AffinityModelCacheProviderTests : IDisposable
         CreateVersion(ProfileRoot, "2.0");
         CreateVersion(RoamingRoot, "3.0");
 
-        var steps = (await CreateProvider().PlanAsync()).Steps
+        var steps = (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps
             .OfType<DeleteStep>()
             .ToDictionary(step => step.Path, StringComparer.OrdinalIgnoreCase);
 
@@ -276,7 +276,7 @@ public sealed class AffinityModelCacheProviderTests : IDisposable
     {
         CreateVersion(RoamingRoot, "3.0");
 
-        var step = Assert.Single((await CreateProvider().PlanAsync()).Steps);
+        var step = Assert.Single((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
 
         Assert.NotNull(step.LastWritten);
         Assert.NotEqual("Unknown", RelativeAge.Describe(step.LastWritten, DateTime.UtcNow));
@@ -294,10 +294,10 @@ public sealed class AffinityModelCacheProviderTests : IDisposable
         var moved = new FakeUserEnvironment(_temp.CreateDirectory("elsewhere"));
         CreateVersion(Path.Combine(moved.RoamingAppData, AffinityProfiles.RoamingFolderName), "3.0");
 
-        var here = Assert.Single((await CreateProvider().PlanAsync()).Steps.OfType<DeleteStep>());
+        var here = Assert.Single((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps.OfType<DeleteStep>());
         var there = Assert.Single(
             (await new AffinityModelCacheProvider(moved, new FakeProcessRunner(), FakeProcessInspector.NothingRunning)
-                .PlanAsync()).Steps.OfType<DeleteStep>());
+                .PlanAsync(ct: TestContext.Current.CancellationToken)).Steps.OfType<DeleteStep>());
 
         Assert.NotEqual(here.Path, there.Path);
         Assert.Equal(here.Identity, there.Identity);
@@ -313,7 +313,7 @@ public sealed class AffinityModelCacheProviderTests : IDisposable
         CreateVersion(ProfileRoot, "2.0");
         CreateVersion(RoamingRoot, "2.0");
 
-        var keys = (await CreateProvider().PlanAsync()).Steps
+        var keys = (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps
             .OfType<DeleteStep>()
             .Select(step => step.Identity!.Key)
             .ToList();
@@ -349,9 +349,9 @@ public sealed class AffinityModelCacheProviderTests : IDisposable
         ];
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(ModelCache(ProfileRoot, "2.0")));
@@ -390,9 +390,9 @@ public sealed class AffinityModelCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(Directory.Exists(stranger));
@@ -421,7 +421,7 @@ public sealed class AffinityModelCacheProviderTests : IDisposable
         Directory.CreateDirectory(RoamingRoot);
         SymbolicLink.ToDirectory(Common(RoamingRoot), outside);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(Directory.Exists(stranger));
@@ -453,7 +453,7 @@ public sealed class AffinityModelCacheProviderTests : IDisposable
 
         DirectoryLink.Create(kind, ModelCache(RoamingRoot, "3.0"), outside);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(File.Exists(Path.Combine(outside, "model.onnx")));
@@ -475,7 +475,7 @@ public sealed class AffinityModelCacheProviderTests : IDisposable
 
         using var denied = DeniedDirectory.WithUnreadableAttributes(refused);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p =>
@@ -496,9 +496,9 @@ public sealed class AffinityModelCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.True(plan.WasNotExamined);
@@ -532,7 +532,7 @@ public sealed class AffinityModelCacheProviderTests : IDisposable
 
         DirectoryLink.Create(kind, Version(RoamingRoot, "3.0"), outside);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(Directory.Exists(stranger));
@@ -556,7 +556,7 @@ public sealed class AffinityModelCacheProviderTests : IDisposable
         var impostor = ModelCache(RoamingRoot, "3.0");
         File.WriteAllBytes(impostor, new byte[4096]);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
 
@@ -586,7 +586,7 @@ public sealed class AffinityModelCacheProviderTests : IDisposable
         // rather than merely inconvenient.
         Assert.True(Directory.Exists(ModelCache(RoamingRoot, "3.0")));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.HasUnreadableRoot);
@@ -631,7 +631,7 @@ public sealed class AffinityModelCacheProviderTests : IDisposable
         Directory.CreateDirectory(LongPath.Extended(deep));
         File.WriteAllBytes(LongPath.Extended(Path.Combine(deep, "model.onnx")), new byte[65536]);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(ModelCache(RoamingRoot, "3.0"), plan.TargetedPaths);
         Assert.True(plan.EstimatedBytes > Shallow, "Models nested inside the cache were not measured.");

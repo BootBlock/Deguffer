@@ -22,7 +22,7 @@ public sealed class DiskCleanupHandlersTests
         var cache = new RecordingVolumeCache { Measured = 82_106_208_256 };
         var loader = new RecordingLoader(cache);
 
-        var survey = new DiskCleanupHandlers(loader).Survey(Handler, Volume, DiskCleanupQuestion.Starts, CancellationToken.None);
+        var survey = new DiskCleanupHandlers(loader).Survey(Handler, Volume, DiskCleanupQuestion.Starts, TestContext.Current.CancellationToken);
 
         Assert.Equal(DiskCleanupAnswer.HasSomething, survey.Answer);
         Assert.Equal(["Initialize", "Deactivate"], cache.Calls);
@@ -38,7 +38,7 @@ public sealed class DiskCleanupHandlersTests
         var cache = new RecordingVolumeCache { Initialised = DiskCleanupNative.S_FALSE };
         var loader = new RecordingLoader(cache);
 
-        var survey = new DiskCleanupHandlers(loader).Survey(Handler, Volume, question, CancellationToken.None);
+        var survey = new DiskCleanupHandlers(loader).Survey(Handler, Volume, question, TestContext.Current.CancellationToken);
 
         Assert.Equal(DiskCleanupAnswer.NothingToClear, survey.Answer);
         Assert.False(survey.MayOffer);
@@ -56,7 +56,7 @@ public sealed class DiskCleanupHandlersTests
         var cache = new RecordingVolumeCache { Measured = 0 };
 
         var survey = new DiskCleanupHandlers(new RecordingLoader(cache))
-            .Survey(Handler, Volume, DiskCleanupQuestion.Measures, CancellationToken.None);
+            .Survey(Handler, Volume, DiskCleanupQuestion.Measures, TestContext.Current.CancellationToken);
 
         Assert.Equal(DiskCleanupAnswer.NothingToClear, survey.Answer);
         Assert.Equal(["Initialize", "GetSpaceUsed", "Deactivate"], cache.Calls);
@@ -68,7 +68,7 @@ public sealed class DiskCleanupHandlersTests
         var cache = new RecordingVolumeCache { Measured = 4096 };
 
         var survey = new DiskCleanupHandlers(new RecordingLoader(cache))
-            .Survey(Handler, Volume, DiskCleanupQuestion.Measures, CancellationToken.None);
+            .Survey(Handler, Volume, DiskCleanupQuestion.Measures, TestContext.Current.CancellationToken);
 
         Assert.Equal(DiskCleanupAnswer.HasSomething, survey.Answer);
     }
@@ -82,7 +82,7 @@ public sealed class DiskCleanupHandlersTests
 
         using var mayPurge = new PurgeDecision();
         mayPurge.Decide(true);
-        var outcome = new DiskCleanupHandlers(loader).Run(Handler, Volume, mayPurge, CancellationToken.None);
+        var outcome = new DiskCleanupHandlers(loader).Run(Handler, Volume, mayPurge, TestContext.Current.CancellationToken);
 
         Assert.True(outcome.Ran);
         Assert.Equal(["Initialize", "GetSpaceUsed", "Purge", "Deactivate"], cache.Calls);
@@ -102,9 +102,9 @@ public sealed class DiskCleanupHandlersTests
         var cache = new RecordingVolumeCache { Measured = 4096 };
         using var mayPurge = new PurgeDecision();
 
-        var run = Task.Run(() => new DiskCleanupHandlers(new RecordingLoader(cache)).Run(Handler, Volume, mayPurge, CancellationToken.None));
+        var run = Task.Run(() => new DiskCleanupHandlers(new RecordingLoader(cache)).Run(Handler, Volume, mayPurge, TestContext.Current.CancellationToken));
 
-        await cache.MeasuredSignal.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await cache.MeasuredSignal.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         Assert.False(run.IsCompleted);
         Assert.DoesNotContain("Purge", cache.Calls);
 
@@ -124,7 +124,7 @@ public sealed class DiskCleanupHandlersTests
 
         using var mayPurge = new PurgeDecision();
         mayPurge.Decide(false);
-        var outcome = new DiskCleanupHandlers(loader).Run(Handler, Volume, mayPurge, CancellationToken.None);
+        var outcome = new DiskCleanupHandlers(loader).Run(Handler, Volume, mayPurge, TestContext.Current.CancellationToken);
 
         Assert.False(outcome.Ran);
         Assert.Equal(["Initialize", "GetSpaceUsed", "Deactivate"], cache.Calls);
@@ -140,7 +140,7 @@ public sealed class DiskCleanupHandlersTests
     {
         var cache = new RecordingVolumeCache2();
 
-        new DiskCleanupHandlers(new RecordingLoader(cache)).Survey(Handler, Volume, DiskCleanupQuestion.Starts, CancellationToken.None);
+        new DiskCleanupHandlers(new RecordingLoader(cache)).Survey(Handler, Volume, DiskCleanupQuestion.Starts, TestContext.Current.CancellationToken);
 
         Assert.Equal(["InitializeEx", "Deactivate"], cache.Calls);
         Assert.Equal(Handler, cache.KeyName);
@@ -151,7 +151,7 @@ public sealed class DiskCleanupHandlersTests
     {
         var loader = new RecordingLoader(new RecordingVolumeCache()) { IsElevated = false };
 
-        var survey = new DiskCleanupHandlers(loader).Survey(Handler, Volume, DiskCleanupQuestion.Starts, CancellationToken.None);
+        var survey = new DiskCleanupHandlers(loader).Survey(Handler, Volume, DiskCleanupQuestion.Starts, TestContext.Current.CancellationToken);
 
         Assert.Equal(DiskCleanupAnswer.NeedsElevation, survey.Answer);
         Assert.Equal(0, loader.Loads);
@@ -162,7 +162,7 @@ public sealed class DiskCleanupHandlersTests
     {
         var loader = new RecordingLoader(new RecordingVolumeCache()) { Registered = false };
 
-        var survey = new DiskCleanupHandlers(loader).Survey(Handler, Volume, DiskCleanupQuestion.Starts, CancellationToken.None);
+        var survey = new DiskCleanupHandlers(loader).Survey(Handler, Volume, DiskCleanupQuestion.Starts, TestContext.Current.CancellationToken);
 
         Assert.Equal(DiskCleanupAnswer.Unavailable, survey.Answer);
         Assert.Contains("no longer registers", survey.Message, StringComparison.Ordinal);
@@ -174,7 +174,7 @@ public sealed class DiskCleanupHandlersTests
     {
         var loader = new RecordingLoader(null, failure: unchecked((int)0x80070005));
 
-        var survey = new DiskCleanupHandlers(loader).Survey(Handler, Volume, DiskCleanupQuestion.Starts, CancellationToken.None);
+        var survey = new DiskCleanupHandlers(loader).Survey(Handler, Volume, DiskCleanupQuestion.Starts, TestContext.Current.CancellationToken);
 
         Assert.Equal(DiskCleanupAnswer.Unavailable, survey.Answer);
         Assert.Contains("would not load (0x80070005)", survey.Message, StringComparison.Ordinal);
@@ -186,7 +186,7 @@ public sealed class DiskCleanupHandlersTests
         var cache = new RecordingVolumeCache { Initialised = unchecked((int)0x80004005) };
         var loader = new RecordingLoader(cache);
 
-        var survey = new DiskCleanupHandlers(loader).Survey(Handler, Volume, DiskCleanupQuestion.Starts, CancellationToken.None);
+        var survey = new DiskCleanupHandlers(loader).Survey(Handler, Volume, DiskCleanupQuestion.Starts, TestContext.Current.CancellationToken);
 
         Assert.Equal(DiskCleanupAnswer.Unavailable, survey.Answer);
         Assert.Contains("would not start (0x80004005)", survey.Message, StringComparison.Ordinal);
@@ -200,7 +200,7 @@ public sealed class DiskCleanupHandlersTests
         var loader = new RecordingLoader(new RecordingVolumeCache());
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new DiskCleanupHandlers(loader).Survey(Handler, Volume, (DiskCleanupQuestion)99, CancellationToken.None));
+            new DiskCleanupHandlers(loader).Survey(Handler, Volume, (DiskCleanupQuestion)99, TestContext.Current.CancellationToken));
         Assert.Equal(0, loader.Loads);
     }
 

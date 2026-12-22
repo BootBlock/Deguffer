@@ -22,10 +22,10 @@ public sealed class AutoScanRouteTests : IDisposable
         var volumes = FakeMftSourceFactory.Unavailable(FallbackReason.NotElevated);
         var route = AutoScanRoute.On(volumes, root, ScanTuner.Shipped);
 
-        await route.Before!(CancellationToken.None);
-        var first = await route.Run(CancellationToken.None);
-        await route.Before(CancellationToken.None);
-        var second = await route.Run(CancellationToken.None);
+        await route.Before!(TestContext.Current.CancellationToken);
+        var first = await route.Run(TestContext.Current.CancellationToken);
+        await route.Before(TestContext.Current.CancellationToken);
+        var second = await route.Run(TestContext.Current.CancellationToken);
 
         // The folder itself, as a removal takes it, then a, one.bin in it, and two.bin.
         Assert.Equal(4, first.Items);

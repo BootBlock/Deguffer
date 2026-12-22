@@ -35,7 +35,7 @@ public sealed class ProcessRunnerTests : IDisposable
         var folder = Path.Combine(_temp.Path, "not yet made");
         Assert.NotEqual(folder, Environment.CurrentDirectory, StringComparer.OrdinalIgnoreCase);
 
-        var outcome = await new ProcessRunner(folder).RunAsync(Cmd, "/d /c cd", ToolRun.Query, CancellationToken.None);
+        var outcome = await new ProcessRunner(folder).RunAsync(Cmd, "/d /c cd", ToolRun.Query, TestContext.Current.CancellationToken);
 
         Assert.True(outcome.Succeeded, outcome.Message);
         Assert.Equal(folder, outcome.StandardOutput.Trim(), StringComparer.OrdinalIgnoreCase);
@@ -59,7 +59,7 @@ public sealed class ProcessRunnerTests : IDisposable
         };
 
         var outcome = await new ProcessRunner(Path.Combine(_temp.Path, "tools"))
-            .RunAsync(Cmd, "/d /c set", ToolRun.Query.StartedWith(environment), CancellationToken.None);
+            .RunAsync(Cmd, "/d /c set", ToolRun.Query.StartedWith(environment), TestContext.Current.CancellationToken);
 
         Assert.True(outcome.Succeeded, outcome.Message);
 
@@ -90,7 +90,7 @@ public sealed class ProcessRunnerTests : IDisposable
                 Cmd,
                 "/d /c set",
                 ToolRun.Query.Without(new HashSet<string> { inherited.ToLowerInvariant() }),
-                CancellationToken.None);
+                TestContext.Current.CancellationToken);
 
             Assert.True(outcome.Succeeded, outcome.Message);
 
@@ -120,7 +120,7 @@ public sealed class ProcessRunnerTests : IDisposable
             Cmd,
             "/d /c set",
             ToolRun.Query.StartedWith(environment).Without(new HashSet<string> { "DEGUFFER_DROPPED" }),
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         Assert.True(outcome.Succeeded, outcome.Message);
 
@@ -151,7 +151,7 @@ public sealed class ProcessRunnerTests : IDisposable
         };
 
         var outcome = await new ProcessRunner(Path.Combine(_temp.Path, "tools"))
-            .RunAsync(Cmd, $"/d /c echo ran> \"{marker}\"", ToolRun.Query.StartedWith(environment), CancellationToken.None);
+            .RunAsync(Cmd, $"/d /c echo ran> \"{marker}\"", ToolRun.Query.StartedWith(environment), TestContext.Current.CancellationToken);
 
         Assert.Equal(-1, outcome.ExitCode);
         Assert.Contains("ARDUINO_DIRECTORIES_DOWNLOADS", outcome.Message, StringComparison.Ordinal);
@@ -167,7 +167,7 @@ public sealed class ProcessRunnerTests : IDisposable
         File.WriteAllText(shim, "@echo %CD%\r\n");
         var folder = Path.Combine(_temp.Path, "tools");
 
-        var outcome = await new ProcessRunner(folder).RunAsync(shim, string.Empty, ToolRun.Query, CancellationToken.None);
+        var outcome = await new ProcessRunner(folder).RunAsync(shim, string.Empty, ToolRun.Query, TestContext.Current.CancellationToken);
 
         Assert.True(outcome.Succeeded, outcome.Message);
         Assert.Equal(folder, outcome.StandardOutput.Trim(), StringComparer.OrdinalIgnoreCase);
@@ -190,7 +190,7 @@ public sealed class ProcessRunnerTests : IDisposable
         var argument = Path.Combine(_temp.Path, "a folder", "with spaces");
 
         var outcome = await new ProcessRunner(Path.Combine(_temp.Path, "tools"))
-            .RunAsync(shim, $"\"{argument}\"", ToolRun.Query, CancellationToken.None);
+            .RunAsync(shim, $"\"{argument}\"", ToolRun.Query, TestContext.Current.CancellationToken);
 
         Assert.True(outcome.Succeeded, outcome.Message);
         Assert.Equal(argument, outcome.StandardOutput.Trim());
@@ -209,7 +209,7 @@ public sealed class ProcessRunnerTests : IDisposable
         var argument = Path.Combine(_temp.Path, "%USERNAME%", "cache");
 
         var outcome = await new ProcessRunner(Path.Combine(_temp.Path, "tools"))
-            .RunAsync(shim, $"--cache-folder \"{argument}\"", ToolRun.Query, CancellationToken.None);
+            .RunAsync(shim, $"--cache-folder \"{argument}\"", ToolRun.Query, TestContext.Current.CancellationToken);
 
         Assert.Equal(-1, outcome.ExitCode);
         Assert.False(File.Exists(marker), "The shim ran with an argument cmd.exe would have rewritten.");
@@ -228,7 +228,7 @@ public sealed class ProcessRunnerTests : IDisposable
         var folder = Path.Combine(occupied, "tools");
         var refusal = Assert.Throws<IOException>(() => Directory.CreateDirectory(LongPath.Extended(folder)));
 
-        var outcome = await new ProcessRunner(folder).RunAsync(shim, string.Empty, ToolRun.Query, CancellationToken.None);
+        var outcome = await new ProcessRunner(folder).RunAsync(shim, string.Empty, ToolRun.Query, TestContext.Current.CancellationToken);
 
         Assert.Equal(-1, outcome.ExitCode);
         Assert.False(File.Exists(marker), "The tool ran in a directory other than the one it was given.");
@@ -249,7 +249,7 @@ public sealed class ProcessRunnerTests : IDisposable
         var shim = Path.Combine(_temp.CreateDirectory("bin"), "tool.cmd");
         File.WriteAllText(shim, $"@echo ran> \"{marker}\"\r\n");
 
-        var outcome = await new ProcessRunner(folder).RunAsync(shim, string.Empty, ToolRun.Query, CancellationToken.None);
+        var outcome = await new ProcessRunner(folder).RunAsync(shim, string.Empty, ToolRun.Query, TestContext.Current.CancellationToken);
 
         Assert.Equal(-1, outcome.ExitCode);
         Assert.False(File.Exists(marker), "The tool ran in a folder resolved against Deguffer's own directory.");

@@ -31,7 +31,7 @@ public sealed class DotNetIntermediateSignatureTests : IDisposable
     {
         var obj = ProjectFixture.CreateProject(Project("Example"), "Example", schemaVersion: version);
 
-        var recognised = DotNetIntermediateSignature.TryRecognise(obj);
+        var recognised = DotNetIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken);
 
         Assert.NotNull(recognised);
         Assert.Equal("Example.csproj", recognised.ProjectName);
@@ -49,7 +49,7 @@ public sealed class DotNetIntermediateSignatureTests : IDisposable
     {
         var obj = ProjectFixture.CreateProject(Project("Example"), "Example", schemaVersion: version);
 
-        Assert.Null(DotNetIntermediateSignature.TryRecognise(obj));
+        Assert.Null(DotNetIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -62,7 +62,7 @@ public sealed class DotNetIntermediateSignatureTests : IDisposable
     {
         var obj = ProjectFixture.CreateArtAssets(_temp.CreateDirectory("addons", "asset-pack", "Assets"));
 
-        Assert.Null(DotNetIntermediateSignature.TryRecognise(obj));
+        Assert.Null(DotNetIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken));
 
         // The models are still there to be found — the rule declined, it did not merely fail to run.
         Assert.True(LongPath.FileExists(Path.Combine(obj, "barrel.obj")));
@@ -77,7 +77,7 @@ public sealed class DotNetIntermediateSignatureTests : IDisposable
     {
         var obj = ProjectFixture.CreateProject(Project("Example"), "Example", writeProps: false);
 
-        Assert.Null(DotNetIntermediateSignature.TryRecognise(obj));
+        Assert.Null(DotNetIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public sealed class DotNetIntermediateSignatureTests : IDisposable
     {
         var obj = ProjectFixture.CreateProject(Project("Example"), "Example", writeTargets: false);
 
-        Assert.Null(DotNetIntermediateSignature.TryRecognise(obj));
+        Assert.Null(DotNetIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -99,7 +99,7 @@ public sealed class DotNetIntermediateSignatureTests : IDisposable
         var obj = ProjectFixture.CreateProject(
             Project("Example"), "Example", importStem: "Other.csproj");
 
-        Assert.Null(DotNetIntermediateSignature.TryRecognise(obj));
+        Assert.Null(DotNetIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken));
         Assert.True(LongPath.FileExists(Path.Combine(obj, "Other.csproj.nuget.g.props")));
     }
 
@@ -110,7 +110,7 @@ public sealed class DotNetIntermediateSignatureTests : IDisposable
         var obj = ProjectFixture.CreateProject(
             Project("Example"), "Example", writeProjectFile: false);
 
-        Assert.Null(DotNetIntermediateSignature.TryRecognise(obj));
+        Assert.Null(DotNetIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -132,7 +132,7 @@ public sealed class DotNetIntermediateSignatureTests : IDisposable
             writeProjectFile: false);
 
         Assert.True(LongPath.FileExists(elsewhere), "The manifest's target must exist for this to be the real case.");
-        Assert.Null(DotNetIntermediateSignature.TryRecognise(copy));
+        Assert.Null(DotNetIntermediateSignature.TryRecognise(copy, TestContext.Current.CancellationToken));
     }
 
     /// <summary>Truncated and nonsense manifests. Neither may throw; both are Tier 4.</summary>
@@ -147,7 +147,7 @@ public sealed class DotNetIntermediateSignatureTests : IDisposable
     {
         var obj = ProjectFixture.CreateProject(Project("Example"), "Example", rawManifest: manifest);
 
-        Assert.Null(DotNetIntermediateSignature.TryRecognise(obj));
+        Assert.Null(DotNetIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -167,7 +167,7 @@ public sealed class DotNetIntermediateSignatureTests : IDisposable
         // The named file exists, so what disqualifies it is its extension and nothing else.
         File.WriteAllText(Path.Combine(directory, named), string.Empty);
 
-        Assert.Null(DotNetIntermediateSignature.TryRecognise(obj));
+        Assert.Null(DotNetIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -177,7 +177,7 @@ public sealed class DotNetIntermediateSignatureTests : IDisposable
     [Fact]
     public void LeavesAnEmptyDirectoryAlone()
     {
-        Assert.Null(DotNetIntermediateSignature.TryRecognise(_temp.CreateDirectory("Example", "obj")));
+        Assert.Null(DotNetIntermediateSignature.TryRecognise(_temp.CreateDirectory("Example", "obj"), TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -203,7 +203,7 @@ public sealed class DotNetIntermediateSignatureTests : IDisposable
 
         Assert.True(obj.Length > 260, $"Path was only {obj.Length} characters.");
 
-        var recognised = DotNetIntermediateSignature.TryRecognise(obj);
+        var recognised = DotNetIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken);
 
         Assert.NotNull(recognised);
         Assert.Equal("Example.csproj", recognised.ProjectName);

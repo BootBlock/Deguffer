@@ -110,7 +110,7 @@ public class NameSortKeysTests
         var expected = siblings.ToArray();
         Array.Sort(expected, (left, right) => ExploreTree.CompareByName(nameNumbers, frozen, left, right));
 
-        NameSortKeys.Of(nameNumbers, frozen, workers: 2, CancellationToken.None)
+        NameSortKeys.Of(nameNumbers, frozen, workers: 2, TestContext.Current.CancellationToken)
             .Order(siblings, new UInt128[siblings.Length]);
 
         Assert.Equal(expected, siblings);

@@ -82,8 +82,8 @@ public sealed class PipenvCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -95,11 +95,11 @@ public sealed class PipenvCacheProviderTests : IDisposable
     {
         Populate(Path.Combine(_environment.LocalAppData, "pipenv", "Cache", "http-v2"));
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
 
         Populate(Child("http-v2"));
 
-        Assert.True(await CreateProvider().IsPresentAsync());
+        Assert.True(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public sealed class PipenvCacheProviderTests : IDisposable
         CreateCache();
         _environment.WithExecutable("pip");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var purge = Assert.Single(plan.Steps.OfType<RunCommandStep>());
         Assert.Equal(Pip, purge.FileName);
@@ -132,7 +132,7 @@ public sealed class PipenvCacheProviderTests : IDisposable
         CreateCache();
         _environment.WithExecutable("pip3");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(_environment.FindExecutable("pip3"), Assert.Single(plan.Steps.OfType<RunCommandStep>()).FileName);
     }
@@ -143,7 +143,7 @@ public sealed class PipenvCacheProviderTests : IDisposable
     {
         CreateCache();
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps.OfType<RunCommandStep>());
         Assert.Equal(
@@ -165,7 +165,7 @@ public sealed class PipenvCacheProviderTests : IDisposable
         var outside = Populate(Path.Combine(_temp.Path, "elsewhere"));
         SymbolicLink.ToDirectory(Child("wheels"), outside);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps.OfType<RunCommandStep>());
         Assert.Equal(
@@ -181,7 +181,7 @@ public sealed class PipenvCacheProviderTests : IDisposable
         CreateCache();
         var downloads = Populate(Child("pkgs"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(downloads, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(downloads, StringComparison.OrdinalIgnoreCase));
@@ -200,7 +200,7 @@ public sealed class PipenvCacheProviderTests : IDisposable
         PipThatPurges();
 
         var provider = CreateProvider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         var purge = Assert.Single(_runner.Invocations);
         Assert.Equal(Pip, purge.FileName);
@@ -231,7 +231,7 @@ public sealed class PipenvCacheProviderTests : IDisposable
         PipThatPurges();
 
         var provider = CreateProvider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(_runner.Invocations);
         Assert.True(File.Exists(Path.Combine(outside, "payload.bin")));
@@ -258,7 +258,7 @@ public sealed class PipenvCacheProviderTests : IDisposable
         PipThatPurges();
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Single(plan.Steps.OfType<RunCommandStep>());
 
         if (replaced)
@@ -268,7 +268,7 @@ public sealed class PipenvCacheProviderTests : IDisposable
 
         SymbolicLink.ToDirectory(Child(folder), outside);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(_runner.Invocations);
         Assert.True(File.Exists(Path.Combine(outside, "payload.bin")));
@@ -285,9 +285,9 @@ public sealed class PipenvCacheProviderTests : IDisposable
         _environment.WithEnvironmentVariable(PipenvCacheProvider.CacheVariable, moved);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal($"--cache-dir \"{moved}\" cache purge", Assert.Single(plan.Steps.OfType<RunCommandStep>()).Arguments);
         Assert.Equal([Path.Combine(moved, "pipenv-manifests")], plan.TargetedPaths);
@@ -304,10 +304,10 @@ public sealed class PipenvCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.DoesNotContain(provider.ToolRoots, root => root.Path.Equals(_environment.UserProfile, StringComparison.OrdinalIgnoreCase));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(shared, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Empty(plan.Steps);
@@ -323,7 +323,7 @@ public sealed class PipenvCacheProviderTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(Root)!);
         SymbolicLink.ToDirectory(Root, outside);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(Directory.Exists(stranger));

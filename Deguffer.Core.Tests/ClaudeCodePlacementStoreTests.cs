@@ -81,7 +81,7 @@ public sealed class ClaudeCodePlacementStoreTests : IDisposable
 
         _claude.Registered(SessionProcess, SessionC, project: OtherProjectPath);
         var running = FakeProcessInspector.NothingRunning.WithProcess(SessionProcess, ProcessLiveness.Running(null));
-        var plan = await Provider(Launched(), running).PlanAsync();
+        var plan = await Provider(Launched(), running).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([SessionA], _opened);
         Assert.Equal(Title, Assert.Single(Assert.Single(plan.Steps).Facets, facet => facet.Label == "Title").Value);
@@ -101,7 +101,7 @@ public sealed class ClaudeCodePlacementStoreTests : IDisposable
         var unrecognised = _claude.WriteText(Path.Combine(_claude.Project(OtherProjectFolder), "notes.txt"), "kept");
 
         var first = Launched();
-        Assert.Contains(occupied, (await Provider(first).PlanAsync()).TargetedPaths);
+        Assert.Contains(occupied, (await Provider(first).PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
         first.Save();
 
         _claude.Registered(SessionProcess, SessionC, project: OtherProjectPath);
@@ -109,12 +109,12 @@ public sealed class ClaudeCodePlacementStoreTests : IDisposable
         var provider = Provider(
             Launched(), FakeProcessInspector.NothingRunning.WithProcess(SessionProcess, ProcessLiveness.Running(null)));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(SessionB, _opened);
         Assert.Equal([offered], plan.TargetedPaths);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(offered));
         Assert.True(File.Exists(occupied), "the occupied conversation was removed");
@@ -191,7 +191,7 @@ public sealed class ClaudeCodePlacementStoreTests : IDisposable
     {
         _claude.Conversation(SessionA, customTitle: "Named by the user", age: Old);
         var answers = Launched();
-        await Provider(answers).PlanAsync();
+        await Provider(answers).PlanAsync(ct: TestContext.Current.CancellationToken);
         answers.Save();
 
         var stored = Encoding.UTF8.GetString(File.ReadAllBytes(StorePath));
@@ -258,11 +258,11 @@ public sealed class ClaudeCodePlacementStoreTests : IDisposable
 
         using (provider.HoldCaches())
         {
-            await provider.PlanAsync();
-            Assert.False(started.Wait(TimeSpan.FromMilliseconds(200)), "the store was written during the pass");
+            await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+            Assert.False(started.Wait(TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken), "the store was written during the pass");
         }
 
-        Assert.True(started.Wait(Patience), "the pass's end started no write");
+        Assert.True(started.Wait(Patience, TestContext.Current.CancellationToken), "the pass's end started no write");
         Assert.False(File.Exists(StorePath));
 
         release.Set();
@@ -336,7 +336,7 @@ public sealed class ClaudeCodePlacementStoreTests : IDisposable
             .Select(index => new ClaudeCodeTranscript($@"\\placements.test\share\{index}.jsonl", $"{index}", DateTime.UnixEpoch, 1, IsLink: false))
             .ToList();
 
-        var placed = answers.PlaceEach(transcripts, tuning, default);
+        var placed = answers.PlaceEach(transcripts, tuning, TestContext.Current.CancellationToken);
 
         Assert.Equal(transcripts.Count, met.Count);
         Assert.All(met, Assert.True);

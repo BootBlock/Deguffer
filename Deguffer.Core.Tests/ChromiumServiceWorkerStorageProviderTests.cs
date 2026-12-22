@@ -64,9 +64,9 @@ public sealed class ChromiumServiceWorkerStorageProviderTests : IDisposable
         var personal = CreateDirectory(Path.Combine(app, "Profile 1", "Service Worker", "CacheStorage"));
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { shared, work, personal }.Order(StringComparer.OrdinalIgnoreCase),
@@ -93,8 +93,8 @@ public sealed class ChromiumServiceWorkerStorageProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -109,8 +109,8 @@ public sealed class ChromiumServiceWorkerStorageProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.Empty((await provider.PlanAsync()).TargetedPaths);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Empty((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
         Assert.True(Directory.Exists(storage));
     }
 
@@ -154,7 +154,7 @@ public sealed class ChromiumServiceWorkerStorageProviderTests : IDisposable
         var declarations = new RowDeclarations();
         var provider = CreateProvider(declarations: declarations);
         declarations.Admit([provider, CreateCacheProvider()]);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([storage], plan.TargetedPaths);
         Assert.DoesNotContain(plan.ProtectedPaths, p => p.Path.Equals(engineCache, StringComparison.OrdinalIgnoreCase));
@@ -165,7 +165,7 @@ public sealed class ChromiumServiceWorkerStorageProviderTests : IDisposable
                 p.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(storage));
@@ -191,14 +191,14 @@ public sealed class ChromiumServiceWorkerStorageProviderTests : IDisposable
         DirectoryLink.Create(kind, Path.Combine(app, "Service Worker"), outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n =>
             n.Message.Contains("Service Worker", StringComparison.Ordinal) &&
             n.Message.Contains("link", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(
             File.Exists(Path.Combine(bystander, "entry.bin")),
@@ -217,7 +217,7 @@ public sealed class ChromiumServiceWorkerStorageProviderTests : IDisposable
         CreateDirectory(Path.Combine(app, "Service Worker", "CacheStorage"));
         CreateDirectory(Path.Combine(app, "Service Worker", "Database"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n =>
             n.Message.Contains("'Chatter'", StringComparison.Ordinal) &&
@@ -242,11 +242,11 @@ public sealed class ChromiumServiceWorkerStorageProviderTests : IDisposable
         var planner = new CleanupPlanner(
             [CreateCacheProvider(discovery, declarations), CreateProvider(discovery, declarations)],
             declarations);
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         var results = await planner.ExecuteAsync(
             findings,
-            [.. findings.Select(f => new Confirmation(f.Provider.Id))]);
+            [.. findings.Select(f => new Confirmation(f.Provider.Id))], ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, results.Count);
         Assert.All(results, r => Assert.True(r.Verification!.Passed, r.Verification.Summary));
@@ -266,14 +266,14 @@ public sealed class ChromiumServiceWorkerStorageProviderTests : IDisposable
         var discovery = new ChromiumUserDataDiscovery(_environment);
         var provider = CreateProvider(discovery);
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
         var storage = CreateDirectory(Path.Combine(CreateApplication("Browserish"), "Service Worker", "CacheStorage"));
 
         provider.InvalidateCaches();
 
-        Assert.True(await provider.IsPresentAsync());
-        Assert.Equal([storage], (await provider.PlanAsync()).TargetedPaths);
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Equal([storage], (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>

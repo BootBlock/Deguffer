@@ -39,7 +39,7 @@ public sealed class CargoTargetLayoutTests : IDisposable
         BuildDirectoryFixture.CreateCargoProfile(target, "release");
 
         var provider = _cargo.BuildOutput();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [Path.Combine(target, "debug"), Path.Combine(target, "release")],
@@ -50,7 +50,7 @@ public sealed class CargoTargetLayoutTests : IDisposable
             Assert.Contains(plan.ProtectedPaths, p => p.Path == kept && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -77,7 +77,7 @@ public sealed class CargoTargetLayoutTests : IDisposable
         var noLock = Directory.CreateDirectory(Path.Combine(target, "bench")).FullName;
         Directory.CreateDirectory(Path.Combine(noLock, ".fingerprint"));
 
-        var plan = await _cargo.BuildOutput().PlanAsync();
+        var plan = await _cargo.BuildOutput().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [Path.Combine(target, "debug"), Path.Combine(target, "profiling")],
@@ -101,7 +101,7 @@ public sealed class CargoTargetLayoutTests : IDisposable
         var scratch = Directory.CreateDirectory(Path.Combine(triple, "tmp")).FullName;
         var stray = Directory.CreateDirectory(Path.Combine(triple, "installer")).FullName;
 
-        var plan = await _cargo.BuildOutput().PlanAsync();
+        var plan = await _cargo.BuildOutput().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [Path.Combine(target, "debug"), profile, scratch],
@@ -125,7 +125,7 @@ public sealed class CargoTargetLayoutTests : IDisposable
         Directory.CreateDirectory(Path.Combine(cache, "tmp"));
         BuildDirectoryFixture.CreateCargoProfile(cache, "debug");
 
-        var plan = await _cargo.BuildOutput().PlanAsync();
+        var plan = await _cargo.BuildOutput().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(target, "debug")], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == cache);
@@ -145,7 +145,7 @@ public sealed class CargoTargetLayoutTests : IDisposable
         var package = Directory.CreateDirectory(Path.Combine(target, "package")).FullName;
         File.WriteAllText(Path.Combine(package, "app-0.1.0.crate"), "crate");
 
-        var plan = await _cargo.BuildOutput().PlanAsync();
+        var plan = await _cargo.BuildOutput().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [Path.Combine(target, "debug"), doc],
@@ -160,7 +160,7 @@ public sealed class CargoTargetLayoutTests : IDisposable
         var doc = Directory.CreateDirectory(Path.Combine(target, "doc")).FullName;
         File.WriteAllText(Path.Combine(doc, ".lock"), string.Empty);
 
-        var plan = await _cargo.BuildOutput().PlanAsync();
+        var plan = await _cargo.BuildOutput().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(target, "debug")], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == doc);
@@ -179,12 +179,12 @@ public sealed class CargoTargetLayoutTests : IDisposable
         Junction.ToDirectory(link, elsewhere);
 
         var provider = _cargo.BuildOutput();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(target, "debug")], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == link && p.Reason.Contains("link", StringComparison.Ordinal));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(File.Exists(Path.Combine(elsewhere, "example.exe")));
     }
 
@@ -207,7 +207,7 @@ public sealed class CargoTargetLayoutTests : IDisposable
             BuildDirectoryFixture.CreateCargoProfile(directory, "debug");
         }
 
-        var plan = await _cargo.BuildOutput().PlanAsync();
+        var plan = await _cargo.BuildOutput().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(CargoTargetLayout.MaximumNesting + 1, plan.TargetedPaths.Count);
         Assert.DoesNotContain(Path.Combine(directory, "debug"), plan.TargetedPaths);
@@ -228,7 +228,7 @@ public sealed class CargoTargetLayoutTests : IDisposable
 
         using var denied = new DeniedDirectory(triple);
 
-        var plan = await _cargo.BuildOutput().PlanAsync();
+        var plan = await _cargo.BuildOutput().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(target, "debug")], plan.TargetedPaths);
         Assert.True(plan.HasUnreadableRoot);
@@ -247,12 +247,12 @@ public sealed class CargoTargetLayoutTests : IDisposable
         File.WriteAllText(info, "{}");
 
         var provider = _cargo.BuildOutput();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p => p.Path == Path.Combine(target, "CACHEDIR.TAG") && p.PresenceBefore is PathPresence.Present);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == info && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
         Assert.True(File.Exists(info));
@@ -273,8 +273,8 @@ public sealed class CargoTargetLayoutTests : IDisposable
 
         using var denied = DeniedDirectory.WithUnreadableAttributes(Path.Combine(debug, "incremental"));
 
-        var outputPlan = await _cargo.BuildOutput().PlanAsync();
-        var incrementalPlan = await _cargo.Incremental().PlanAsync();
+        var outputPlan = await _cargo.BuildOutput().PlanAsync(ct: TestContext.Current.CancellationToken);
+        var incrementalPlan = await _cargo.Incremental().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(target, "release")], outputPlan.TargetedPaths);
         Assert.Empty(incrementalPlan.TargetedPaths);
@@ -298,17 +298,17 @@ public sealed class CargoTargetLayoutTests : IDisposable
         output.InvalidateCaches();
         incremental.InvalidateCaches();
 
-        Assert.Equal([Path.Combine(target, "debug")], (await output.PlanAsync()).TargetedPaths);
+        Assert.Equal([Path.Combine(target, "debug")], (await output.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
 
         var release = BuildDirectoryFixture.CreateCargoProfile(target, "release", writeIncremental: true);
 
-        Assert.Equal([Path.Combine(target, "debug", "incremental")], (await incremental.PlanAsync()).TargetedPaths);
+        Assert.Equal([Path.Combine(target, "debug", "incremental")], (await incremental.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
 
         incremental.InvalidateCaches();
 
         Assert.Equal(
             [Path.Combine(target, "debug", "incremental"), Path.Combine(release, "incremental")],
-            (await incremental.PlanAsync()).TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
+            (await incremental.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
     }
 
     /// <summary>
@@ -322,8 +322,8 @@ public sealed class CargoTargetLayoutTests : IDisposable
         var debug = Path.Combine(target, "debug");
         var incremental = Path.Combine(debug, "incremental");
 
-        var outputPlan = await _cargo.BuildOutput().PlanAsync();
-        var incrementalPlan = await _cargo.Incremental().PlanAsync();
+        var outputPlan = await _cargo.BuildOutput().PlanAsync(ct: TestContext.Current.CancellationToken);
+        var incrementalPlan = await _cargo.Incremental().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var profileStep = Assert.IsType<ClearDirectoryStep>(Assert.Single(outputPlan.Steps));
         Assert.Equal(debug, profileStep.Path);
@@ -347,7 +347,7 @@ public sealed class CargoTargetLayoutTests : IDisposable
         var debug = Path.Combine(target, "debug");
 
         var provider = _cargo.BuildOutput();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
         Assert.False(File.Exists(Path.Combine(debug, "example.exe")));
@@ -363,7 +363,7 @@ public sealed class CargoTargetLayoutTests : IDisposable
         var debug = Path.Combine(target, "debug");
 
         var provider = _cargo.Incremental();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
         Assert.False(Directory.Exists(Path.Combine(debug, "incremental")));
@@ -385,8 +385,8 @@ public sealed class CargoTargetLayoutTests : IDisposable
 
         var output = _cargo.BuildOutput();
         var incremental = _cargo.Incremental();
-        var outputPlan = await output.PlanAsync();
-        var incrementalPlan = await incremental.PlanAsync();
+        var outputPlan = await output.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var incrementalPlan = await incremental.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var reach = RunReach.Of([outputPlan, incrementalPlan]);
         var residue = new RunResidue();
@@ -396,7 +396,7 @@ public sealed class CargoTargetLayoutTests : IDisposable
 
         foreach (var (provider, plan) in order)
         {
-            var result = await provider.ExecuteAsync(plan, reach, residue);
+            var result = await provider.ExecuteAsync(plan, reach, residue, ct: TestContext.Current.CancellationToken);
             Assert.True(result.Verification!.Passed, $"{provider.Name}: {result.Verification.Summary}");
         }
 
@@ -420,13 +420,13 @@ public sealed class CargoTargetLayoutTests : IDisposable
         File.WriteAllText(Path.Combine(elsewhere, "query-cache.bin"), "state");
         Junction.ToDirectory(Path.Combine(debug, "incremental"), elsewhere);
 
-        Assert.Empty((await _cargo.Incremental().PlanAsync()).Steps);
+        Assert.Empty((await _cargo.Incremental().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
 
         var provider = _cargo.BuildOutput();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.IsType<DeleteDirectoryStep>(Assert.Single(plan.Steps));
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.False(Directory.Exists(debug));
         Assert.True(File.Exists(Path.Combine(elsewhere, "query-cache.bin")));
     }

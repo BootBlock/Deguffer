@@ -153,7 +153,7 @@ public sealed class SteamAppManifestsTests : IDisposable
             Assert.Contains(shaderPlan.ProtectedPaths, p => p.Path.Equals(manifest, StringComparison.OrdinalIgnoreCase));
         }
 
-        Assert.True((await shaderRow.ExecuteAsync(shaderPlan)).Succeeded);
+        Assert.True((await shaderRow.ExecuteAsync(shaderPlan, ct: TestContext.Current.CancellationToken)).Succeeded);
 
         foreach (var manifest in manifests)
         {
@@ -176,8 +176,8 @@ public sealed class SteamAppManifestsTests : IDisposable
         ArtworkFor("440");
 
         var steam = new SteamDiscovery(_environment);
-        var shaderPlan = await ShaderRow(steam).PlanAsync();
-        var artworkPlan = await ArtworkRow(steam).PlanAsync();
+        var shaderPlan = await ShaderRow(steam).PlanAsync(ct: TestContext.Current.CancellationToken);
+        var artworkPlan = await ArtworkRow(steam).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Null(GameIn(shaderPlan, "730").IsInstalled);
         Assert.Contains(shaderPlan.Notes, n => n.Message.Contains(UnpluggedLibrary, StringComparison.OrdinalIgnoreCase));
@@ -210,7 +210,7 @@ public sealed class SteamAppManifestsTests : IDisposable
 
         var steam = new SteamDiscovery(_environment);
 
-        foreach (var plan in new[] { await ShaderRow(steam).PlanAsync(), await ArtworkRow(steam).PlanAsync() })
+        foreach (var plan in new[] { await ShaderRow(steam).PlanAsync(ct: TestContext.Current.CancellationToken), await ArtworkRow(steam).PlanAsync(ct: TestContext.Current.CancellationToken) })
         {
             Assert.True(GameIn(plan, "440").IsInstalled);
             Assert.Null(GameIn(plan, "570").IsInstalled);
@@ -288,16 +288,16 @@ public sealed class SteamAppManifestsTests : IDisposable
         var steam = new SteamDiscovery(_environment);
         var row = ShaderRow(steam);
 
-        Assert.False(GameIn(await row.PlanAsync(), "730").IsInstalled);
+        Assert.False(GameIn(await row.PlanAsync(ct: TestContext.Current.CancellationToken), "730").IsInstalled);
 
         Manifest(InstallRoot, "730", "Counter-Strike 2");
 
-        Assert.False(GameIn(await row.PlanAsync(), "730").IsInstalled);
+        Assert.False(GameIn(await row.PlanAsync(ct: TestContext.Current.CancellationToken), "730").IsInstalled);
         Assert.Equal(1, steam.Manifests!.Listings);
 
         row.InvalidateCaches();
 
-        Assert.Equal(new SteamApp("730", "Counter-Strike 2", true), GameIn(await row.PlanAsync(), "730"));
+        Assert.Equal(new SteamApp("730", "Counter-Strike 2", true), GameIn(await row.PlanAsync(ct: TestContext.Current.CancellationToken), "730"));
     }
 
     /// <summary>
@@ -331,7 +331,7 @@ public sealed class SteamAppManifestsTests : IDisposable
                     barrier.SignalAndWait();
                     return ids.Select((_, i) => reader.Describe(ids[(i + thread) % ids.Length])).OrderBy(a => a.Id).ToList();
                 },
-                CancellationToken.None,
+                TestContext.Current.CancellationToken,
                 TaskCreationOptions.LongRunning,
                 TaskScheduler.Default)));
 

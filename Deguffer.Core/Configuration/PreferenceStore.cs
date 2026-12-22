@@ -13,17 +13,17 @@ namespace Deguffer.Core.Configuration;
 /// nonsense, and none of that is reachable through the WinUI shell.
 ///
 /// <para><b>The one store still read by reflection.</b> Every other store reads through a contract
-/// generated at build time (see <see cref="IndentedStoreJson"/>). The generator in .NET 10 builds a
-/// type with <c>init</c> members in one object initialiser, so a member the file leaves out is set to
-/// null or zero rather than keeping its initialiser: a file from before the scan settings existed would
-/// read with no scan settings at all. Most of <see cref="AppPreferences"/>' groups are such members.
-/// This file moves to a generated contract once the runtime sets only the members a file names
-/// (dotnet/runtime#124650), and <c>PreferenceStoreTests</c> are what tell the two apart.</para>
+/// generated at build time (see <see cref="IndentedStoreJson"/>). A generator before
+/// .NET 11 builds a type with <c>init</c> members in one object initialiser, so a member the file leaves
+/// out is set to null or zero rather than keeping its initialiser: a file from before the scan settings
+/// existed would read with no scan settings at all. Most of <see cref="AppPreferences"/>' groups are
+/// such members. The .NET 11 generator sets only the members a file names (dotnet/runtime#124650), so
+/// this file can move to a generated contract (#541). <c>PreferenceStoreTests</c> tell the two apart.</para>
 /// </summary>
 public sealed class PreferenceStore
 {
     private const string ReflectionJustification =
-        "Deguffer is never trimmed, and the generated contract loses the default of every init member a file omits.";
+        "Deguffer is never trimmed, and this file has yet to move to a generated contract (#541).";
 
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {

@@ -23,7 +23,7 @@ public sealed class LinksRouteTests : IDisposable
         var shared = _temp.CreateFile(10, "store", "b", "three.bin");
         HardLink.To(shared, Path.Combine(_temp.CreateDirectory("project"), "three.bin"));
 
-        var tally = LinksRoute.Run(root, Enum.Parse<LinkRead>(readBy), CancellationToken.None);
+        var tally = LinksRoute.Run(root, Enum.Parse<LinkRead>(readBy), TestContext.Current.CancellationToken);
 
         Assert.Equal(3, tally.Items);
         Assert.True(tally.Complete);

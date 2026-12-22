@@ -99,7 +99,7 @@ public sealed class LeftoverStepTests : IDisposable
         var provider = new TargetsProvider(
             _environment, SafetyTier.RegenerableCache, new DeletionTarget(leftover, "A leftover", IsLeftover: true));
 
-        var step = Assert.IsType<DeleteDirectoryStep>(Assert.Single((await provider.PlanAsync()).Steps));
+        var step = Assert.IsType<DeleteDirectoryStep>(Assert.Single((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).Steps));
 
         Assert.True(step.IsLeftover);
         Assert.Equal(1, step.Estimated.Entries);
@@ -122,7 +122,7 @@ public sealed class LeftoverStepTests : IDisposable
             SafetyTier.RegenerableWithCost,
             new DeletionTarget(scratch, "Scratch", Kind: TargetKind.DirectoryContents));
 
-        var step = Assert.Single((await provider.PlanAsync()).Steps);
+        var step = Assert.Single((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
 
         Assert.Equal(2, step.Estimated.Entries);
     }

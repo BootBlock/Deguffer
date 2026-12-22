@@ -69,7 +69,7 @@ public sealed class CountedWhilePlanningTests
             new ParallelEnumerationScanner(ScanTuner.Shipped, holding, new SteppingTimeProvider(BoundedFileWalk.ProgressInterval)),
             [.. new[] { a, b, c }.Select(path => new DeletionTarget(path, "Measured"))]);
 
-        var pass = new CleanupPlanner([provider]).PlanAllAsync(MinimumAge.Off, status, found);
+        var pass = new CleanupPlanner([provider]).PlanAllAsync(MinimumAge.Off, status, found, ct: TestContext.Current.CancellationToken);
 
         var allThree = $"Checking Targets ({FreeSpace.Format(1024 + 2048 + 4096)} counted so far)…";
         var shownWhileHeld = SpinWait.SpinUntil(
@@ -83,7 +83,7 @@ public sealed class CountedWhilePlanningTests
             Deadline);
 
         release.Set();
-        var findings = await pass.WaitAsync(Deadline);
+        var findings = await pass.WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
         Assert.True(shownWhileHeld, $"The line never showed all three folders while the walk was held: {string.Join(" | ", lines)}");
         Assert.Equal(1024 + 2048 + 4096 + 8192, Assert.Single(findings).EstimatedBytes);
@@ -151,7 +151,7 @@ public sealed class CountedWhilePlanningTests
             new FakeUserEnvironment(temp.CreateDirectory("profile")),
             new FakeDirectoryScanner(),
             new DeletionTarget(a, "Measured"),
-            new DeletionTarget(b, "Measured")).PlanAsync(MinimumAge.Off, counted);
+            new DeletionTarget(b, "Measured")).PlanAsync(MinimumAge.Off, counted, TestContext.Current.CancellationToken);
 
         Assert.Equal(4000, plan.EstimatedBytes);
         Assert.Equal(4000, counted.Reports[^1].Reclaimable);

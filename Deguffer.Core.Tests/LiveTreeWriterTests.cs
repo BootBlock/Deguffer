@@ -52,7 +52,7 @@ public sealed class LiveTreeWriterTests
     {
         var query = Query();
 
-        var findings = await Inspector(Program(image, Written.AddMinutes(-3))).FindLiveAsync([query]);
+        var findings = await Inspector(Program(image, Written.AddMinutes(-3))).FindLiveAsync([query], TestContext.Current.CancellationToken);
 
         Assert.True(findings.Complete);
         var live = Assert.Single(findings.Live);
@@ -70,7 +70,7 @@ public sealed class LiveTreeWriterTests
     {
         var query = Query();
 
-        var findings = await Inspector(Program(Installation + @"\Update.exe", Written.AddMinutes(5))).FindLiveAsync([query]);
+        var findings = await Inspector(Program(Installation + @"\Update.exe", Written.AddMinutes(5))).FindLiveAsync([query], TestContext.Current.CancellationToken);
 
         Assert.True(findings.Complete);
         Assert.False(findings.IsLive(query.Directory));
@@ -86,7 +86,7 @@ public sealed class LiveTreeWriterTests
     {
         var query = Query();
 
-        var findings = await Inspector(Program(Installation + @"\Update.exe", Written.AddSeconds(1))).FindLiveAsync([query]);
+        var findings = await Inspector(Program(Installation + @"\Update.exe", Written.AddSeconds(1))).FindLiveAsync([query], TestContext.Current.CancellationToken);
 
         Assert.True(findings.IsLive(query.Directory));
     }
@@ -100,7 +100,7 @@ public sealed class LiveTreeWriterTests
     {
         var query = Query();
 
-        var findings = await Inspector(Program(Installation + @"\Update.exe", Written.AddSeconds(3))).FindLiveAsync([query]);
+        var findings = await Inspector(Program(Installation + @"\Update.exe", Written.AddSeconds(3))).FindLiveAsync([query], TestContext.Current.CancellationToken);
 
         Assert.True(findings.Complete);
         Assert.False(findings.IsLive(query.Directory));
@@ -117,7 +117,7 @@ public sealed class LiveTreeWriterTests
     {
         var query = Query();
 
-        var findings = await Inspector(Program(image, Written.AddDays(-1))).FindLiveAsync([query]);
+        var findings = await Inspector(Program(image, Written.AddDays(-1))).FindLiveAsync([query], TestContext.Current.CancellationToken);
 
         Assert.True(findings.Complete);
         Assert.False(findings.IsLive(query.Directory));
@@ -135,7 +135,7 @@ public sealed class LiveTreeWriterTests
         var unknownWrite = Query("tempb") with { Writers = new LiveTreeWriters([Installation], LastWritten: null) };
 
         var findings = await Inspector(Program(Installation + @"\Update.exe", started: null))
-            .FindLiveAsync([unknownStart]);
+            .FindLiveAsync([unknownStart], TestContext.Current.CancellationToken);
 
         Assert.False(findings.IsAnswered(unknownStart.Directory));
         Assert.False(findings.IsLive(unknownStart.Directory));
@@ -143,7 +143,7 @@ public sealed class LiveTreeWriterTests
         var earlier = Query("tempd") with { Writers = new LiveTreeWriters([Installation], Written.AddMinutes(-10)) };
 
         var both = await Inspector(Program(Installation + @"\Update.exe", Written.AddMinutes(-3)))
-            .FindLiveAsync([unknownWrite, Query("tempc"), earlier]);
+            .FindLiveAsync([unknownWrite, Query("tempc"), earlier], TestContext.Current.CancellationToken);
 
         Assert.False(both.IsAnswered(unknownWrite.Directory));
         Assert.True(both.IsLive(Path.Combine(Staging, "tempc")));
@@ -161,7 +161,7 @@ public sealed class LiveTreeWriterTests
     {
         var query = Query() with { Writers = new LiveTreeWriters([Installation], LastWritten: null) };
 
-        var findings = await Inspector(Program(@"C:\Program Files\Other\other.exe", started: null)).FindLiveAsync([query]);
+        var findings = await Inspector(Program(@"C:\Program Files\Other\other.exe", started: null)).FindLiveAsync([query], TestContext.Current.CancellationToken);
 
         Assert.True(findings.Complete);
         Assert.False(findings.IsLive(query.Directory));

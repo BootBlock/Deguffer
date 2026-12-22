@@ -377,7 +377,7 @@ public sealed class DuplicateRemovalCheckTests : DuplicateRemovalScene
         var marks = Marks([copy, alias]);
         var plan = new PlannedGroup(marks.Groups[0].Group, [copy]);
 
-        var report = Remover().Remove([plan], [], marks.Keeping, mode, CancellationToken.None);
+        var report = Remover().Remove([plan], [], marks.Keeping, mode, TestContext.Current.CancellationToken);
 
         Assert.Equal(RemovalCheck.NoKeptCopy, Assert.Single(report.Copies).Check);
         Assert.True(File.Exists(path));

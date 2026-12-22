@@ -69,8 +69,8 @@ public sealed class PlexTranscodeProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -82,7 +82,7 @@ public sealed class PlexTranscodeProviderTests : IDisposable
     {
         Write(Path.Combine(Data, "Plug-in Support", "Databases", "com.plexapp.plugins.library.db"), Old);
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -96,9 +96,9 @@ public sealed class PlexTranscodeProviderTests : IDisposable
         var (segment, kept) = CreateLayout();
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(SafetyTier.RegenerableCache, plan.Tier);
         Assert.Equal([Sessions, PhotoTranscoder], plan.TargetedPaths);
@@ -120,7 +120,7 @@ public sealed class PlexTranscodeProviderTests : IDisposable
                 p.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(File.Exists(segment));
@@ -143,12 +143,12 @@ public sealed class PlexTranscodeProviderTests : IDisposable
         var live = Write(Path.Combine(Sessions, "plex-transcode-c3d4", "media-00042.ts"), TimeSpan.FromMinutes(2));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.Keep.IsOn);
         Assert.Equal(8192, plan.EstimatedBytes);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(dead));
         Assert.True(File.Exists(live), "a segment a film was playing from was deleted.");
@@ -171,14 +171,14 @@ public sealed class PlexTranscodeProviderTests : IDisposable
         WithSetting(PlexServerLayout.DataFolderValue, moved);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(sessions, plan.TargetedPaths);
         Assert.DoesNotContain(Sessions, plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(
             Path.Combine(movedData, "Plug-in Support", "Databases"), StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(Directory.EnumerateFileSystemEntries(sessions));
         Assert.True(File.Exists(database), "the moved data folder's database went.");
@@ -203,13 +203,13 @@ public sealed class PlexTranscodeProviderTests : IDisposable
         WithSetting(PlexServerLayout.TranscoderValue, moved);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Sessions, PhotoTranscoder, movedSessions], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(
             Path.Combine(moved, "Transcode", "Sync"), StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(segment));
         Assert.True(File.Exists(beside), "a file beside the moved transcoder folder went.");
@@ -231,16 +231,16 @@ public sealed class PlexTranscodeProviderTests : IDisposable
         WithSetting(PlexServerLayout.DownloadsValue, shared);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("prepares downloads", StringComparison.Ordinal));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(shared, StringComparison.OrdinalIgnoreCase));
 
-        await CreateProvider().ExecuteAsync(plan);
+        await CreateProvider().ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(download), "a download waiting to go to a phone was deleted.");
     }
@@ -262,7 +262,7 @@ public sealed class PlexTranscodeProviderTests : IDisposable
         Write(Path.Combine(moved, "Transcode", "Sessions", "session-1", "segment.ts"), Old);
         WithSetting(PlexServerLayout.TranscoderValue, moved);
 
-        var plan = await CreateProvider(volumes: volumes).PlanAsync();
+        var plan = await CreateProvider(volumes: volumes).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(offered, plan.TargetedPaths.Count(path => Path.GetFileName(path) == "Sessions"));
     }
@@ -284,7 +284,7 @@ public sealed class PlexTranscodeProviderTests : IDisposable
         WithSetting(PlexServerLayout.TranscoderValue, shared);
         WithSetting(PlexServerLayout.DownloadsValue, Path.Combine(_temp.Path, "B", downloads));
 
-        var plan = await CreateProvider(volumes: volumes).PlanAsync();
+        var plan = await CreateProvider(volumes: volumes).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(offered, plan.TargetedPaths.Any(path => LongPath.Contains(shared, path)));
         Assert.Equal(!offered, plan.Notes.Any(n => n.Message.Contains("prepares downloads", StringComparison.Ordinal)));
@@ -300,7 +300,7 @@ public sealed class PlexTranscodeProviderTests : IDisposable
         CreateLayout();
         WithSetting(PlexServerLayout.DownloadsValue, @"Downloads\Plex");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -322,11 +322,11 @@ public sealed class PlexTranscodeProviderTests : IDisposable
         WithSetting(PlexServerLayout.DownloadsValue, downloads);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Sessions], plan.TargetedPaths);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(download), "a download inside the photo transcoder's folder was deleted.");
     }
@@ -342,12 +342,12 @@ public sealed class PlexTranscodeProviderTests : IDisposable
         DirectoryLink.Create(kind, Sessions, outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(irreplaceable), "a linked Sessions folder was deleted through.");
     }
@@ -358,7 +358,7 @@ public sealed class PlexTranscodeProviderTests : IDisposable
     {
         CreateLayout();
 
-        var plan = await CreateProvider(new FakeProcessInspector("Plex Transcoder")).PlanAsync();
+        var plan = await CreateProvider(new FakeProcessInspector("Plex Transcoder")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n =>
             n.Severity == PlanNoteSeverity.Warning && n.Message.Contains("Plex Transcoder", StringComparison.Ordinal));
@@ -406,13 +406,13 @@ public sealed class PlexTranscodeProviderTests : IDisposable
         CreateLayout();
         var provider = CreateProvider();
 
-        await provider.IsPresentAsync();
-        await provider.PlanAsync();
+        await provider.IsPresentAsync(TestContext.Current.CancellationToken);
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         _ = provider.ToolRoots;
         var reads = _environment.RegistryReads;
 
         provider.InvalidateCaches();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(3, reads);
         Assert.Equal(6, _environment.RegistryReads);
@@ -444,7 +444,7 @@ public sealed class PlexTranscodeProviderTests : IDisposable
         var provider = CreateProvider();
 
         Assert.Empty(await CleanedPlaceCoverage.UncoveredAsync(provider));
-        Assert.DoesNotContain(await provider.CleanedPlacesAsync(), place => place.Holds(beside));
+        Assert.DoesNotContain(await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken), place => place.Holds(beside));
     }
 
     /// <summary>A moved data folder takes the transcoder's folders with it, and the place follows.</summary>

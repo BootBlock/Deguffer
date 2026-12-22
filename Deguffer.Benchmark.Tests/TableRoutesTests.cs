@@ -155,8 +155,8 @@ public sealed class TableRoutesTests
     {
         var volumes = new StepTimingSources(FakeMftSourceFactory.Serving(Drive, Volume().WithoutBitmap()));
 
-        var first = TableRoutes.Run(Route.Table, volumes, $@"{Drive}:\", TableTuning.Default, snapshots: null, opened: null, CancellationToken.None);
-        var second = TableRoutes.Run(Route.Table, volumes, $@"{Drive}:\", TableTuning.Default, snapshots: null, opened: null, CancellationToken.None);
+        var first = TableRoutes.Run(Route.Table, volumes, $@"{Drive}:\", TableTuning.Default, snapshots: null, opened: null, TestContext.Current.CancellationToken);
+        var second = TableRoutes.Run(Route.Table, volumes, $@"{Drive}:\", TableTuning.Default, snapshots: null, opened: null, TestContext.Current.CancellationToken);
 
         Assert.Equal([MftOpenStep.FirstRecord], Assert.IsType<MftOpenTimings>(first.Open).Steps.Select(step => step.Step));
         Assert.NotSame(first.Open, second.Open);
@@ -172,7 +172,7 @@ public sealed class TableRoutesTests
         var volumes = new RememberingSources(FakeMftSourceFactory.Serving(Drive, Volume().WithoutBitmap()));
         var handed = new List<IMftVolume>();
 
-        TableRoutes.Run(Route.Index, volumes, $@"{Drive}:\", TableTuning.Default, snapshots: null, handed.Add, CancellationToken.None);
+        TableRoutes.Run(Route.Index, volumes, $@"{Drive}:\", TableTuning.Default, snapshots: null, handed.Add, TestContext.Current.CancellationToken);
 
         Assert.Same(volumes.Opened, Assert.Single(handed));
     }
@@ -186,7 +186,7 @@ public sealed class TableRoutesTests
             TableTuning.Default,
             snapshots: null,
             opened: null,
-            CancellationToken.None));
+            TestContext.Current.CancellationToken));
 
     [Fact]
     public void TheProbeGivesTheReasonAVolumeCannotBeRead() =>
@@ -295,5 +295,5 @@ public sealed class TableRoutesTests
             TableTuning.Default,
             snapshots,
             opened: null,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 }

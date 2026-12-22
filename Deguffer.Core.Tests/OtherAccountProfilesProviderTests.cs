@@ -46,7 +46,7 @@ public sealed class OtherAccountProfilesProviderTests : IDisposable
     {
         var gone = _profiles.AddLocal(1002, "former", bytes: 5000);
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
         var step = Step(plan);
 
         Assert.Equal(gone.Sid, step.Profile.Sid);
@@ -76,7 +76,7 @@ public sealed class OtherAccountProfilesProviderTests : IDisposable
 
         Assert.Equal(2, _profiles.Lookups);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, _profiles.Lookups);
         Assert.Equal(gone.Sid, Step(plan).Profile.Sid);
@@ -88,7 +88,7 @@ public sealed class OtherAccountProfilesProviderTests : IDisposable
         _profiles.AddLocal(1002, "former");
 
         var provider = Provider();
-        var requirement = ConfirmationRequirement.For(await provider.PlanAsync());
+        var requirement = ConfirmationRequirement.For(await provider.PlanAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.Equal(SafetyTier.UserData, provider.Tier);
         Assert.False(provider.Tier.IsPreSelectedByDefault());
@@ -102,7 +102,7 @@ public sealed class OtherAccountProfilesProviderTests : IDisposable
         var alive = _profiles.AddLocal(1003, "colleague");
         _profiles.Accounts[alive.Sid] = new AccountReading(AccountAnswer.Exists);
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains("its account exists", NoteAbout(plan, alive), StringComparison.Ordinal);
@@ -118,7 +118,7 @@ public sealed class OtherAccountProfilesProviderTests : IDisposable
     {
         var domain = _profiles.Add($"{FakeUserProfiles.OtherDomain}-1104", "jsmith");
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains("it belongs to a domain account", NoteAbout(plan, domain), StringComparison.Ordinal);
@@ -130,7 +130,7 @@ public sealed class OtherAccountProfilesProviderTests : IDisposable
         var unanswered = _profiles.AddLocal(1005, "unknown");
         _profiles.Accounts[unanswered.Sid] = new AccountReading(AccountAnswer.Unanswered, Error: 1789);
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains("(error 1789)", NoteAbout(plan, unanswered), StringComparison.Ordinal);
@@ -142,7 +142,7 @@ public sealed class OtherAccountProfilesProviderTests : IDisposable
         var gone = _profiles.AddLocal(1002, "former");
         _profiles.Domain = null;
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains("no account could be proved gone", NoteAbout(plan, gone), StringComparison.Ordinal);
@@ -155,7 +155,7 @@ public sealed class OtherAccountProfilesProviderTests : IDisposable
     {
         var loaded = _profiles.AddLocal(1002, "former", load: load);
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(why, NoteAbout(plan, loaded), StringComparison.Ordinal);
@@ -174,7 +174,7 @@ public sealed class OtherAccountProfilesProviderTests : IDisposable
         Directory.CreateDirectory(_environment.UserProfile);
         var renamed = profiles.AddEntry(new UserProfile($"{FakeUserProfiles.MachineDomain}-1009", _environment.UserProfile, ProfileLoad.NotLoaded, null));
 
-        var plan = await new OtherAccountProfilesProvider(profiles, _environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning).PlanAsync();
+        var plan = await new OtherAccountProfilesProvider(profiles, _environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.DoesNotContain(plan.Notes, note => note.Message.StartsWith(ProfileReport.Name(renamed), StringComparison.Ordinal));
@@ -195,7 +195,7 @@ public sealed class OtherAccountProfilesProviderTests : IDisposable
             FakeUserEnvironment.SignedInSecurityIdentifier, Path.Combine(_temp.Path, "Users", "signedinuser"), load, LastUsed: null));
         Directory.CreateDirectory(signedIn.Folder!);
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(plan.Steps, step => step is RemoveProfileStep remove && remove.Profile.Sid == signedIn.Sid);
         Assert.DoesNotContain(plan.Notes, note => note.Message.StartsWith(ProfileReport.Name(signedIn), StringComparison.Ordinal));
@@ -216,8 +216,8 @@ public sealed class OtherAccountProfilesProviderTests : IDisposable
 
         var provider = Provider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     [Fact]
@@ -225,7 +225,7 @@ public sealed class OtherAccountProfilesProviderTests : IDisposable
     {
         var copy = _profiles.Add($"{FakeUserProfiles.MachineDomain}-1002.bak", "former");
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains("not named after an account", NoteAbout(plan, copy), StringComparison.Ordinal);
@@ -236,7 +236,7 @@ public sealed class OtherAccountProfilesProviderTests : IDisposable
     {
         var cloud = _profiles.Add("S-1-12-1-1111111111-2222222222-3333333333-4444444444", "AzureAD-user");
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains("Microsoft Entra", NoteAbout(plan, cloud), StringComparison.Ordinal);
@@ -253,7 +253,7 @@ public sealed class OtherAccountProfilesProviderTests : IDisposable
             $"{FakeUserProfiles.MachineDomain}-1003", Path.Combine(_profiles.ProfilesFolder, "Default"), ProfileLoad.NotLoaded, null));
         Directory.CreateDirectory(shipped.Folder!);
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains("not one Windows keeps profiles in", NoteAbout(plan, outside), StringComparison.Ordinal);
@@ -266,7 +266,7 @@ public sealed class OtherAccountProfilesProviderTests : IDisposable
         var first = _profiles.AddLocal(1002, "former");
         var second = _profiles.AddEntry(first with { Sid = $"{FakeUserProfiles.MachineDomain}-1003" });
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.All(
@@ -286,7 +286,7 @@ public sealed class OtherAccountProfilesProviderTests : IDisposable
         var inside = _profiles.AddEntry(new UserProfile($"{FakeUserProfiles.MachineDomain}-1006", nested, ProfileLoad.NotLoaded, null));
         _profiles.Accounts[inside.Sid] = new AccountReading(AccountAnswer.Exists);
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains("one inside it", NoteAbout(plan, gone), StringComparison.Ordinal);
@@ -307,7 +307,7 @@ public sealed class OtherAccountProfilesProviderTests : IDisposable
         var odd = _profiles.AddEntry(new UserProfile(
             $"{FakeUserProfiles.MachineDomain}-1002", _profiles.ProfilesFolder + Path.DirectorySeparatorChar + written, ProfileLoad.NotLoaded, null));
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains("not one Windows keeps profiles in", NoteAbout(plan, odd), StringComparison.Ordinal);
@@ -321,7 +321,7 @@ public sealed class OtherAccountProfilesProviderTests : IDisposable
         var gone = _profiles.AddLocal(1002, "former");
         _profiles.Add(gone.Sid + ".bak", "former.MACHINE");
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains("a copy of a profile it could not load", NoteAbout(plan, gone), StringComparison.Ordinal);
@@ -336,7 +336,7 @@ public sealed class OtherAccountProfilesProviderTests : IDisposable
         Junction.ToDirectory(link, target);
         var linked = _profiles.AddEntry(new UserProfile($"{FakeUserProfiles.MachineDomain}-1002", link, ProfileLoad.NotLoaded, null));
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains("a link to somewhere else", NoteAbout(plan, linked), StringComparison.Ordinal);
@@ -349,7 +349,7 @@ public sealed class OtherAccountProfilesProviderTests : IDisposable
         var bare = _profiles.AddEntry(new UserProfile(
             $"{FakeUserProfiles.MachineDomain}-1002", Path.Combine(_profiles.ProfilesFolder, "former"), ProfileLoad.NotLoaded, null));
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains("its folder is already gone", NoteAbout(plan, bare), StringComparison.Ordinal);
@@ -361,9 +361,9 @@ public sealed class OtherAccountProfilesProviderTests : IDisposable
         _profiles.ListPresence = PathPresence.Refused;
 
         var provider = Provider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.True(plan.WasNotExamined);
         Assert.Empty(plan.Steps);
     }
@@ -377,7 +377,7 @@ public sealed class OtherAccountProfilesProviderTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(store)!);
         File.WriteAllBytes(store, new byte[100]);
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, note => note.Message.StartsWith($"Leaving the profile at {gone.Folder}", StringComparison.Ordinal));

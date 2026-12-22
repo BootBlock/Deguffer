@@ -84,13 +84,13 @@ public sealed class ScratchFolderCleanRecheckTests : IDisposable
         var abandonedFolder = Abandoned(2048, "old-build", "obj.tmp");
 
         var provider = TemporaryFilesRow();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(Assert.Single(plan.Steps.OfType<ClearDirectoryStep>(), s => s.Path == UserTemp).Spared);
 
         _liveTrees.WithProgram("setup", workingDirectory: taken).PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(working), "an entry a program started working in after the preview was emptied");
         Assert.False(File.Exists(abandonedFile), "the rest of the folder was not emptied");
@@ -111,11 +111,11 @@ public sealed class ScratchFolderCleanRecheckTests : IDisposable
         var abandonedFile = Abandoned(1024, "abandoned.tmp");
 
         var provider = TemporaryFilesRow(new FakeTemporaryFolderTenant("Tool cache", "tool-cache"));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         _liveTrees.WithProgram("tool", workingDirectory: owned).PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(compiled), "the temporary files row took another row's entry");
         Assert.False(File.Exists(abandonedFile));
@@ -136,14 +136,14 @@ public sealed class ScratchFolderCleanRecheckTests : IDisposable
         var abandoned = AbandonedProfile("puppeteer_dev_chrome_profile-g7H8i9");
 
         var provider = TestProfilesRow();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(live, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(abandoned, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
         _liveTrees.WithProgram("chrome-headless-shell", arguments: [live]).PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(
             File.Exists(Path.Combine(live, "Default", "Preferences")),
@@ -165,13 +165,13 @@ public sealed class ScratchFolderCleanRecheckTests : IDisposable
         var abandonedFolder = Abandoned(2048, "old-build", "obj.tmp");
 
         var provider = TemporaryFilesRow();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(Assert.Single(plan.Steps.OfType<ClearDirectoryStep>(), s => s.Path == UserTemp).Spared);
 
         _liveTrees.CannotTellFromNow().PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(abandonedFile), "a temporary folder was emptied on an answer the preview never gave");
         Assert.True(File.Exists(abandonedFolder), "a temporary folder was emptied on an answer the preview never gave");
@@ -201,11 +201,11 @@ public sealed class ScratchFolderCleanRecheckTests : IDisposable
         _liveTrees.CannotTellFromNow();
 
         var provider = TemporaryFilesRow();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(plan.Steps.OfType<ClearDirectoryStep>(), s => s.Path == UserTemp);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(abandonedFile), "an entry of a folder nothing could check was removed");
         AssertProvedStanding(result, UserTemp);
@@ -221,13 +221,13 @@ public sealed class ScratchFolderCleanRecheckTests : IDisposable
         var profile = AbandonedProfile("playwright_chromiumdev_profile-a1B2c3");
 
         var provider = TestProfilesRow();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(profile, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
         _liveTrees.CannotTellFromNow().PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(
             File.Exists(Path.Combine(profile, "Default", "Preferences")),
@@ -250,11 +250,11 @@ public sealed class ScratchFolderCleanRecheckTests : IDisposable
         _liveTrees.CannotTellFromNow();
 
         var provider = TestProfilesRow();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(profile, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(profile), "a profile nothing could check was removed");
         Assert.True(result.Verification!.Passed, result.Verification.Summary);

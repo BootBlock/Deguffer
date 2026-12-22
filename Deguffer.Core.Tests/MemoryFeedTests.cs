@@ -99,7 +99,7 @@ public sealed class MemoryFeedTests
 
             await cancel.CancelAsync();
 
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => next.WaitAsync(Patience));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => next.WaitAsync(Patience, TestContext.Current.CancellationToken));
 
             clock.Advance(MemoryFeed.Cadence * 3);
             await Task.Delay(Settle);
@@ -249,29 +249,29 @@ public sealed class MemoryFeedTests
 
         using (var first = new CancellationTokenSource())
         {
-            var visit = control.ReadAsync(first.Token).GetAsyncEnumerator();
+            var visit = control.ReadAsync(first.Token).GetAsyncEnumerator(TestContext.Current.CancellationToken);
 
-            Assert.True(await visit.MoveNextAsync().AsTask().WaitAsync(Patience));
+            Assert.True(await visit.MoveNextAsync().AsTask().WaitAsync(Patience, TestContext.Current.CancellationToken));
 
             var waiting = visit.MoveNextAsync().AsTask();
             await first.CancelAsync();
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting.WaitAsync(Patience));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting.WaitAsync(Patience, TestContext.Current.CancellationToken));
         }
 
         using var second = new CancellationTokenSource();
-        var again = control.ReadAsync(second.Token).GetAsyncEnumerator();
+        var again = control.ReadAsync(second.Token).GetAsyncEnumerator(TestContext.Current.CancellationToken);
 
         try
         {
             var next = again.MoveNextAsync().AsTask();
-            await Task.Delay(Settle);
+            await Task.Delay(Settle, TestContext.Current.CancellationToken);
 
             Assert.False(next.IsCompleted);
             Assert.Equal(1, source.Reads);
 
             control.Refresh();
 
-            Assert.True(await next.WaitAsync(Patience));
+            Assert.True(await next.WaitAsync(Patience, TestContext.Current.CancellationToken));
             Assert.Equal(2, source.Reads);
         }
         finally
@@ -293,18 +293,18 @@ public sealed class MemoryFeedTests
 
         using (var first = new CancellationTokenSource())
         {
-            var visit = control.ReadAsync(first.Token).GetAsyncEnumerator();
+            var visit = control.ReadAsync(first.Token).GetAsyncEnumerator(TestContext.Current.CancellationToken);
 
-            Assert.True(await visit.MoveNextAsync().AsTask().WaitAsync(Patience));
+            Assert.True(await visit.MoveNextAsync().AsTask().WaitAsync(Patience, TestContext.Current.CancellationToken));
             await first.CancelAsync();
         }
 
         using var second = new CancellationTokenSource();
-        var again = control.ReadAsync(second.Token).GetAsyncEnumerator();
+        var again = control.ReadAsync(second.Token).GetAsyncEnumerator(TestContext.Current.CancellationToken);
 
         try
         {
-            Assert.True(await again.MoveNextAsync().AsTask().WaitAsync(Patience));
+            Assert.True(await again.MoveNextAsync().AsTask().WaitAsync(Patience, TestContext.Current.CancellationToken));
             Assert.Equal(2, source.Reads);
         }
         finally

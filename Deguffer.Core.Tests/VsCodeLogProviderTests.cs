@@ -52,8 +52,8 @@ public sealed class VsCodeLogProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -66,7 +66,7 @@ public sealed class VsCodeLogProviderTests : IDisposable
         var editor = CreateEditor();
         CreateDirectory(Path.Combine(editor, "CachedData"));
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -77,9 +77,9 @@ public sealed class VsCodeLogProviderTests : IDisposable
         var crashpad = CreateDirectory(Path.Combine(editor, "Crashpad", "reports"));
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { Path.Combine(editor, "logs"), Path.Combine(editor, "Crashpad") }
@@ -102,7 +102,7 @@ public sealed class VsCodeLogProviderTests : IDisposable
         CreateDirectory(Path.Combine(code, "logs", "20260101T090000"));
         CreateDirectory(Path.Combine(insiders, "Crashpad", "reports"));
 
-        var steps = (await CreateProvider().PlanAsync()).Steps
+        var steps = (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps
             .OfType<DeleteStep>()
             .ToDictionary(step => step.Path, StringComparer.OrdinalIgnoreCase);
 
@@ -132,13 +132,13 @@ public sealed class VsCodeLogProviderTests : IDisposable
         Assert.Equal(SafetyTier.DoNotTouch, VsCodeLogProvider.FolderChildren.Classify(name).Tier);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(sibling, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(sibling, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(Directory.Exists(sibling), $"{name} was removed alongside the logs.");
@@ -160,7 +160,7 @@ public sealed class VsCodeLogProviderTests : IDisposable
         var history = CreateDirectory(Path.Combine(editor, "User", "History"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var path in new[] { editor, workspaces, history })
         {
@@ -168,7 +168,7 @@ public sealed class VsCodeLogProviderTests : IDisposable
                 p.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(Directory.Exists(workspaces));
@@ -216,9 +216,9 @@ public sealed class VsCodeLogProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n =>
@@ -226,7 +226,7 @@ public sealed class VsCodeLogProviderTests : IDisposable
             n.Message.Contains("link", StringComparison.Ordinal));
         Assert.True(plan.WasNotExamined);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(
             File.Exists(Path.Combine(outside, "entry.bin")), "a linked log folder was deleted through.");
@@ -247,9 +247,9 @@ public sealed class VsCodeLogProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Contains(plan.Notes, n =>
@@ -268,8 +268,8 @@ public sealed class VsCodeLogProviderTests : IDisposable
         var caches = CreateDirectory(Path.Combine(editor, "CachedData"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(result.BytesReclaimed > 0);
@@ -293,7 +293,7 @@ public sealed class VsCodeLogProviderTests : IDisposable
         CreateDirectory(Path.Combine(editor, "logs", "20260101T090000"));
         CreateDirectory(Path.Combine(editor, "Crashpad", "reports"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(plan.Steps);
         Assert.All(plan.Steps, step => Assert.Null(step.LastWritten));

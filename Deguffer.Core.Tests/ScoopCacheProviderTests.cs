@@ -21,8 +21,8 @@ public sealed class ScoopCacheProviderTests : IDisposable
     {
         var provider = _scoop.Provider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     [Fact]
@@ -31,7 +31,7 @@ public sealed class ScoopCacheProviderTests : IDisposable
         var shim = _scoop.Install();
         _scoop.File(_scoop.DefaultCache, ScoopFixture.Download, 8192);
 
-        var plan = await _scoop.Provider().PlanAsync();
+        var plan = await _scoop.Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
         var step = ScoopFixture.Step(plan);
 
         Assert.Empty(plan.TargetedPaths);
@@ -47,7 +47,7 @@ public sealed class ScoopCacheProviderTests : IDisposable
     {
         _scoop.Install();
 
-        var plan = await _scoop.Provider().PlanAsync();
+        var plan = await _scoop.Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.False(plan.WasNotExamined);
@@ -60,7 +60,7 @@ public sealed class ScoopCacheProviderTests : IDisposable
         _scoop.Install();
         Directory.CreateDirectory(_scoop.DefaultCache);
 
-        Assert.True((await _scoop.Provider().PlanAsync()).IsEmpty);
+        Assert.True((await _scoop.Provider().PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>A refusal is never read as an absent cache, and never as one that is clear.</summary>
@@ -72,7 +72,7 @@ public sealed class ScoopCacheProviderTests : IDisposable
 
         using (DeniedDirectory.WithUnreadableAttributes(_scoop.DefaultCache))
         {
-            var plan = await _scoop.Provider().PlanAsync();
+            var plan = await _scoop.Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
             Assert.Empty(plan.Steps);
             Assert.True(plan.HasUnreadableRoot);
@@ -89,7 +89,7 @@ public sealed class ScoopCacheProviderTests : IDisposable
 
         using (new DeniedDirectory(_scoop.DefaultCache))
         {
-            var plan = await _scoop.Provider().PlanAsync();
+            var plan = await _scoop.Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
             Assert.Empty(plan.Steps);
             Assert.True(plan.HasUnreadableRoot);
@@ -104,7 +104,7 @@ public sealed class ScoopCacheProviderTests : IDisposable
         _scoop.File(target, ScoopFixture.Download);
         Junction.ToDirectory(_scoop.DefaultCache, target);
 
-        var plan = await _scoop.Provider().PlanAsync();
+        var plan = await _scoop.Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -128,7 +128,7 @@ public sealed class ScoopCacheProviderTests : IDisposable
         _scoop.File(_scoop.DefaultCache, ScoopFixture.Download);
         _scoop.File(_scoop.DefaultCache, name);
 
-        var step = ScoopFixture.Step(await _scoop.Provider().PlanAsync());
+        var step = ScoopFixture.Step(await _scoop.Provider().PlanAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.Equal(8192, step.EstimatedBytes);
     }
@@ -160,7 +160,7 @@ public sealed class ScoopCacheProviderTests : IDisposable
             _scoop.File(_scoop.DefaultCache, name);
         }
 
-        var plan = await _scoop.Provider().PlanAsync();
+        var plan = await _scoop.Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -215,9 +215,9 @@ public sealed class ScoopCacheProviderTests : IDisposable
         _scoop.Runner.Replying(shim, _ => RemoveEveryFileIn(_scoop.DefaultCache));
         var provider = _scoop.Provider();
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var saved = _scoop.File(_scoop.DefaultCache, "report.docx");
-        var outcome = Assert.Single((await provider.ExecuteAsync(plan)).Steps);
+        var outcome = Assert.Single((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Steps);
 
         Assert.False(outcome.Succeeded);
         Assert.StartsWith("Not run:", outcome.Message, StringComparison.Ordinal);
@@ -241,11 +241,11 @@ public sealed class ScoopCacheProviderTests : IDisposable
         _scoop.Runner.Replying(shim, _ => RemoveEveryFileIn(_scoop.DefaultCache));
         var provider = _scoop.Provider();
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Single(plan.Steps);
         Directory.Delete(_scoop.DefaultCache, recursive: true);
         Junction.ToDirectory(_scoop.DefaultCache, target);
-        var outcome = Assert.Single((await provider.ExecuteAsync(plan)).Steps);
+        var outcome = Assert.Single((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Steps);
 
         Assert.False(outcome.Succeeded);
         Assert.Contains($"Scoop's download cache at {_scoop.DefaultCache} is now a link to somewhere else", outcome.Message, StringComparison.Ordinal);
@@ -265,13 +265,13 @@ public sealed class ScoopCacheProviderTests : IDisposable
         _scoop.Runner.Replying(shim, _ => RemoveEveryFileIn(_scoop.DefaultCache));
         var provider = _scoop.Provider();
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Single(plan.Steps);
         StepOutcome outcome;
 
         using (new DeniedDirectory(_scoop.DefaultCache))
         {
-            outcome = Assert.Single((await provider.ExecuteAsync(plan)).Steps);
+            outcome = Assert.Single((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Steps);
         }
 
         Assert.False(outcome.Succeeded);
@@ -297,9 +297,9 @@ public sealed class ScoopCacheProviderTests : IDisposable
         _scoop.Runner.Replying(shim, _ => RemoveEveryFileIn(moved));
         var provider = _scoop.Provider();
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         _scoop.WriteText(_scoop.UserConfig, $$"""{ "cache_path": {{System.Text.Json.JsonSerializer.Serialize(moved)}} }""");
-        var outcome = Assert.Single((await provider.ExecuteAsync(plan)).Steps);
+        var outcome = Assert.Single((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Steps);
 
         Assert.StartsWith("Not run:", outcome.Message, StringComparison.Ordinal);
         Assert.Empty(_scoop.Runner.Invocations);
@@ -320,9 +320,9 @@ public sealed class ScoopCacheProviderTests : IDisposable
         _scoop.Runner.Replying(shim, arguments => arguments == "cache rm *" ? RemoveEveryFileIn(_scoop.DefaultCache) : null);
         var provider = _scoop.Provider();
 
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
-        var verification = await provider.VerifyAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(8192, result.BytesReclaimed);
         Assert.True(verification.Passed);
@@ -345,10 +345,10 @@ public sealed class ScoopCacheProviderTests : IDisposable
         });
         var provider = _scoop.Provider();
 
-        var plan = await provider.PlanAsync();
-        await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
-        Assert.False((await provider.VerifyAsync(plan)).Passed);
+        Assert.False((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     [Fact]
@@ -359,7 +359,7 @@ public sealed class ScoopCacheProviderTests : IDisposable
         Directory.CreateDirectory(Path.Combine(_scoop.DefaultRoot, "shims"));
         var portable = Path.Combine(_scoop.DefaultRoot, "config.json");
 
-        var plan = await _scoop.Provider().PlanAsync();
+        var plan = await _scoop.Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
         var protectedPaths = plan.ProtectedPaths.Select(p => p.Path).ToList();
 
         Assert.Contains(_scoop.DefaultCache, protectedPaths, StringComparer.OrdinalIgnoreCase);
@@ -401,7 +401,7 @@ public sealed class ScoopCacheProviderTests : IDisposable
         var cache = _scoop.Elsewhere("variable-cache");
         _scoop.Environment.WithEnvironmentVariable("SCOOP_CACHE", cache);
 
-        var roots = await _scoop.Provider().DiscoverToolRootsAsync();
+        var roots = await _scoop.Provider().DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         Assert.Contains(roots, root => root.Path.Equals(cache, StringComparison.OrdinalIgnoreCase)
             && root.Recognises(new ToolRootChild(ScoopFixture.Download, ChildKind.File))

@@ -29,7 +29,7 @@ public sealed class WalkExploreReaderTests : IDisposable
         _temp.CreateFile(2048, "cache", "content-v2", "sha512", "c.tgz");
         _temp.CreateDirectory("cache", "empty");
 
-        var tree = WalkExploreReader.Read(root, ScanTuner.Shipped, OccupancyProbe.Default, progress: null, TimeProvider.System, default);
+        var tree = WalkExploreReader.Read(root, ScanTuner.Shipped, OccupancyProbe.Default, progress: null, TimeProvider.System, TestContext.Current.CancellationToken);
         var byPath = ByPath(tree);
 
         Assert.Equal(
@@ -72,7 +72,7 @@ public sealed class WalkExploreReaderTests : IDisposable
 
         using var denied = new DeniedDirectory(refused);
 
-        var tree = WalkExploreReader.Read(root, ScanTuner.Shipped, OccupancyProbe.Default, progress: null, TimeProvider.System, default);
+        var tree = WalkExploreReader.Read(root, ScanTuner.Shipped, OccupancyProbe.Default, progress: null, TimeProvider.System, TestContext.Current.CancellationToken);
         var byPath = ByPath(tree);
 
         Assert.Equal(4608, tree.TotalBytes);
@@ -125,7 +125,7 @@ public sealed class WalkExploreReaderTests : IDisposable
 
         DirectoryLink.Create(kind, Path.Combine(root, "shortcut"), real);
 
-        var tree = WalkExploreReader.Read(root, ScanTuner.Shipped, OccupancyProbe.Default, progress: null, TimeProvider.System, default);
+        var tree = WalkExploreReader.Read(root, ScanTuner.Shipped, OccupancyProbe.Default, progress: null, TimeProvider.System, TestContext.Current.CancellationToken);
         var byPath = ByPath(tree);
         var link = byPath[Path.Combine(root, "shortcut")];
 
@@ -157,7 +157,7 @@ public sealed class WalkExploreReaderTests : IDisposable
         var root = _temp.CreateDirectory("cache");
         var file = _temp.CreateFile(64, "cache", "content-v2", "sha512", "a.tgz");
 
-        var tree = WalkExploreReader.Read(LongPath.Extended(root), ScanTuner.Shipped, OccupancyProbe.Default, progress: null, TimeProvider.System, default);
+        var tree = WalkExploreReader.Read(LongPath.Extended(root), ScanTuner.Shipped, OccupancyProbe.Default, progress: null, TimeProvider.System, TestContext.Current.CancellationToken);
         var deepest = ByPath(tree)[file];
 
         Assert.Equal(root, tree.RootPath);
@@ -194,7 +194,7 @@ public sealed class WalkExploreReaderTests : IDisposable
                 clock.Advance(BoundedFileWalk.ProgressInterval);
             }),
             clock,
-            default);
+            TestContext.Current.CancellationToken);
 
         Assert.True(reports.Count >= 3, $"Only {reports.Count} reports were made.");
         Assert.Equal(reports.OrderBy(r => r.Items).ThenBy(r => r.Bytes), reports);
@@ -230,7 +230,7 @@ public sealed class WalkExploreReaderTests : IDisposable
                 clock.Advance(ScanSnapshots.Interval);
             }),
             clock,
-            default,
+            TestContext.Current.CancellationToken,
             snapshotAssembly: new SnapshotAssembly(
                 assemble =>
                 {
@@ -273,7 +273,7 @@ public sealed class WalkExploreReaderTests : IDisposable
         // layout was settled long before its contents were last rewritten.
         Directory.SetLastWriteTimeUtc(root, new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
 
-        var tree = WalkExploreReader.Read(root, ScanTuner.Shipped, OccupancyProbe.Default, progress: null, TimeProvider.System, default);
+        var tree = WalkExploreReader.Read(root, ScanTuner.Shipped, OccupancyProbe.Default, progress: null, TimeProvider.System, TestContext.Current.CancellationToken);
         var byPath = ByPath(tree);
 
         var node = byPath[Path.Combine(root, "a.tgz")];
@@ -300,7 +300,7 @@ public sealed class WalkExploreReaderTests : IDisposable
         var file = _temp.CreateFile(1024, "cache", "a.tgz");
         EntryTime.SetFileTimes(file, made.ToFileTimeUtc(), EntryTime.PastTheLastDateTime);
 
-        var tree = WalkExploreReader.Read(root, ScanTuner.Shipped, OccupancyProbe.Default, progress: null, TimeProvider.System, default);
+        var tree = WalkExploreReader.Read(root, ScanTuner.Shipped, OccupancyProbe.Default, progress: null, TimeProvider.System, TestContext.Current.CancellationToken);
         var node = ByPath(tree)[Path.Combine(root, "a.tgz")];
 
         Assert.Equal(made, tree.CreatedOf(node).Utc);
@@ -319,7 +319,7 @@ public sealed class WalkExploreReaderTests : IDisposable
         var root = _temp.CreateDirectory("cache");
         EntryTime.SetFileTimes(root, made.ToFileTimeUtc(), EntryTime.PastTheLastDateTime);
 
-        var tree = WalkExploreReader.Read(root, ScanTuner.Shipped, OccupancyProbe.Default, progress: null, TimeProvider.System, default);
+        var tree = WalkExploreReader.Read(root, ScanTuner.Shipped, OccupancyProbe.Default, progress: null, TimeProvider.System, TestContext.Current.CancellationToken);
 
         Assert.Equal(made, tree.CreatedOf(tree.RootNode).Utc);
         Assert.False(tree.ModifiedOf(tree.RootNode).IsKnown);
@@ -338,7 +338,7 @@ public sealed class WalkExploreReaderTests : IDisposable
         var root = _temp.CreateDirectory("cache");
         Directory.SetCreationTimeUtc(root, made);
 
-        var tree = WalkExploreReader.Read(root, ScanTuner.Shipped, OccupancyProbe.Default, progress: null, TimeProvider.System, default);
+        var tree = WalkExploreReader.Read(root, ScanTuner.Shipped, OccupancyProbe.Default, progress: null, TimeProvider.System, TestContext.Current.CancellationToken);
 
         Assert.Equal(made, tree.CreatedOf(tree.RootNode).Utc);
     }
@@ -363,7 +363,7 @@ public sealed class WalkExploreReaderTests : IDisposable
         DirectoryLink.Create(kind, link, target);
         Directory.SetCreationTimeUtc(link, made);
 
-        var tree = WalkExploreReader.Read(root, ScanTuner.Shipped, OccupancyProbe.Default, progress: null, TimeProvider.System, default);
+        var tree = WalkExploreReader.Read(root, ScanTuner.Shipped, OccupancyProbe.Default, progress: null, TimeProvider.System, TestContext.Current.CancellationToken);
         var node = ByPath(tree)[link];
 
         Assert.True(tree.IsLink(node));
@@ -391,7 +391,7 @@ public sealed class WalkExploreReaderTests : IDisposable
         Assert.False(listed.HasFlag(FileAttributes.ReparsePoint));
         Assert.False(listed.HasFlag(FileAttributes.SparseFile));
 
-        var tree = WalkExploreReader.Read(synced.Path, ScanTuner.Shipped, OccupancyProbe.Default, progress: null, TimeProvider.System, default);
+        var tree = WalkExploreReader.Read(synced.Path, ScanTuner.Shipped, OccupancyProbe.Default, progress: null, TimeProvider.System, TestContext.Current.CancellationToken);
         var byPath = ByPath(tree);
         var film = byPath[synced.At("film.mkv")];
 
@@ -418,7 +418,7 @@ public sealed class WalkExploreReaderTests : IDisposable
         using var synced = new ScratchSyncRoot(_temp.CreateDirectory("Synced"));
         var online = synced.OnlineOnly("film.mkv", 5_000_000);
 
-        var tree = WalkExploreReader.Read(synced.Path, ScanTuner.Shipped, OccupancyProbe.Default, progress: null, TimeProvider.System, default);
+        var tree = WalkExploreReader.Read(synced.Path, ScanTuner.Shipped, OccupancyProbe.Default, progress: null, TimeProvider.System, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, synced.FetchRequests);
         Assert.Equal(0, tree.TotalBytes);
@@ -430,7 +430,7 @@ public sealed class WalkExploreReaderTests : IDisposable
 
         while (synced.FetchRequests == 0 && clock.Elapsed < TimeSpan.FromSeconds(10))
         {
-            await Task.Delay(50);
+            await Task.Delay(50, TestContext.Current.CancellationToken);
         }
 
         Assert.True(synced.FetchRequests > 0, "Reading the file's data asked the sync app for nothing.");

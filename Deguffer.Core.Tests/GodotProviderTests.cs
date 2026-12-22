@@ -35,8 +35,8 @@ public sealed class GodotProviderTests : IDisposable
     {
         var data = GodotProjectFixture.CreateProject(Path.Combine(ApproveRoot(), "Platformer"));
 
-        var imported = await Imported().PlanAsync();
-        var shaders = await Shaders().PlanAsync();
+        var imported = await Imported().PlanAsync(ct: TestContext.Current.CancellationToken);
+        var shaders = await Shaders().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(data, "imported")], imported.TargetedPaths);
         Assert.Equal([Path.Combine(data, "shader_cache")], shaders.TargetedPaths);
@@ -67,7 +67,7 @@ public sealed class GodotProviderTests : IDisposable
 
         foreach (var provider in new BuildDirectoryProvider[] { Imported(), Shaders() })
         {
-            var plan = await provider.PlanAsync();
+            var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
             foreach (var survivor in survivors)
             {
@@ -75,8 +75,8 @@ public sealed class GodotProviderTests : IDisposable
                     p.Path.Equals(survivor, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
             }
 
-            Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
-            Assert.True((await provider.VerifyAsync(plan)).Passed);
+            Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
+            Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
         }
 
         Assert.False(Directory.Exists(Path.Combine(data, "imported")));
@@ -100,8 +100,8 @@ public sealed class GodotProviderTests : IDisposable
     {
         var data = GodotProjectFixture.CreateProject(Path.Combine(ApproveRoot(), "Platformer"));
 
-        var imported = await Imported().PlanAsync();
-        var shaders = await Shaders().PlanAsync();
+        var imported = await Imported().PlanAsync(ct: TestContext.Current.CancellationToken);
+        var shaders = await Shaders().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(imported.ProtectedPaths, p => p.Path.Equals(Path.Combine(data, "shader_cache"), StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(shaders.ProtectedPaths, p => p.Path.Equals(Path.Combine(data, "imported"), StringComparison.OrdinalIgnoreCase));
@@ -120,7 +120,7 @@ public sealed class GodotProviderTests : IDisposable
         var stale = GodotProjectFixture.CreateProject(Path.Combine(root, "Stale"), hiddenDataFolder: false, dataFolderName: ".godot");
         var mismatched = GodotProjectFixture.CreateProject(Path.Combine(root, "Mismatched"), dataFolderName: "godot");
 
-        var plan = await Imported().PlanAsync();
+        var plan = await Imported().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(renamed, "imported")], plan.TargetedPaths);
 
@@ -142,14 +142,14 @@ public sealed class GodotProviderTests : IDisposable
         File.WriteAllText(Path.Combine(imported, "notes.txt"), "kept by hand");
 
         var provider = Imported();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(imported, StringComparison.OrdinalIgnoreCase)
             && p.Reason.Contains("importer does not write", StringComparison.Ordinal));
-        Assert.Equal([Path.Combine(data, "shader_cache")], (await Shaders().PlanAsync()).TargetedPaths);
+        Assert.Equal([Path.Combine(data, "shader_cache")], (await Shaders().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(File.Exists(Path.Combine(imported, "notes.txt")));
     }
 
@@ -160,7 +160,7 @@ public sealed class GodotProviderTests : IDisposable
         var shaders = Path.Combine(data, "shader_cache");
         GodotProjectFixture.WriteShaderVariant(shaders, "readme.txt");
 
-        var plan = await Shaders().PlanAsync();
+        var plan = await Shaders().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(shaders, StringComparison.OrdinalIgnoreCase)
@@ -183,14 +183,14 @@ public sealed class GodotProviderTests : IDisposable
         DirectoryLink.Create(kind, imported, elsewhere);
 
         var provider = Imported();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(imported, StringComparison.OrdinalIgnoreCase)
             && p.Reason.StartsWith("A link", StringComparison.Ordinal));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
         Assert.True(Directory.Exists(imported));
         Assert.True(File.Exists(Path.Combine(elsewhere, $"{GodotProjectFixture.ImportedBase}.ctex")));
     }
@@ -206,14 +206,14 @@ public sealed class GodotProviderTests : IDisposable
         var import = GodotProjectFixture.CreateGodot3Project(project);
 
         var provider = Godot3();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([import], plan.TargetedPaths);
         Assert.Equal(SafetyTier.RegenerableWithCost, plan.Tier);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(Path.Combine(project, "project.godot"), StringComparison.OrdinalIgnoreCase));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
         Assert.False(Directory.Exists(import));
 
         foreach (var file in GodotProjectFixture.ProjectSurvivors)
@@ -236,9 +236,9 @@ public sealed class GodotProviderTests : IDisposable
         var leftover = GodotProjectFixture.CreateGodot3Project(Path.Combine(root, "Upgraded"), configVersion: 5);
         var godot3 = GodotProjectFixture.CreateProject(Path.Combine(root, "Classic"), configVersion: 4);
 
-        Assert.DoesNotContain(leftover, (await Godot3().PlanAsync()).TargetedPaths);
-        Assert.DoesNotContain(Path.Combine(godot3, "imported"), (await Imported().PlanAsync()).TargetedPaths);
-        Assert.Equal([Path.Combine(upgraded, ".godot", "imported")], (await Imported().PlanAsync()).TargetedPaths);
+        Assert.DoesNotContain(leftover, (await Godot3().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
+        Assert.DoesNotContain(Path.Combine(godot3, "imported"), (await Imported().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
+        Assert.Equal([Path.Combine(upgraded, ".godot", "imported")], (await Imported().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>
@@ -256,7 +256,7 @@ public sealed class GodotProviderTests : IDisposable
         _environment.WithExecutable("git");
         var runner = new FakeProcessRunner().Responding(Git, "ls-files", "tests/project/.godot/uid_cache.bin\0");
 
-        var plan = await Imported(runner).PlanAsync();
+        var plan = await Imported(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(ignored, "imported")], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(committed, StringComparison.OrdinalIgnoreCase));
@@ -278,8 +278,8 @@ public sealed class GodotProviderTests : IDisposable
         var editor = new FakeLiveTreeInspector()
             .WithProgram("Godot_v4.5-stable_win64", Path.Combine(_temp.Path, "tools", "Godot_v4.5-stable_win64.exe"), open);
 
-        Assert.Equal([Path.Combine(closed, "imported")], (await Imported(live: editor).PlanAsync()).TargetedPaths);
-        Assert.Equal([Path.Combine(closed, "shader_cache")], (await Shaders(live: editor).PlanAsync()).TargetedPaths);
+        Assert.Equal([Path.Combine(closed, "imported")], (await Imported(live: editor).PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
+        Assert.Equal([Path.Combine(closed, "shader_cache")], (await Shaders(live: editor).PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     [Fact]

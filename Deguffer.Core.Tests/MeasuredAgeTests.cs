@@ -57,7 +57,7 @@ public sealed class MeasuredAgeTests : IDisposable
         EntryTime.Set(deep, LongAgo);
 
         string[] paths = [ownNewest, entryNewest, copiedIn, deep];
-        var measured = await Walk(route).MeasureManyAsync([.. paths.Select(path => new ScanRequest(path))]);
+        var measured = await Walk(route).MeasureManyAsync([.. paths.Select(path => new ScanRequest(path))], ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [LongAgo.AddDays(30), LongAgo.AddDays(20), LongAgo.AddDays(10), LongAgo.AddDays(5)],
@@ -91,10 +91,10 @@ public sealed class MeasuredAgeTests : IDisposable
         [
             new ScanRequest(spared, new ScanBounds(KeepRoot: true, [inUse])),
             new ScanRequest(mail),
-        ]);
+        ], ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([LongAgo.AddDays(50), LongAgo.AddDays(60)], measured.Select(result => result.LastWritten));
-        Assert.Equal([DirectoryAge.Of(spared), DirectoryAge.Of(mail)], measured.Select(result => result.LastWritten));
+        Assert.Equal([DirectoryAge.Of(spared, TestContext.Current.CancellationToken), DirectoryAge.Of(mail, TestContext.Current.CancellationToken)], measured.Select(result => result.LastWritten));
     }
 
     /// <summary>
@@ -113,7 +113,7 @@ public sealed class MeasuredAgeTests : IDisposable
         EntryTime.Set(Path.Combine(outer, "kept.dll"), LongAgo);
         EntryTime.Set(outer, LongAgo);
 
-        var measured = await Walk(route).MeasureManyAsync([new ScanRequest(outer), new ScanRequest(inner)]);
+        var measured = await Walk(route).MeasureManyAsync([new ScanRequest(outer), new ScanRequest(inner)], ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([LongAgo.AddDays(3), LongAgo.AddDays(70)], measured.Select(result => result.LastWritten));
     }
@@ -137,11 +137,11 @@ public sealed class MeasuredAgeTests : IDisposable
         using var denied = new DeniedDirectory(refused);
 
         var measured = await Walk(route).MeasureManyAsync(
-            [new ScanRequest(refused), new ScanRequest(missing), new ScanRequest(file)]);
+            [new ScanRequest(refused), new ScanRequest(missing), new ScanRequest(file)], ct: TestContext.Current.CancellationToken);
 
         Assert.All(measured, result => Assert.Null(result.LastWritten));
         Assert.Equal(RootReach.NotListed, measured[0].Root);
-        Assert.Null(DirectoryAge.Of(refused));
+        Assert.Null(DirectoryAge.Of(refused, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -166,7 +166,7 @@ public sealed class MeasuredAgeTests : IDisposable
         var scanner = new DirectoryScanner(FakeMftSourceFactory.Serving('C', volume), tuning: RouteTuners.Table);
 
         var measured = await scanner.MeasureManyAsync(
-            [.. new[] { "own-newest", "entry-newest", "copied-in", "deep" }.Select(name => new ScanRequest(@"C:\Users\testuser\" + name))]);
+            [.. new[] { "own-newest", "entry-newest", "copied-in", "deep" }.Select(name => new ScanRequest(@"C:\Users\testuser\" + name))], ct: TestContext.Current.CancellationToken);
 
         Assert.All(measured, result => Assert.Equal(ScanStrategy.MasterFileTable, result.Strategy));
         Assert.Equal(
@@ -189,7 +189,7 @@ public sealed class MeasuredAgeTests : IDisposable
 
         var scanner = new DirectoryScanner(FakeMftSourceFactory.Serving('C', volume), tuning: RouteTuners.Table);
 
-        var measured = await scanner.MeasureAsync(@"C:\Users\testuser\cache");
+        var measured = await scanner.MeasureAsync(@"C:\Users\testuser\cache", ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.MasterFileTable, measured.Strategy);
         Assert.Null(measured.LastWritten);

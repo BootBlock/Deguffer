@@ -76,7 +76,7 @@ public sealed class VolumeListingTests
         var before = inventory.Volumes;
 
         machine.Hold();
-        var refreshing = inventory.RefreshAsync(CancellationToken.None);
+        var refreshing = inventory.RefreshAsync(TestContext.Current.CancellationToken);
 
         // The reading is held until released below, so a call that came back while the machine
         // had already answered is one that waited for it on this thread.
@@ -105,7 +105,7 @@ public sealed class VolumeListingTests
         var inventory = new VolumeInventory(machine);
 
         machine.Hold();
-        var refreshing = inventory.RefreshAsync(CancellationToken.None);
+        var refreshing = inventory.RefreshAsync(TestContext.Current.CancellationToken);
 
         Assert.True(machine.WaitUntilHeld(Patience), "The machine was never read.");
 

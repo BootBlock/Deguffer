@@ -102,7 +102,7 @@ public sealed class CandidateIdentificationLaneTests : IDisposable
         await _tree.Finder(files: opens.Files, storage: new FakeStorageQueries().Volume(_tree.Root, 1).Disk(1, Nvme, seekPenalty: false)).FindAsync(
             new DuplicateSearch(MatchCriteria.Size, [new SearchLocation(Path.Combine(_tree.Top, "Data"))]),
             _tree.Policy(),
-            new CallbackProgress<DuplicateSearchProgress>(reports.Enqueue));
+            new CallbackProgress<DuplicateSearchProgress>(reports.Enqueue), TestContext.Current.CancellationToken);
 
         IReadOnlyList<DuplicateSearchProgress> identifying = [.. reports.Where(report => report.Stage is DuplicateSearchStage.Identifying)];
         Assert.Equal(new DuplicateSearchProgress(DuplicateSearchStage.Identifying, 0, candidates.Count), identifying[0]);

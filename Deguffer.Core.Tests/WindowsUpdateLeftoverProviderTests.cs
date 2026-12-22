@@ -83,8 +83,8 @@ public sealed class WindowsUpdateLeftoverProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -125,14 +125,14 @@ public sealed class WindowsUpdateLeftoverProviderTests : IDisposable
         Write(Path.Combine(users, "testuser", "notes.txt"), 16, TimeSpan.Zero);
         var provider = CreateProvider();
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([agent, assistant], plan.TargetedPaths);
         Assert.All(plan.Steps, step => Assert.True(Assert.IsType<DeleteDirectoryStep>(step).IsIndivisible));
         Assert.True(plan.RequiresElevation);
         Assert.Equal(SafetyTier.RegenerableWithCost, plan.Tier);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(agent));
         Assert.False(Directory.Exists(assistant));
@@ -150,7 +150,7 @@ public sealed class WindowsUpdateLeftoverProviderTests : IDisposable
     {
         Agent(Quiet);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Message.Contains("Deguffer's judgement", StringComparison.Ordinal));
         Assert.Contains("Deguffer's judgement rather than Microsoft's", plan.WhatHappensOnNextUse, StringComparison.Ordinal);
@@ -172,14 +172,14 @@ public sealed class WindowsUpdateLeftoverProviderTests : IDisposable
         Dated(agent, Quiet);
         var provider = CreateProvider();
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.HasRecentContentHeldBack);
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(agent, StringComparison.OrdinalIgnoreCase) && p.Withheld == Withholding.TooRecent);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(backup));
         Assert.True(File.Exists(working));
@@ -191,7 +191,7 @@ public sealed class WindowsUpdateLeftoverProviderTests : IDisposable
     {
         var agent = Agent(Quiet);
 
-        var plan = await CreateProvider(new FakeWindowsServicing { IsRestartPending = true }).PlanAsync();
+        var plan = await CreateProvider(new FakeWindowsServicing { IsRestartPending = true }).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WaitsForAnUpdate);
@@ -204,7 +204,7 @@ public sealed class WindowsUpdateLeftoverProviderTests : IDisposable
     {
         Agent(Quiet);
 
-        var plan = await CreateProvider(inspector: new FakeProcessInspector("TiWorker")).PlanAsync();
+        var plan = await CreateProvider(inspector: new FakeProcessInspector("TiWorker")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WaitsForAnUpdate);
@@ -219,7 +219,7 @@ public sealed class WindowsUpdateLeftoverProviderTests : IDisposable
         var assistant = Assistant(Quiet);
         var servicing = new FakeWindowsServicing { PendingFileOperations = [Path.Combine(agent, "Rollback.xml")] };
 
-        var plan = await CreateProvider(servicing).PlanAsync();
+        var plan = await CreateProvider(servicing).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([assistant], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p =>
@@ -238,13 +238,13 @@ public sealed class WindowsUpdateLeftoverProviderTests : IDisposable
         var backup = Path.Combine(agent, "Backup", "winre.wim");
         var provider = CreateProvider();
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.Keep.IsOn);
 
         var arrived = Path.Combine(agent, "Scratch", "arrived.wim");
         File.WriteAllBytes(arrived, new byte[128]);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(arrived));
         Assert.True(File.Exists(backup));
@@ -264,7 +264,7 @@ public sealed class WindowsUpdateLeftoverProviderTests : IDisposable
         var agent = Agent(Quiet);
         var scratch = Path.Combine(agent, "Scratch");
         var backup = Path.Combine(agent, "Backup", "winre.wim");
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
         var step = Assert.IsType<DeleteDirectoryStep>(Assert.Single(plan.Steps));
 
         var outcome = await WholeDirectoryRemoval.RemoveAsync(
@@ -276,7 +276,7 @@ public sealed class WindowsUpdateLeftoverProviderTests : IDisposable
             new UnlistableFileSystem(WindowsFileSystem.Default, scratch),
             TimeProvider.System,
             new ThreadAllowance(DirectoryRemover.MostAtOnce),
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         Assert.False(outcome.Succeeded);
         Assert.StartsWith($"Nothing was removed: Windows would not let Deguffer look inside {scratch},", outcome.Message, StringComparison.Ordinal);
@@ -295,11 +295,11 @@ public sealed class WindowsUpdateLeftoverProviderTests : IDisposable
         var servicing = FakeWindowsServicing.Settled;
         var provider = CreateProvider(servicing);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Single(plan.Steps);
 
         servicing.IsRestartPending = true;
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(Path.Combine(agent, "Backup", "winre.wim")));
         var step = Assert.Single(result.Steps);
@@ -323,8 +323,8 @@ public sealed class WindowsUpdateLeftoverProviderTests : IDisposable
         Write(Path.Combine(theirs, "notes.txt"), 64, Quiet);
         var provider = CreateProvider();
 
-        var plan = await provider.PlanAsync();
-        await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(plan.TargetedPaths, p => p.StartsWith(setup, StringComparison.OrdinalIgnoreCase));
         Assert.True(File.Exists(Path.Combine(setup, "setup.log")));

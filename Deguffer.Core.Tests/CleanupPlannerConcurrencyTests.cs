@@ -32,8 +32,8 @@ public sealed class CleanupPlannerConcurrencyTests
                 new FakeCleanupProvider("first") { WhilePlanning = firstPlan.Arrive },
                 new FakeCleanupProvider("second") { WhilePlanning = secondPlan.Arrive },
             ])
-            .PlanAllAsync()
-            .WaitAsync(Deadline * 2);
+            .PlanAllAsync(ct: TestContext.Current.CancellationToken)
+            .WaitAsync(Deadline * 2, TestContext.Current.CancellationToken);
 
         Assert.Equal(2, findings.Count);
         Assert.True(firstPlan.SawTheOther, "The first provider was planned alone: the second had not started.");
@@ -69,7 +69,7 @@ public sealed class CleanupPlannerConcurrencyTests
             })
             .ToList();
 
-        await new CleanupPlanner(providers).PlanAllAsync().WaitAsync(Deadline * 2);
+        await new CleanupPlanner(providers).PlanAllAsync(ct: TestContext.Current.CancellationToken).WaitAsync(Deadline * 2, TestContext.Current.CancellationToken);
 
         Assert.InRange(planning.MostAtOnce, 2, CleanupPlanner.ProvidersAtOnce);
     }
@@ -87,7 +87,7 @@ public sealed class CleanupPlannerConcurrencyTests
             .Select(index => new FakeCleanupProvider($"p{index}"))
             .ToList();
 
-        await new CleanupPlanner(providers).PlanAllAsync(found: found).WaitAsync(Deadline);
+        await new CleanupPlanner(providers).PlanAllAsync(found: found, ct: TestContext.Current.CancellationToken).WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
         Assert.Equal(providers.Count, found.Reports);
         Assert.Equal(1, found.Peak);
@@ -107,7 +107,7 @@ public sealed class CleanupPlannerConcurrencyTests
         // Each provider finishes after the ones listed after it, the reverse of the planner's order.
         var finishing = new FinishingOrder([.. Enumerable.Reverse(providers)]);
 
-        var findings = await new CleanupPlanner(providers).PlanAllAsync(found: finishing).WaitAsync(Deadline);
+        var findings = await new CleanupPlanner(providers).PlanAllAsync(found: finishing, ct: TestContext.Current.CancellationToken).WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
         Assert.Equal(["b", "d", "a", "c"], findings.Select(finding => finding.Provider.Id));
     }
@@ -143,10 +143,10 @@ public sealed class CleanupPlannerConcurrencyTests
             },
         };
 
-        var pass = new CleanupPlanner([slow, quick], time: clock).PlanAllAsync(status: status);
+        var pass = new CleanupPlanner([slow, quick], time: clock).PlanAllAsync(status: status, ct: TestContext.Current.CancellationToken);
 
         // The first start is posted at once, and the second, made inside the interval, at its end.
-        Assert.True(bothStarted.Wait(Deadline), "The two providers were never under way together.");
+        Assert.True(bothStarted.Wait(Deadline, TestContext.Current.CancellationToken), "The two providers were never under way together.");
         await clock.WhenWaitingAsync(Deadline);
         clock.Advance(ReportCadence.Interval);
 
@@ -156,7 +156,7 @@ public sealed class CleanupPlannerConcurrencyTests
 
         var whileSlowRan = status.Reports;
         release.Set();
-        await pass.WaitAsync(Deadline);
+        await pass.WaitAsync(Deadline, TestContext.Current.CancellationToken);
         clock.Advance(ReportCadence.Interval);
 
         // Which of the two started first is the scheduler's choice, and either is a true line. The first
@@ -205,9 +205,9 @@ public sealed class CleanupPlannerConcurrencyTests
             },
         };
 
-        var pass = new CleanupPlanner([waiting, failing], time: clock).PlanAllAsync(status: status);
+        var pass = new CleanupPlanner([waiting, failing], time: clock).PlanAllAsync(status: status, ct: TestContext.Current.CancellationToken);
 
-        Assert.True(failingStarted.Wait(Deadline) && waitingStarted.Wait(Deadline), "The two providers were never under way together.");
+        Assert.True(failingStarted.Wait(Deadline, TestContext.Current.CancellationToken) && waitingStarted.Wait(Deadline, TestContext.Current.CancellationToken), "The two providers were never under way together.");
 
         // Each line due is posted until the line names only the provider still running and nothing more
         // is due. A line that went on naming the failed provider would never settle, and the clock would
@@ -220,7 +220,7 @@ public sealed class CleanupPlannerConcurrencyTests
 
         release.Set();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => pass.WaitAsync(Deadline));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => pass.WaitAsync(Deadline, TestContext.Current.CancellationToken));
         Assert.Equal("Checking waiting…", status.Reports[^1]);
     }
 

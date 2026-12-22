@@ -46,7 +46,7 @@ public sealed class CombinedFallbackTests : IDisposable
             new FakeUserEnvironment(_temp.CreateDirectory("profile")),
             scanner,
             new DeletionTarget(quick, "Walked first"),
-            new DeletionTarget(fallen, "Fell back")).PlanAsync();
+            new DeletionTarget(fallen, "Fell back")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(FallbackReason.NotNtfsVolume, plan.Fallback);
         Assert.Contains(plan.Notes, n => n.Message == FallbackReasonText.Describe(FallbackReason.NotNtfsVolume));
@@ -103,7 +103,7 @@ public sealed class CombinedFallbackTests : IDisposable
         var plan = await new TargetsProvider(
             new FakeUserEnvironment(_temp.CreateDirectory("profile")),
             scanner,
-            [.. targets.Select(target => new DeletionTarget(target, "Measured"))]).PlanAsync();
+            [.. targets.Select(target => new DeletionTarget(target, "Measured"))]).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, scanner.MeasureManyCalls);
         Assert.Equal(targets.Length, scanner.Measured.Count);

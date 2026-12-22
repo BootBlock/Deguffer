@@ -181,7 +181,7 @@ public sealed class ExploreGrowthTests : IDisposable
         page.ViewChanged += (_, _) => redrawn++;
 
         var settings = new ScanHistorySettingsViewModel(_explore.History);
-        await settings.RefreshAsync(CancellationToken.None);
+        await settings.RefreshAsync(TestContext.Current.CancellationToken);
         settings.Remove(settings.Kept[^1]);
 
         Assert.Null(page.Growth.Comparison);
@@ -228,7 +228,7 @@ public sealed class ExploreGrowthTests : IDisposable
         Assert.EndsWith(". At that rate this drive fills in about 2 weeks.", page.Growth.Forecast, StringComparison.Ordinal);
 
         var settings = new ScanHistorySettingsViewModel(_explore.History);
-        await settings.RefreshAsync(CancellationToken.None);
+        await settings.RefreshAsync(TestContext.Current.CancellationToken);
         settings.RemoveAll();
 
         Assert.Empty(page.Growth.Forecast);

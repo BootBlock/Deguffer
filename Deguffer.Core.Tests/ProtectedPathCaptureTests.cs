@@ -60,7 +60,7 @@ public sealed class ProtectedPathCaptureTests : IDisposable
 
         using var denied = DeniedDirectory.WithUnreadableAttributes(refused);
 
-        var captured = await ProtectedPathCapture.CaptureAsync(candidates, listed: null, ScanTuner.Shipped, default);
+        var captured = await ProtectedPathCapture.CaptureAsync(candidates, listed: null, ScanTuner.Shipped, TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [.. candidates.Select(c => new ProtectedPath(c.Path, c.Reason, LongPath.ProbeEntry(c.Path), DirectoryContent.IsPresent(c.Path)))],
@@ -103,7 +103,7 @@ public sealed class ProtectedPathCaptureTests : IDisposable
                 return new ProtectedPathCapture.Before(PathPresence.Present, HeldContent: true);
             },
             NeverAsked,
-            default);
+            TestContext.Current.CancellationToken);
 
         var only = Assert.Single(captured);
         Assert.Equal(@"\\volume.test\cache\Tool", only.Path);
@@ -126,7 +126,7 @@ public sealed class ProtectedPathCaptureTests : IDisposable
             TunedTo(2),
             _ => new ProtectedPathCapture.Before(both.SignalAndWait(Patience) ? PathPresence.Present : PathPresence.Absent, HeldContent: false),
             NeverAsked,
-            default);
+            TestContext.Current.CancellationToken);
 
         Assert.All(captured, path => Assert.Equal(PathPresence.Present, path.PresenceBefore));
     }
@@ -163,7 +163,7 @@ public sealed class ProtectedPathCaptureTests : IDisposable
                         : new ProtectedPathCapture.Before(PathPresence.Refused, HeldContent: false);
                 },
                 NeverAsked,
-                default);
+                TestContext.Current.CancellationToken);
 
             Assert.Equal(candidates.Select(c => c.Path), captured.Select(path => path.Path));
             Assert.Equal(candidates.Select(c => c.Reason), captured.Select(path => path.Reason));
@@ -248,7 +248,7 @@ public sealed class ProtectedPathCaptureTests : IDisposable
 
                 return true;
             },
-            default);
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [
@@ -295,7 +295,7 @@ public sealed class ProtectedPathCaptureTests : IDisposable
         IReadOnlyList<(string Path, string Reason)> candidates =
             [(root, "root"), (holding, "holding"), (skeleton, "skeleton"), (empty, "empty"), (file, "file"), (link, "link")];
 
-        var captured = await ProtectedPathCapture.CaptureAsync(candidates, listed, ScanTuner.Shipped, default);
+        var captured = await ProtectedPathCapture.CaptureAsync(candidates, listed, ScanTuner.Shipped, TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [.. candidates.Select(c => new ProtectedPath(c.Path, c.Reason, LongPath.ProbeEntry(c.Path), DirectoryContent.IsPresent(c.Path)))],

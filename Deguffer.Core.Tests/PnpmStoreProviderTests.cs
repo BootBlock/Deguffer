@@ -58,8 +58,8 @@ public sealed class PnpmStoreProviderTests : IDisposable
         var provider = new PnpmStoreProvider(
             new FakeUserEnvironment(_temp.Path), new FakeProcessRunner(), FakeProcessInspector.NothingRunning);
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -91,7 +91,7 @@ public sealed class PnpmStoreProviderTests : IDisposable
     {
         Populate(Store);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<RunCommandStep>());
         Assert.Equal(Pnpm, step.FileName);
@@ -110,7 +110,7 @@ public sealed class PnpmStoreProviderTests : IDisposable
     {
         Populate(Store);
 
-        Assert.True((await CreateProvider().PlanAsync()).CountsLinksFromElsewhere);
+        Assert.True((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).CountsLinksFromElsewhere);
     }
 
     /// <summary>
@@ -126,7 +126,7 @@ public sealed class PnpmStoreProviderTests : IDisposable
         File.WriteAllBytes(shared, new byte[65536]);
         LinkIntoProject(shared);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // Logical, which is also the reclaimable figure. Allocated rounds to the volume's cluster
         // size and would make this a claim about the disk the test runs on.
@@ -144,7 +144,7 @@ public sealed class PnpmStoreProviderTests : IDisposable
     {
         Populate(Store);
 
-        var plan = await CreateProvider(new FakeProcessRunner().Responding(Pnpm, "store path", Store, exitCode: 1)).PlanAsync();
+        var plan = await CreateProvider(new FakeProcessRunner().Responding(Pnpm, "store path", Store, exitCode: 1)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.True(plan.WasNotExamined);
@@ -160,9 +160,9 @@ public sealed class PnpmStoreProviderTests : IDisposable
 
             // pnpm is on the machine, so the row is present with nothing to reclaim — and the
             // store behind it, wherever it is, would be reported as "Already clear".
-            Assert.True(await provider.IsPresentAsync());
+            Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-            var plan = await provider.PlanAsync();
+            var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
             Assert.True(plan.IsEmpty);
             Assert.Contains(plan.Notes, n => n.Message.Contains("did not say where", StringComparison.Ordinal));
@@ -181,7 +181,7 @@ public sealed class PnpmStoreProviderTests : IDisposable
     [Fact]
     public async Task OffersNothingForAStoreAtAVolumeRoot()
     {
-        var plan = await CreateProvider(new FakeProcessRunner().Responding(Pnpm, "store path", @"C:\")).PlanAsync();
+        var plan = await CreateProvider(new FakeProcessRunner().Responding(Pnpm, "store path", @"C:\")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.True(plan.WasNotExamined);
@@ -192,9 +192,9 @@ public sealed class PnpmStoreProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains("does not exist yet", StringComparison.Ordinal));
@@ -215,7 +215,7 @@ public sealed class PnpmStoreProviderTests : IDisposable
         Populate(Store);
         Populate(Path.Combine(Home, "global"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var path in (string[])[Store, Path.Combine(Home, "store"), Home, Path.Combine(Home, "global")])
         {
@@ -235,11 +235,11 @@ public sealed class PnpmStoreProviderTests : IDisposable
         Populate(Path.Combine(Home, "global"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Directory.Delete(Store, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(Store, StringComparison.OrdinalIgnoreCase));
@@ -252,7 +252,7 @@ public sealed class PnpmStoreProviderTests : IDisposable
         _environment.WithEnvironmentVariable("PNPM_HOME", moved);
         Populate(Store);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(moved, StringComparison.OrdinalIgnoreCase));
     }
@@ -264,12 +264,12 @@ public sealed class PnpmStoreProviderTests : IDisposable
         var global = Populate(Path.Combine(Home, "global"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // Simulate the over-broad command §5.6 exists to catch.
         Directory.Delete(global, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(global, StringComparison.OrdinalIgnoreCase));
@@ -282,8 +282,8 @@ public sealed class PnpmStoreProviderTests : IDisposable
         var runner = Reporting(Store);
         var provider = CreateProvider(runner);
 
-        await provider.PlanAsync();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // The store and the global configuration it depends on, asked together and once each.
         Assert.Equal(
@@ -305,10 +305,10 @@ public sealed class PnpmStoreProviderTests : IDisposable
         var runner = Reporting(Store);
         var provider = CreateProvider(runner, new ToolAnswerMemory(clock));
 
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         File.WriteAllText(Path.Combine(_environment.UserProfile, ".npmrc"), @"store-dir=D:\pnpm-store");
         provider.InvalidateCaches();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, runner.Invocations.Count(i => i.Arguments == "store path"));
     }
@@ -320,7 +320,7 @@ public sealed class PnpmStoreProviderTests : IDisposable
 
         var provider = new PnpmStoreProvider(_environment, Reporting(Store), new FakeProcessInspector("node"));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning);
     }
@@ -338,7 +338,7 @@ public sealed class PnpmStoreProviderTests : IDisposable
 
         var provider = CreateProvider(Reporting(store));
         var policy = await ExploreActionPolicy.ForAsync(
-            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider]);
+            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         Assert.False(store.StartsWith(provider.HomeDirectory, StringComparison.OrdinalIgnoreCase));
 

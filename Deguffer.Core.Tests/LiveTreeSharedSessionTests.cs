@@ -21,7 +21,7 @@ public sealed class LiveTreeSharedSessionTests
     {
         var queries = Queries();
 
-        var findings = await Inspector().FindLiveAsync(queries);
+        var findings = await Inspector().FindLiveAsync(queries, TestContext.Current.CancellationToken);
 
         var session = Assert.Single(_holders.Sessions);
         Assert.Equal(queries.SelectMany(query => query.LockFileNames), session);
@@ -44,7 +44,7 @@ public sealed class LiveTreeSharedSessionTests
         var queries = Queries();
         _holders.Holding(queries[open].LockFileNames[1], "DevHub");
 
-        var findings = await Inspector().FindLiveAsync(queries);
+        var findings = await Inspector().FindLiveAsync(queries, TestContext.Current.CancellationToken);
 
         var live = Assert.Single(findings.Live);
         Assert.Equal(queries[open].Directory, live.Directory);
@@ -66,7 +66,7 @@ public sealed class LiveTreeSharedSessionTests
         var queries = Queries();
         _holders.Refusing(queries[5].LockFileNames[0]).Holding(queries[30].LockFileNames[2], "devenv");
 
-        var findings = await Inspector().FindLiveAsync(queries);
+        var findings = await Inspector().FindLiveAsync(queries, TestContext.Current.CancellationToken);
 
         Assert.False(findings.Complete);
         Assert.False(findings.IsAnswered(queries[5].Directory));
@@ -87,7 +87,7 @@ public sealed class LiveTreeSharedSessionTests
         LiveTreeQuery[] asked = [new(@"C:\Users\testuser\src\app\bin", @"C:\Users\testuser\src\app"), queries[3]];
         _holders.Holding(queries[3].LockFileNames[0], "DevHub");
 
-        var findings = await Inspector().FindLiveAsync(asked);
+        var findings = await Inspector().FindLiveAsync(asked, TestContext.Current.CancellationToken);
 
         Assert.Equal(queries[3].LockFileNames, Assert.Single(_holders.Sessions));
         Assert.Equal(queries[3].Directory, Assert.Single(findings.Live).Directory);

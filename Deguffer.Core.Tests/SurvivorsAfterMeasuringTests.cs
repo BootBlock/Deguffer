@@ -291,14 +291,14 @@ public sealed class SurvivorsAfterMeasuringTests : IDisposable
 
         try
         {
-            await scanner.WhenMeasured(built.Target).WaitAsync(Patience);
+            await scanner.WhenMeasured(built.Target).WaitAsync(Patience, TestContext.Current.CancellationToken);
         }
         finally
         {
             reading.Set();
         }
 
-        var plan = await planning.WaitAsync(Patience);
+        var plan = await planning.WaitAsync(Patience, TestContext.Current.CancellationToken);
         var survivors = plan.ProtectedPaths.Select(p => p.Path).ToList();
 
         Assert.Contains(plan.Steps, step => step.Reaches.Contains(built.Target, StringComparer.OrdinalIgnoreCase));

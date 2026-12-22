@@ -34,7 +34,7 @@ public sealed class BrokenLinksTests
     {
         var tree = Tree();
 
-        var found = BrokenLinks.Find(tree, tree.RootNode, new FileFilter(), Now, Inspection());
+        var found = BrokenLinks.Find(tree, tree.RootNode, new FileFilter(), Now, Inspection(), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [$@"{Root}\cache", $@"{Root}\Deep\Deeper\Tool.lnk", $@"{Root}\Desktop\Old Game.lnk"],
@@ -55,7 +55,7 @@ public sealed class BrokenLinksTests
     {
         var tree = Tree();
 
-        BrokenLinks.Find(tree, tree.RootNode, new FileFilter(), Now, Inspection());
+        BrokenLinks.Find(tree, tree.RootNode, new FileFilter(), Now, Inspection(), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(6, _links.Reads.Count);
         Assert.False(_links.Reads.ContainsKey($@"{Root}\Desktop\notes.txt"));
@@ -69,8 +69,8 @@ public sealed class BrokenLinksTests
         var tree = Tree();
         var desktop = TreeNodes.At(tree, $@"{Root}\Desktop");
 
-        var inDesktop = BrokenLinks.Find(tree, desktop, new FileFilter(), Now, Inspection());
-        var named = BrokenLinks.Find(tree, tree.RootNode, new FileFilter(Name: "game"), Now, Inspection());
+        var inDesktop = BrokenLinks.Find(tree, desktop, new FileFilter(), Now, Inspection(), ct: TestContext.Current.CancellationToken);
+        var named = BrokenLinks.Find(tree, tree.RootNode, new FileFilter(Name: "game"), Now, Inspection(), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([$@"{Root}\Desktop\Old Game.lnk"], inDesktop.Links.Select(link => link.Link.Path));
         Assert.Equal(1, inDesktop.Unreachable);
@@ -83,7 +83,7 @@ public sealed class BrokenLinksTests
     {
         var tree = Tree();
 
-        var found = BrokenLinks.Find(tree, tree.RootNode, new FileFilter(), Now, Inspection(), limit: 2);
+        var found = BrokenLinks.Find(tree, tree.RootNode, new FileFilter(), Now, Inspection(), limit: 2, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, found.Links.Count);
         Assert.Equal(3, found.Gone);

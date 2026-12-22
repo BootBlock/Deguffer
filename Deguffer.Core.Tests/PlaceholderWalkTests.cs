@@ -100,11 +100,11 @@ public sealed class PlaceholderWalkTests
     {
         var cloud = SyncRoot();
 
-        var one = Assert.Single(PlaceholderWalk.Of(cloud, [Root], MinimumAge.Off, threads: 1, CancellationToken.None));
+        var one = Assert.Single(PlaceholderWalk.Of(cloud, [Root], MinimumAge.Off, threads: 1, TestContext.Current.CancellationToken));
 
         for (var run = 0; run < 5; run++)
         {
-            var many = Assert.Single(PlaceholderWalk.Of(cloud, [Root], MinimumAge.Off, threads: 8, CancellationToken.None));
+            var many = Assert.Single(PlaceholderWalk.Of(cloud, [Root], MinimumAge.Off, threads: 8, TestContext.Current.CancellationToken));
 
             Assert.Equal(one.Files, many.Files);
             Assert.Equal(one.Held.OrderBy(h => h.Key), many.Held.OrderBy(h => h.Key));
@@ -133,7 +133,7 @@ public sealed class PlaceholderWalkTests
     {
         var cloud = new PlaceholderOverlapWatch(SyncRoot(), InASubfolderOf(Root), wanted: 2, Patience);
 
-        PlaceholderWalk.Of(cloud, [Root], MinimumAge.Off, threads: 4, CancellationToken.None);
+        PlaceholderWalk.Of(cloud, [Root], MinimumAge.Off, threads: 4, TestContext.Current.CancellationToken);
 
         Assert.True(cloud.MostAtOnce >= 2, $"At most {cloud.MostAtOnce} placeholder was described at once.");
     }
@@ -147,12 +147,12 @@ public sealed class PlaceholderWalkTests
     {
         var cloud = SyncRoot(SyncRoot(), Work, WorkId);
         var alone = new[] { Root, Work }
-            .Select(root => Assert.Single(PlaceholderWalk.Of(cloud, [root], MinimumAge.Off, threads: 1, CancellationToken.None)))
+            .Select(root => Assert.Single(PlaceholderWalk.Of(cloud, [root], MinimumAge.Off, threads: 1, TestContext.Current.CancellationToken)))
             .ToArray();
 
         for (var run = 0; run < 5; run++)
         {
-            var together = PlaceholderWalk.Of(cloud, [Work, Root], MinimumAge.Off, threads: 8, CancellationToken.None);
+            var together = PlaceholderWalk.Of(cloud, [Work, Root], MinimumAge.Off, threads: 8, TestContext.Current.CancellationToken);
 
             Assert.Equal(2, together.Count);
             Assert.Equal(alone[1].Files, together[0].Files);
@@ -195,7 +195,7 @@ public sealed class PlaceholderWalkTests
         var watch = new PlaceholderOverlapWatch(
             cloud, static path => path.EndsWith(".bin", StringComparison.Ordinal), wanted: 2, Patience, beyond: Company);
 
-        var found = PlaceholderWalk.Of(watch, roots, MinimumAge.Off, threads: 2, CancellationToken.None);
+        var found = PlaceholderWalk.Of(watch, roots, MinimumAge.Off, threads: 2, TestContext.Current.CancellationToken);
 
         Assert.Equal(2, watch.MostAtOnce);
         Assert.All(found, selection => Assert.Equal(4, selection.Files.Count));

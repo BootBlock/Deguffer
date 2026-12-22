@@ -122,8 +122,8 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -136,9 +136,9 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         var (archives, _) = CreateToolsFolder(DefaultTools, 1024);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(archives.Order(StringComparer.OrdinalIgnoreCase), plan.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
         Assert.All(plan.Steps, step => Assert.IsType<DeleteFileStep>(step));
@@ -160,7 +160,7 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         var (archives, kept) = CreateToolsFolder(DefaultTools);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var path in new[]
         {
@@ -180,7 +180,7 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
             AssertProtected(plan, path);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -195,7 +195,7 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
     {
         CreateToolsFolder(DefaultTools);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(
             "every ESP-IDF version",
@@ -220,7 +220,7 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         _environment.WithEnvironmentVariable(EspIdfLayout.ToolsPathVariable, moved);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             movedArchives.Concat(defaultArchives).Order(StringComparer.OrdinalIgnoreCase),
@@ -228,7 +228,7 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         AssertProtected(plan, moved);
         AssertProtected(plan, Path.Combine(moved, "tools"));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
         Assert.All(movedKept, path => Assert.True(File.Exists(path), $"{path} went."));
@@ -241,7 +241,7 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         var (archives, _) = CreateToolsFolder(DefaultTools);
         _environment.WithEnvironmentVariable(EspIdfLayout.ToolsPathVariable, DefaultTools + @"\");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(archives.Order(StringComparer.OrdinalIgnoreCase), plan.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
     }
@@ -257,18 +257,18 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         _environment.WithEnvironmentVariable(EspIdfLayout.ToolsPathVariable, _environment.UserProfile);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains(EspIdfLayout.ToolsPathVariable, StringComparison.Ordinal));
 
-        var policy = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync());
+        var policy = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.False(policy.MayRemove(Path.Combine(_environment.UserProfile, "dist")).IsAllowed);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(mine));
     }
@@ -287,9 +287,9 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         WriteRecord(ManagerTools);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Equal(
             new[] { managed, recorded }.Order(StringComparer.OrdinalIgnoreCase),
             plan.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
@@ -297,7 +297,7 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         AssertProtected(plan, Path.Combine(ManagerTools, "xtensa-esp-elf"));
         Assert.Contains(plan.Notes, n => n.Message.Contains("set anywhere else are not found", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
         Assert.True(File.Exists(Record));
@@ -321,21 +321,21 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         WriteRecord(Path.Combine(other, "tools"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { beside, inside }.Order(StringComparer.OrdinalIgnoreCase),
             plan.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
         AssertProtected(plan, Path.Combine(other, "tools"));
 
-        var policy = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync());
+        var policy = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.True(policy.MayRemove(beside).IsAllowed, policy.MayRemove(beside).Reason);
         Assert.True(policy.MayRemove(inside).IsAllowed, policy.MayRemove(inside).Reason);
         Assert.False(policy.MayRemove(Path.Combine(other, "tools")).IsAllowed);
         Assert.False(policy.MayRemove(Path.Combine(other, "tools", "xtensa-esp-elf")).IsAllowed);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
         Assert.True(File.Exists(installed));
@@ -355,16 +355,16 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         WriteRecord(Path.Combine(_system.SystemDrive, "tools"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([recorded], plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("downloads would be beside", StringComparison.Ordinal));
 
-        var policy = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync());
+        var policy = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.False(policy.MayRemove(Path.Combine(_system.SystemDrive, "dist")).IsAllowed);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(mine));
     }
@@ -381,7 +381,7 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         var installed = Write(Path.Combine(ManagerTools, "xtensa-esp-elf", "esp-14.2.0_20241119", "bin", "xtensa-esp32-elf-gcc.exe"));
         WriteRecord(ManagerTools);
 
-        var policy = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: await CreateProvider().DiscoverToolRootsAsync());
+        var policy = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: await CreateProvider().DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.True(policy.MayRemove(recorded).IsAllowed, policy.MayRemove(recorded).Reason);
         Assert.False(policy.MayRemove(ManagerTools).IsAllowed);
@@ -404,14 +404,14 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         _environment.WithEnvironmentVariable(EspIdfLayout.ToolsPathVariable, DefaultDist);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { outer, inner }.Order(StringComparer.OrdinalIgnoreCase),
             plan.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
         Assert.DoesNotContain(plan.ProtectedPaths, p => p.Path.Equals(outer, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
         Assert.False(File.Exists(outer));
@@ -430,7 +430,7 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
 
         using (new DeniedDirectory(DefaultTools))
         {
-            var plan = await CreateProvider().PlanAsync();
+            var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
             Assert.Equal(archives.Order(StringComparer.OrdinalIgnoreCase), plan.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
             Assert.True(plan.HasUnreadableRoot);
@@ -448,7 +448,7 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         var managed = Write(Path.Combine(ManagerDist, Toolchain));
         Write(Record, "{ \"idfInstalled\": ");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([managed], plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("could not read", StringComparison.Ordinal)
@@ -466,20 +466,20 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         WriteRecord(@"esp\tools", _environment.UserProfile);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains(@"'esp\tools'", StringComparison.Ordinal)
             && n.Message.Contains("not a full path", StringComparison.Ordinal));
         Assert.Contains(plan.Notes, n => n.Message.Contains(_environment.UserProfile, StringComparison.OrdinalIgnoreCase));
 
-        var policy = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync());
+        var policy = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.False(policy.MayRemove(Path.Combine(_environment.UserProfile, "dist")).IsAllowed);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(mine));
     }
@@ -491,7 +491,7 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         var (archives, _) = CreateToolsFolder(DefaultTools);
         WriteRecord(DefaultTools, DefaultTools.ToUpperInvariant());
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(archives.Order(StringComparer.OrdinalIgnoreCase), plan.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
     }
@@ -509,9 +509,9 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         var (archives, _) = CreateToolsFolder(DefaultTools);
 
         var provider = CreateProvider(new FakeProcessInspector(processName));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning);
@@ -520,11 +520,11 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
             Assert.Single(plan.ProtectedPaths, p => p.Path.Equals(DefaultDist, StringComparison.OrdinalIgnoreCase)).Reason,
             StringComparison.Ordinal);
 
-        var policy = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync());
+        var policy = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.False(policy.MayRemove(archives[0]).IsAllowed);
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.All(archives, path => Assert.True(File.Exists(path)));
     }
 
@@ -537,12 +537,12 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
 
         var inspector = FakeProcessInspector.NothingRunning;
         var provider = CreateProvider(inspector);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(plan.Steps);
 
         inspector.WithRunning(processName).PassTheReadingLimit();
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.All(archives, path => Assert.True(File.Exists(path), $"{path} was removed under an Installation Manager started after the preview."));
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -562,13 +562,13 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         var (archives, kept) = CreateToolsFolder(DefaultTools);
 
         var provider = CreateProvider(new FakeProcessInspector(processName));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(archives.Order(StringComparer.OrdinalIgnoreCase), plan.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
         Assert.False(plan.WasNotExamined);
         Assert.DoesNotContain(plan.ProtectedPaths, p => p.Reason.Contains("Installation Manager is running", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.All(archives, path => Assert.False(File.Exists(path), $"{path} was kept although {processName} is not the Installation Manager."));
         Assert.All(kept, path => Assert.True(File.Exists(path), $"{path} went with the archives."));
@@ -609,7 +609,7 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
     {
         CreateToolsFolder(DefaultTools);
 
-        var roots = await CreateProvider().DiscoverToolRootsAsync();
+        var roots = await CreateProvider().DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
         var dist = Assert.Single(roots, r => r.Path.Equals(DefaultDist, StringComparison.OrdinalIgnoreCase));
         var tools = Assert.Single(roots, r => r.Path.Equals(DefaultTools, StringComparison.OrdinalIgnoreCase));
 
@@ -631,7 +631,7 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
     {
         var (archives, kept) = CreateToolsFolder(DefaultTools);
 
-        var policy = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: await CreateProvider().DiscoverToolRootsAsync());
+        var policy = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: await CreateProvider().DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.True(policy.MayRemove(archives[0]).IsAllowed, policy.MayRemove(archives[0]).Reason);
         Assert.False(policy.MayRemove(DefaultDist).IsAllowed);
@@ -649,13 +649,13 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         SymbolicLink.ToFile(link, target);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         AssertProtected(plan, link);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(target));
     }
@@ -670,12 +670,12 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         Junction.ToDirectory(DefaultDist, target);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(archive));
     }
@@ -689,9 +689,9 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         using (DeniedDirectory.WithUnreadableAttributes(DefaultDist))
         {
             var provider = CreateProvider();
-            var plan = await provider.PlanAsync();
+            var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-            Assert.True(await provider.IsPresentAsync());
+            Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
             Assert.Empty(plan.Steps);
             Assert.True(plan.HasUnreadableRoot);
         }
@@ -704,7 +704,7 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
 
         using (new DeniedDirectory(DefaultDist))
         {
-            var plan = await CreateProvider().PlanAsync();
+            var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
             Assert.Empty(plan.Steps);
             Assert.True(plan.HasUnreadableRoot);
@@ -719,9 +719,9 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         Directory.CreateDirectory(DefaultDist);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(plan.Steps);
         Assert.False(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("no downloaded tool archives", StringComparison.Ordinal));
@@ -734,7 +734,7 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         CreateToolsFolder(DefaultTools);
         Write(Path.Combine(ManagerDist, Toolchain));
 
-        var places = await CreateProvider().CleanedPlacesAsync();
+        var places = await CreateProvider().CleanedPlacesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { DefaultDist, ManagerDist }.Order(StringComparer.OrdinalIgnoreCase),

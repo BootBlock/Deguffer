@@ -41,7 +41,7 @@ public sealed class DirectoryRemoverOverlapTests : IDisposable
             deeper,
             () => goneFirst = SpinWait.SpinUntil(() => !File.Exists(early), DeletionWait));
 
-        var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.Off, progress: null, default, fs);
+        var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.Off, progress: null, TestContext.Current.CancellationToken, fs);
 
         Assert.True(goneFirst, "nothing was deleted until the whole tree had been listed");
         Assert.True(outcome.RootRemoved);
@@ -118,7 +118,7 @@ public sealed class DirectoryRemoverOverlapTests : IDisposable
             root,
             MinimumAge.Off,
             progress: null,
-            default,
+            TestContext.Current.CancellationToken,
             new UnlistableFileSystem(WindowsFileSystem.Default, refused, partWay: true));
 
         Assert.All(kept, file => Assert.True(File.Exists(file), $"{file} was deleted from a folder never read to the end"));

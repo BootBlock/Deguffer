@@ -108,7 +108,7 @@ public sealed class VolumeIndexLifetimeTests
         hold.Dispose();
         sources.Release();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => building.WaitAsync(TimeSpan.FromSeconds(30)));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => building.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
 
         Assert.True(building.IsCanceled, $"The stopped build ended {building.Status}.");
         Assert.Equal(1, sources.CloseCount);
@@ -131,10 +131,10 @@ public sealed class VolumeIndexLifetimeTests
 
         var hold = cache.Hold();
         var building = cache.Get(letter);
-        await sources.ListReadStarted.WaitAsync(TimeSpan.FromSeconds(30));
+        await sources.ListReadStarted.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         hold.Dispose();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => building.WaitAsync(TimeSpan.FromSeconds(30)));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => building.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
 
         Assert.True(building.IsCanceled, $"The stopped build ended {building.Status}.");
         Assert.Equal(1, sources.CloseCount);
@@ -153,7 +153,7 @@ public sealed class VolumeIndexLifetimeTests
         using var temp = new TempDirectory();
         var provider = new MeasuringProvider(new FakeUserEnvironment(temp.Path), scanner, letter + @":" + Cache);
 
-        await new CleanupPlanner([provider]).PlanAllAsync();
+        await new CleanupPlanner([provider]).PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.MasterFileTable, provider.Measured?.Strategy);
         Assert.Equal(1, factory.OpenCount);
@@ -171,7 +171,7 @@ public sealed class VolumeIndexLifetimeTests
         var scanner = new FakeDirectoryScanner();
         var provider = new MeasuringProvider(new FakeUserEnvironment(temp.Path), scanner, temp.CreateDirectory("cache"));
 
-        await new CleanupPlanner([provider]).PlanAllAsync();
+        await new CleanupPlanner([provider]).PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, scanner.HoldsTaken);
         Assert.Equal(0, scanner.HoldsStanding);

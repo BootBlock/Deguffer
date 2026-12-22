@@ -35,9 +35,9 @@ public sealed class LiveTreePairCostTests
         var queries = Queries();
         var inspector = Inspector(queries[^1].Project);
 
-        var warm = await inspector.FindLiveAsync(queries);
+        var warm = await inspector.FindLiveAsync(queries, TestContext.Current.CancellationToken);
         var before = GC.GetAllocatedBytesForCurrentThread();
-        var findings = await inspector.FindLiveAsync(queries);
+        var findings = await inspector.FindLiveAsync(queries, TestContext.Current.CancellationToken);
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
         Assert.Equal(warm.Live.Select(tree => tree.Directory), findings.Live.Select(tree => tree.Directory));

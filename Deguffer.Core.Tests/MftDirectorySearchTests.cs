@@ -57,7 +57,7 @@ public class MftDirectorySearchTests
     [Fact]
     public void FindsEveryDirectoryOfThatNameWithItsPathBelowTheRoot()
     {
-        var found = Build(Tree()).TryFindDirectories(Volume, DirectorySearches.For("obj"));
+        var found = Build(Tree()).TryFindDirectories(Volume, DirectorySearches.For("obj"), TestContext.Current.CancellationToken);
 
         // Compared as a set: the order the descent meets them in is an implementation detail no
         // caller depends on.
@@ -74,7 +74,7 @@ public class MftDirectorySearchTests
     [Fact]
     public void FindsEveryNameTheSearchHolds()
     {
-        var found = Build(Tree()).TryFindDirectories(Example, DirectorySearches.For("obj", "bin"));
+        var found = Build(Tree()).TryFindDirectories(Example, DirectorySearches.For("obj", "bin"), TestContext.Current.CancellationToken);
 
         Assert.Equal(["bin", "obj"], Joined(found));
     }
@@ -86,7 +86,7 @@ public class MftDirectorySearchTests
     [Fact]
     public void FindsNothingOutsideTheRoot()
     {
-        var found = Build(Tree()).TryFindDirectories(Example, DirectorySearches.For("obj"));
+        var found = Build(Tree()).TryFindDirectories(Example, DirectorySearches.For("obj"), TestContext.Current.CancellationToken);
 
         Assert.Equal(["obj"], Joined(found));
     }
@@ -99,7 +99,7 @@ public class MftDirectorySearchTests
     [Fact]
     public void DoesNotReturnDirectoriesWithADifferentName()
     {
-        var found = Build(Tree()).TryFindDirectories(Volume, DirectorySearches.For("obj"));
+        var found = Build(Tree()).TryFindDirectories(Volume, DirectorySearches.For("obj"), TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(found!, components => components.Contains("bin"));
     }
@@ -116,7 +116,7 @@ public class MftDirectorySearchTests
             .AddDirectory(FirstProject, Source, "Example")
             .AddDirectory(FirstObj, FirstProject, "OBJ"));
 
-        Assert.Equal([@"Source\Example\OBJ"], Joined(index.TryFindDirectories(Volume, DirectorySearches.For("obj"))));
+        Assert.Equal([@"Source\Example\OBJ"], Joined(index.TryFindDirectories(Volume, DirectorySearches.For("obj"), TestContext.Current.CancellationToken)));
     }
 
     /// <summary>
@@ -132,7 +132,7 @@ public class MftDirectorySearchTests
             .AddDirectory(31, 30, "obj")
             .AddDirectory(32, FirstObj, "bin"));
 
-        Assert.Equal(["bin", "obj"], Joined(index.TryFindDirectories(Example, DirectorySearches.For("obj", "bin"))));
+        Assert.Equal(["bin", "obj"], Joined(index.TryFindDirectories(Example, DirectorySearches.For("obj", "bin"), TestContext.Current.CancellationToken)));
     }
 
     /// <summary>
@@ -153,8 +153,8 @@ public class MftDirectorySearchTests
         var obj = SourceTreeBoundary.Searching(FrozenSet.Create(StringComparer.OrdinalIgnoreCase, "obj"));
         var both = SourceTreeBoundary.Searching(FrozenSet.Create(StringComparer.OrdinalIgnoreCase, "obj", name));
 
-        Assert.Equal(["obj"], Joined(index.TryFindDirectories(Example, obj)));
-        Assert.Equal(new[] { name, "obj" }.Order(StringComparer.Ordinal), Joined(index.TryFindDirectories(Example, both)));
+        Assert.Equal(["obj"], Joined(index.TryFindDirectories(Example, obj, TestContext.Current.CancellationToken)));
+        Assert.Equal(new[] { name, "obj" }.Order(StringComparer.Ordinal), Joined(index.TryFindDirectories(Example, both, TestContext.Current.CancellationToken)));
     }
 
     /// <summary>
@@ -169,7 +169,7 @@ public class MftDirectorySearchTests
             .AddDirectoryLink(30, Source, "Linked")
             .AddDirectory(31, 30, "obj"));
 
-        var found = Joined(index.TryFindDirectories(Volume, DirectorySearches.For("obj"))).ToList();
+        var found = Joined(index.TryFindDirectories(Volume, DirectorySearches.For("obj"), TestContext.Current.CancellationToken)).ToList();
 
         Assert.DoesNotContain(@"Source\Linked\obj", found);
         Assert.Contains(@"Source\Example\obj", found);
@@ -187,7 +187,7 @@ public class MftDirectorySearchTests
         // right by count.
         var index = Build(Tree().AddDirectoryLink(30, Assets, "obj"));
 
-        var found = Joined(index.TryFindDirectories(Volume, DirectorySearches.For("obj"))).ToList();
+        var found = Joined(index.TryFindDirectories(Volume, DirectorySearches.For("obj"), TestContext.Current.CancellationToken)).ToList();
 
         Assert.Contains(@"Source\Assets\obj", found);
         Assert.Equal(3, found.Count);
@@ -205,14 +205,14 @@ public class MftDirectorySearchTests
 
         var search = DirectorySearches.For("obj").HandingOff([["Example"], ["Assets", "obj"]]);
 
-        Assert.Equal([@"Assets\obj", @"Example.Tests\obj"], Joined(index.TryFindDirectories(["Source"], search)));
+        Assert.Equal([@"Assets\obj", @"Example.Tests\obj"], Joined(index.TryFindDirectories(["Source"], search, TestContext.Current.CancellationToken)));
     }
 
     /// <summary>An empty list rather than null: the index answered, and there are none.</summary>
     [Fact]
     public void FindsNothingWhenNoDirectoryCarriesTheName()
     {
-        var found = Build(Tree()).TryFindDirectories(Volume, DirectorySearches.For("node_modules"));
+        var found = Build(Tree()).TryFindDirectories(Volume, DirectorySearches.For("node_modules"), TestContext.Current.CancellationToken);
 
         Assert.NotNull(found);
         Assert.Empty(found);
@@ -227,7 +227,7 @@ public class MftDirectorySearchTests
     {
         var index = Build(Tree().AddFile(20, Source, "obj", allocated: 4096, logical: 4096));
 
-        Assert.Equal(3, index.TryFindDirectories(Volume, DirectorySearches.For("obj"))!.Count);
+        Assert.Equal(3, index.TryFindDirectories(Volume, DirectorySearches.For("obj"), TestContext.Current.CancellationToken)!.Count);
     }
 
     /// <summary>
@@ -240,7 +240,7 @@ public class MftDirectorySearchTests
         // Parent 40 is never added, so the chain from this record dies at an absent record.
         var index = Build(Tree().AddDirectory(30, 40, "obj"));
 
-        var found = index.TryFindDirectories(Volume, DirectorySearches.For("obj"));
+        var found = index.TryFindDirectories(Volume, DirectorySearches.For("obj"), TestContext.Current.CancellationToken);
 
         Assert.Equal(3, found!.Count);
         Assert.All(found, components => Assert.Equal("Source", components[0]));
@@ -251,7 +251,7 @@ public class MftDirectorySearchTests
     {
         var index = Build(new MftFixture().AddDirectory(Source, MftRecord.RootRecordNumber, "obj"));
 
-        Assert.Equal(["obj"], Joined(index.TryFindDirectories(Volume, DirectorySearches.For("obj"))));
+        Assert.Equal(["obj"], Joined(index.TryFindDirectories(Volume, DirectorySearches.For("obj"), TestContext.Current.CancellationToken)));
     }
 
     /// <summary>
@@ -262,7 +262,7 @@ public class MftDirectorySearchTests
     [Fact]
     public void NeverOffersTheRootItself()
     {
-        var found = Build(Tree()).TryFindDirectories(["Source", "Example", "obj"], DirectorySearches.For("obj"));
+        var found = Build(Tree()).TryFindDirectories(["Source", "Example", "obj"], DirectorySearches.For("obj"), TestContext.Current.CancellationToken);
 
         Assert.NotNull(found);
         Assert.Empty(found);
@@ -275,7 +275,7 @@ public class MftDirectorySearchTests
     [Fact]
     public void HasNoAnswerForARootItDoesNotHold()
     {
-        Assert.Null(Build(Tree()).TryFindDirectories(["Source", "Elsewhere"], DirectorySearches.For("obj")));
+        Assert.Null(Build(Tree()).TryFindDirectories(["Source", "Elsewhere"], DirectorySearches.For("obj"), TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -289,8 +289,8 @@ public class MftDirectorySearchTests
             .AddDirectoryLink(30, Source, "Linked")
             .AddDirectory(31, 30, "Inner"));
 
-        Assert.Null(index.TryFindDirectories(["Source", "Linked"], DirectorySearches.For("obj")));
-        Assert.Null(index.TryFindDirectories(["Source", "Linked", "Inner"], DirectorySearches.For("obj")));
+        Assert.Null(index.TryFindDirectories(["Source", "Linked"], DirectorySearches.For("obj"), TestContext.Current.CancellationToken));
+        Assert.Null(index.TryFindDirectories(["Source", "Linked", "Inner"], DirectorySearches.For("obj"), TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -306,7 +306,7 @@ public class MftDirectorySearchTests
     {
         var scanner = new DirectoryScanner(FakeMftSourceFactory.Serving('C', Tree()), tuning: RouteTuners.Table);
 
-        var found = await scanner.TryFindDirectoriesAsync(DirectorySearches.For("obj"), @"C:\Source\Example");
+        var found = await scanner.TryFindDirectoriesAsync(DirectorySearches.For("obj"), @"C:\Source\Example", TestContext.Current.CancellationToken);
 
         Assert.NotNull(found);
         Assert.Equal([@"C:\Source\Example\obj"], found);
@@ -321,7 +321,7 @@ public class MftDirectorySearchTests
     {
         var scanner = new DirectoryScanner(FakeMftSourceFactory.Serving('C', Tree()), tuning: RouteTuners.Table);
 
-        var found = await scanner.TryFindDirectoriesAsync(DirectorySearches.For("obj"), @"C:\Source\Example");
+        var found = await scanner.TryFindDirectoriesAsync(DirectorySearches.For("obj"), @"C:\Source\Example", TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(@"C:\Source\Example.Tests\obj", found!);
     }
@@ -335,7 +335,7 @@ public class MftDirectorySearchTests
     {
         var scanner = new DirectoryScanner(FakeMftSourceFactory.Serving('C', Tree()), tuning: RouteTuners.Table);
 
-        var found = await scanner.TryFindDirectoriesAsync(DirectorySearches.For("OBJ", "bin"), @"C:\SOURCE\example\");
+        var found = await scanner.TryFindDirectoriesAsync(DirectorySearches.For("OBJ", "bin"), @"C:\SOURCE\example\", TestContext.Current.CancellationToken);
 
         Assert.Equal([@"C:\SOURCE\example\bin", @"C:\SOURCE\example\obj"], found);
     }
@@ -349,7 +349,7 @@ public class MftDirectorySearchTests
     {
         var scanner = new DirectoryScanner(FakeMftSourceFactory.Unavailable(FallbackReason.NotElevated));
 
-        Assert.Null(await scanner.TryFindDirectoriesAsync(DirectorySearches.For("obj"), @"C:\Source"));
+        Assert.Null(await scanner.TryFindDirectoriesAsync(DirectorySearches.For("obj"), @"C:\Source", TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -364,6 +364,6 @@ public class MftDirectorySearchTests
             FakeMftSourceFactory.Serving('C', Tree().AddDirectoryLink(30, Source, "Linked")),
             tuning: RouteTuners.Table);
 
-        Assert.Null(await scanner.TryFindDirectoriesAsync(DirectorySearches.For("obj"), @"C:\Source\Linked"));
+        Assert.Null(await scanner.TryFindDirectoriesAsync(DirectorySearches.For("obj"), @"C:\Source\Linked", TestContext.Current.CancellationToken));
     }
 }

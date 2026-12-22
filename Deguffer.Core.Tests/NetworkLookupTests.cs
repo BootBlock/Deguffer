@@ -44,9 +44,9 @@ public sealed class NetworkLookupTests : IDisposable
     {
         _network.Hold(FakeNetwork.Discovery);
 
-        await using var lists = _lookup.SuggestAsync(string.Empty, Remembered, CancellationToken.None).GetAsyncEnumerator();
+        await using var lists = _lookup.SuggestAsync(string.Empty, Remembered, TestContext.Current.CancellationToken).GetAsyncEnumerator(TestContext.Current.CancellationToken);
 
-        Assert.True(await lists.MoveNextAsync().AsTask().WaitAsync(Patience));
+        Assert.True(await lists.MoveNextAsync().AsTask().WaitAsync(Patience, TestContext.Current.CancellationToken));
         Assert.Equal([@"\\files.test\team\Reports", @"\\vault.test"], Paths(lists.Current));
 
         // Connected and remembered connections answer in either order, and each is a list of its own.
@@ -54,7 +54,7 @@ public sealed class NetworkLookupTests : IDisposable
 
         do
         {
-            Assert.True(await lists.MoveNextAsync().AsTask().WaitAsync(Patience));
+            Assert.True(await lists.MoveNextAsync().AsTask().WaitAsync(Patience, TestContext.Current.CancellationToken));
             withConnections = lists.Current;
         }
         while (!withConnections.Any(s => s.Group is NetworkGroup.MappedDrive));
@@ -67,7 +67,7 @@ public sealed class NetworkLookupTests : IDisposable
 
         do
         {
-            Assert.True(await lists.MoveNextAsync().AsTask().WaitAsync(Patience));
+            Assert.True(await lists.MoveNextAsync().AsTask().WaitAsync(Patience, TestContext.Current.CancellationToken));
             all = lists.Current;
         }
         while (!all.Any(s => s.Group is NetworkGroup.Network));
@@ -86,7 +86,7 @@ public sealed class NetworkLookupTests : IDisposable
             new NetworkConnection(@"\\old.test\archive", "Y:"),
         ]);
 
-        var last = await LastAsync(_lookup.SuggestAsync(string.Empty, Remembered, CancellationToken.None));
+        var last = await LastAsync(_lookup.SuggestAsync(string.Empty, Remembered, TestContext.Current.CancellationToken));
 
         Assert.Equal(NetworkGroup.MappedDrive, last.Single(s => s.Place.Path == @"\\nas.test\media").Group);
         Assert.Equal(NetworkGroup.Remembered, last.Single(s => s.Place.Path == @"\\old.test\archive").Group);
@@ -98,7 +98,7 @@ public sealed class NetworkLookupTests : IDisposable
     {
         _network.ComputersAnswer = NetworkListing<string>.Failed(NetworkFailure.Refused);
 
-        var last = await LastAsync(_lookup.SuggestAsync(string.Empty, Remembered, CancellationToken.None));
+        var last = await LastAsync(_lookup.SuggestAsync(string.Empty, Remembered, TestContext.Current.CancellationToken));
 
         Assert.Equal([@"\\nas.test\media", @"\\files.test\team\Reports", @"\\vault.test"], Paths(last));
     }
@@ -113,14 +113,14 @@ public sealed class NetworkLookupTests : IDisposable
         _network.Computer("nas.test", new ListedShare("media", ShareKind.Disk, false));
         _network.Hold("nas.test");
 
-        await using var lists = _lookup.SuggestAsync(@"\\nas.test\", Remembered, CancellationToken.None).GetAsyncEnumerator();
+        await using var lists = _lookup.SuggestAsync(@"\\nas.test\", Remembered, TestContext.Current.CancellationToken).GetAsyncEnumerator(TestContext.Current.CancellationToken);
 
-        Assert.True(await lists.MoveNextAsync().AsTask().WaitAsync(Patience));
+        Assert.True(await lists.MoveNextAsync().AsTask().WaitAsync(Patience, TestContext.Current.CancellationToken));
         Assert.Empty(lists.Current);
 
         _network.Release("nas.test");
 
-        Assert.True(await lists.MoveNextAsync().AsTask().WaitAsync(Patience));
+        Assert.True(await lists.MoveNextAsync().AsTask().WaitAsync(Patience, TestContext.Current.CancellationToken));
         Assert.Equal([@"\\nas.test\media"], Paths(lists.Current));
         Assert.False(await lists.MoveNextAsync());
     }
@@ -131,11 +131,11 @@ public sealed class NetworkLookupTests : IDisposable
     {
         _network.Folder(@"\\nas.test\media", "Photos", "Films");
 
-        await LastAsync(_lookup.SuggestAsync(@"\\nas.test\media\", Remembered, CancellationToken.None));
+        await LastAsync(_lookup.SuggestAsync(@"\\nas.test\media\", Remembered, TestContext.Current.CancellationToken));
 
         var lists = new List<IReadOnlyList<NetworkSuggestion>>();
 
-        await foreach (var list in _lookup.SuggestAsync(@"\\nas.test\media\Ph", Remembered, CancellationToken.None))
+        await foreach (var list in _lookup.SuggestAsync(@"\\nas.test\media\Ph", Remembered, TestContext.Current.CancellationToken))
         {
             lists.Add(list);
         }
@@ -148,8 +148,8 @@ public sealed class NetworkLookupTests : IDisposable
     [Fact]
     public async Task ASignInIsAskedOfTheShareOrTheComputer()
     {
-        await _lookup.SignInAsync(NetworkSources.Computer("nas.test"), 7, CancellationToken.None);
-        await _lookup.SignInAsync(new NetworkPlace(@"\\nas.test\media\Photos", "Photos", NetworkPlaceKind.Folder), 7, CancellationToken.None);
+        await _lookup.SignInAsync(NetworkSources.Computer("nas.test"), 7, TestContext.Current.CancellationToken);
+        await _lookup.SignInAsync(new NetworkPlace(@"\\nas.test\media\Photos", "Photos", NetworkPlaceKind.Folder), 7, TestContext.Current.CancellationToken);
 
         Assert.Equal([@"\\nas.test\IPC$", @"\\nas.test\media"], _network.SignIns.Select(signIn => signIn.Remote));
     }
@@ -160,8 +160,8 @@ public sealed class NetworkLookupTests : IDisposable
         _network.Computer("nas.test", new ListedShare("media", ShareKind.Disk, false), new ListedShare("C$", ShareKind.Disk, true));
         _network.Folder(@"\\nas.test\media", "Photos");
 
-        var shares = await _lookup.ChildrenAsync(NetworkSources.Computer("nas.test"), CancellationToken.None);
-        var folders = await _lookup.ChildrenAsync(shares.Entries.Single(), CancellationToken.None);
+        var shares = await _lookup.ChildrenAsync(NetworkSources.Computer("nas.test"), TestContext.Current.CancellationToken);
+        var folders = await _lookup.ChildrenAsync(shares.Entries.Single(), TestContext.Current.CancellationToken);
 
         Assert.Equal([@"\\nas.test\media"], shares.Entries.Select(place => place.Path));
         Assert.Equal([@"\\nas.test\media\Photos"], folders.Entries.Select(place => place.Path));
@@ -170,8 +170,8 @@ public sealed class NetworkLookupTests : IDisposable
     [Fact]
     public async Task ARootListsFromTheSourcesItReads()
     {
-        var mapped = await _lookup.RootAsync(NetworkRoot.MappedDrives, Remembered, CancellationToken.None);
-        var added = await _lookup.RootAsync(NetworkRoot.Added, Remembered, CancellationToken.None);
+        var mapped = await _lookup.RootAsync(NetworkRoot.MappedDrives, Remembered, TestContext.Current.CancellationToken);
+        var added = await _lookup.RootAsync(NetworkRoot.Added, Remembered, TestContext.Current.CancellationToken);
 
         Assert.Equal([@"\\nas.test\media"], mapped.Entries.Select(place => place.Path));
         Assert.Equal([@"\\vault.test"], added.Entries.Select(place => place.Path));

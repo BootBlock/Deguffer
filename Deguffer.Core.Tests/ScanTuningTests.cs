@@ -257,7 +257,7 @@ public sealed class ScanTuningTests
     {
         Assert.Null(ScanTuner.Shipped.StorageOf(@"C:\Windows"));
         Assert.False(ScanTuner.Shipped.WalkOnly);
-        Assert.Empty(ScanTuner.Shipped.Drives(CancellationToken.None));
+        Assert.Empty(ScanTuner.Shipped.Drives(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -279,7 +279,7 @@ public sealed class ScanTuningTests
 
         Assert.Equal(
             [new DriveKind("C:", StorageMedia.Nvme), new DriveKind("D:", StorageMedia.Rotational)],
-            tuner.Drives(CancellationToken.None));
+            tuner.Drives(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -297,7 +297,7 @@ public sealed class ScanTuningTests
 
         Assert.Equal(
             [new DriveKind("C:", StorageMedia.Nvme), new DriveKind("Z:", StorageMedia.Network)],
-            tuner.Drives(CancellationToken.None));
+            tuner.Drives(TestContext.Current.CancellationToken));
     }
 
     /// <summary>Each drive's first answer waits on its device, so a listing nobody wants any more stops.</summary>

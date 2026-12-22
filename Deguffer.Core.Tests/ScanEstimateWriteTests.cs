@@ -62,7 +62,7 @@ public class ScanEstimateWriteTests
         {
             foreach (var path in paths)
             {
-                await scanner.MeasureAsync(path);
+                await scanner.MeasureAsync(path, ct: TestContext.Current.CancellationToken);
             }
 
             Assert.Equal(0, store.Writes);
@@ -99,9 +99,9 @@ public class ScanEstimateWriteTests
         var first = scanner.Hold();
         var second = scanner.Hold();
 
-        await scanner.MeasureAsync(npm);
+        await scanner.MeasureAsync(npm, ct: TestContext.Current.CancellationToken);
         first.Dispose();
-        await scanner.MeasureAsync(pip);
+        await scanner.MeasureAsync(pip, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, store.Writes);
 
@@ -123,9 +123,9 @@ public class ScanEstimateWriteTests
 
         using (scanner.Hold())
         {
-            await scanner.MeasureAsync(cache);
+            await scanner.MeasureAsync(cache, ct: TestContext.Current.CancellationToken);
             temp.CreateFile(5000, "npm-cache", "b.bin");
-            await scanner.MeasureAsync(cache);
+            await scanner.MeasureAsync(cache, ct: TestContext.Current.CancellationToken);
         }
 
         Assert.Equal(1, store.Writes);
@@ -150,18 +150,18 @@ public class ScanEstimateWriteTests
             temp.CreateFile(100 * (i + 1), $"cache-{i + 1}", "a.bin");
         }
 
-        await scanner.MeasureManyAsync([.. paths.Select(path => new ScanRequest(path))]);
+        await scanner.MeasureManyAsync([.. paths.Select(path => new ScanRequest(path))], ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, store.Writes);
 
         temp.CreateFile(1000, "cache-1", "b.bin");
         temp.CreateFile(1000, "cache-2", "b.bin");
-        await scanner.MeasureFromDiskAsync([.. paths.Select(path => new ScanRequest(path))]);
+        await scanner.MeasureFromDiskAsync([.. paths.Select(path => new ScanRequest(path))], TestContext.Current.CancellationToken);
 
         Assert.Equal(2, store.Writes);
 
         temp.CreateFile(1000, "cache-3", "b.bin");
-        await scanner.MeasureAsync(paths[2]);
+        await scanner.MeasureAsync(paths[2], ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(3, store.Writes);
         Assert.Equal(1300, await OpensOn(environment, paths[2]));
@@ -177,11 +177,11 @@ public class ScanEstimateWriteTests
         var cache = temp.CreateDirectory("npm-cache");
         temp.CreateFile(1000, "npm-cache", "a.bin");
 
-        await scanner.MeasureAsync(cache);
+        await scanner.MeasureAsync(cache, ct: TestContext.Current.CancellationToken);
 
         using (scanner.Hold())
         {
-            await scanner.MeasureAsync(cache);
+            await scanner.MeasureAsync(cache, ct: TestContext.Current.CancellationToken);
         }
 
         Assert.Equal(1, store.Writes);
@@ -204,7 +204,7 @@ public class ScanEstimateWriteTests
         temp.CreateFile(1000, "npm-cache", "a.bin");
 
         var pass = scanner.Hold();
-        await scanner.MeasureAsync(cache);
+        await scanner.MeasureAsync(cache, ct: TestContext.Current.CancellationToken);
 
         estimates.Save();
 
@@ -228,7 +228,7 @@ public class ScanEstimateWriteTests
         var cache = temp.CreateDirectory("npm-cache");
         temp.CreateFile(1000, "npm-cache", "a.bin");
 
-        await scanner.MeasureAsync(cache);
+        await scanner.MeasureAsync(cache, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, store.Writes);
         Assert.False(LongPath.FileExists(Path.Combine(environment.LocalAppData, "Deguffer", "scan-estimates.json")));

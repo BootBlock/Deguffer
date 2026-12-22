@@ -140,9 +140,9 @@ public sealed class ArduinoCacheProviderTests : IDisposable
         InstalledData();
 
         var provider = CreateProvider(CliAnswering());
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<RunCommandStep>());
         Assert.Equal(Cli, step.FileName);
@@ -156,7 +156,7 @@ public sealed class ArduinoCacheProviderTests : IDisposable
 
         Assert.DoesNotContain(plan.ProtectedPaths, p => p.Path.Equals(Staging, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(Staging));
         Exists(Path.Combine(Data, "packages", "arduino", "hardware", "avr", "boards.txt"));
@@ -178,13 +178,13 @@ public sealed class ArduinoCacheProviderTests : IDisposable
 
         var ran = new List<string>();
         var provider = CreateProvider(CliAnswering(ran: ran));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps.OfType<RunCommandStep>());
         Assert.Contains(plan.Notes, n => n.Message.Contains($"'{stranger[0]}'", StringComparison.Ordinal));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(Staging, StringComparison.OrdinalIgnoreCase));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Exists(Path.Combine([Staging, .. stranger]));
         Assert.DoesNotContain(ran, a => a.StartsWith("cache clean", StringComparison.Ordinal));
@@ -202,7 +202,7 @@ public sealed class ArduinoCacheProviderTests : IDisposable
 
         var downloads = which == "sketchbook" ? Sketchbook : Data;
         var provider = CreateProvider(CliAnswering(new() { ["directories.downloads"] = downloads }));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps.OfType<RunCommandStep>());
         Assert.Contains(plan.Notes, n => n.Message.Contains("removes that folder outright", StringComparison.Ordinal));
@@ -228,7 +228,7 @@ public sealed class ArduinoCacheProviderTests : IDisposable
         TempDirectory.Age(_temp.CreateFile(256, "profile", "AppData", "Local", "arduino", "projects", "keep.txt"), TimeSpan.FromDays(40));
 
         var provider = CreateProvider(CliAnswering());
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [core, sketch],
@@ -240,7 +240,7 @@ public sealed class ArduinoCacheProviderTests : IDisposable
             Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(survivor, StringComparison.OrdinalIgnoreCase));
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(core));
         Assert.False(Directory.Exists(sketch));
@@ -262,13 +262,13 @@ public sealed class ArduinoCacheProviderTests : IDisposable
         _temp.CreateFile(3000, "profile", "AppData", "Local", "ArduinoIdeDownloads", "packages", "esp32-3.0.0.zip");
 
         var provider = CreateProvider(CliAnswering(ide: new() { ["directories.downloads"] = ideDownloads }));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             ["cache clean", $"cache clean --config-file \"{IdeConfig}\""],
             plan.Steps.OfType<RunCommandStep>().Select(s => s.Arguments));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Exists(IdeConfig);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(IdeConfig, StringComparison.OrdinalIgnoreCase));
@@ -284,7 +284,7 @@ public sealed class ArduinoCacheProviderTests : IDisposable
         InstalledData();
 
         var provider = CreateProvider(CliAnswering(new() { ["directories.data"] = null }));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -320,7 +320,7 @@ public sealed class ArduinoCacheProviderTests : IDisposable
         InstalledData();
 
         var provider = CreateProvider(CliAnswering());
-        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider]);
+        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         Assert.True(policy.MayRemove(Staging).IsAllowed);
         Assert.False(policy.MayRemove(Path.Combine(Data, "packages")).IsAllowed);
@@ -337,9 +337,9 @@ public sealed class ArduinoCacheProviderTests : IDisposable
         InstalledData();
 
         var provider = CreateProvider(new FakeProcessRunner());
-        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider]);
+        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.True(policy.MayRemove(Staging).IsAllowed);
         Assert.False(policy.MayRemove(Path.Combine(Data, "packages")).IsAllowed);
     }
@@ -359,7 +359,7 @@ public sealed class ArduinoCacheProviderTests : IDisposable
 
         var ran = new List<string>();
         var provider = CreateProvider(CliAnswering(ran: ran));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(plan.Steps.OfType<RunCommandStep>());
 
@@ -372,7 +372,7 @@ public sealed class ArduinoCacheProviderTests : IDisposable
             File.WriteAllText(Path.Combine(Data, "arduino-cli.yaml"), "directories:\n  downloads: somewhere-else\n");
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(ran, a => a.StartsWith("cache clean", StringComparison.Ordinal));
         Exists(elsewhere);
@@ -401,14 +401,14 @@ public sealed class ArduinoCacheProviderTests : IDisposable
 
         var ran = new List<string>();
         var provider = CreateProvider(CliAnswering(ran: ran));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(plan.Steps.OfType<RunCommandStep>());
 
         _environment.WithEnvironmentVariableSetSinceStart("ARDUINO_DIRECTORIES_USER", Staging);
         var installed = _temp.CreateFile(100, "profile", "AppData", "Local", "Arduino15", "staging", "libraries", "Servo", "library.properties");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(ran, a => a.StartsWith("cache clean", StringComparison.Ordinal));
         Exists(installed);
@@ -435,11 +435,11 @@ public sealed class ArduinoCacheProviderTests : IDisposable
         }
 
         var provider = CreateProvider(CliAnswering());
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         _environment.WithEnvironmentVariableSetSinceStart("JAVA_HOME", Path.Combine(_temp.Path, "jdk"));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
         Assert.False(Directory.Exists(Staging));
@@ -459,13 +459,13 @@ public sealed class ArduinoCacheProviderTests : IDisposable
 
         var ran = new List<string>();
         var provider = CreateProvider(CliAnswering(ran: ran));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(plan.Steps.OfType<RunCommandStep>());
 
         File.WriteAllText(config, $"directories:\n  user: {Staging}\n");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(ran, a => a.StartsWith("cache clean", StringComparison.Ordinal));
         Exists(Path.Combine(Staging, "packages", "avr-gcc-7.3.0.tar.bz2"));
@@ -487,13 +487,13 @@ public sealed class ArduinoCacheProviderTests : IDisposable
 
         var ran = new List<string>();
         var provider = CreateProvider(CliAnswering(ide: new() { ["directories.downloads"] = ideDownloads }, ran: ran));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, plan.Steps.OfType<RunCommandStep>().Count());
 
         File.WriteAllText(IdeConfig, $"directories:\n  user: {Staging}\n");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(ran, a => a.StartsWith("cache clean", StringComparison.Ordinal));
         Exists(Path.Combine(Staging, "packages", "avr-gcc-7.3.0.tar.bz2"));
@@ -510,7 +510,7 @@ public sealed class ArduinoCacheProviderTests : IDisposable
         InstalledData();
         _environment.WithEnvironmentVariableSetSinceStart("ARDUINO_CONFIG_FILE", "arduino-cli.yaml");
 
-        var plan = await CreateProvider(CliAnswering()).PlanAsync();
+        var plan = await CreateProvider(CliAnswering()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps.OfType<RunCommandStep>());
         Assert.Contains(plan.Notes, n => n.Severity is PlanNoteSeverity.Warning && n.Message.Contains("cannot check", StringComparison.Ordinal));
@@ -524,11 +524,11 @@ public sealed class ArduinoCacheProviderTests : IDisposable
 
         var ran = new List<string>();
         var provider = CreateProvider(CliAnswering(ran: ran));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var saved = _temp.CreateFile(100, "profile", "AppData", "Local", "Arduino15", "staging", "my-library.zip");
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(ran, a => a.StartsWith("cache clean", StringComparison.Ordinal));
         Exists(saved);
@@ -545,7 +545,7 @@ public sealed class ArduinoCacheProviderTests : IDisposable
         _environment.WithToolEnvironmentVariable("ARDUINO_CONFIG_FILE", "arduino-cli.yaml");
 
         var provider = CreateProvider(CliAnswering());
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps.OfType<RunCommandStep>());
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(Staging, StringComparison.OrdinalIgnoreCase));
@@ -566,7 +566,7 @@ public sealed class ArduinoCacheProviderTests : IDisposable
 
         using (DeniedDirectory.WithUnreadableFile(IdeConfig))
         {
-            await provider.PlanAsync();
+            await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         }
 
         Assert.Contains(ran, a => a.EndsWith($"--config-file \"{IdeConfig}\"", StringComparison.Ordinal));
@@ -591,7 +591,7 @@ public sealed class ArduinoCacheProviderTests : IDisposable
             ["directories.downloads"] = downloads,
             ["build_cache.path"] = cache,
         }));
-        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider]);
+        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         Assert.True(policy.MayRemove(Path.Combine(downloads, "packages")).IsAllowed);
         Assert.True(policy.MayRemove(Path.Combine(cache, "cores")).IsAllowed);
@@ -607,7 +607,7 @@ public sealed class ArduinoCacheProviderTests : IDisposable
         var marker = TempDirectory.Age(_temp.CreateFile(0, "profile", "AppData", "Local", "arduino", "sketches", "ABC", ".last-used"), TimeSpan.FromDays(12));
 
         var provider = CreateProvider(CliAnswering());
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<DeleteDirectoryStep>());
         Assert.Equal(File.GetLastWriteTimeUtc(marker), step.LastWritten);
@@ -631,10 +631,10 @@ public sealed class ArduinoCacheProviderTests : IDisposable
 
         using (DeniedDirectory.WithUnreadableFile(bundled))
         {
-            Assert.True(await provider.IsPresentAsync());
+            Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         }
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(asked);
         Assert.True(plan.WasNotExamined);
@@ -657,10 +657,10 @@ public sealed class ArduinoCacheProviderTests : IDisposable
                 File.AppendAllText(config, "# edited\n");
             }
 
-            return answer.RunAsync(Cli, arguments, ToolRun.Query, CancellationToken.None).GetAwaiter().GetResult();
+            return answer.RunAsync(Cli, arguments, ToolRun.Query, TestContext.Current.CancellationToken).GetAwaiter().GetResult();
         }));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps.OfType<RunCommandStep>());
         Assert.Contains(plan.Notes, n => n.Message.Contains("changed while it was asked", StringComparison.Ordinal));
@@ -692,17 +692,17 @@ public sealed class ArduinoCacheProviderTests : IDisposable
 
         var runner = CliAnswering();
         var provider = CreateProvider(runner);
-        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider]);
+        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         Assert.True(policy.MayRemove(Path.Combine(MovedData, "staging")).IsAllowed);
         Assert.False(policy.MayRemove(Path.Combine(MovedData, "packages")).IsAllowed);
         Assert.False(policy.MayRemove(Path.Combine(MovedData, "inventory.yaml")).IsAllowed);
         Assert.Contains(
-            await provider.CleanedPlacesAsync(),
+            await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken),
             place => string.Equals(place.Path, Path.Combine(MovedData, "staging"), StringComparison.OrdinalIgnoreCase));
 
         provider.InvalidateCaches();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<RunCommandStep>());
         Assert.Equal([Staging], step.MeasuredPaths);
@@ -710,7 +710,7 @@ public sealed class ArduinoCacheProviderTests : IDisposable
         Assert.Contains(plan.ProtectedPaths, p => string.Equals(p.Path, MovedData, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.ProtectedPaths, p => string.Equals(p.Path, Path.Combine(MovedData, "packages"), StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
         Assert.Null(runner.Invocations.Single(i => i.Arguments == "cache clean").Run.Environment);
@@ -730,7 +730,7 @@ public sealed class ArduinoCacheProviderTests : IDisposable
         InstalledData();
         _environment.WithEnvironmentVariableSetSinceStart(DataVariable, Staging);
 
-        var plan = await CreateProvider(CliAnswering()).PlanAsync();
+        var plan = await CreateProvider(CliAnswering()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps.OfType<RunCommandStep>());
         Assert.Contains(plan.Notes, n => n.Message.Contains("started now", StringComparison.Ordinal));
@@ -747,7 +747,7 @@ public sealed class ArduinoCacheProviderTests : IDisposable
         _temp.CreateFile(100, "profile", "AppData", "Local", "arduino", "sketches", "ABC", ".last-used");
         _environment.WithEnvironmentVariableSetSinceStart(DataVariable, BuildCache);
 
-        var plan = await CreateProvider(CliAnswering()).PlanAsync();
+        var plan = await CreateProvider(CliAnswering()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps.OfType<DeleteDirectoryStep>());
         Assert.Contains(plan.Notes, n => n.Message.Contains("build cache", StringComparison.Ordinal)
@@ -768,10 +768,10 @@ public sealed class ArduinoCacheProviderTests : IDisposable
         var answer = CliAnswering();
         var provider = CreateProvider(new FakeProcessRunner().Replying(Cli, (arguments, run) =>
             run.Environment is null
-                ? answer.RunAsync(Cli, arguments, run, CancellationToken.None).GetAwaiter().GetResult()
+                ? answer.RunAsync(Cli, arguments, run, TestContext.Current.CancellationToken).GetAwaiter().GetResult()
                 : new CommandOutcome(1, string.Empty, "unreadable configuration")));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, n => n.Severity is PlanNoteSeverity.Warning && n.Message.Contains("after Deguffer started", StringComparison.Ordinal));
@@ -787,7 +787,7 @@ public sealed class ArduinoCacheProviderTests : IDisposable
         InstalledData();
         var runner = CliAnswering();
 
-        await CreateProvider(runner).PlanAsync();
+        await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(4, runner.Invocations.Count);
         Assert.All(runner.Invocations, i => Assert.Null(i.Run.Environment));

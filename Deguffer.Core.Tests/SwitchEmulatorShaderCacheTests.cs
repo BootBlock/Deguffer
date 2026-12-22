@@ -111,9 +111,9 @@ public sealed class SwitchEmulatorShaderCacheTests : IDisposable
         var nand = Folder(Path.Combine(RyujinxRoot, "bis", "user", "save"));
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { host, hostData, dottedVendor, actual, backup }.Order(StringComparer.OrdinalIgnoreCase),
@@ -124,7 +124,7 @@ public sealed class SwitchEmulatorShaderCacheTests : IDisposable
             Assert.True(Holds(plan.ProtectedPaths, survivor), $"{survivor} is not asserted to survive");
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(File.Exists(host));
@@ -156,11 +156,11 @@ public sealed class SwitchEmulatorShaderCacheTests : IDisposable
         var real = WriteFile(Path.Combine(RyujinxGame(RyujinxRoot), "cache", "shader", "vulkan_amd.toc"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([real], plan.TargetedPaths);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(notAGame));
         Assert.True(File.Exists(shortId));
@@ -175,7 +175,7 @@ public sealed class SwitchEmulatorShaderCacheTests : IDisposable
         var host = WriteFile(Path.Combine(RyujinxGame(root), "cache", "shader", "vulkan_intel.toc"));
         Declare(install);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([host], plan.TargetedPaths);
     }
@@ -199,14 +199,14 @@ public sealed class SwitchEmulatorShaderCacheTests : IDisposable
         SymbolicLink.ToDirectory(link, elsewhere);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.True(Holds(plan.ProtectedPaths, link));
         Assert.Single(plan.Notes, n => n.Message.Contains("link", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(beyond));
     }
@@ -233,7 +233,7 @@ public sealed class SwitchEmulatorShaderCacheTests : IDisposable
         var keys = WriteFile(Path.Combine(EdenRoot, "keys", "prod.keys"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { pipelines, otherPipelines, ownPipelines }.Order(StringComparer.OrdinalIgnoreCase),
@@ -247,7 +247,7 @@ public sealed class SwitchEmulatorShaderCacheTests : IDisposable
         // A game's folder is answered for by its own caches, never named as left alone beside them.
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains(Game, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(File.Exists(pipelines));
@@ -281,13 +281,13 @@ public sealed class SwitchEmulatorShaderCacheTests : IDisposable
         var yuzuGuest = WriteFile(Path.Combine(YuzuRoot, "shader", OtherGame, "opengl.bin"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { citron, yuzu }.Order(StringComparer.OrdinalIgnoreCase),
             plan.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         foreach (var file in new[] { citronGuest, nvidia, notEdens, yuzuGuest })
         {
@@ -315,12 +315,12 @@ public sealed class SwitchEmulatorShaderCacheTests : IDisposable
         Declare(declareTheDataFolder ? root : install);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([pipelines], plan.TargetedPaths);
         Assert.Equal(["Eden"], plan.Steps.Select(step => step.Group).Distinct());
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(migrated));
     }
@@ -344,26 +344,26 @@ public sealed class SwitchEmulatorShaderCacheTests : IDisposable
 
         var inspector = FakeProcessInspector.NothingRunning;
         var provider = CreateProvider(inspector);
-        var offered = await provider.PlanAsync();
+        var offered = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([pipelines], offered.TargetedPaths);
         Assert.Single(offered.Notes, n => n.Message.Contains(notCache, StringComparison.OrdinalIgnoreCase));
 
-        var preview = await provider.PlanAsync();
+        var preview = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         // yuzu rather than Citron: the item is Citron's by the order the layouts are read in, so only
         // the other fork tells a check of every owner from a check of the first.
         inspector.WithRunning("yuzu").PassTheReadingLimit();
-        var result = await provider.ExecuteAsync(preview);
+        var result = await provider.ExecuteAsync(preview, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(pipelines), "a shared cache was removed under a yuzu started after the preview");
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
 
         provider.InvalidateCaches();
-        var held = await provider.PlanAsync();
+        var held = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(held.Steps);
         Assert.Contains(held.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains("yuzu", StringComparison.Ordinal));
-        Assert.False(Allows(await provider.DiscoverToolRootsAsync(), game, "vulkan_pipelines.bin", ChildKind.File));
+        Assert.False(Allows(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken), game, "vulkan_pipelines.bin", ChildKind.File));
     }
 
     /// <summary>
@@ -378,7 +378,7 @@ public sealed class SwitchEmulatorShaderCacheTests : IDisposable
         WriteFile(Path.Combine(shaders, Game, "vulkan_pipelines.bin"));
         using var denied = new DeniedDirectory(shaders);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.HasUnreadableRoot);
@@ -392,7 +392,7 @@ public sealed class SwitchEmulatorShaderCacheTests : IDisposable
         var pipelines = WriteFile(Path.Combine(root, "shader", Game, "vulkan_pipelines.bin"));
         Declare(root);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, n => n.Message.Contains("found no", StringComparison.Ordinal));
@@ -412,13 +412,13 @@ public sealed class SwitchEmulatorShaderCacheTests : IDisposable
         SymbolicLink.ToDirectory(EdenRoot, CitronRoot);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([citron], plan.TargetedPaths);
         Assert.True(Holds(plan.ProtectedPaths, EdenRoot));
         Assert.Contains(plan.Notes, n => n.Message.Contains(EdenRoot, StringComparison.OrdinalIgnoreCase));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(edenInCitron));
     }
@@ -434,12 +434,12 @@ public sealed class SwitchEmulatorShaderCacheTests : IDisposable
         SymbolicLink.ToDirectory(link, elsewhere);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([real], plan.TargetedPaths);
         Assert.True(Holds(plan.ProtectedPaths, link));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(beyond));
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -463,7 +463,7 @@ public sealed class SwitchEmulatorShaderCacheTests : IDisposable
         WriteFile(Path.Combine(edenShaders, Game, "vulkan.bin"));
         WriteFile(Path.Combine(edenShaders, "vulkan_static_pipelines.bin"));
 
-        var roots = await CreateProvider().DiscoverToolRootsAsync();
+        var roots = await CreateProvider().DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         Assert.True(Allows(roots, RyujinxRoot, "games", ChildKind.Folder));
         Assert.False(Allows(roots, RyujinxRoot, "bis", ChildKind.Folder));
@@ -505,12 +505,12 @@ public sealed class SwitchEmulatorShaderCacheTests : IDisposable
         var eden = WriteFile(Path.Combine(EdenRoot, "cache", "shader", Game, "vulkan_pipelines.bin"));
 
         var provider = CreateProvider(new FakeProcessInspector("Ryujinx"));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([eden], plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains("Ryujinx", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(host));
         Assert.True(result.Verification!.Passed, result.Verification.Summary);

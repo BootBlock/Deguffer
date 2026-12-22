@@ -54,8 +54,8 @@ public sealed class CrashDumpProviderTests : IDisposable
         var dumps = Populate(Path.Combine(_environment.LocalAppData, "CrashDumps"));
         var provider = CreateProvider();
 
-        var plan = await provider.PlanAsync();
-        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider]);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(_environment.LocalAppData, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
@@ -76,9 +76,9 @@ public sealed class CrashDumpProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Equal(0, plan.EstimatedBytes);
     }
@@ -94,7 +94,7 @@ public sealed class CrashDumpProviderTests : IDisposable
         Directory.CreateDirectory(WerFolder);
         Populate(Path.Combine(Windows, "WinSxS"));
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -113,9 +113,9 @@ public sealed class CrashDumpProviderTests : IDisposable
         File.WriteAllBytes(memoryDump, new byte[65536]);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { crashDumps, userArchive, userQueue, taskManager, archive, queue, live, minidump, memoryDump }.Order(StringComparer.OrdinalIgnoreCase),
@@ -153,7 +153,7 @@ public sealed class CrashDumpProviderTests : IDisposable
         Populate(Path.Combine(_environment.LocalAppData, "CrashDumps"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var finding = new Finding(provider, IsPresent: true, plan);
 
         Assert.Equal(SafetyTier.UserData, provider.Tier);
@@ -202,7 +202,7 @@ public sealed class CrashDumpProviderTests : IDisposable
         var userWerTemp = Populate(Path.Combine(UserWerFolder, "Temp"), name: "partial.wer");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         string[] mustSurvive =
             [Windows, ProgramData, winSxS, installer, packageCache, payloads, unnamed, werTemp, UserWerFolder, userWerTemp];
@@ -221,7 +221,7 @@ public sealed class CrashDumpProviderTests : IDisposable
                 p.Path.Equals(asserted, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(minidump));
@@ -249,7 +249,7 @@ public sealed class CrashDumpProviderTests : IDisposable
         var stopped = DateTime.UtcNow.AddDays(-11);
         File.SetLastWriteTimeUtc(memoryDump, stopped);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps);
         var file = Assert.IsType<DeleteFileStep>(step);
@@ -259,7 +259,7 @@ public sealed class CrashDumpProviderTests : IDisposable
         Assert.NotNull(file.LastWritten);
         Assert.Equal(stopped, file.LastWritten!.Value, TimeSpan.FromSeconds(1));
 
-        var result = await CreateProvider().ExecuteAsync(plan);
+        var result = await CreateProvider().ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.Equal(131072, result.BytesReclaimed);
@@ -283,7 +283,7 @@ public sealed class CrashDumpProviderTests : IDisposable
         Populate(Path.Combine(WerFolder, "ReportArchive"));
         Populate(Path.Combine(Windows, "Minidump"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.RequiresElevation);
         Assert.Contains(plan.Notes, n => n.Message.Contains("administrator", StringComparison.OrdinalIgnoreCase));
@@ -316,7 +316,7 @@ public sealed class CrashDumpProviderTests : IDisposable
         DirectoryLink.Create(kind, Path.Combine(Windows, "Minidump"), outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("link", StringComparison.Ordinal));
@@ -324,7 +324,7 @@ public sealed class CrashDumpProviderTests : IDisposable
         // Nothing targeted and something declined, so the row must not read "Already clear".
         Assert.True(plan.WasNotExamined);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(bystander), "a linked target was deleted through");
     }
@@ -345,7 +345,7 @@ public sealed class CrashDumpProviderTests : IDisposable
         DirectoryLink.Create(kind, Path.Combine(ProgramData, "Microsoft"), outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n =>
@@ -354,7 +354,7 @@ public sealed class CrashDumpProviderTests : IDisposable
 
         Assert.True(plan.WasNotExamined);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(bystander), "planning looked through a linked parent");
     }
@@ -366,12 +366,12 @@ public sealed class CrashDumpProviderTests : IDisposable
         Populate(Path.Combine(Windows, "Minidump"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // The over-broad rule §5.6 exists to catch: the target's parent went with it.
         Directory.Delete(Windows, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(Windows, StringComparison.OrdinalIgnoreCase));
@@ -405,12 +405,12 @@ public sealed class CrashDumpProviderTests : IDisposable
         File.WriteAllBytes(LongPath.Extended(file), new byte[8192]);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(dumps, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.True(plan.EstimatedBytes > 0, "a dump past MAX_PATH was not measured.");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(LongPath.FileExists(file), "a file past MAX_PATH survived the removal.");
@@ -433,7 +433,7 @@ public sealed class CrashDumpProviderTests : IDisposable
             new FakeProcessInspector("WerFault"),
             system: _system);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n =>
             n.Severity == PlanNoteSeverity.Warning &&
@@ -500,12 +500,12 @@ public sealed class CrashDumpProviderTests : IDisposable
         var memoryDump = Path.Combine(Windows, "MEMORY.DMP");
         File.WriteAllBytes(memoryDump, new byte[131072]);
 
-        var plan = await CreateProvider().PlanAsync(MinimumAge.WithinHours(8, DateTime.UtcNow));
+        var plan = await CreateProvider().PlanAsync(MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(plan.Steps, s => s is DeleteFileStep);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == memoryDump && p.PresenceBefore is PathPresence.Present);
 
-        var result = await CreateProvider().ExecuteAsync(plan);
+        var result = await CreateProvider().ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(memoryDump), "a file inside the guard window was deleted");
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -523,14 +523,14 @@ public sealed class CrashDumpProviderTests : IDisposable
         File.WriteAllBytes(memoryDump, new byte[131072]);
         var guard = MinimumAge.WithinHours(8, DateTime.UtcNow);
 
-        var withdrawn = await CreateProvider().PlanAsync(guard);
+        var withdrawn = await CreateProvider().PlanAsync(guard, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, withdrawn.EstimatedBytes);
         Assert.True(withdrawn.HasRecentContentHeldBack);
 
         // The same zero with nothing withdrawn claims nothing.
         File.Delete(memoryDump);
-        var genuinelyEmpty = await CreateProvider().PlanAsync(guard);
+        var genuinelyEmpty = await CreateProvider().PlanAsync(guard, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, genuinelyEmpty.EstimatedBytes);
         Assert.False(genuinelyEmpty.HasRecentContentHeldBack);
@@ -547,12 +547,12 @@ public sealed class CrashDumpProviderTests : IDisposable
         File.WriteAllBytes(memoryDump, new byte[131072]);
         TempDirectory.Age(memoryDump, TimeSpan.FromDays(11));
 
-        var plan = await CreateProvider().PlanAsync(MinimumAge.WithinHours(8, DateTime.UtcNow));
+        var plan = await CreateProvider().PlanAsync(MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         var file = Assert.IsType<DeleteFileStep>(Assert.Single(plan.Steps));
         Assert.Equal(131072, file.EstimatedBytes);
 
-        var result = await CreateProvider().ExecuteAsync(plan);
+        var result = await CreateProvider().ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(memoryDump));
         Assert.Equal(131072, result.BytesReclaimed);

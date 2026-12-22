@@ -46,8 +46,8 @@ public sealed class ScanRouteSettingTests : IDisposable
         var sources = Held(path, fixture);
         var scanner = new DirectoryScanner(sources, tuning: Tuner(ScanRoute.Table).Tuner);
 
-        var measuring = scanner.MeasureAsync(path).AsTask();
-        await Task.Delay(TimeSpan.FromMilliseconds(250));
+        var measuring = scanner.MeasureAsync(path, ct: TestContext.Current.CancellationToken).AsTask();
+        await Task.Delay(TimeSpan.FromMilliseconds(250), TestContext.Current.CancellationToken);
         sources.Release();
         var result = await measuring;
 
@@ -68,7 +68,7 @@ public sealed class ScanRouteSettingTests : IDisposable
         var scanner = new DirectoryScanner(sources, tuning: Tuner(ScanRoute.Auto).Tuner);
 
         // Bounded, so a scan that waits for the held table fails here rather than hanging.
-        var walked = await scanner.MeasureAsync(path).AsTask().WaitAsync(Bound);
+        var walked = await scanner.MeasureAsync(path, ct: TestContext.Current.CancellationToken).AsTask().WaitAsync(Bound, TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.ParallelEnumeration, walked.Strategy);
         Assert.Equal(FallbackReason.WalkAnsweredFirst, walked.Fallback);
@@ -79,8 +79,8 @@ public sealed class ScanRouteSettingTests : IDisposable
         sources.Release();
 
         // A search by name waits for the table, so once it has answered the table is read.
-        Assert.NotNull(await scanner.TryFindDirectoriesAsync(DirectorySearches.For("cache"), path));
-        var indexed = await scanner.MeasureAsync(path);
+        Assert.NotNull(await scanner.TryFindDirectoriesAsync(DirectorySearches.For("cache"), path, TestContext.Current.CancellationToken));
+        var indexed = await scanner.MeasureAsync(path, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.MasterFileTable, indexed.Strategy);
         Assert.Equal(walked.Size.Logical, indexed.Size.Logical);
@@ -99,8 +99,8 @@ public sealed class ScanRouteSettingTests : IDisposable
         var sources = Held(path, fixture);
         var scanner = new DirectoryScanner(sources, tuning: Tuner(ScanRoute.Auto).Tuner);
 
-        var measuring = scanner.MeasureAsync(path).AsTask();
-        await Task.Delay(TimeSpan.FromMilliseconds(250));
+        var measuring = scanner.MeasureAsync(path, ct: TestContext.Current.CancellationToken).AsTask();
+        await Task.Delay(TimeSpan.FromMilliseconds(250), TestContext.Current.CancellationToken);
         sources.Release();
         var result = await measuring;
 
@@ -121,7 +121,7 @@ public sealed class ScanRouteSettingTests : IDisposable
         var sources = Held(path, fixture.UnreadableFrom(MftRecord.ReservedRecordCount));
         var scanner = new DirectoryScanner(sources, tuning: Tuner(ScanRoute.Auto).Tuner);
 
-        var measuring = scanner.MeasureAsync(path).AsTask();
+        var measuring = scanner.MeasureAsync(path, ct: TestContext.Current.CancellationToken).AsTask();
         sources.Release();
         var result = await measuring;
 
@@ -145,7 +145,7 @@ public sealed class ScanRouteSettingTests : IDisposable
             new DirectoryScanner(sources, tuning: Tuner(ScanRoute.Auto).Tuner), new FakeVolumeInventory());
         discovery.Include(["obj"]);
 
-        var found = await discovery.FindAsync([new SourceRoot(root)]).WaitAsync(Bound);
+        var found = await discovery.FindAsync([new SourceRoot(root)], TestContext.Current.CancellationToken).WaitAsync(Bound, TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(root, "Example", "obj")], found.Candidates);
         Assert.False(found.FellBack);
@@ -163,14 +163,14 @@ public sealed class ScanRouteSettingTests : IDisposable
         var sources = Held(path, fixture);
         var scanner = new DirectoryScanner(sources, tuning: Tuner(ScanRoute.Table).Tuner);
 
-        var measuring = scanner.MeasureAsync(path).AsTask();
+        var measuring = scanner.MeasureAsync(path, ct: TestContext.Current.CancellationToken).AsTask();
         scanner.Invalidate();
         sources.Release();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => measuring);
         Assert.Equal(1, sources.CloseCount);
 
-        Assert.Equal(ScanStrategy.MasterFileTable, (await scanner.MeasureAsync(path)).Strategy);
+        Assert.Equal(ScanStrategy.MasterFileTable, (await scanner.MeasureAsync(path, ct: TestContext.Current.CancellationToken)).Strategy);
         Assert.Equal(2, sources.OpenCount);
     }
 
@@ -195,7 +195,7 @@ public sealed class ScanRouteSettingTests : IDisposable
         var factory = FakeMftSourceFactory.Serving(char.ToUpperInvariant(path[0]), Volume());
         var scanner = new DirectoryScanner(factory, tuning: Tuner(ScanRoute.WalkOnly).Tuner);
 
-        var result = await scanner.MeasureAsync(path);
+        var result = await scanner.MeasureAsync(path, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.ParallelEnumeration, result.Strategy);
         Assert.Equal(FallbackReason.WalkChosen, result.Fallback);
@@ -216,7 +216,7 @@ public sealed class ScanRouteSettingTests : IDisposable
         var (preferences, tuner) = Tuner(ScanRoute.Auto);
         var scanner = new DirectoryScanner(factory, tuning: tuner);
 
-        Assert.NotNull(await scanner.TryFindDirectoriesAsync(DirectorySearches.For(".npm-cache"), @"C:\Users"));
+        Assert.NotNull(await scanner.TryFindDirectoriesAsync(DirectorySearches.For(".npm-cache"), @"C:\Users", TestContext.Current.CancellationToken));
 
         preferences.Current = preferences.Current with
         {
@@ -224,7 +224,7 @@ public sealed class ScanRouteSettingTests : IDisposable
         };
         scanner.Invalidate();
 
-        Assert.Null(await scanner.TryFindDirectoriesAsync(DirectorySearches.For(".npm-cache"), @"C:\Users"));
+        Assert.Null(await scanner.TryFindDirectoriesAsync(DirectorySearches.For(".npm-cache"), @"C:\Users", TestContext.Current.CancellationToken));
     }
 
     /// <summary>The scanner is built once for the session, and the route is read as each measurement starts.</summary>
@@ -236,14 +236,14 @@ public sealed class ScanRouteSettingTests : IDisposable
         var (preferences, tuner) = Tuner(ScanRoute.Auto);
         var scanner = new DirectoryScanner(FakeMftSourceFactory.Unavailable(FallbackReason.NotElevated), tuning: tuner);
 
-        Assert.Equal(FallbackReason.NotElevated, (await scanner.MeasureAsync(path)).Fallback);
+        Assert.Equal(FallbackReason.NotElevated, (await scanner.MeasureAsync(path, ct: TestContext.Current.CancellationToken)).Fallback);
 
         preferences.Current = preferences.Current with
         {
             Scanning = preferences.Current.Scanning with { Route = ScanRoute.WalkOnly },
         };
 
-        Assert.Equal(FallbackReason.WalkChosen, (await scanner.MeasureAsync(path)).Fallback);
+        Assert.Equal(FallbackReason.WalkChosen, (await scanner.MeasureAsync(path, ct: TestContext.Current.CancellationToken)).Fallback);
     }
 
     [Fact]
@@ -254,7 +254,7 @@ public sealed class ScanRouteSettingTests : IDisposable
         var factory = FakeMftSourceFactory.Serving(char.ToUpperInvariant(root[0]), Volume());
         var scanner = new ExploreScanner(factory, tuning: Tuner(ScanRoute.WalkOnly).Tuner);
 
-        var scan = await scanner.ScanAsync(root);
+        var scan = await scanner.ScanAsync(root, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.ParallelEnumeration, scan.Strategy);
         Assert.Equal(FallbackReason.WalkChosen, scan.Fallback);
@@ -267,7 +267,7 @@ public sealed class ScanRouteSettingTests : IDisposable
     {
         var scanner = new ExploreScanner(FakeMftSourceFactory.Serving('C', Volume()), tuning: Tuner(ScanRoute.Auto).Tuner);
 
-        var scan = await scanner.ScanAsync(@"C:\");
+        var scan = await scanner.ScanAsync(@"C:\", ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.MasterFileTable, scan.Strategy);
     }
@@ -296,10 +296,10 @@ public sealed class ScanRouteSettingTests : IDisposable
         var sources = Held(path, fixture);
         var scanner = new DirectoryScanner(sources, tuning: Tuner(ScanRoute.Auto).Tuner);
 
-        var measuring = scanner.MeasureManyAsync([new ScanRequest(path), new ScanRequest(unknown)]).AsTask();
-        await Task.Delay(TimeSpan.FromMilliseconds(250));
+        var measuring = scanner.MeasureManyAsync([new ScanRequest(path), new ScanRequest(unknown)], ct: TestContext.Current.CancellationToken).AsTask();
+        await Task.Delay(TimeSpan.FromMilliseconds(250), TestContext.Current.CancellationToken);
         sources.Release();
-        var results = await measuring.WaitAsync(Bound);
+        var results = await measuring.WaitAsync(Bound, TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.MasterFileTable, results[0].Strategy);
         Assert.Equal(4096, results[0].Size.Logical);

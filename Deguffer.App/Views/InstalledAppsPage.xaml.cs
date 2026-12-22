@@ -81,7 +81,7 @@ public sealed partial class InstalledAppsPage : Page
         ViewModel.Actions.SelectInstalled((InstalledEntry[])[.. InstalledList.SelectedItems.OfType<InstalledAppRow>().Select(r => r.Entry)]);
 
     private void OnBackupSelectionChanged(object sender, SelectionChangedEventArgs e) =>
-        ViewModel.Actions.Backups.Select([.. BackupList.SelectedItems.OfType<BackupRow>()]);
+        ViewModel.Actions.Backups.Select((BackupRow[])[.. BackupList.SelectedItems.OfType<BackupRow>()]);
 
     private void OnReportClosed(InfoBar sender, object args) => ViewModel.Actions.DismissReportCommand.Execute(null);
 }

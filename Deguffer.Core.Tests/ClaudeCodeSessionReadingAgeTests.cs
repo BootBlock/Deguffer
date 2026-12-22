@@ -52,13 +52,13 @@ public sealed class ClaudeCodeSessionReadingAgeTests : IDisposable
 
         var provider = new ClaudeCodeDerivedStateProvider(
             _environment, sessions: _sessions, runner: new FakeProcessRunner(), inspector: _inspector);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.All(events, path => Assert.Contains(path, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase));
         var preview = _inspector.ProbeCount(EndedProcess);
         Assert.True(preview > 0, "the preview never read the list, so the count below proves nothing");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.All(events, path => Assert.False(File.Exists(path), $"{path} was kept, so the checks did not all run"));
         Assert.Equal(preview + 1, _inspector.ProbeCount(EndedProcess));
@@ -131,14 +131,14 @@ public sealed class ClaudeCodeSessionReadingAgeTests : IDisposable
     [Fact]
     public void AReadingIsKeptUpToTheLimitAndReadAgainPastIt()
     {
-        var first = _sessions.ReadNoOlderThan(IUseCheck.ReadingLimit);
+        var first = _sessions.ReadNoOlderThan(IUseCheck.ReadingLimit, TestContext.Current.CancellationToken);
 
         _clock.Advance(IUseCheck.ReadingLimit);
-        Assert.Same(first, _sessions.ReadNoOlderThan(IUseCheck.ReadingLimit));
+        Assert.Same(first, _sessions.ReadNoOlderThan(IUseCheck.ReadingLimit, TestContext.Current.CancellationToken));
         Assert.Equal(1, _inspector.ProbeCount(EndedProcess));
 
         _clock.Advance(TimeSpan.FromTicks(1));
-        Assert.NotSame(first, _sessions.ReadNoOlderThan(IUseCheck.ReadingLimit));
+        Assert.NotSame(first, _sessions.ReadNoOlderThan(IUseCheck.ReadingLimit, TestContext.Current.CancellationToken));
         Assert.Equal(2, _inspector.ProbeCount(EndedProcess));
     }
 
@@ -149,12 +149,12 @@ public sealed class ClaudeCodeSessionReadingAgeTests : IDisposable
     [Fact]
     public void TheCleanNeverAnswersFromThePlanningPassReading()
     {
-        Assert.Empty(_sessions.Read().Live);
+        Assert.Empty(_sessions.Read(TestContext.Current.CancellationToken).Live);
 
         Resume(SessionA);
 
-        Assert.True(_sessions.ReadNoOlderThan(IUseCheck.ReadingLimit).Lists(SessionA));
-        Assert.False(_sessions.Read().Lists(SessionA));
+        Assert.True(_sessions.ReadNoOlderThan(IUseCheck.ReadingLimit, TestContext.Current.CancellationToken).Lists(SessionA));
+        Assert.False(_sessions.Read(TestContext.Current.CancellationToken).Lists(SessionA));
     }
 
     /// <summary>The user resumes <paramref name="session"/> while the clean runs.</summary>
@@ -204,7 +204,7 @@ public sealed class ClaudeCodeSessionReadingAgeTests : IDisposable
                 activity: null,
                 progress: null,
                 underway: null,
-                ct: CancellationToken.None);
+                ct: TestContext.Current.CancellationToken);
 
     private static void AssertProvedStanding(CleanupResult result, string path)
     {

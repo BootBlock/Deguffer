@@ -56,9 +56,10 @@ app's assemblies cannot reach them.
 - Application code had its own AOT work outstanding, independent of the above: every
   reflection-based `JsonSerializer` call in Core raised IL2026/IL3050. Since #518 every store but
   `PreferenceStore` reads through a generated `JsonSerializerContext`, and Core builds with the
-  trim analyzer, so a new reflection call fails the build. `PreferenceStore` stays on reflection
-  under a scoped suppression until the generator keeps the default of an `init` member a file
-  omits (dotnet/runtime#124650). Moving it is a prerequisite, not a fix for the startup crash.
+  trim analyzer, so a new reflection call fails the build. `PreferenceStore` still reads by
+  reflection, under a scoped suppression. The .NET 11 generator keeps the default of an `init`
+  member a file omits (dotnet/runtime#124650), so it can move to a generated contract (#541). Moving
+  it is a prerequisite, not a fix for the startup crash.
 - The remaining unknown is which Windows App SDK types the trimmer removes. Answering it needs a
   trim-analysis pass over the SDK assemblies and the trimmer roots to match, which is a larger
   piece of work than this evaluation.

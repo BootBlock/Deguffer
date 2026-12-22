@@ -46,7 +46,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
 
         using var busy = await StartWaitingAsync(project, new LiveTreeQuery(target, project));
 
-        var findings = await new LiveTreeInspector().FindLiveAsync([new LiveTreeQuery(target, project)]);
+        var findings = await new LiveTreeInspector().FindLiveAsync([new LiveTreeQuery(target, project)], TestContext.Current.CancellationToken);
 
         Assert.True(findings.Complete);
         Assert.True(findings.IsLive(target));
@@ -66,7 +66,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
 
         using var busy = await StartWaitingAsync(project, new LiveTreeQuery(target, project), Wow64Program("PING.EXE"));
 
-        var findings = await new LiveTreeInspector().FindLiveAsync([new LiveTreeQuery(target, project)]);
+        var findings = await new LiveTreeInspector().FindLiveAsync([new LiveTreeQuery(target, project)], TestContext.Current.CancellationToken);
 
         Assert.True(findings.Complete);
         Assert.True(findings.IsLive(target));
@@ -100,7 +100,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
             new WaitingProcess(Process.Start(start)!),
             async () => (await new LiveTreeInspector().FindLiveAsync([query])).IsLive(target));
 
-        var findings = await new LiveTreeInspector().FindOccupiedDirectoriesAsync();
+        var findings = await new LiveTreeInspector().FindOccupiedDirectoriesAsync(TestContext.Current.CancellationToken);
 
         Assert.True(findings.Complete);
         Assert.Contains(findings.Live, place => place.Directory.Equals(moved, StringComparison.OrdinalIgnoreCase));
@@ -117,7 +117,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
         var project = _temp.CreateDirectory("dormant");
         var target = _temp.CreateDirectory("dormant", "target");
 
-        var findings = await new LiveTreeInspector().FindLiveAsync([new LiveTreeQuery(target, project)]);
+        var findings = await new LiveTreeInspector().FindLiveAsync([new LiveTreeQuery(target, project)], TestContext.Current.CancellationToken);
 
         Assert.True(findings.Complete);
         Assert.False(findings.IsLive(target));
@@ -142,7 +142,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
             copied);
 
         var findings = await new LiveTreeInspector().FindLiveAsync(
-            [new LiveTreeQuery(Path.Combine(project, ".venv"), project)]);
+            [new LiveTreeQuery(Path.Combine(project, ".venv"), project)], TestContext.Current.CancellationToken);
 
         Assert.True(findings.IsLive(Path.Combine(project, ".venv")));
     }
@@ -171,7 +171,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
 
         using var running = await StartWaitingAsync(installation, fresh, updater);
 
-        var findings = await new LiveTreeInspector().FindLiveAsync([fresh, leftover]);
+        var findings = await new LiveTreeInspector().FindLiveAsync([fresh, leftover], TestContext.Current.CancellationToken);
 
         Assert.True(findings.IsLive(fresh.Directory));
         Assert.False(findings.IsLive(leftover.Directory));
@@ -196,7 +196,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
         using var holder = File.Open(lockFile, FileMode.Open, FileAccess.Read, FileShare.None);
 
         var findings = await new LiveTreeInspector().FindLiveAsync(
-            [new LiveTreeQuery(library, project, ["UnityLockfile"])]);
+            [new LiveTreeQuery(library, project, ["UnityLockfile"])], TestContext.Current.CancellationToken);
 
         Assert.True(findings.Complete);
         Assert.True(findings.IsLive(library));
@@ -214,7 +214,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
         File.WriteAllText(Path.Combine(library, "UnityLockfile"), string.Empty);
 
         var findings = await new LiveTreeInspector().FindLiveAsync(
-            [new LiveTreeQuery(library, project, ["UnityLockfile"])]);
+            [new LiveTreeQuery(library, project, ["UnityLockfile"])], TestContext.Current.CancellationToken);
 
         Assert.False(findings.IsLive(library));
     }
@@ -232,7 +232,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
         var library = _temp.CreateDirectory("unity", "Library");
 
         var findings = await new LiveTreeInspector().FindLiveAsync(
-            [new LiveTreeQuery(library, project, ["UnityLockfile"])]);
+            [new LiveTreeQuery(library, project, ["UnityLockfile"])], TestContext.Current.CancellationToken);
 
         Assert.True(findings.Complete);
         Assert.Empty(findings.Live);
@@ -254,7 +254,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
         using var denied = DeniedDirectory.WithUnreadableFile(lockFile);
 
         var findings = await new LiveTreeInspector().FindLiveAsync(
-            [new LiveTreeQuery(library, project, ["UnityLockfile"])]);
+            [new LiveTreeQuery(library, project, ["UnityLockfile"])], TestContext.Current.CancellationToken);
 
         Assert.False(findings.Complete);
     }
@@ -275,7 +275,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
         using var holder = File.Open(index, FileMode.Open, FileAccess.Read, FileShare.None);
 
         var findings = await new LiveTreeInspector().FindLiveAsync(
-            [new LiveTreeQuery(vs, project, [index]) { LockFilesListed = true }]);
+            [new LiveTreeQuery(vs, project, [index]) { LockFilesListed = true }], TestContext.Current.CancellationToken);
 
         Assert.True(findings.Complete);
         Assert.True(findings.IsLive(vs));
@@ -297,7 +297,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
         using var denied = DeniedDirectory.WithUnreadableFile(index);
 
         var findings = await new LiveTreeInspector().FindLiveAsync(
-            [new LiveTreeQuery(vs, project, [index]) { LockFilesListed = true }]);
+            [new LiveTreeQuery(vs, project, [index]) { LockFilesListed = true }], TestContext.Current.CancellationToken);
 
         Assert.False(findings.Complete);
         Assert.False(findings.IsAnswered(vs));
@@ -318,8 +318,8 @@ public sealed class LiveTreeInspectorTests : IDisposable
 
         var inspector = new LiveTreeInspector();
 
-        Assert.True((await inspector.FindLiveAsync([new LiveTreeQuery(vs, project, [replaced])])).Complete);
-        Assert.False((await inspector.FindLiveAsync([new LiveTreeQuery(vs, project, [replaced]) { LockFilesListed = true }])).Complete);
+        Assert.True((await inspector.FindLiveAsync([new LiveTreeQuery(vs, project, [replaced])], TestContext.Current.CancellationToken)).Complete);
+        Assert.False((await inspector.FindLiveAsync([new LiveTreeQuery(vs, project, [replaced]) { LockFilesListed = true }], TestContext.Current.CancellationToken)).Complete);
     }
 
     /// <summary>
@@ -336,7 +336,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
         _temp.CreateDirectory("unity", "Library", "UnityLockfile");
 
         var findings = await new LiveTreeInspector().FindLiveAsync(
-            [new LiveTreeQuery(library, project, ["UnityLockfile"])]);
+            [new LiveTreeQuery(library, project, ["UnityLockfile"])], TestContext.Current.CancellationToken);
 
         Assert.True(findings.Complete);
         Assert.Empty(findings.Live);
@@ -360,7 +360,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
         [
             new LiveTreeQuery(busyTarget, busyProject),
             new LiveTreeQuery(idleTarget, idleProject),
-        ]);
+        ], TestContext.Current.CancellationToken);
 
         Assert.True(findings.IsLive(busyTarget));
         Assert.False(findings.IsLive(idleTarget));
@@ -382,7 +382,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
         // assertion that the real project is untouched by it.
         using var busy = await StartWaitingAsync(lookalike, new LiveTreeQuery(lookalike, lookalike));
 
-        var findings = await new LiveTreeInspector().FindLiveAsync([new LiveTreeQuery(target, project)]);
+        var findings = await new LiveTreeInspector().FindLiveAsync([new LiveTreeQuery(target, project)], TestContext.Current.CancellationToken);
 
         Assert.False(findings.IsLive(target));
     }
@@ -403,13 +403,13 @@ public sealed class LiveTreeInspectorTests : IDisposable
 
         using var busy = await StartWaitingAsync(solution, opened);
 
-        var findings = await new LiveTreeInspector().FindLiveAsync([opened]);
+        var findings = await new LiveTreeInspector().FindLiveAsync([opened], TestContext.Current.CancellationToken);
 
         Assert.True(findings.Complete);
         Assert.Contains(
             Assert.Single(findings.Live).Holders,
             h => h.EndsWith("is working in Solution", StringComparison.Ordinal));
-        Assert.False((await new LiveTreeInspector().FindLiveAsync([new LiveTreeQuery(target, project)])).IsLive(target));
+        Assert.False((await new LiveTreeInspector().FindLiveAsync([new LiveTreeQuery(target, project)], TestContext.Current.CancellationToken)).IsLive(target));
     }
 
     /// <summary>
@@ -427,7 +427,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
         using var busy = await StartWaitingAsync(sibling, new LiveTreeQuery(sibling, sibling));
 
         var findings = await new LiveTreeInspector().FindLiveAsync(
-            [new LiveTreeQuery(target, project) { Workspaces = [solution] }]);
+            [new LiveTreeQuery(target, project) { Workspaces = [solution] }], TestContext.Current.CancellationToken);
 
         Assert.False(findings.IsLive(target));
     }
@@ -469,7 +469,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
             [
                 new LiveTreeQuery(library, deep, ["UnityLockfile"]),
                 new LiveTreeQuery(shallowLibrary, shallow, ["UnityLockfile"]),
-            ]);
+            ], TestContext.Current.CancellationToken);
 
         Assert.False(findings.Complete);
         Assert.False(findings.IsLive(library));
@@ -490,16 +490,16 @@ public sealed class LiveTreeInspectorTests : IDisposable
         var target = _temp.CreateDirectory("late", "target");
         var inspector = new LiveTreeInspector();
 
-        Assert.False((await inspector.FindLiveAsync([new LiveTreeQuery(target, project)])).IsLive(target));
+        Assert.False((await inspector.FindLiveAsync([new LiveTreeQuery(target, project)], TestContext.Current.CancellationToken)).IsLive(target));
 
         using var busy = await StartWaitingAsync(project, new LiveTreeQuery(target, project));
 
         // Still the old snapshot, so the process started a moment ago is not in it.
-        Assert.False((await inspector.FindLiveAsync([new LiveTreeQuery(target, project)])).IsLive(target));
+        Assert.False((await inspector.FindLiveAsync([new LiveTreeQuery(target, project)], TestContext.Current.CancellationToken)).IsLive(target));
 
         inspector.Invalidate();
 
-        Assert.True((await inspector.FindLiveAsync([new LiveTreeQuery(target, project)])).IsLive(target));
+        Assert.True((await inspector.FindLiveAsync([new LiveTreeQuery(target, project)], TestContext.Current.CancellationToken)).IsLive(target));
     }
 
     /// <summary>
@@ -523,7 +523,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
         // starting before it can report.
         using var running = await StartWaitingAsync(working, new LiveTreeQuery(working, working), copied);
 
-        var findings = await new LiveTreeInspector().FindOccupiedDirectoriesAsync();
+        var findings = await new LiveTreeInspector().FindOccupiedDirectoriesAsync(TestContext.Current.CancellationToken);
 
         Assert.True(findings.Complete);
         Assert.Contains(findings.Live, place =>
@@ -551,7 +551,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
 
         using var busy = await StartWaitingAsync(deep, new LiveTreeQuery(session, session));
 
-        var findings = await new LiveTreeInspector().FindLiveChildrenAsync([scratch]);
+        var findings = await new LiveTreeInspector().FindLiveChildrenAsync([scratch], TestContext.Current.CancellationToken);
 
         Assert.True(findings.Complete);
         Assert.Equal(session, Assert.Single(findings.Live).Directory);
@@ -566,7 +566,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
         var scratch = _temp.CreateDirectory("quiet");
         _temp.CreateDirectory("quiet", "session-1");
 
-        var findings = await new LiveTreeInspector().FindLiveChildrenAsync([scratch]);
+        var findings = await new LiveTreeInspector().FindLiveChildrenAsync([scratch], TestContext.Current.CancellationToken);
 
         Assert.True(findings.Complete);
         Assert.Empty(findings.Live);
@@ -586,7 +586,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
 
         using var busy = await StartWaitingAsync(scratch, new LiveTreeQuery(scratch, scratch));
 
-        var findings = await new LiveTreeInspector().FindLiveChildrenAsync([scratch]);
+        var findings = await new LiveTreeInspector().FindLiveChildrenAsync([scratch], TestContext.Current.CancellationToken);
 
         Assert.Empty(findings.Live);
     }
@@ -622,7 +622,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
 
         using var busy = await StartWaitingAsync(asAddressed, new LiveTreeQuery(session, session));
 
-        var findings = await new LiveTreeInspector().FindLiveChildrenAsync([scratch]);
+        var findings = await new LiveTreeInspector().FindLiveChildrenAsync([scratch], TestContext.Current.CancellationToken);
 
         Assert.Equal(session, Assert.Single(findings.Live).Directory, StringComparer.OrdinalIgnoreCase);
     }
@@ -640,7 +640,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
 
         using var browser = await StartLaunchedWithAsync(scratch, profile, $"--user-data-dir={profile}");
 
-        var findings = await new LiveTreeInspector().FindLiveChildrenAsync([scratch]);
+        var findings = await new LiveTreeInspector().FindLiveChildrenAsync([scratch], TestContext.Current.CancellationToken);
 
         Assert.True(findings.Complete);
         Assert.Equal(profile, Assert.Single(findings.Live).Directory, StringComparer.OrdinalIgnoreCase);
@@ -662,7 +662,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
 
         using var browser = await StartLaunchedWithAsync(scratch, profile, "-profile", inside);
 
-        var findings = await new LiveTreeInspector().FindLiveChildrenAsync([scratch]);
+        var findings = await new LiveTreeInspector().FindLiveChildrenAsync([scratch], TestContext.Current.CancellationToken);
 
         Assert.True(findings.Complete);
         Assert.Equal(profile, Assert.Single(findings.Live).Directory, StringComparer.OrdinalIgnoreCase);
@@ -686,7 +686,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
 
         using var browser = await StartLaunchedWithAsync(scratch, profile, $"--user-data-dir={asNamed}");
 
-        var findings = await new LiveTreeInspector().FindLiveChildrenAsync([scratch]);
+        var findings = await new LiveTreeInspector().FindLiveChildrenAsync([scratch], TestContext.Current.CancellationToken);
 
         Assert.Equal(profile, Assert.Single(findings.Live).Directory, StringComparer.OrdinalIgnoreCase);
     }
@@ -710,7 +710,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
 
         using var browser = await StartLaunchedWithAsync(scratch, profile, $"--user-data-dir={prefix}{profile}");
 
-        var findings = await new LiveTreeInspector().FindLiveChildrenAsync([scratch]);
+        var findings = await new LiveTreeInspector().FindLiveChildrenAsync([scratch], TestContext.Current.CancellationToken);
 
         Assert.Equal(profile, Assert.Single(findings.Live).Directory, StringComparer.OrdinalIgnoreCase);
     }
@@ -775,7 +775,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
 
         using var program = await StartLaunchedWithAsync(scratch, run, $"--log-file={log}");
 
-        var findings = await new LiveTreeInspector().FindLiveChildrenAsync([scratch]);
+        var findings = await new LiveTreeInspector().FindLiveChildrenAsync([scratch], TestContext.Current.CancellationToken);
 
         Assert.Equal(run, Assert.Single(findings.Live).Directory, StringComparer.OrdinalIgnoreCase);
     }
@@ -795,7 +795,7 @@ public sealed class LiveTreeInspectorTests : IDisposable
 
         using var browser = await StartLaunchedWithAsync(scratch, profile, $"--user-data-dir={profile}");
 
-        var findings = await new LiveTreeInspector().FindLiveChildrenAsync([asAsked]);
+        var findings = await new LiveTreeInspector().FindLiveChildrenAsync([asAsked], TestContext.Current.CancellationToken);
 
         Assert.Equal(
             Path.Combine(asAsked, "Profile-Folder-Asked"),

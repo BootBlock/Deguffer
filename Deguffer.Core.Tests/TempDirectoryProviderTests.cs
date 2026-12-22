@@ -65,9 +65,9 @@ public sealed class TempDirectoryProviderTests : IDisposable
         Abandoned(2048, "Windows", "Temp", "older.tmp");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [UserTemp, MachineTemp],
@@ -88,12 +88,12 @@ public sealed class TempDirectoryProviderTests : IDisposable
         Abandoned(2048, "temp", "nested", "older.tmp");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(UserTemp, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(Directory.Exists(UserTemp), "the temporary folder itself was deleted");
@@ -113,11 +113,11 @@ public sealed class TempDirectoryProviderTests : IDisposable
         var live = _temp.CreateFile(8192, "temp", "being-written.tmp");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(4096, plan.EstimatedBytes);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(stale));
         Assert.True(File.Exists(live), "a file written this minute was deleted from the temporary folder");
@@ -133,7 +133,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
     {
         TempDirectory.Age(_temp.CreateFile(4096, "temp", "recent.tmp"), TimeSpan.FromDays(6));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, plan.EstimatedBytes);
         Assert.True(plan.HasRecentContentHeldBack, "a folder full of recent files reported as clear");
@@ -151,11 +151,11 @@ public sealed class TempDirectoryProviderTests : IDisposable
         var twoDaysOld = TempDirectory.Age(_temp.CreateFile(4096, "temp", "yesterday.tmp"), TimeSpan.FromDays(2));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync(MinimumAge.WithinHours(1, DateTime.UtcNow));
+        var plan = await provider.PlanAsync(MinimumAge.WithinHours(1, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, plan.EstimatedBytes);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(twoDaysOld), "the user's shorter window widened what the clean took");
         Assert.Equal(0, result.BytesReclaimed);
@@ -171,11 +171,11 @@ public sealed class TempDirectoryProviderTests : IDisposable
         var tenDaysOld = TempDirectory.Age(_temp.CreateFile(4096, "temp", "old.tmp"), TimeSpan.FromDays(10));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync(MinimumAge.Within(TimeSpan.FromDays(30), DateTime.UtcNow));
+        var plan = await provider.PlanAsync(MinimumAge.Within(TimeSpan.FromDays(30), DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, plan.EstimatedBytes);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(tenDaysOld), "the floor overrode a stricter setting the user chose");
     }
@@ -196,7 +196,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
         Abandoned(1024, "temp", "abandoned.tmp");
 
         var provider = CreateProvider(new FakeLiveTreeInspector(busy));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<ClearDirectoryStep>(), s => s.Path == UserTemp);
 
@@ -209,7 +209,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
         Assert.Contains(plan.Notes, n =>
             n.Severity == PlanNoteSeverity.Warning && n.Message.Contains("live-session", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(Path.Combine(busy, "working.txt")), "a live scratch directory was emptied");
         Assert.Equal(1024, result.BytesReclaimed);
@@ -230,7 +230,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
 
         var tenant = new FakeTemporaryFolderTenant("Tool cache", "tool-cache");
         var provider = CreateProvider(tenants: [tenant]);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(UserTemp, tenant.AskedAbout);
 
@@ -243,7 +243,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
         Assert.Contains(plan.Notes, n =>
             n.Severity == PlanNoteSeverity.Information && n.Message.Contains("Tool cache", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(Path.Combine(owned, "compiled.bin")), "the temporary-folder row took another row's entry");
         Assert.False(File.Exists(Path.Combine(UserTemp, "abandoned.tmp")));
@@ -270,14 +270,14 @@ public sealed class TempDirectoryProviderTests : IDisposable
 
         var tenant = new FakeTemporaryFolderTenant("After Effects disk cache", Path.Combine(nested));
         var provider = CreateProvider(tenants: [tenant]);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<ClearDirectoryStep>(), s => s.Path == UserTemp);
 
         Assert.Equal([owned], step.OwnedElsewhere);
         Assert.Equal(2048 + 1024, step.EstimatedBytes);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(Path.Combine(owned, "frame.bin")), "the temporary-folder row took another row's entry");
         Assert.False(File.Exists(Path.Combine(UserTemp, "Adobe", "After Effects", "24.6", "beside.tmp")));
@@ -302,7 +302,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
         var provider = CreateProvider(
             liveTrees: new FakeLiveTreeInspector(Path.Combine(UserTemp, "Adobe")),
             tenants: [tenant]);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<ClearDirectoryStep>(), s => s.Path == UserTemp);
 
@@ -329,7 +329,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
         var plan = await CreateProvider(
             new FakeLiveTreeInspector(busy),
             scanner: scanner,
-            tenants: [new FakeTemporaryFolderTenant("Tool cache", "tool-cache")]).PlanAsync();
+            tenants: [new FakeTemporaryFolderTenant("Tool cache", "tool-cache")]).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<ClearDirectoryStep>(), s => s.Path == UserTemp);
 
@@ -361,14 +361,14 @@ public sealed class TempDirectoryProviderTests : IDisposable
             mutexes: new FakeNamedMutexes(live));
         var temp = CreateProvider(tenants: [tools]);
 
-        var tempPlan = await temp.PlanAsync();
-        var toolPlan = await tools.PlanAsync();
+        var tempPlan = await temp.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var toolPlan = await tools.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1024, tempPlan.EstimatedBytes);
         Assert.Equal(4096, toolPlan.EstimatedBytes);
 
-        var tempResult = await temp.ExecuteAsync(tempPlan);
-        var toolResult = await tools.ExecuteAsync(toolPlan);
+        var tempResult = await temp.ExecuteAsync(tempPlan, ct: TestContext.Current.CancellationToken);
+        var toolResult = await tools.ExecuteAsync(toolPlan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(
             File.Exists(Path.Combine(UserTemp, "Roslyn", "AnalyzerAssemblyLoader", live, "Analyzer.dll")),
@@ -406,7 +406,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
 
         var plan = await CreateProvider(
             new FakeLiveTreeInspector(owned),
-            tenants: [new FakeTemporaryFolderTenant("Tool cache", "tool-cache")]).PlanAsync();
+            tenants: [new FakeTemporaryFolderTenant("Tool cache", "tool-cache")]).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<ClearDirectoryStep>(), s => s.Path == UserTemp);
 
@@ -431,12 +431,12 @@ public sealed class TempDirectoryProviderTests : IDisposable
         Abandoned(8192, "temp", "live-session", "working.txt");
 
         var provider = CreateProvider(new FakeLiveTreeInspector(busy));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // Standing in for the over-broad rule: the folder is still there and its contents are gone.
         File.Delete(Path.Combine(busy, "working.txt"));
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c =>
@@ -455,7 +455,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
         Abandoned(1024, "temp", "old.tmp");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([UserTemp], plan.Steps.OfType<ClearDirectoryStep>().Select(s => s.Path));
         Assert.DoesNotContain(@"C:\", plan.TargetedPaths);
@@ -487,7 +487,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
         Abandoned(1024, "temp", "old.tmp");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([UserTemp], plan.Steps.OfType<ClearDirectoryStep>().Select(s => s.Path));
         Assert.DoesNotContain(elsewhere, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -496,7 +496,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
             n.Severity == PlanNoteSeverity.Warning
             && n.Message.Contains("called Temp or Tmp", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(
             File.Exists(Path.Combine(elsewhere, "letter.docx")),
@@ -520,7 +520,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
         _environment.WithTempPath(elsewhere).WithEnvironmentVariable("TMP", elsewhere);
         Abandoned(1024, "temp", "old.tmp");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var note = Assert.Single(
             plan.Notes, n => n.Message.Contains("will not empty", StringComparison.Ordinal));
@@ -548,7 +548,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
 
         _environment.WithTempPath(session);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(session, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
     }
@@ -580,7 +580,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
         _environment.WithTempPath(session).WithEnvironmentVariable("TEMP", outer);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(session, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain(outer, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -589,7 +589,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
             n.Severity == PlanNoteSeverity.Warning
             && n.Message.Contains("sits inside it", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(session), "a temporary folder was deleted rather than cleared");
         Assert.True(
@@ -629,12 +629,12 @@ public sealed class TempDirectoryProviderTests : IDisposable
             .WithEnvironmentVariable("TEMP", session);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(session, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain(outer, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(session), "the inner temporary folder was deleted");
         Assert.False(File.Exists(inSession), "the inner folder was not cleared");
@@ -653,7 +653,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
 
         _environment.WithEnvironmentVariable("TMP", inside);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(inside, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(MachineTemp, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -673,7 +673,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
         Abandoned(2048, "Windows", "Temp", "old.tmp");
         _environment.WithEnvironmentVariable("TMP", MachineTemp);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps, s => s.SelectionKey == MachineTemp);
 
@@ -695,7 +695,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
         Abandoned(1024, "temp", "old.tmp");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(inside, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n =>
@@ -703,7 +703,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
             && n.Message.Contains(inside, StringComparison.OrdinalIgnoreCase)
             && n.Message.Contains("one of your own folders", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(letter));
     }
@@ -723,7 +723,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
         _environment.WithEnvironmentVariable("TMP", refused);
         _environment.WithEnvironmentVariable("TEMP", kept);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n =>
             n.Severity == PlanNoteSeverity.Warning
@@ -742,7 +742,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
         _environment.WithEnvironmentVariable("TMP", _temp.Path);
         Abandoned(1024, "temp", "old.tmp");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(_temp.Path, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n =>
@@ -764,7 +764,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
         Abandoned(1024, "temp", "old.tmp");
         Abandoned(2048, "second", "Temp", "old.tmp");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [UserTemp, other],
@@ -809,7 +809,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
 
         Abandoned(1024, "temp", "old.tmp");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([UserTemp], plan.Steps.OfType<ClearDirectoryStep>().Select(s => s.Path));
         Assert.Equal(1024, plan.EstimatedBytes);
@@ -825,7 +825,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
         Abandoned(1024, "temp", "old.tmp");
         Abandoned(2048, "Windows", "Temp", "old.tmp");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.RequiresElevation);
         Assert.False(Assert.Single(plan.Steps, s => s.SelectionKey == UserTemp).RequiresElevation);
@@ -848,7 +848,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
         _temp.CreateFile(64, "Windows", "Installer", "patch.msp");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var asserted in new[] { _system.WindowsDirectory, winSxS, installer })
         {
@@ -857,7 +857,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
                 p.Path.Equals(asserted, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(winSxS), "the component store was destroyed");
         Assert.True(Directory.Exists(installer), "the installer cache was destroyed");
@@ -881,7 +881,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
         DirectoryLink.Create(kind, linked, outside);
         _environment.WithEnvironmentVariable("TEMP", linked);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(linked, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n => n.Message.Contains("link to somewhere else", StringComparison.Ordinal));
@@ -899,7 +899,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
     {
         Abandoned(1024, "temp", "old.tmp");
 
-        var plan = await CreateProvider(FakeLiveTreeInspector.CannotTell).PlanAsync();
+        var plan = await CreateProvider(FakeLiveTreeInspector.CannotTell).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p =>
@@ -919,11 +919,11 @@ public sealed class TempDirectoryProviderTests : IDisposable
         var gone = Abandoned(1024, "temp", "old.tmp");
 
         var provider = CreateProvider(new FakeLiveTreeInspector().WithUnanswered(MachineTemp));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([UserTemp], plan.Steps.OfType<ClearDirectoryStep>().Select(s => s.Path));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(gone));
         Assert.True(File.Exists(kept), "a folder nothing could check was emptied");
@@ -941,7 +941,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
         Abandoned(1024, "temp", "old.tmp");
 
         var declared = Assert.Single(
-            await CreateProvider(new FakeLiveTreeInspector().WithUnanswered(MachineTemp)).DiscoverToolRootsAsync());
+            await CreateProvider(new FakeLiveTreeInspector().WithUnanswered(MachineTemp)).DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal(MachineTemp, declared.Path, ignoreCase: true);
         Assert.Contains("could not tell whether a running program is working in", declared.Reason, StringComparison.Ordinal);
@@ -956,14 +956,14 @@ public sealed class TempDirectoryProviderTests : IDisposable
     {
         Abandoned(1024, "temp", "old.tmp");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Message.Contains(
             $"{AppPreferences.Default.MinimumTemporaryFileAgeDays} days", StringComparison.Ordinal));
 
         // And the number is the setting's rather than a constant of the provider's own.
         var shorter = await CreateProvider(
-            preferences: AppPreferences.Default with { MinimumTemporaryFileAgeDays = 2 }).PlanAsync();
+            preferences: AppPreferences.Default with { MinimumTemporaryFileAgeDays = 2 }).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(shorter.Notes, n =>
             n.Message.Contains("2 days", StringComparison.Ordinal));
@@ -1060,7 +1060,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
 
         var plan = await CreateProvider(
             preferences: AppPreferences.Default with { MinimumTemporaryFileAgeDays = 0 })
-            .PlanAsync(MinimumAge.WithinHours(8, DateTime.UtcNow));
+            .PlanAsync(MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning
             && n.Message.Contains("however recently it was written", StringComparison.Ordinal));
@@ -1084,12 +1084,12 @@ public sealed class TempDirectoryProviderTests : IDisposable
         var provider = CreateProvider(
             preferences: AppPreferences.Default with { MinimumTemporaryFileAgeDays = 0 });
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(4096, plan.EstimatedBytes);
         Assert.False(plan.Keep.IsOn, "a floor of zero left a guard on the plan");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(justWritten), "the age limit was set to zero and the file survived");
         Assert.Equal(4096, result.BytesReclaimed);
@@ -1110,7 +1110,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
         _temp.CreateFile(4096, "temp", "being-written.tmp");
 
         var plan = await CreateProvider(
-            preferences: AppPreferences.Default with { MinimumTemporaryFileAgeDays = 0 }).PlanAsync();
+            preferences: AppPreferences.Default with { MinimumTemporaryFileAgeDays = 0 }).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var note = Assert.Single(
             plan.Notes, n => n.Message.Contains("No age limit", StringComparison.Ordinal));
@@ -1134,11 +1134,11 @@ public sealed class TempDirectoryProviderTests : IDisposable
         var provider = CreateProvider(
             preferences: AppPreferences.Default with { MinimumTemporaryFileAgeDays = 0 });
 
-        var plan = await provider.PlanAsync(MinimumAge.WithinHours(8, DateTime.UtcNow));
+        var plan = await provider.PlanAsync(MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, plan.EstimatedBytes);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(justWritten), "no floor let the clean past the user's own guard");
     }
@@ -1157,7 +1157,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
 
         var plan = await CreateProvider(
             preferences: AppPreferences.Default with { MinimumTemporaryFileAgeDays = configured })
-            .PlanAsync();
+            .PlanAsync(ct: TestContext.Current.CancellationToken);
 
         if (applied == 0)
         {
@@ -1185,7 +1185,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
         Abandoned(4096, "temp", "old.tmp");
         _temp.CreateFile(64, "temp", "written-just-now.tmp");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.All(plan.Steps, step => Assert.Null(step.LastWritten));
     }
@@ -1200,7 +1200,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
     {
         Abandoned(1024, "temp", "old.tmp");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.Keep.IsOn, "the plan did not carry the floor the removal has to apply");
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("as you asked", StringComparison.Ordinal));
@@ -1208,7 +1208,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
         // And with a guard the user did set, the sentence appears and quotes THEIR window rather
         // than the one actually in force. The floor is stricter, so the two differ — and this is the
         // only provider on which they can, which makes it the only place the mistake is visible.
-        var guarded = await CreateProvider().PlanAsync(MinimumAge.WithinHours(8, DateTime.UtcNow));
+        var guarded = await CreateProvider().PlanAsync(MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         var asked = Assert.Single(
             guarded.Notes, n => n.Message.Contains("as you asked", StringComparison.Ordinal));
@@ -1228,7 +1228,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
     [Fact]
     public async Task AnEmptyTemporaryFolderIsClearRatherThanUnexamined()
     {
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, plan.EstimatedBytes);
         Assert.False(plan.WasNotExamined);
@@ -1254,11 +1254,11 @@ public sealed class TempDirectoryProviderTests : IDisposable
         using var undeletable = new UndeletableFile(guarded);
 
         var provider = CreateProvider();
-        var first = await provider.PlanAsync();
+        var first = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(4096 + 1024, first.EstimatedBytes);
 
-        var result = await provider.ExecuteAsync(first);
+        var result = await provider.ExecuteAsync(first, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1024, result.BytesReclaimed);
         Assert.Equal(new RefusalTally(1, 4096), result.Refused.Denied);
@@ -1267,7 +1267,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
 
         Abandoned(2048, "temp", "arrived-since.tmp");
 
-        var next = await provider.PlanAsync();
+        var next = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2048, next.EstimatedBytes);
         Assert.True(next.HasRefusedContent);
@@ -1297,15 +1297,15 @@ public sealed class TempDirectoryProviderTests : IDisposable
 
         try
         {
-            await provider.ExecuteAsync(await provider.PlanAsync());
-            Assert.Equal(0, (await provider.PlanAsync()).EstimatedBytes);
+            await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
+            Assert.Equal(0, (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).EstimatedBytes);
         }
         finally
         {
             undeletable.Dispose();
         }
 
-        var lifted = await provider.PlanAsync();
+        var lifted = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(4096, lifted.EstimatedBytes);
         Assert.False(lifted.HasRefusedContent);
@@ -1323,16 +1323,16 @@ public sealed class TempDirectoryProviderTests : IDisposable
         Abandoned(1024, "temp", "abandoned.tmp");
 
         var provider = CreateProvider();
-        var first = await provider.PlanAsync();
+        var first = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         using (new FileStream(state, FileMode.Open, FileAccess.Read, FileShare.None))
         {
-            var result = await provider.ExecuteAsync(first);
+            var result = await provider.ExecuteAsync(first, ct: TestContext.Current.CancellationToken);
 
             Assert.Equal(new RefusalTally(1, 2048), result.Refused.InUse);
             Assert.Equal(default, result.Refused.Denied);
 
-            var next = await provider.PlanAsync();
+            var next = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
             Assert.Equal(0, next.EstimatedBytes);
             Assert.Contains(next.Notes, n =>
@@ -1342,7 +1342,7 @@ public sealed class TempDirectoryProviderTests : IDisposable
             Assert.DoesNotContain(next.Notes, n => n.Message.Contains("would not let Deguffer", StringComparison.Ordinal));
         }
 
-        Assert.Equal(2048, (await provider.PlanAsync()).EstimatedBytes);
+        Assert.Equal(2048, (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).EstimatedBytes);
     }
 
     /// <summary>
@@ -1365,8 +1365,8 @@ public sealed class TempDirectoryProviderTests : IDisposable
         Abandoned(1024, "profile", "AppData", "Local", "Temp", "abandoned", "old.tmp");
 
         var provider = CreateProvider(new FakeLiveTreeInspector(busy));
-        var plan = await provider.PlanAsync();
-        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider]);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(busy, StringComparison.OrdinalIgnoreCase));
 
@@ -1390,8 +1390,8 @@ public sealed class TempDirectoryProviderTests : IDisposable
         using var denied = DeniedDirectory.WithUnreadableAttributes(UserTemp);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
-        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider]);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.False(policy.MayRemove(idle).IsAllowed);

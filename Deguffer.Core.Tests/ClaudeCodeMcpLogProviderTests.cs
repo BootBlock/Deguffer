@@ -59,11 +59,11 @@ public sealed class ClaudeCodeMcpLogProviderTests : IDisposable
     [Fact]
     public async Task ReportsNotPresentWhereNoServerHasALog()
     {
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
 
         Directory.CreateDirectory(Path.Combine(Project(), "errors"));
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -74,9 +74,9 @@ public sealed class ClaudeCodeMcpLogProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { first, second }.Order(StringComparer.OrdinalIgnoreCase),
@@ -101,12 +101,12 @@ public sealed class ClaudeCodeMcpLogProviderTests : IDisposable
         File.WriteAllBytes(Path.Combine(sibling, "entry.jsonl"), new byte[256]);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(sibling, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(sibling, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(sibling), $"{name} was removed beside a server's log");
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -125,12 +125,12 @@ public sealed class ClaudeCodeMcpLogProviderTests : IDisposable
         File.WriteAllBytes(file, new byte[256]);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(file, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(file, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(file), "a file beside the project folders was removed");
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -144,7 +144,7 @@ public sealed class ClaudeCodeMcpLogProviderTests : IDisposable
         var tool = Path.GetDirectoryName(Cache)!;
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var path in new[] { tool, Cache, project })
         {
@@ -152,7 +152,7 @@ public sealed class ClaudeCodeMcpLogProviderTests : IDisposable
             Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(log));
         Assert.True(Directory.Exists(project), "the project's folder was removed with its log");
@@ -167,7 +167,7 @@ public sealed class ClaudeCodeMcpLogProviderTests : IDisposable
         Directory.CreateDirectory(errors);
 
         var provider = CreateProvider();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var policy = new ExploreActionPolicy([], provider.ToolRoots, new FakeVolumeInventory());
 
@@ -196,7 +196,7 @@ public sealed class ClaudeCodeMcpLogProviderTests : IDisposable
         using var denied = DeniedDirectory.WithUnreadableAttributes(Cache);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
 
@@ -221,15 +221,15 @@ public sealed class ClaudeCodeMcpLogProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("link", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(bystander), "a file was deleted through a linked log folder");
     }
@@ -251,13 +251,13 @@ public sealed class ClaudeCodeMcpLogProviderTests : IDisposable
         SymbolicLink.ToDirectory(link, outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([log], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == link && p.Reason == CacheLevelWalk.LinkReason);
         Assert.Contains(plan.Notes, n => n.Message.Contains(link, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(log));
         Assert.True(File.Exists(bystander), "a server's log was deleted through a linked project folder");
@@ -273,9 +273,9 @@ public sealed class ClaudeCodeMcpLogProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Empty(plan.TargetedPaths);
@@ -287,7 +287,7 @@ public sealed class ClaudeCodeMcpLogProviderTests : IDisposable
     {
         var log = ServerLog("filesystem", age: TimeSpan.FromDays(40));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps);
 
@@ -305,7 +305,7 @@ public sealed class ClaudeCodeMcpLogProviderTests : IDisposable
         var log = ServerLog("filesystem");
         _environment.WithEnvironmentVariable(ClaudeCodeHome.ConfigDirectoryVariable, Path.Combine(_temp.Path, "moved"));
 
-        Assert.Equal([log], (await CreateProvider().PlanAsync()).TargetedPaths);
+        Assert.Equal([log], (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     [Fact]
@@ -314,15 +314,15 @@ public sealed class ClaudeCodeMcpLogProviderTests : IDisposable
         var provider = CreateProvider();
         Directory.CreateDirectory(Project());
 
-        Assert.Empty((await provider.PlanAsync()).TargetedPaths);
+        Assert.Empty((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
 
         var log = ServerLog("filesystem");
 
-        Assert.Empty((await provider.PlanAsync()).TargetedPaths);
+        Assert.Empty((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
 
         provider.InvalidateCaches();
 
-        Assert.Equal([log], (await provider.PlanAsync()).TargetedPaths);
+        Assert.Equal([log], (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>§7.4: the places named without planning hold every server's log in every project.</summary>

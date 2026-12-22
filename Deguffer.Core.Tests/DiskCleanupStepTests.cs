@@ -133,7 +133,7 @@ public sealed class DiskCleanupStepTests : IDisposable
         Directory.CreateDirectory(Download);
         File.WriteAllBytes(Path.Combine(Download, "update.cab"), new byte[16]);
 
-        var result = await executor.ExecuteAsync(Planning(Installation()), runReach: null, residue: null, activity: null, progress: null, underway: null, CancellationToken.None);
+        var result = await executor.ExecuteAsync(Planning(Installation()), runReach: null, residue: null, activity: null, progress: null, underway: null, TestContext.Current.CancellationToken);
         var timing = Assert.Single(result.Steps).Timing;
 
         Assert.Single(handlers.Purged);
@@ -164,7 +164,7 @@ public sealed class DiskCleanupStepTests : IDisposable
             Keep = MinimumAge.Within(TimeSpan.FromDays(7), DateTime.UtcNow),
         };
 
-        var result = await executor.ExecuteAsync(plan, runReach: null, residue: null, activity: null, progress: null, underway: null, CancellationToken.None);
+        var result = await executor.ExecuteAsync(plan, runReach: null, residue: null, activity: null, progress: null, underway: null, TestContext.Current.CancellationToken);
 
         var outcome = Assert.Single(result.Steps);
         Assert.False(outcome.Succeeded);
@@ -193,7 +193,7 @@ public sealed class DiskCleanupStepTests : IDisposable
             Download,
             () => measuredDuringTheLook = measuring.Task.Wait(TimeSpan.FromSeconds(10)));
 
-        var result = await Executing(handlers, Planning(Installation()), fs);
+        var result = await Executing(handlers, Planning(Installation()), fs, TestContext.Current.CancellationToken);
 
         Assert.True(measuredDuringTheLook, "the handler did not measure while the look was walking");
         Assert.True(Assert.Single(result.Steps).Succeeded);
@@ -221,7 +221,7 @@ public sealed class DiskCleanupStepTests : IDisposable
         };
 
         // Every file is written now, so each one is within the week the guard keeps.
-        var result = await Executing(handlers, plan);
+        var result = await Executing(handlers, plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Assert.Single(result.Steps).Succeeded);
         Assert.Empty(handlers.Purged);

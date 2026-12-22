@@ -73,7 +73,7 @@ public sealed class WalkThreadCountTests
                 },
                 static _ => { },
                 TimeProvider.System,
-                CancellationToken.None),
+                TestContext.Current.CancellationToken),
             TaskCreationOptions.LongRunning);
 
         tree.WaitForFullCount(HangGuard);

@@ -40,8 +40,8 @@ public sealed class TypeScriptTypingsCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -60,9 +60,9 @@ public sealed class TypeScriptTypingsCacheProviderTests : IDisposable
         File.WriteAllText(vendorFile, "keep");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { older, current }.Order(StringComparer.OrdinalIgnoreCase),
@@ -75,7 +75,7 @@ public sealed class TypeScriptTypingsCacheProviderTests : IDisposable
                 p.Path.Equals(survivor, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -97,7 +97,7 @@ public sealed class TypeScriptTypingsCacheProviderTests : IDisposable
         var idle = CreateVersion("5.8");
         var working = CreateVersion("6.0");
 
-        var plan = await CreateProvider(new FakeLiveTreeInspector(working)).PlanAsync();
+        var plan = await CreateProvider(new FakeLiveTreeInspector(working)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([idle], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(working, StringComparison.OrdinalIgnoreCase));
@@ -110,7 +110,7 @@ public sealed class TypeScriptTypingsCacheProviderTests : IDisposable
     {
         var version = CreateVersion("6.0");
 
-        var plan = await CreateProvider(FakeLiveTreeInspector.CannotTell).PlanAsync();
+        var plan = await CreateProvider(FakeLiveTreeInspector.CannotTell).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(version, StringComparison.OrdinalIgnoreCase));
@@ -142,7 +142,7 @@ public sealed class TypeScriptTypingsCacheProviderTests : IDisposable
     {
         CreateVersion("6.0");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(plan.TargetedPaths);
         Assert.All(plan.TargetedPaths, path => Assert.False(path.StartsWith(@"\\?\", StringComparison.Ordinal), path));

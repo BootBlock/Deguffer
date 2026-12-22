@@ -61,7 +61,7 @@ public sealed class MapHitTestTests
         }
 
         gated.Open();
-        await arriving.Finished.WaitAsync(TimeSpan.FromSeconds(20));
+        await arriving.Finished.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
         _owner.RunPending();
 
         foreach (var (x, y) in Grid())

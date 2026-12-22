@@ -51,7 +51,7 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
             .Folder(At("Photos"))
             .File(At("Photos", "beach.jpg"), onDisk: 6_000);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = OnlyStep(plan);
         Assert.Equal(_root, step.SyncRoot);
@@ -70,7 +70,7 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
     {
         _cloud.File(At("report.docx"), onDisk: 4_000);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         OnlyStep(plan);
         Assert.Empty(CleanedPlaceCoverage.Cleaned(plan));
@@ -85,7 +85,7 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
     {
         _cloud.File(At("report.docx"), onDisk: 4_000);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
 
@@ -117,7 +117,7 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
             .Folder(At("Always here", "Deeper"))
             .File(At("Always here", "Deeper", "inherits too.txt"), onDisk: 900);
 
-        var plan = await CreateProvider().PlanAsync(keep);
+        var plan = await CreateProvider().PlanAsync(keep, ct: TestContext.Current.CancellationToken);
 
         var step = OnlyStep(plan);
         Assert.Equal([At("goes.txt")], step.Files.Select(f => f.Path));
@@ -145,7 +145,7 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
             .PlainFolder(At("Loose"))
             .File(At("Loose", "goes.txt"), onDisk: 100);
 
-        var step = OnlyStep(await CreateProvider().PlanAsync());
+        var step = OnlyStep(await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.Equal([At("Loose", "goes.txt")], step.Files.Select(f => f.Path));
     }
@@ -161,7 +161,7 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
             .File(At("Locked", "inside.txt"), onDisk: 100)
             .File(At("goes.txt"), onDisk: 100);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([At("goes.txt")], OnlyStep(plan).Files.Select(f => f.Path));
     }
@@ -171,7 +171,7 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
     {
         _cloud.PlainFile(At("local only.txt")).File(At("goes.txt"), onDisk: 100);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([At("goes.txt")], OnlyStep(plan).Files.Select(f => f.Path));
     }
@@ -186,7 +186,7 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
             .File(Path.Combine(other, "theirs.txt"), onDisk: 100)
             .File(At("goes.txt"), onDisk: 100);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(_root, OnlyStep(plan).SyncRoot);
         Assert.Contains(plan.Notes, n => n.Message.Contains("ElsewhereDrive", StringComparison.Ordinal)
@@ -216,7 +216,7 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
             .File(Path.Combine(stopped, "idle.docx"), onDisk: 500);
         _cloud.Stop(stopped);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var steps = plan.Steps.Cast<ReleaseLocalCopiesStep>().ToList();
         Assert.Equal([_root, work], steps.Select(step => step.SyncRoot));
@@ -238,8 +238,8 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
         var provider = new CloudLocalCopiesProvider(
             cloud, _environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning, new FakeDirectoryScanner());
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True(await CreateProvider().IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -252,7 +252,7 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
         _cloud.File(At("report.docx"), onDisk: 4_000);
         _cloud.Stop(_root);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -265,7 +265,7 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
     {
         _cloud.File(At("today.txt"), onDisk: 100, newest: DateTime.UtcNow.ToFileTimeUtc());
 
-        var plan = await CreateProvider().PlanAsync(MinimumAge.WithinHours(8, DateTime.UtcNow));
+        var plan = await CreateProvider().PlanAsync(MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.HasRecentContentHeldBack);
@@ -276,7 +276,7 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
     {
         _cloud.File(At("online.txt"), onDisk: 0);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.False(plan.WasNotExamined);
@@ -293,8 +293,8 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
             .File(At("pinned.txt"), onDisk: 3_000, pin: PinState.Pinned)
             .PlainFile(At("plain.txt"));
 
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([At("a.txt"), At("b.txt")], _cloud.Unpinned.Order());
         Assert.Equal(PinState.Pinned, _cloud.PlaceholderAt(At("pinned.txt"))!.Pin);
@@ -321,13 +321,13 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
             .File(At("Pinned later", "inside.txt"), onDisk: 200)
             .File(At("goes.txt"), onDisk: 300);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Equal(3, OnlyStep(plan).Files.Count);
 
         _cloud.Change(At("edited later.txt"), p => p with { ModifiedBytes = 5, InSync = false });
         _cloud.Change(At("Pinned later"), p => p with { Pin = PinState.Pinned });
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([At("goes.txt")], _cloud.Unpinned);
         Assert.Equal(300, result.BytesRequested);
@@ -341,10 +341,10 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
         var provider = CreateProvider();
         _cloud.File(At("planned.txt"), onDisk: 100);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         _cloud.File(At("arrived later.txt"), onDisk: 900);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([At("planned.txt")], _cloud.Asked);
     }
@@ -355,10 +355,10 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
         var provider = CreateProvider();
         _cloud.File(At("a.txt"), onDisk: 100);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         _cloud.Stop(_root);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(_cloud.Asked);
         var outcome = Assert.Single(result.Steps);
@@ -374,7 +374,7 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
         var provider = CreateProvider();
         _cloud.File(At("a.txt"), onDisk: 100).File(At("b.txt"), onDisk: 200);
 
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         var checks = result.Verification!.Checks.Where(c => c.Subject != _root).ToList();
         Assert.Equal([At("a.txt"), At("b.txt")], checks.Select(c => c.Subject).Order());
@@ -393,7 +393,7 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
         var file = _temp.CreateFile(100, "OneDrive", "a.txt");
         _cloud.File(file, onDisk: 100);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         _cloud.BeforeRelease = path =>
         {
@@ -401,7 +401,7 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
             _cloud.Remove(path);
         };
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         var check = Assert.Single(result.Verification!.Checks, c => c.Subject == file);
         Assert.Equal(VerificationOutcome.Failed, check.Outcome);
@@ -419,10 +419,10 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
         var folder = At("Gone");
         _cloud.Folder(folder).File(Path.Combine(folder, "a.txt"), onDisk: 100);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         _cloud.Remove(folder);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         var check = Assert.Single(result.Verification!.Checks, c => c.Subject == Path.Combine(folder, "a.txt"));
         Assert.Equal(VerificationOutcome.RemovedFromOutside, check.Outcome);
@@ -434,10 +434,10 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
         var provider = CreateProvider();
         _cloud.File(At("a.txt"), onDisk: 100);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         _cloud.BeforeRelease = path => _cloud.PlainFile(path);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         var check = Assert.Single(result.Verification!.Checks, c => c.Subject == At("a.txt"));
         Assert.Equal(VerificationOutcome.Survived, check.Outcome);
@@ -453,10 +453,10 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
         var provider = CreateProvider();
         _cloud.File(At("moved.txt"), onDisk: 100).File(At("goes.txt"), onDisk: 200);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         _cloud.Redirect(At("moved.txt"), @"C:\Users\testuser\Elsewhere\moved.txt");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([At("goes.txt")], _cloud.Unpinned);
         Assert.Equal(200, result.BytesRequested);
@@ -473,7 +473,7 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
         _cloud.File(At("goes.txt"), onDisk: 200);
         _cloud.Locate(_root, @"D:\Relocated\OneDrive");
 
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([At("goes.txt")], _cloud.Unpinned);
         Assert.Equal(200, result.BytesRequested);
@@ -486,9 +486,9 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
         _cloud.RefusesToListRoots = true;
         var provider = CreateProvider();
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning
             && n.Message.Contains("would not list", StringComparison.Ordinal));
@@ -500,7 +500,7 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
     {
         _cloud.Folder(At("Locked")).Refuse(At("Locked")).File(At("Locked", "inside.txt"), onDisk: 100);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.HasUnreadableRoot);
@@ -516,7 +516,7 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
     {
         _cloud.File(At("pinned.txt"), onDisk: 100, pin: PinState.Pinned);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -528,7 +528,7 @@ public sealed class CloudLocalCopiesProviderTests : IDisposable
     {
         _cloud.File(At("a.txt"), onDisk: 100);
 
-        var requirement = ConfirmationRequirement.For(await CreateProvider().PlanAsync());
+        var requirement = ConfirmationRequirement.For(await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.Equal(ConfirmationLevel.Acknowledgement, requirement.Level);
         Assert.Equal(ConfirmationVerb.Release, requirement.Verb);

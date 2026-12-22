@@ -63,15 +63,15 @@ public sealed class ChromiumPackagedApplicationTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var application = Assert.Single(provider.Applications());
+        var application = Assert.Single(provider.Applications(TestContext.Current.CancellationToken));
         Assert.Equal(userData, application.Path, StringComparer.OrdinalIgnoreCase);
         Assert.Equal("Chat (packaged)", application.Name);
         Assert.Equal("Chat", application.ProcessName);
         Assert.Equal(ChromiumLayout.Browser, application.Layout);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { codeCache, webCache }.Order(StringComparer.OrdinalIgnoreCase),
@@ -84,7 +84,7 @@ public sealed class ChromiumPackagedApplicationTests : IDisposable
                 p.Path.Equals(survivor, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -118,13 +118,13 @@ public sealed class ChromiumPackagedApplicationTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.Empty(provider.Applications());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Empty(provider.Applications(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Empty(plan.TargetedPaths);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         Assert.True(Directory.Exists(bystander));
     }
 
@@ -143,8 +143,8 @@ public sealed class ChromiumPackagedApplicationTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.Empty(provider.Applications());
-        Assert.DoesNotContain(bystander, (await provider.PlanAsync()).TargetedPaths, StringComparer.OrdinalIgnoreCase);
+        Assert.Empty(provider.Applications(TestContext.Current.CancellationToken));
+        Assert.DoesNotContain(bystander, (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -160,8 +160,8 @@ public sealed class ChromiumPackagedApplicationTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.Empty(provider.Applications());
-        Assert.DoesNotContain(bystander, (await provider.PlanAsync()).TargetedPaths, StringComparer.OrdinalIgnoreCase);
+        Assert.Empty(provider.Applications(TestContext.Current.CancellationToken));
+        Assert.DoesNotContain(bystander, (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -180,12 +180,12 @@ public sealed class ChromiumPackagedApplicationTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.Equal(userData, Assert.Single(provider.Applications()).Path, StringComparer.OrdinalIgnoreCase);
+        Assert.Equal(userData, Assert.Single(provider.Applications(TestContext.Current.CancellationToken)).Path, StringComparer.OrdinalIgnoreCase);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.DoesNotContain(plan.TargetedPaths, p => p.StartsWith(nested, StringComparison.OrdinalIgnoreCase));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         Assert.True(Directory.Exists(bystander));
     }
 
@@ -204,6 +204,6 @@ public sealed class ChromiumPackagedApplicationTests : IDisposable
 
         Assert.Equal(
             ["Chat", "Chat (packaged)"],
-            CreateProvider().Applications().Select(a => a.Name).Order(StringComparer.Ordinal));
+            CreateProvider().Applications(TestContext.Current.CancellationToken).Select(a => a.Name).Order(StringComparer.Ordinal));
     }
 }

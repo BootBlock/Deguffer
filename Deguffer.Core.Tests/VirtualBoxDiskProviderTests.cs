@@ -95,7 +95,7 @@ public sealed class VirtualBoxDiskProviderTests : IDisposable
     [Fact]
     public async Task NoSettingsMeansNoRow()
     {
-        Assert.False(await Provider().IsPresentAsync());
+        Assert.False(await Provider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -118,7 +118,7 @@ public sealed class VirtualBoxDiskProviderTests : IDisposable
         Assert.Empty(inventory.Problems);
         Assert.Contains(inventory.Storage(), storage => storage.Path == vbox);
 
-        var text = Text(await Provider().PlanAsync());
+        var text = Text(await Provider().PlanAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.Contains("The machine has 1 snapshot", text, StringComparison.Ordinal);
         Assert.True(
@@ -160,8 +160,8 @@ public sealed class VirtualBoxDiskProviderTests : IDisposable
 
         var provider = Provider();
 
-        Assert.Contains("a disk registered with VirtualBox that no virtual machine uses", Text(await provider.PlanAsync()), StringComparison.OrdinalIgnoreCase);
-        Assert.Contains(await provider.RegisteredStorageAsync(), storage => storage.Path == orphan);
+        Assert.Contains("a disk registered with VirtualBox that no virtual machine uses", Text(await provider.PlanAsync(ct: TestContext.Current.CancellationToken)), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(await provider.RegisteredStorageAsync(TestContext.Current.CancellationToken), storage => storage.Path == orphan);
     }
 
     /// <summary>A disk the global registry lists and a machine attaches, as older VirtualBox kept them, is that machine's.</summary>
@@ -187,9 +187,9 @@ public sealed class VirtualBoxDiskProviderTests : IDisposable
 
         var provider = Provider();
 
-        Assert.Contains("The machine is in a saved state", Text(await provider.PlanAsync()), StringComparison.Ordinal);
+        Assert.Contains("The machine is in a saved state", Text(await provider.PlanAsync(ct: TestContext.Current.CancellationToken)), StringComparison.Ordinal);
         Assert.Contains(
-            await provider.RegisteredStorageAsync(),
+            await provider.RegisteredStorageAsync(TestContext.Current.CancellationToken),
             storage => storage.Path == Path.Combine(MachineFolder, "Snapshots", "2026-11-11T10-00-00-000000000Z.sav"));
     }
 
@@ -199,7 +199,7 @@ public sealed class VirtualBoxDiskProviderTests : IDisposable
         var gone = Path.Combine(_environment.UserProfile, "VirtualBox VMs", "Gone", "Gone.vbox");
         Global($"""<MachineEntry uuid="{"{"}aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa{"}"}" src="{gone}"/>""");
 
-        var missing = Assert.Single((await Provider().PlanAsync()).Notes, note => note.Severity == PlanNoteSeverity.Warning);
+        var missing = Assert.Single((await Provider().PlanAsync(ct: TestContext.Current.CancellationToken)).Notes, note => note.Severity == PlanNoteSeverity.Warning);
 
         Assert.Contains(gone, missing.Message, StringComparison.Ordinal);
         Assert.Contains("missing", missing.Message, StringComparison.Ordinal);
@@ -213,7 +213,7 @@ public sealed class VirtualBoxDiskProviderTests : IDisposable
 
         var provider = Provider();
 
-        Assert.True(await provider.IsPresentAsync());
-        Assert.Contains("would not let Deguffer read VirtualBox's list", Text(await provider.PlanAsync()), StringComparison.Ordinal);
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Contains("would not let Deguffer read VirtualBox's list", Text(await provider.PlanAsync(ct: TestContext.Current.CancellationToken)), StringComparison.Ordinal);
     }
 }

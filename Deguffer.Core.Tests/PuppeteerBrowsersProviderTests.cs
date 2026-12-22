@@ -48,8 +48,8 @@ public sealed class PuppeteerBrowsersProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>One build of every browser Puppeteer downloads, in the shape each is published in.</summary>
@@ -71,7 +71,7 @@ public sealed class PuppeteerBrowsersProviderTests : IDisposable
     {
         var root = CreateRoot(relative);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(root, relative)], plan.TargetedPaths);
     }
@@ -86,7 +86,7 @@ public sealed class PuppeteerBrowsersProviderTests : IDisposable
     {
         var root = CreateRoot(@"Chrome\win64-127.0.6533.88", @"firefox\win64-stable_129.0");
 
-        var steps = (await CreateProvider().PlanAsync()).Steps
+        var steps = (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps
             .OfType<DeleteStep>()
             .ToDictionary(step => step.Path, StringComparer.OrdinalIgnoreCase);
 
@@ -125,7 +125,7 @@ public sealed class PuppeteerBrowsersProviderTests : IDisposable
         var root = CreateRoot(relative);
         var path = Path.Combine(root, relative);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains($"Leaving '{Path.GetFileName(path)}' alone", StringComparison.Ordinal));
@@ -144,7 +144,7 @@ public sealed class PuppeteerBrowsersProviderTests : IDisposable
     {
         var root = CreateRoot(Path.Combine(folder, "win64-127.0.6533.88"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains($"Leaving '{folder}' alone", StringComparison.Ordinal));
@@ -169,7 +169,7 @@ public sealed class PuppeteerBrowsersProviderTests : IDisposable
         Directory.CreateDirectory(models);
         File.WriteAllBytes(Path.Combine(models, "model.safetensors"), new byte[4096]);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(browser, "win64-127.0.6533.88")], plan.TargetedPaths);
 
@@ -207,9 +207,9 @@ public sealed class PuppeteerBrowsersProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([build], plan.TargetedPaths);
         Assert.DoesNotContain(plan.ProtectedPaths, p => p.Path == Path.Combine(_environment.UserProfile, ".cache"));
@@ -256,7 +256,7 @@ public sealed class PuppeteerBrowsersProviderTests : IDisposable
 
         _environment.WithEnvironmentVariable(PuppeteerBrowsersProvider.LocationVariable, named);
 
-        var plan = await CreateProvider(volumes: volumes).PlanAsync();
+        var plan = await CreateProvider(volumes: volumes).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([build], plan.TargetedPaths);
         Assert.Equal(shared, plan.ProtectedPaths.Any(p => p.Path == Path.GetDirectoryName(named)));
@@ -280,9 +280,9 @@ public sealed class PuppeteerBrowsersProviderTests : IDisposable
 
         Assert.Null(provider.ResolveRoot());
         Assert.Empty(provider.ToolRoots);
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains("not a full path", StringComparison.Ordinal));
     }
@@ -305,7 +305,7 @@ public sealed class PuppeteerBrowsersProviderTests : IDisposable
         DirectoryLink.Create(kind, linked, outside);
         _environment.WithEnvironmentVariable(PuppeteerBrowsersProvider.LocationVariable, linked);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(Directory.Exists(stranger));
@@ -332,7 +332,7 @@ public sealed class PuppeteerBrowsersProviderTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(link)!);
         SymbolicLink.ToDirectory(link, outside);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -353,7 +353,7 @@ public sealed class PuppeteerBrowsersProviderTests : IDisposable
 
         using var denied = new DeniedDirectory(firefox);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains(firefox, StringComparison.Ordinal));
@@ -376,7 +376,7 @@ public sealed class PuppeteerBrowsersProviderTests : IDisposable
         var liveTrees = FakeLiveTreeInspector.NothingLive
             .WithProgram("chrome", executable: Path.Combine(running, "chrome-win64", "chrome.exe"));
 
-        var plan = await CreateProvider(liveTrees).PlanAsync();
+        var plan = await CreateProvider(liveTrees).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([idle], plan.TargetedPaths);
         Assert.NotNull(plan.Steps.OfType<DeleteStep>().Single().UseCheck);
@@ -401,7 +401,7 @@ public sealed class PuppeteerBrowsersProviderTests : IDisposable
         var liveTrees = FakeLiveTreeInspector.NothingLive
             .WithProgram("chrome", executable: Path.Combine(folder, "chrome-win64", "chrome.exe"));
 
-        var plan = await CreateProvider(liveTrees).PlanAsync();
+        var plan = await CreateProvider(liveTrees).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -418,7 +418,7 @@ public sealed class PuppeteerBrowsersProviderTests : IDisposable
     {
         var build = Path.Combine(CreateRoot(@"chrome\win64-127.0.6533.88"), @"chrome\win64-127.0.6533.88");
 
-        var plan = await CreateProvider(FakeLiveTreeInspector.CannotTell).PlanAsync();
+        var plan = await CreateProvider(FakeLiveTreeInspector.CannotTell).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined, "a row holding its only build back read as already clear");

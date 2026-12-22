@@ -154,7 +154,7 @@ public sealed class DuplicateIdentityTests : IDisposable
         var refused = _tree.File(100, "Data", "c.bin");
 
         var found = await _tree.Finder(files: Refusing(refused, error)).FindAsync(
-            new DuplicateSearch(MatchCriteria.Size, [Searched("Data")]), _tree.Policy());
+            new DuplicateSearch(MatchCriteria.Size, [Searched("Data")]), _tree.Policy(), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(["a.bin", "b.bin"], Assert.Single(found.Groups).Files.Select(file => file.Name).Order());
         Assert.Equal(gone, found.LeftOut.Gone);
@@ -198,7 +198,7 @@ public sealed class DuplicateIdentityTests : IDisposable
             FileInformation.ReadIdentity);
 
         var found = await _tree.Finder(files: files).FindAsync(
-            new DuplicateSearch(MatchCriteria.Content, [Searched("Data")]), _tree.Policy());
+            new DuplicateSearch(MatchCriteria.Content, [Searched("Data")]), _tree.Policy(), ct: TestContext.Current.CancellationToken);
 
         Assert.True(changed);
         Assert.Equal(["a.bin", "b.bin"], Assert.Single(found.Groups).Files.Select(file => file.Name).Order());
@@ -298,7 +298,7 @@ public sealed class DuplicateIdentityTests : IDisposable
         var photos = new SearchLocation(At("Data", "Photos"), LocationRole.Reference);
 
         var found = await _tree.Finder(files: new FileInformation(FileInformation.Open, NoIdentity)).FindAsync(
-            new DuplicateSearch(MatchCriteria.Size, [Searched("Data"), photos]), _tree.Policy());
+            new DuplicateSearch(MatchCriteria.Size, [Searched("Data"), photos]), _tree.Policy(), ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(found.Groups);
         Assert.Empty(found.Read);
@@ -347,7 +347,7 @@ public sealed class DuplicateIdentityTests : IDisposable
                     : NoIdentity(handle, route, out identity));
 
         var found = await _tree.Finder(files: olderOnly).FindAsync(
-            new DuplicateSearch(MatchCriteria.Size, [Searched("Data")]), _tree.Policy());
+            new DuplicateSearch(MatchCriteria.Size, [Searched("Data")]), _tree.Policy(), ct: TestContext.Current.CancellationToken);
 
         var files = Assert.Single(found.Groups).Files;
         Assert.Equal(2, files.Count);
@@ -373,7 +373,7 @@ public sealed class DuplicateIdentityTests : IDisposable
                     : FileInformation.ReadIdentity(handle, route, out identity));
 
         var found = await _tree.Finder(files: notForSecond).FindAsync(
-            new DuplicateSearch(MatchCriteria.Size, [Searched("First"), Searched("Second")]), _tree.Policy());
+            new DuplicateSearch(MatchCriteria.Size, [Searched("First"), Searched("Second")]), _tree.Policy(), ct: TestContext.Current.CancellationToken);
 
         var files = Assert.Single(found.Groups).Files;
         Assert.Equal(2, files.Count);
@@ -398,7 +398,7 @@ public sealed class DuplicateIdentityTests : IDisposable
                     : FileInformation.ReadIdentity(handle, route, out identity));
 
         var found = await _tree.Finder(files: notForC).FindAsync(
-            new DuplicateSearch(MatchCriteria.Size, [Searched("Data")]), _tree.Policy());
+            new DuplicateSearch(MatchCriteria.Size, [Searched("Data")]), _tree.Policy(), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(["a.bin", "b.bin"], Assert.Single(found.Groups).Files.Select(file => file.Name).Order());
         Assert.Equal(1, found.LeftOut.Unidentified);
@@ -418,7 +418,7 @@ public sealed class DuplicateIdentityTests : IDisposable
             .AddFile(directory + 1, directory, "went.bin", allocated: 4096, logical: 100)
             .AddCloudFile(directory + 2, directory, "came.bin", logical: 100)
             .AddCompressedFile(directory + 3, directory, "packed.bin", logical: 100, onDisk: 50);
-        var tree = MftExploreReader.Read(fixture.Build(), @"X:\", [], TableTuning.Default, progress: null, default).Tree!;
+        var tree = MftExploreReader.Read(fixture.Build(), @"X:\", [], TableTuning.Default, progress: null, TestContext.Current.CancellationToken).Tree!;
         var data = MftExploreRooting.Locate(tree, ["Data"]).Node!.Value;
 
         IdentifiedFile Identified(string name, FileAttributes attributes, int number) => new(

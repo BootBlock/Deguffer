@@ -31,7 +31,7 @@ public sealed class MeasurementStorageTests : IDisposable
         var (tuner, inventory) = OnOneDrive(_temp.Path);
         var asked = Directories(1000);
 
-        var results = await new ParallelEnumerationScanner(tuner).MeasureManyAsync(asked).AsTask().WaitAsync(Bound);
+        var results = await new ParallelEnumerationScanner(tuner).MeasureManyAsync(asked, ct: TestContext.Current.CancellationToken).AsTask().WaitAsync(Bound, TestContext.Current.CancellationToken);
 
         Assert.All(results, result => Assert.True(result.WasReached));
         Assert.Equal(1, inventory.SubstituteQueries);
@@ -55,7 +55,7 @@ public sealed class MeasurementStorageTests : IDisposable
         var (tuner, inventory) = OnOneDrive(_temp.Path);
         var scanner = new DirectoryScanner(FakeMftSourceFactory.Unavailable(FallbackReason.NotElevated), tuning: tuner);
 
-        await scanner.MeasureFromDiskAsync(Directories(1000)).AsTask().WaitAsync(Bound);
+        await scanner.MeasureFromDiskAsync(Directories(1000), TestContext.Current.CancellationToken).AsTask().WaitAsync(Bound, TestContext.Current.CancellationToken);
 
         Assert.Equal(1, inventory.SubstituteQueries);
     }
@@ -162,7 +162,7 @@ public sealed class MeasurementStorageTests : IDisposable
 
         var building = cache.Get(build);
         sources.Release();
-        await building.WaitAsync(Bound);
+        await building.WaitAsync(Bound, TestContext.Current.CancellationToken);
         var before = inventory.SubstituteQueries;
 
         using var walking = cache.Walking([$@"{other}:\a", $@"{other}:\b"]);

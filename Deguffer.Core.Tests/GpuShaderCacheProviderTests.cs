@@ -59,9 +59,9 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Equal(0, plan.EstimatedBytes);
     }
@@ -76,7 +76,7 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
     {
         Directory.CreateDirectory(Path.Combine(_environment.LocalAppData, "Intel", "IntelGraphicsSoftware"));
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -90,9 +90,9 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         var direct3D = CreateCache("D3DSCache");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         string[] expected = [.. amd, direct3D, intel, dxCache, glCache, localLow];
 
@@ -116,7 +116,7 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         CreateCache(Path.Combine("NVIDIA", "DXCache"));
         CreateCache("D3DSCache");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.All(plan.Steps, step => Assert.Null(step.LastWritten));
     }
@@ -131,7 +131,7 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         CreatePackagedCache(TerminalPackage, "DXCache");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(Path.Combine(Container(TerminalPackage), "NVIDIA"), provider.RootPaths, StringComparer.OrdinalIgnoreCase);
 
@@ -152,7 +152,7 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
     {
         CreateCache("D3DSCache");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(_environment.LocalAppData, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.ProtectedPaths, p =>
@@ -160,7 +160,7 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
 
         // §7.1 refuses every path a provider names as protected, on the second route as on the first.
         var policy = await ExploreActionPolicy.ForAsync(
-            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [CreateProvider()]);
+            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [CreateProvider()], TestContext.Current.CancellationToken);
         Assert.False(policy.MayRemove(_environment.LocalAppData).IsAllowed);
     }
 
@@ -184,12 +184,12 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         DirectoryLink.Create(kind, link, outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(link, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n => n.Message.Contains("D3DSCache", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(outside), "planning followed a link out of the profile");
         Assert.True(File.Exists(bystander), "a file outside the profile was destroyed");
@@ -212,7 +212,7 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         DirectoryLink.Create(kind, link, outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n =>
@@ -222,7 +222,7 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         // Nothing targeted and something declined, so the row must not read "Already clear".
         Assert.True(plan.WasNotExamined);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(
             File.Exists(Path.Combine(outside, "DXCache", "pipeline.bin")),
@@ -248,9 +248,9 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n =>
@@ -259,7 +259,7 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
 
         Assert.True(plan.WasNotExamined);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(
             File.Exists(Path.Combine(outside, "pipeline.bin")),
@@ -278,7 +278,7 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         var neighbour = CreateCache("SomeOtherApplication");
 
         var provider = CreateProvider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(Path.Combine(_environment.LocalAppData, "D3DSCache")));
@@ -322,7 +322,7 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         Assert.Equal(SafetyTier.DoNotTouch, nvidia.Children.Classify("Telemetry").Tier);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(sibling, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n => n.Message.Contains("NVIDIA\\Telemetry", StringComparison.Ordinal));
@@ -331,7 +331,7 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(sibling, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(Directory.Exists(sibling), "Telemetry was removed alongside the caches.");
@@ -353,12 +353,12 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         File.WriteAllText(accounts, "{\"token\":\"<REDACTED>\"}");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(accounts, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(File.Exists(accounts), "NVIDIA sign-in state was removed alongside the caches.");
@@ -380,7 +380,7 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         var amd = GpuShaderCacheLayout.Roots.Single(r => r.DirectoryName == "AMD");
         Assert.Equal(SafetyTier.DoNotTouch, amd.Children.Classify("GLCache").Tier);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(amdGlCache, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
     }
@@ -401,16 +401,16 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         Assert.Equal(SafetyTier.DoNotTouch, amd.Children.Classify("Radeon").Tier);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([cache], plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("AMD\\Radeon", StringComparison.Ordinal));
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(sibling, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(cache), $"AMD\\{name} was not removed.");
@@ -434,7 +434,7 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         File.WriteAllBytes(profiles, new byte[512]);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(settings, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.ProtectedPaths, p =>
@@ -442,7 +442,7 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
             && p.PresenceBefore is PathPresence.Present
             && p.Reason.Contains("AMD Software", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.All(caches, cache => Assert.False(Directory.Exists(cache), $"{cache} was not removed."));
@@ -458,8 +458,8 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         var direct3D = CreateCache("D3DSCache");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(result.BytesReclaimed > 0);
@@ -478,13 +478,13 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         CreateCache(Path.Combine("NVIDIA", "DXCache"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // Simulate the over-broad rule §5.6 exists to catch.
         var root = Path.Combine(_environment.LocalAppData, "NVIDIA");
         Directory.Delete(root, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(root, StringComparison.OrdinalIgnoreCase));
@@ -521,12 +521,12 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         File.WriteAllBytes(LongPath.Extended(blob), new byte[4096]);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(cache, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.True(plan.EstimatedBytes > 0, "A shader cache past MAX_PATH was measured as empty.");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(LongPath.FileExists(blob), "A blob past MAX_PATH survived the removal.");
@@ -551,10 +551,10 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         var provider = CreateProvider();
 
         // The premise: the by-name probe still reaches the cache through the refused vendor root.
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.True(LongPath.DirectoryExists(cache));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains(vendorRoot));
@@ -574,12 +574,12 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         var localLow = CreateLocalLowCache(Path.Combine("NVIDIA", "DXCache"), 8192);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(local, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(localLow, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(local));
@@ -610,7 +610,7 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
     {
         CreateLocalLowCache(Path.Combine("NVIDIA", "DXCache"));
 
-        Assert.True(await CreateProvider().IsPresentAsync());
+        Assert.True(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -628,7 +628,7 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         Assert.Equal(SafetyTier.DoNotTouch, root.Children.Classify("Telemetry").Tier);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(sibling, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
@@ -640,7 +640,7 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(sibling, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(Directory.Exists(sibling), "Telemetry was removed alongside the LocalLow cache.");
@@ -660,12 +660,12 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         File.WriteAllText(accounts, "{\"token\":\"<REDACTED>\"}");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(accounts, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(File.Exists(accounts), "NVIDIA sign-in state under LocalLow was removed with the cache.");
@@ -687,7 +687,7 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
             .Single(r => r.DirectoryName == "NVIDIA" && r.Area == ProfileArea.LocalLowAppData);
         Assert.Equal(SafetyTier.DoNotTouch, root.Children.Classify("GLCache").Tier);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(glCache, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
     }
@@ -705,12 +705,12 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.DoesNotContain(
             provider.RootPaths,
             path => path.Contains("LocalLow", StringComparison.OrdinalIgnoreCase));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(Directory.Exists(cache), "a cache was reached through a guess at where LocalLow is.");
@@ -744,15 +744,15 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         var root = Path.Combine(_environment.LocalLowAppData!, "Intel");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([cache], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(root, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(cache));
@@ -767,7 +767,7 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         CreateLocalLowCache(Path.Combine("Intel", "ShaderCache"));
         var sibling = CreateLocalLowCache(Path.Combine("Intel", "GraphicsSettings"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(sibling, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n =>
@@ -800,9 +800,9 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         var localState = CreateCache(Path.Combine("Packages", GamePackage, "LocalState"));
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { terminal, game }.Order(StringComparer.OrdinalIgnoreCase),
@@ -815,7 +815,7 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
                 p.Path.Equals(survivor, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(terminal));
@@ -840,9 +840,9 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         var nvidia = Path.Combine(Container(GamePackage), "NVIDIA");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([glCache], plan.TargetedPaths);
         Assert.All(plan.Steps, step => Assert.Equal(GpuShaderCacheLayout.PackagedGroup, step.Group));
@@ -853,7 +853,7 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
                 p.Path.Equals(survivor, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(glCache));
@@ -874,7 +874,7 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         Assert.Equal(SafetyTier.DoNotTouch, GpuShaderCacheLayout.PackagedNvidia.Children.Classify(name).Tier);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(sibling, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n =>
@@ -882,7 +882,7 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(sibling, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(sibling), $"{name} was removed alongside the packaged cache.");
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -900,8 +900,8 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -923,16 +923,16 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         DirectoryLink.Create(kind, link, outside);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n =>
             n.Message.Contains(link, StringComparison.OrdinalIgnoreCase) && n.Message.Contains("link", StringComparison.Ordinal));
         Assert.True(plan.WasNotExamined);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(Path.Combine(behind, "pipeline.bin")), "a packaged cache was deleted through a link.");
     }
@@ -956,8 +956,8 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.DoesNotContain((await provider.PlanAsync()).Notes, n => n.Message.Contains(link, StringComparison.OrdinalIgnoreCase));
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.DoesNotContain((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).Notes, n => n.Message.Contains(link, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>
@@ -973,9 +973,9 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         using var denied = new DeniedDirectory(packages);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains(packages));
@@ -996,10 +996,10 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
         Assert.Contains(nvidia, provider.ToolRoots.Select(root => root.Path), StringComparer.OrdinalIgnoreCase);
-        Assert.Empty(await provider.DiscoverToolRootsAsync());
+        Assert.Empty(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         var policy = await ExploreActionPolicy.ForAsync(
-            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider]);
+            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         Assert.True(policy.MayRemove(cache).IsAllowed);
         Assert.False(policy.MayRemove(sibling).IsAllowed);
@@ -1018,9 +1018,9 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
         using var denied = DeniedDirectory.WithUnreadableAttributes(container);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains(container));
@@ -1035,12 +1035,12 @@ public sealed class GpuShaderCacheProviderTests : IDisposable
     public async Task APackagedCacheWrittenBetweenPassesIsSeenByTheNextOne()
     {
         var provider = CreateProvider();
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
         var cache = CreatePackagedCache(TerminalPackage, "DXCache");
         provider.InvalidateCaches();
 
-        Assert.Contains(cache, (await provider.PlanAsync()).TargetedPaths, StringComparer.OrdinalIgnoreCase);
+        Assert.Contains(cache, (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths, StringComparer.OrdinalIgnoreCase);
     }
 
     private static bool IsAtOrUnder(string candidate, string ancestor) =>

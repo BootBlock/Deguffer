@@ -53,9 +53,9 @@ public sealed class EpicLauncherContentCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Equal(0, plan.EstimatedBytes);
     }
@@ -71,7 +71,7 @@ public sealed class EpicLauncherContentCacheProviderTests : IDisposable
         Populate(Path.Combine(EpicRoot, "EpicOnlineServices"), name: "sdk.dll");
         Populate(Path.Combine(DataFolder, "Manifests"), name: "installed.item");
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -82,9 +82,9 @@ public sealed class EpicLauncherContentCacheProviderTests : IDisposable
         Populate(Path.Combine(LauncherRoot, "VaultCache"), name: "chunk.bin");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ContentCache, Assert.Single(plan.TargetedPaths));
         Assert.Equal(SafetyTier.RegenerableCache, plan.Tier);
@@ -101,7 +101,7 @@ public sealed class EpicLauncherContentCacheProviderTests : IDisposable
         Populate(ContentCache);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var finding = new Finding(provider, IsPresent: true, plan);
 
         Assert.True(finding.IsPreSelectedByDefault);
@@ -157,7 +157,7 @@ public sealed class EpicLauncherContentCacheProviderTests : IDisposable
         var unnamed = Populate(Path.Combine(DataFolder, "Webcache"), name: "page.bin");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         string[] mustSurvive =
         [
@@ -183,7 +183,7 @@ public sealed class EpicLauncherContentCacheProviderTests : IDisposable
                 p.Path.Equals(asserted, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(ContentCache));
@@ -207,12 +207,12 @@ public sealed class EpicLauncherContentCacheProviderTests : IDisposable
         Populate(Path.Combine(DataFolder, "Manifests"), name: "installed.item");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // The over-broad rule §5.6 exists to catch: the target's parent went with it.
         Directory.Delete(DataFolder, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(
@@ -247,7 +247,7 @@ public sealed class EpicLauncherContentCacheProviderTests : IDisposable
     {
         Populate(ContentCache);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.False(plan.RequiresElevation);
         Assert.False(Assert.Single(plan.Steps).RequiresElevation);
@@ -273,7 +273,7 @@ public sealed class EpicLauncherContentCacheProviderTests : IDisposable
         DirectoryLink.Create(kind, ContentCache, outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("link", StringComparison.Ordinal));
@@ -281,7 +281,7 @@ public sealed class EpicLauncherContentCacheProviderTests : IDisposable
         // Nothing targeted and something declined, so the row must not read "Already clear".
         Assert.True(plan.WasNotExamined);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(bystander), "a linked target was deleted through");
     }
@@ -304,7 +304,7 @@ public sealed class EpicLauncherContentCacheProviderTests : IDisposable
         DirectoryLink.Create(kind, LauncherRoot, outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n =>
@@ -313,7 +313,7 @@ public sealed class EpicLauncherContentCacheProviderTests : IDisposable
 
         Assert.True(plan.WasNotExamined);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(bystander), "planning looked through a linked parent");
     }
@@ -334,7 +334,7 @@ public sealed class EpicLauncherContentCacheProviderTests : IDisposable
             new FakeProcessInspector("EpicGamesLauncher"),
             system: _system);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n =>
             n.Severity == PlanNoteSeverity.Warning &&
@@ -397,7 +397,7 @@ public sealed class EpicLauncherContentCacheProviderTests : IDisposable
     {
         Populate(ContentCache);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Null(Assert.Single(plan.Steps).LastWritten);
     }
@@ -430,12 +430,12 @@ public sealed class EpicLauncherContentCacheProviderTests : IDisposable
         File.WriteAllBytes(LongPath.Extended(file), new byte[8192]);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(ContentCache, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.True(plan.EstimatedBytes > 0, "artwork past MAX_PATH was not measured.");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(LongPath.FileExists(file), "a file past MAX_PATH survived the removal.");
@@ -456,12 +456,12 @@ public sealed class EpicLauncherContentCacheProviderTests : IDisposable
     {
         var recent = Path.Combine(Populate(ContentCache), "artwork.jpg");
 
-        var plan = await CreateProvider().PlanAsync(MinimumAge.WithinHours(8, DateTime.UtcNow));
+        var plan = await CreateProvider().PlanAsync(MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasRecentContentHeldBack);
         Assert.Equal(0, plan.EstimatedBytes);
 
-        var result = await CreateProvider().ExecuteAsync(plan);
+        var result = await CreateProvider().ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(recent), "artwork inside the guard window was deleted");
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -477,12 +477,12 @@ public sealed class EpicLauncherContentCacheProviderTests : IDisposable
         var old = Path.Combine(Populate(ContentCache), "artwork.jpg");
         TempDirectory.Age(old, TimeSpan.FromDays(30));
 
-        var plan = await CreateProvider().PlanAsync(MinimumAge.WithinHours(8, DateTime.UtcNow));
+        var plan = await CreateProvider().PlanAsync(MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.False(plan.HasRecentContentHeldBack);
         Assert.Equal(4096, plan.EstimatedBytes);
 
-        var result = await CreateProvider().ExecuteAsync(plan);
+        var result = await CreateProvider().ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(old));
         Assert.True(result.Verification!.Passed, result.Verification.Summary);

@@ -116,8 +116,8 @@ public sealed class Stm32CubeFirmwareZipProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>A repository holding packages and no zip of one has nothing this row may take.</summary>
@@ -129,8 +129,8 @@ public sealed class Stm32CubeFirmwareZipProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -143,9 +143,9 @@ public sealed class Stm32CubeFirmwareZipProviderTests : IDisposable
         var (offered, _) = CreateRepository();
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([offered], plan.TargetedPaths);
         var step = Assert.IsType<DeleteFileStep>(Assert.Single(plan.Steps));
@@ -171,7 +171,7 @@ public sealed class Stm32CubeFirmwareZipProviderTests : IDisposable
     {
         CreateRepository();
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Message.Contains($"'{zip}'", StringComparison.Ordinal) && n.Message.Contains(why, StringComparison.Ordinal));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(Path.Combine(Repository, zip), StringComparison.OrdinalIgnoreCase));
@@ -187,7 +187,7 @@ public sealed class Stm32CubeFirmwareZipProviderTests : IDisposable
         var (offered, kept) = CreateRepository();
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var name in new[]
         {
@@ -207,7 +207,7 @@ public sealed class Stm32CubeFirmwareZipProviderTests : IDisposable
             Assert.Single(plan.ProtectedPaths, p => p.Path.Equals(Path.Combine(Repository, F4), StringComparison.OrdinalIgnoreCase)).Reason,
             StringComparison.Ordinal);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -226,7 +226,7 @@ public sealed class Stm32CubeFirmwareZipProviderTests : IDisposable
         Package(Repository, "STM32Cube_FW_F0_V1.11.5");
         var zip = Zip(Path.Combine(Repository, "stm32cube_fw_f0_v1115.zip"), "STM32Cube_FW_F0_V1.11.5");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([zip], plan.TargetedPaths);
         Assert.Equal("STM32Cube_FW_F0_V1.11.5", Assert.Single(plan.Steps).Identity!.Name);
@@ -244,9 +244,9 @@ public sealed class Stm32CubeFirmwareZipProviderTests : IDisposable
         var (offered, _) = CreateRepository();
 
         var provider = CreateProvider(new FakeProcessInspector(process));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning);
@@ -256,11 +256,11 @@ public sealed class Stm32CubeFirmwareZipProviderTests : IDisposable
             StringComparison.Ordinal);
 
         var policy = new ExploreActionPolicy(
-            [], [], new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync());
+            [], [], new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.False(policy.MayRemove(offered).IsAllowed);
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(File.Exists(offered));
     }
 
@@ -272,12 +272,12 @@ public sealed class Stm32CubeFirmwareZipProviderTests : IDisposable
 
         var inspector = FakeProcessInspector.NothingRunning;
         var provider = CreateProvider(inspector);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(plan.Steps);
 
         inspector.WithRunning("STM32CubeMX").PassTheReadingLimit();
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(offered), "The zip was removed under an STM32CubeMX started after the preview.");
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -292,7 +292,7 @@ public sealed class Stm32CubeFirmwareZipProviderTests : IDisposable
     {
         CreateRepository();
 
-        var repository = Assert.Single(await CreateProvider().DiscoverToolRootsAsync());
+        var repository = Assert.Single(await CreateProvider().DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal(Repository, repository.Path);
         Assert.True(repository.Recognises(new ToolRootChild(F4Zip, ChildKind.File)));
@@ -320,14 +320,14 @@ public sealed class Stm32CubeFirmwareZipProviderTests : IDisposable
         var (offered, _) = CreateRepository();
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { offered, movedZip }.Order(StringComparer.OrdinalIgnoreCase),
             plan.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(Path.Combine(moved, F4), StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
         Assert.False(File.Exists(movedZip));
@@ -342,7 +342,7 @@ public sealed class Stm32CubeFirmwareZipProviderTests : IDisposable
         Write(SettingsFile, 0);
         File.WriteAllText(SettingsFile, $"RepositoryPath={Repository.ToUpperInvariant()}\\\n");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(plan.Steps);
     }
@@ -363,15 +363,15 @@ public sealed class Stm32CubeFirmwareZipProviderTests : IDisposable
         var zip = Zip(Path.Combine(_environment.UserProfile, F4Zip), F4);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("Updater Settings", StringComparison.Ordinal));
-        Assert.Empty(await provider.DiscoverToolRootsAsync());
+        Assert.Empty(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(File.Exists(zip));
     }
 
@@ -390,14 +390,14 @@ public sealed class Stm32CubeFirmwareZipProviderTests : IDisposable
         var zip = Zip(Path.Combine(share, F4Zip), F4);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains(share, StringComparison.Ordinal));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(File.Exists(zip));
     }
 
@@ -415,15 +415,15 @@ public sealed class Stm32CubeFirmwareZipProviderTests : IDisposable
         Junction.ToDirectory(Repository, elsewhere);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(Repository, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.Notes, n => n.Message.Contains("link", StringComparison.Ordinal));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(File.Exists(zip));
     }
 
@@ -442,18 +442,18 @@ public sealed class Stm32CubeFirmwareZipProviderTests : IDisposable
         var zip = Zip(Path.Combine(Repository, F4Zip), F4);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(link, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.Notes, n => n.Message.Contains(link, StringComparison.Ordinal) && n.Message.Contains("link", StringComparison.Ordinal));
         Assert.Contains(plan.Notes, n => n.Message.Contains($"'{F4Zip}'", StringComparison.Ordinal));
-        var root = Assert.Single(await provider.DiscoverToolRootsAsync());
+        var root = Assert.Single(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
         Assert.False(root.Recognises(new ToolRootChild(F4Zip, ChildKind.File)));
         Assert.False(root.RecognisesFolder(F4));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(File.Exists(zip));
         Assert.True(File.Exists(Path.Combine(elsewhere, "package.xml")));
     }

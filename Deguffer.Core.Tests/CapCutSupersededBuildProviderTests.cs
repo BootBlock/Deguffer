@@ -55,8 +55,8 @@ public sealed class CapCutSupersededBuildProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public sealed class CapCutSupersededBuildProviderTests : IDisposable
         Install("6.6.0.2610", "3.8.0.1431", "4.8.0.1820", "6.6.0.2610");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { Build("3.8.0.1431"), Build("4.8.0.1820") },
@@ -84,7 +84,7 @@ public sealed class CapCutSupersededBuildProviderTests : IDisposable
     {
         Install("10.0.0.100", "9.2.0.3931", "10.0.0.100");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Build("9.2.0.3931")], plan.TargetedPaths);
     }
@@ -98,7 +98,7 @@ public sealed class CapCutSupersededBuildProviderTests : IDisposable
     {
         Install("4.8.0.1820", "3.8.0.1431", "4.8.0.1820", "6.6.0.2610");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Build("3.8.0.1431")], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(Build("4.8.0.1820"), StringComparison.OrdinalIgnoreCase));
@@ -116,7 +116,7 @@ public sealed class CapCutSupersededBuildProviderTests : IDisposable
         Directory.CreateDirectory(service);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var path in new[] { Apps, Build("6.6.0.2610"), Path.Combine(Apps, "CapCut.exe"), Path.Combine(Apps, "configure.ini") })
         {
@@ -124,7 +124,7 @@ public sealed class CapCutSupersededBuildProviderTests : IDisposable
                 p.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(Build("3.8.0.1431")));
@@ -139,11 +139,11 @@ public sealed class CapCutSupersededBuildProviderTests : IDisposable
         Install("6.6.0.2610", "3.8.0.1431", "6.6.0.2610");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Directory.Delete(Build("6.6.0.2610"), recursive: true);
 
-        Assert.False((await provider.VerifyAsync(plan)).Passed);
+        Assert.False((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     public static TheoryData<string?, string> Doubts => new()
@@ -170,7 +170,7 @@ public sealed class CapCutSupersededBuildProviderTests : IDisposable
         }
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -183,7 +183,7 @@ public sealed class CapCutSupersededBuildProviderTests : IDisposable
     {
         Install("6.6.0.2610", "3.8.0.1431", "6.6.0.2610", "99999999999.0.0.1");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, n => n.Message.Contains("too large to order", StringComparison.Ordinal));
@@ -194,7 +194,7 @@ public sealed class CapCutSupersededBuildProviderTests : IDisposable
     {
         Install("6.6.0.2610", "3.8.0.1431", "6.6.0.2610", "06.6.0.2610");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, n => n.Message.Contains("name the same number", StringComparison.Ordinal));
@@ -224,14 +224,14 @@ public sealed class CapCutSupersededBuildProviderTests : IDisposable
         DirectoryLink.Create(kind, link, outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("through a link", StringComparison.Ordinal));
         Assert.False(new ExploreActionPolicy([], provider.ToolRoots, new FakeVolumeInventory()).MayRemove(Build("3.8.0.1431")).IsAllowed);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         Assert.True(Directory.Exists(Path.Combine(outsideApps, "3.8.0.1431")), "an old build was removed through a link.");
     }
 
@@ -253,7 +253,7 @@ public sealed class CapCutSupersededBuildProviderTests : IDisposable
     {
         Install("6.6.0.2610", "6.6.0.2610");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.False(plan.WasNotExamined);
@@ -266,18 +266,18 @@ public sealed class CapCutSupersededBuildProviderTests : IDisposable
         Install("6.6.0.2610", "3.8.0.1431", "6.6.0.2610");
 
         var provider = CreateProvider(new FakeLiveTreeInspector(Apps));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains("it is running", StringComparison.Ordinal));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(Build("3.8.0.1431"), StringComparison.OrdinalIgnoreCase));
 
-        var held = Assert.Single(await provider.DiscoverToolRootsAsync());
+        var held = Assert.Single(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
         Assert.Equal(Build("3.8.0.1431"), held.Path);
         Assert.False(new ExploreActionPolicy([], [.. provider.ToolRoots, held], new FakeVolumeInventory()).MayRemove(Build("3.8.0.1431")).IsAllowed);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         Assert.True(Directory.Exists(Build("3.8.0.1431")), "an old build was removed while CapCut was running");
     }
 
@@ -287,13 +287,13 @@ public sealed class CapCutSupersededBuildProviderTests : IDisposable
         Install("6.6.0.2610", "3.8.0.1431", "6.6.0.2610");
 
         var provider = CreateProvider(FakeLiveTreeInspector.CannotTell);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("could not check", StringComparison.Ordinal));
 
-        var held = Assert.Single(await provider.DiscoverToolRootsAsync());
+        var held = Assert.Single(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
         Assert.Contains("could not tell whether CapCut is running", held.Reason, StringComparison.Ordinal);
     }
 
@@ -308,12 +308,12 @@ public sealed class CapCutSupersededBuildProviderTests : IDisposable
         DirectoryLink.Create(kind, Build("3.8.0.1431"), outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         Assert.True(File.Exists(Path.Combine(outside, "irreplaceable.bin")), "a linked build was deleted through.");
     }
 

@@ -26,7 +26,7 @@ public sealed class MftRecordStreamTests
             .Build();
 
         Assert.True(source.RecordCount < 24, "the fixture's list must name more records than the table holds");
-        Assert.False(MftRecordStream.TryReadAll(source, (int)source.RecordCount, TableTuning.Default, static (_, _, in _, _, _) => true, onProgress: null, default));
+        Assert.False(MftRecordStream.TryReadAll(source, (int)source.RecordCount, TableTuning.Default, static (_, _, in _, _, _) => true, onProgress: null, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -48,7 +48,7 @@ public sealed class MftRecordStreamTests
         {
             handed.Add(number);
             return true;
-        }, onProgress: null, default);
+        }, onProgress: null, TestContext.Current.CancellationToken);
 
         Assert.Contains(19L, handed);
         Assert.DoesNotContain(21L, handed);
@@ -335,7 +335,7 @@ public sealed class MftRecordStreamTests
             .AddFileWithDataInAnExtensionRecord(20, MftRecord.RootRecordNumber, "fragmented.tgz", allocated: 8192, logical: 8000, extension: 21)
             .Build();
 
-        Assert.True(MftRecordStream.TryReadAll(source, (int)source.RecordCount, TableTuning.Default, static (_, _, in _, _, _) => true, onProgress: null, default));
+        Assert.True(MftRecordStream.TryReadAll(source, (int)source.RecordCount, TableTuning.Default, static (_, _, in _, _, _) => true, onProgress: null, TestContext.Current.CancellationToken));
     }
 
     /// <summary>Every record the stream handed on, by number, with its name, and whether it read the table whole.</summary>

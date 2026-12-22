@@ -133,7 +133,7 @@ public sealed class DuplicateProgramFolderRefusalTests : DuplicateMarkingScene
             : [new SearchLocation(Path.Combine(_tree.Top, "Apps")), data];
 
         var result = await _tree.Searcher().SearchAsync(
-            new DuplicateSearch(MatchCriteria.Size, locations, searchPassedOverPlaces: !setAside), _tree.Policy());
+            new DuplicateSearch(MatchCriteria.Size, locations, searchPassedOverPlaces: !setAside), _tree.Policy(), ct: TestContext.Current.CancellationToken);
         var marks = MarksOf(result);
 
         Assert.Equal(setAside, result.Finding.SetAside.Any(entry => entry.Program == "Tool"));

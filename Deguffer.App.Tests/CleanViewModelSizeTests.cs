@@ -77,7 +77,7 @@ public sealed class CleanViewModelSizeTests
         chosen.Steps = [Rows.Folder("c", 1024)];
         other.Steps = [Rows.Folder("o", 2048)];
         page.Sizes.Record(
-            [new Finding(other, IsPresent: true, await other.PlanAsync())],
+            [new Finding(other, IsPresent: true, await other.PlanAsync(ct: TestContext.Current.CancellationToken))],
             DateTime.UtcNow.AddDays(-3),
             elevated: false);
         var before = Assert.Single(page.Sizes.Of("other"));
@@ -100,7 +100,7 @@ public sealed class CleanViewModelSizeTests
         var cache = new FakeCleanupProvider("cache");
         using var page = new StoragePage([cache]);
         cache.Steps = [Rows.Folder("a", 1024)];
-        page.Sizes.Record([new Finding(cache, IsPresent: true, await cache.PlanAsync())], DateTime.UtcNow.AddDays(-2), elevated: false);
+        page.Sizes.Record([new Finding(cache, IsPresent: true, await cache.PlanAsync(ct: TestContext.Current.CancellationToken))], DateTime.UtcNow.AddDays(-2), elevated: false);
 
         cache.Steps = [Rows.Folder("a", 4096)];
         page.Scan();
@@ -129,7 +129,7 @@ public sealed class CleanViewModelSizeTests
         Assert.True(page.Row("cache").HasChange);
 
         var settings = new SizeHistorySettingsViewModel(page.Sizes);
-        await settings.RefreshAsync(CancellationToken.None);
+        await settings.RefreshAsync(TestContext.Current.CancellationToken);
         Assert.True(settings.HasAny);
 
         settings.RemoveAll();
