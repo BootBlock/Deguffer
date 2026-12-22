@@ -16,12 +16,11 @@ namespace Deguffer.Core.Providers;
 /// git's refusal to read a repository another account owns, whose configuration can name programs to
 /// run.</para>
 ///
-/// <para><b>The ceiling holds only where git compares it with the path Deguffer wrote.</b> Git resolves the
-/// folder it runs in and walks up from there, so for a repository that is itself a junction, or on a
-/// substituted drive, the folders above it are not the ones Deguffer sees. A ceiling cannot name a folder
-/// with a <c>;</c> in its path either, because <c>;</c> separates one ceiling from the next. All three
-/// were observed to let the outer repository answer, so there git is also asked whether the folder is the
-/// top of the repository it found.</para>
+/// <para><b>Git is also asked which repository it reads, every time,</b> because a ceiling git does not
+/// match is ignored in silence. Observed: a repository that is itself a junction, whose folders above are
+/// not the ones Deguffer sees; one at the root of a substituted drive, which has no folder above to name;
+/// and one below a folder with a <c>;</c> in its name, which separates one ceiling from the next. Which
+/// other paths and builds of git miss a ceiling is not something Deguffer can list.</para>
 /// </summary>
 internal static class GitRepositoryBound
 {
@@ -32,25 +31,18 @@ internal static class GitRepositoryBound
         Path.GetDirectoryName(root) is { Length: > 0 } above ? GitRun.Query.Setting(Ceilings, above) : GitRun.Query;
 
     /// <summary>
-    /// Whether git started at <paramref name="root"/> with <paramref name="run"/> reads the repository there
-    /// and no other. False where that could not be established, a git that failed included.
+    /// Whether <paramref name="root"/> is the top of the work tree git reads when it starts there with
+    /// <paramref name="run"/>. False where that could not be established, a git that failed included.
     /// </summary>
     /// <param name="run">What <see cref="QueryAt"/> gave for <paramref name="root"/>.</param>
     public static async Task<bool> HoldsAsync(IProcessRunner runner, string git, string root, ToolRun run, CancellationToken ct)
     {
-        if (CeilingHolds(root))
-        {
-            return true;
-        }
+        var place = await runner
+            .RunAsync(git, $"-C \"{root}\" rev-parse --is-inside-work-tree --show-prefix", run, ct)
+            .ConfigureAwait(false);
 
-        // Empty at the top of a work tree, and the way down from the top anywhere else.
-        var below = await runner.RunAsync(git, $"-C \"{root}\" rev-parse --show-prefix", run, ct).ConfigureAwait(false);
-
-        return below.Succeeded && string.IsNullOrWhiteSpace(below.StandardOutput);
+        // The way down from the top follows on a line of its own, empty at the top. It is empty outside a
+        // work tree too, as in a folder below a bare repository, so it is an answer only beside "true".
+        return place.Succeeded && place.StandardOutput.AsSpan().Trim() is "true";
     }
-
-    private static bool CeilingHolds(string root) =>
-        !root.Contains(Path.PathSeparator)
-        && FileInformation.Default.FinalPath(root) is { } final
-        && string.Equals(final, LongPath.Extended(root), StringComparison.OrdinalIgnoreCase);
 }

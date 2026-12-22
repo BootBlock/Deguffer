@@ -104,7 +104,7 @@ public sealed class DartToolProviderTests : IDisposable
         var ignored = BuildDirectoryFixture.CreateDartPackage(Path.Combine(repository, "tools", "ignored"));
 
         _environment.WithExecutable("git");
-        var runner = new FakeProcessRunner().Responding(Git, "ls-files", "fixtures/committed/.dart_tool/package_config.json\0");
+        var runner = new FakeProcessRunner().ReadingTheRepositoryAsked(Git).Responding(Git, "ls-files", "fixtures/committed/.dart_tool/package_config.json\0");
 
         var provider = CreateProvider(runner);
         var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
@@ -131,7 +131,7 @@ public sealed class DartToolProviderTests : IDisposable
         var tool = BuildDirectoryFixture.CreateDartPackage(Path.Combine(repository, "app"));
 
         _environment.WithExecutable("git");
-        var runner = new FakeProcessRunner().Responding(Git, "ls-files", string.Empty, exitCode: 128);
+        var runner = new FakeProcessRunner().ReadingTheRepositoryAsked(Git).Responding(Git, "ls-files", string.Empty, exitCode: 128);
 
         var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
@@ -152,7 +152,7 @@ public sealed class DartToolProviderTests : IDisposable
         var target = BuildDirectoryFixture.CreateCargoProject(Path.Combine(repository, "crate"));
 
         _environment.WithExecutable("git");
-        var runner = new FakeProcessRunner().Responding(Git, "ls-files", "crate/target/committed\0");
+        var runner = new FakeProcessRunner().ReadingTheRepositoryAsked(Git).Responding(Git, "ls-files", "crate/target/committed\0");
         var scanner = new FakeDirectoryScanner();
 
         var plan = await new CargoTargetProvider(

@@ -47,7 +47,14 @@ public sealed class TrackedFileCheckTests : IDisposable
     private string Git => _environment.FindExecutable("git")!;
 
     /// <summary>Git answering every listing with no tracked file.</summary>
-    private FakeProcessRunner GitListingNothing() => new FakeProcessRunner().Responding(Git, "ls-files", string.Empty);
+    private FakeProcessRunner GitListingNothing() => GitInItsRepository().Responding(Git, "ls-files", string.Empty);
+
+    /// <summary>Git reading the repository it is asked about, with its listings still to be given.</summary>
+    private FakeProcessRunner GitInItsRepository() => new FakeProcessRunner().ReadingTheRepositoryAsked(Git);
+
+    /// <summary>The runs that list tracked files, without the question of which repository git reads.</summary>
+    private static IReadOnlyList<Invocation> Listings(FakeProcessRunner runner) =>
+        [.. runner.Invocations.Where(i => i.Arguments.Contains("ls-files", StringComparison.Ordinal))];
 
     /// <summary>
     /// git lists paths in UTF-8 whatever the console's code page, so its listing is read that way. Read
@@ -60,7 +67,7 @@ public sealed class TrackedFileCheckTests : IDisposable
 
         await Create(runner).FindTrackedAsync(Candidates(1), TestContext.Current.CancellationToken);
 
-        Assert.Equal(ToolOutputEncoding.Utf8, Assert.Single(runner.Invocations).Run.Output);
+        Assert.Equal(ToolOutputEncoding.Utf8, Assert.Single(Listings(runner)).Run.Output);
     }
 
     /// <summary>
@@ -78,8 +85,13 @@ public sealed class TrackedFileCheckTests : IDisposable
 
         // Each invocation answers only for what it was actually asked about, so a result attributed
         // to a batch that was never sent cannot pass this by accident.
-        var runner = new FakeProcessRunner().Replying(Git, arguments =>
+        var runner = GitInItsRepository().Replying(Git, arguments =>
         {
+            if (!arguments.Contains("ls-files", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
             var listed = new[] { first, last }
                 .Where(c => arguments.Contains(Pathspec(c), StringComparison.OrdinalIgnoreCase))
                 .Select(c => Pathspec(c) + "/committed.props\0");
@@ -89,7 +101,7 @@ public sealed class TrackedFileCheckTests : IDisposable
 
         var findings = await Create(runner).FindTrackedAsync(candidates, TestContext.Current.CancellationToken);
 
-        Assert.True(runner.Invocations.Count > 1, $"Expected a split, got {runner.Invocations.Count} invocation(s).");
+        Assert.True(Listings(runner).Count > 1, $"Expected a split, got {Listings(runner).Count} listing(s).");
         Assert.Equal([first, last], findings.Tracked.Order(StringComparer.OrdinalIgnoreCase));
         Assert.Empty(findings.Unanswered);
     }
@@ -106,7 +118,7 @@ public sealed class TrackedFileCheckTests : IDisposable
 
         await Create(runner).FindTrackedAsync(candidates, TestContext.Current.CancellationToken);
 
-        var asked = runner.Invocations
+        var asked = Listings(runner)
             .SelectMany(i => i.Arguments.Split('"', StringSplitOptions.RemoveEmptyEntries))
             .Where(part => part.Contains("/obj", StringComparison.Ordinal))
             .ToList();
@@ -132,7 +144,7 @@ public sealed class TrackedFileCheckTests : IDisposable
 
         await Create(runner).FindTrackedAsync(candidates, TestContext.Current.CancellationToken);
 
-        var asked = Assert.Single(runner.Invocations);
+        var asked = Assert.Single(Listings(runner));
         Assert.Equal(
             $"--no-literal-pathspecs -C \"{_repository}\" ls-files -z --{string.Concat(candidates.Select(c => $" \"{Asked(c)}\""))}",
             asked.Arguments);
@@ -169,7 +181,7 @@ public sealed class TrackedFileCheckTests : IDisposable
         var candidates = Candidates(900);
         var refused = candidates[^1];
 
-        var runner = new FakeProcessRunner().Replying(Git, arguments =>
+        var runner = GitInItsRepository().Replying(Git, arguments =>
             arguments.Contains(Pathspec(refused), StringComparison.OrdinalIgnoreCase)
                 ? new CommandOutcome(128, string.Empty, "fatal: index file corrupt")
                 : null);
@@ -245,7 +257,7 @@ public sealed class TrackedFileCheckTests : IDisposable
 
         await Create(runner).FindTrackedAsync([innerFirst, outer, innerSecond], TestContext.Current.CancellationToken);
 
-        Assert.Equal(2, runner.Invocations.Count);
+        Assert.Equal(2, Listings(runner).Count);
         Assert.Contains(runner.Invocations, i =>
             i.Arguments.Contains($"-C \"{inner}\"", StringComparison.OrdinalIgnoreCase)
             && i.Arguments.Contains($"\"{Magic}src/A/obj\"", StringComparison.Ordinal)
@@ -276,7 +288,8 @@ public sealed class TrackedFileCheckTests : IDisposable
         var findings = await Create(runner).FindTrackedAsync([underInner, outer], TestContext.Current.CancellationToken);
 
         Assert.Equal([underInner], findings.Unanswered);
-        var asked = Assert.Single(runner.Invocations);
+        var asked = Assert.Single(Listings(runner));
+        Assert.All(runner.Invocations, i => Assert.DoesNotContain($"-C \"{inner}\"", i.Arguments, StringComparison.OrdinalIgnoreCase));
         Assert.Contains($"-C \"{_repository}\"", asked.Arguments, StringComparison.OrdinalIgnoreCase);
         Assert.Contains($"\"{Magic}external/B/obj\"", asked.Arguments, StringComparison.Ordinal);
         Assert.DoesNotContain("src/A/obj", asked.Arguments, StringComparison.Ordinal);
@@ -292,17 +305,63 @@ public sealed class TrackedFileCheckTests : IDisposable
     }
 
     /// <summary>
-    /// A small repository is still one invocation. Batching must not have turned the common case
-    /// into a process per directory.
+    /// A small repository is one listing, and one question of which repository git reads. Batching must
+    /// not have turned the common case into a process per directory.
     /// </summary>
     [Fact]
-    public async Task StillCostsOneInvocationForAnOrdinaryRepository()
+    public async Task CostsOneListingAndOneQuestionForAnOrdinaryRepository()
     {
         var runner = GitListingNothing();
 
         await Create(runner).FindTrackedAsync(Candidates(50), TestContext.Current.CancellationToken);
 
-        Assert.Single(runner.Invocations);
+        Assert.Single(Listings(runner));
+        Assert.Equal(2, runner.Invocations.Count);
+    }
+
+    /// <summary>
+    /// A listing counts only where git says it reads the repository asked about. Each of these is git
+    /// saying otherwise, or not saying: a folder below the top of another work tree, a folder outside the
+    /// work tree of the repository found, no answer at all, and a git that failed whatever it printed.
+    /// </summary>
+    [Theory]
+    [InlineData("true\nexternal/Library/\n", 0)]
+    [InlineData("false\n\n", 0)]
+    [InlineData("", 0)]
+    [InlineData("true\n\n", 128)]
+    public async Task DeclinesEveryCandidateWhereGitDoesNotSayItReadsTheirRepository(string answer, int exitCode)
+    {
+        var candidates = Candidates(3);
+        var runner = new FakeProcessRunner()
+            .Responding(Git, "rev-parse", answer, exitCode)
+            .Responding(Git, "ls-files", Pathspec(candidates[0]) + "/committed.props\0");
+
+        var findings = await Create(runner).FindTrackedAsync(candidates, TestContext.Current.CancellationToken);
+
+        Assert.True(findings.Unanswered.SetEquals(candidates));
+        Assert.Empty(findings.Tracked);
+    }
+
+    /// <summary>The listing starts while git is still saying which repository it reads, so the question adds no wait.</summary>
+    [Fact]
+    public async Task ListsWhileGitSaysWhichRepositoryItReads()
+    {
+        var listed = new TaskCompletionSource();
+        var runner = GitInItsRepository()
+            .Holding(Git, "rev-parse", listed.Task)
+            .Replying(Git, arguments =>
+            {
+                if (arguments.Contains("ls-files", StringComparison.Ordinal))
+                {
+                    listed.TrySetResult();
+                }
+
+                return null;
+            });
+
+        var findings = await Create(runner).FindTrackedAsync(Candidates(1), TestContext.Current.CancellationToken);
+
+        Assert.Empty(findings.Unanswered);
     }
 
     /// <summary>The magic a candidate is asked about with when its path is all ASCII, as these are.</summary>

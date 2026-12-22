@@ -25,7 +25,7 @@ namespace Deguffer.Core.Providers;
 /// (<c>PluginInfo.Delete</c>).</para>
 ///
 /// <para><b>Running Pulumi does more than remove.</b> Every command may ask whether a newer Pulumi
-/// exists, and Deguffer cannot set a variable for a tool to stop it. Nothing it does besides reaches
+/// exists, and a command step sets no variable for its tool to stop it. Nothing it does besides reaches
 /// the plugin cache.</para>
 ///
 /// <para><b>§5.2.</b> Only a folder named as Pulumi names the plugins it installs is recognised, with its

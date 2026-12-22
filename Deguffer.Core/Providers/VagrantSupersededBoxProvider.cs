@@ -27,8 +27,8 @@ namespace Deguffer.Core.Providers;
 /// when it runs, so both are asked again immediately before it does (<see cref="VagrantPruneTarget"/>).
 /// The flag stays on the command for the older index entries it does recognise.</para>
 ///
-/// <para><b>Running Vagrant does more than read.</b> Deguffer cannot set an environment variable for a
-/// tool (<see cref="IProcessRunner"/> takes none), so every run, the dry run at each scan included,
+/// <para><b>Running Vagrant does more than read.</b> A command step sets no environment variable
+/// for its tool, and no query here sets one, so every run, the dry run at each scan included,
 /// loads <c>Vagrantfile</c> in Vagrant's home and any <c>Vagrantfile</c> in the folder tools run in
 /// or a folder above it, such as the profile; asks HashiCorp whether a newer Vagrant exists unless
 /// <c>VAGRANT_CHECKPOINT_DISABLE</c> is set; and creates any of the home's own folders that are
