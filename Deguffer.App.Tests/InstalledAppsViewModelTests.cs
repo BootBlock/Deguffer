@@ -99,6 +99,8 @@ public sealed class InstalledAppsViewModelTests : IDisposable
     public void EveryReadEndsItsWorkTheAbandonedOneIncluded() => UiThread.Run(async () =>
     {
         Installed("Tool");
+        using var answering = new ManualResetEventSlim();
+        _registry.WhileReading = () => answering.Wait(TimeSpan.FromSeconds(30));
         var page = Page();
 
         var first = page.RefreshAsync();
@@ -106,6 +108,7 @@ public sealed class InstalledAppsViewModelTests : IDisposable
 
         Assert.Equal(2, _work.Current.Count);
 
+        answering.Set();
         await Task.WhenAll(first, second);
 
         Assert.True(_work.IsIdle);
@@ -522,7 +525,8 @@ public sealed class InstalledAppsViewModelTests : IDisposable
         var page = Page();
         await page.RefreshAsync();
         _launcher.RunsUntilCancelled = true;
-        _launcher.WhileRunning = _ => page.Actions.StopWatchingCommand.Execute(null);
+        var window = SynchronizationContext.Current!;
+        _launcher.WhileRunning = _ => UiThread.RunOn(window, () => page.Actions.StopWatchingCommand.Execute(null));
 
         page.Actions.SelectInstalled([.. page.InstalledRows.Select(r => r.Entry)]);
         await page.Actions.UninstallCommand.ExecuteAsync(null);
@@ -703,9 +707,7 @@ public sealed class InstalledAppsViewModelTests : IDisposable
         var window = SynchronizationContext.Current!;
         _launcher.WhileRunning = launch =>
         {
-            // The step is posted to the page as the uninstaller starts beside it, so it may still be on its way.
-            UiThread.WaitForPosted(window);
-            seen.Add(Assert.Single(_work.Current).Fraction);
+            UiThread.RunOn(window, () => seen.Add(Assert.Single(_work.Current).Fraction));
             _registry.Remove(launch.FileName.Contains($"{Path.DirectorySeparatorChar}A{Path.DirectorySeparatorChar}", StringComparison.Ordinal) ? a : b);
         };
         var page = Page();

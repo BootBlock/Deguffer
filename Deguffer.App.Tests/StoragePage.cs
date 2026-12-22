@@ -31,6 +31,9 @@ internal sealed class StoragePage : IDisposable
 
     private readonly TempDirectory _temp = new();
 
+    /// <summary>The page's thread during the command under way, for what a test does there from beside it.</summary>
+    private SynchronizationContext? _window;
+
     /// <param name="storedKeepList">
     /// What the keep list file holds before the page starts, or null for none: a first run.
     /// </param>
@@ -203,18 +206,36 @@ internal sealed class StoragePage : IDisposable
         };
     }
 
-    public void Scan() => UiThread.Run(() => ViewModel.PreviewCommand.ExecuteAsync(null));
+    public void Scan() => Run(() => ViewModel.PreviewCommand.ExecuteAsync(null));
+
+    /// <summary>
+    /// Press Cancel from the work under way, as a click lands: on the page's thread, once the press that
+    /// started the work has returned. A press on the work's own thread can come before the command is
+    /// recorded as running, and is then lost, which no click can be.
+    /// </summary>
+    public void PressCancel() => OnThePagesThread(() => ViewModel.CancelCommand.Execute(null));
+
+    /// <summary>Do <paramref name="action"/> on the page's thread from the work under way, and wait for it.</summary>
+    public void OnThePagesThread(Action action) =>
+        UiThread.RunOn(_window ?? throw new InvalidOperationException("Nothing is under way on this page."), action);
+
+    private void Run(Func<Task> command) => UiThread.Run(() =>
+    {
+        _window = SynchronizationContext.Current;
+
+        return command();
+    });
 
     /// <summary>Scan only the locations chosen in the Scan button's drop-down.</summary>
-    public void ScanChosen() => UiThread.Run(() => ViewModel.PreviewChosenCommand.ExecuteAsync(null));
+    public void ScanChosen() => Run(() => ViewModel.PreviewChosenCommand.ExecuteAsync(null));
 
     /// <summary>Every elevated relaunch the page asked for, in order. Each reports that it started.</summary>
     public List<ElevationRequest> Relaunches { get; } = [];
 
-    public void Clean() => UiThread.Run(() => ViewModel.CleanCommand.ExecuteAsync(null));
+    public void Clean() => Run(() => ViewModel.CleanCommand.ExecuteAsync(null));
 
     /// <summary>Ask for a source folder from the rows waiting for one, through <see cref="SourceFolderPrompt"/>.</summary>
-    public void AddSourceFolder() => UiThread.Run(() => ViewModel.AddSourceFolderCommand.ExecuteAsync(null));
+    public void AddSourceFolder() => Run(() => ViewModel.AddSourceFolderCommand.ExecuteAsync(null));
 
     public FindingViewModel Row(string providerId) =>
         ViewModel.Findings.Single(row => row.Finding.Provider.Id == providerId);

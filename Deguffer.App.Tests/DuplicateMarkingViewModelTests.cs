@@ -486,13 +486,27 @@ public sealed class DuplicateMarkingViewModelTests : DuplicatesPageScene
         var page = PageWithPhotos(Finds(group));
         await page.SearchCommand.ExecuteAsync(null);
 
+        // The rule keeps a folder's copies, so it asks the machine where the folder is, and is held there.
+        using var asked = new ManualResetEventSlim();
+        using var answering = new ManualResetEventSlim();
+        page.Marking.RuleIndex = 3;
+        page.Marking.RuleFolder = _scene.Folder("Documents");
+        _scene.Volumes.Asked = _ =>
+        {
+            asked.Set();
+            answering.Wait(TimeSpan.FromSeconds(30));
+        };
+
         var ruling = page.Marking.RunRuleCommand.ExecuteAsync(null);
 
+        Assert.True(asked.Wait(TimeSpan.FromSeconds(30)));
         Assert.True(page.Marking.IsBusy);
         Assert.All(Open(page), Assert.False);
         Assert.False(page.Marking.ClearMarksCommand.CanExecute(null));
         Assert.False(page.SearchCommand.CanExecute(null));
 
+        _scene.Volumes.Asked = null;
+        answering.Set();
         await ruling;
 
         Assert.False(page.Marking.IsBusy);

@@ -79,17 +79,17 @@ public sealed class HealthViewModelTests
     public void AReadHasShownEveryDriveWhenItEnds() => UiThread.Run(async () =>
     {
         var page = Page();
-        bool[]? shown = null;
+        List<bool> shown = [];
         page.PropertyChanged += (_, changed) =>
         {
             if (changed.PropertyName == nameof(page.IsReading) && !page.IsReading)
             {
-                shown = [.. page.Rows.Select(row => row.Report is not null)];
+                shown.AddRange(page.Rows.Select(row => row.Report is not null));
             }
         };
 
         page.EnsureRead();
-        await Eventually.HoldsAsync(() => shown is not null, "the read ending");
+        await Eventually.HoldsAsync(() => shown.Count > 0, "the read ending");
 
         Assert.Equal([true, true], shown);
     });
