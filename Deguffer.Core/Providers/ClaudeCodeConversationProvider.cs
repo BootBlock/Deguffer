@@ -87,8 +87,8 @@ public sealed class ClaudeCodeConversationProvider : CleanupProviderBase
     /// </param>
     /// <param name="scope">What the declaration will be asked about. <see cref="ProtectionScope.Everything"/> where none is given.</param>
     /// <param name="transcripts">
-    /// Where each conversation's lines are read, and what they said when last read. The disk, and what
-    /// every pass in the app read from it, where none is given.
+    /// Where each conversation's lines are read, and what they said when last read. The environment's own
+    /// (<see cref="ClaudeCodeTranscriptAnswers.For"/>) where none is given.
     /// </param>
     public ClaudeCodeConversationProvider(
         IUserEnvironment? environment = null,
@@ -112,7 +112,7 @@ public sealed class ClaudeCodeConversationProvider : CleanupProviderBase
         _projects = projects ?? new ClaudeCodeProjectsDiscovery(Environment, _system, Volumes);
         _sessions = sessions ?? new ClaudeCodeSessionRegistry(Environment, Inspector, _system, LiveVolumes);
         _scope = scope ?? ProtectionScope.Everything;
-        _transcripts = transcripts ?? ClaudeCodeTranscriptAnswers.Shared;
+        _transcripts = transcripts ?? ClaudeCodeTranscriptAnswers.For(Environment);
     }
 
     public override string Id => "claude-code-conversations";
@@ -180,6 +180,9 @@ public sealed class ClaudeCodeConversationProvider : CleanupProviderBase
         await NotSearchedAsync(ct).ConfigureAwait(false) is { } home
             ? [new ToolRoot(Path.Combine(home, ClaudeCodeHome.Projects), NotSearchedReason, static _ => false)]
             : [];
+
+    /// <summary>The scanner's own, and the write of what the pass read from the conversations, which its end starts.</summary>
+    public override PassHold HoldCaches() => PassHold.Joined(base.HoldCaches(), _transcripts.Hold());
 
     public override void InvalidateCaches()
     {
@@ -440,11 +443,11 @@ public sealed class ClaudeCodeConversationProvider : CleanupProviderBase
             Scanner.Tuning,
             _transcripts);
 
-        return new Survey(
-            home,
-            evidence,
-            MinimumAge.Within(ClaudeCodeSessionRegistry.RecentWindow, now),
-            ClaudeCodeConversations.Classify(evidence, ct));
+        var conversations = ClaudeCodeConversations.Classify(evidence, ct);
+
+        _transcripts.StoreUnlessHeld();
+
+        return new Survey(home, evidence, MinimumAge.Within(ClaudeCodeSessionRegistry.RecentWindow, now), conversations);
     }
 
     /// <param name="Home">Claude Code's folder.</param>

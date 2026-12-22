@@ -84,6 +84,30 @@ internal static class UnfinishedUpdate
         HoldsEverything(state) is not null && HoldsEverything(state, ownCalls) is null;
 
     /// <summary>
+    /// Whether everything that holds <paramref name="state"/> is a servicing session a clean waits out:
+    /// one of Deguffer's own (<see cref="OnlyOwnServicing"/>), or one that started while a step that may
+    /// wake the stack was running. The second kind may be an update's, so it is only ever waited for and
+    /// never excused.
+    ///
+    /// <para>The session key such a step's stack wrote is waited for only while that stack runs. Left
+    /// behind once the stack has stopped, it is a restart owed, and holds.</para>
+    /// </summary>
+    public static bool MayStopByItself(ServicingState state, OwnServicingCalls ownCalls)
+    {
+        if (HoldsEverything(state) is null)
+        {
+            return false;
+        }
+
+        var stackRuns = state.Running.Count > 0;
+
+        return state.Restart.Marks.All(mark => ownCalls.Wrote(mark) || (stackRuns && ownCalls.MayHaveWritten(mark)))
+            && state.Running.All(process => ServicingStack.Contains(process.Name)
+                && process.StartedAt is { } started
+                && (ownCalls.Started(started) || ownCalls.MayHaveStarted(started)));
+    }
+
+    /// <summary>
     /// The plan's sentence where <see cref="OnlyOwnServicing"/> is true, for a row offered on the
     /// understanding that the clean waits.
     /// </summary>
@@ -92,11 +116,11 @@ internal static class UnfinishedUpdate
         + "running. The clean waits for it to stop, which usually takes a few minutes, before it "
         + "removes any of this.";
 
-    /// <summary>The run's sentence where Deguffer's own servicing session outlasted the wait for it.</summary>
+    /// <summary>The run's sentence where a servicing session the run waited for outlasted the wait.</summary>
     /// <param name="waited">How long the run waited.</param>
     public static string OwnServicingOutlasted(TimeSpan waited) =>
-        $"Nothing was removed: Windows' servicing stack, which a component store command of Deguffer's "
-        + $"own started, was still running after {(int)waited.TotalMinutes} minutes, and an update may be using it. "
+        $"Nothing was removed: Windows' servicing stack, which started while Deguffer was working, was "
+        + $"still running after {(int)waited.TotalMinutes} minutes, and an update may be using it. "
         + "Scan again once it has stopped.";
 
     /// <summary>The sentence for one folder a restart will change something inside.</summary>

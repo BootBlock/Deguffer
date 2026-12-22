@@ -47,5 +47,8 @@ public sealed record DiskCleanupStep(string Path, string What) : DeleteStep(Path
     /// <summary>The handler is chosen because Windows knows what goes with its directories, and Deguffer does not.</summary>
     public override bool ReachUnstated => true;
 
+    /// <summary>What a handler starts to do its work is Windows' own business, and it does not say.</summary>
+    public override bool MayWakeServicing => true;
+
     public override string Description => $"{What} — {LongPath.Display(Path)}";
 }

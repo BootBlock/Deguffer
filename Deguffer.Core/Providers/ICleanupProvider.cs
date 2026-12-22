@@ -151,7 +151,7 @@ public interface ICleanupProvider
     /// this plan's tool measures. Null means this plan is the whole run. See <see cref="RunActivity"/>.
     /// </param>
     /// <param name="underway">
-    /// Each command step's tool as it starts, and null as it returns. See <see cref="CommandUnderway"/>.
+    /// What the run waits on as each wait starts, and null as it ends. See <see cref="RunWait"/>.
     /// </param>
     /// <param name="ct">
     /// Stops the plan. <b>Never thrown:</b> a cancelled plan returns the steps that ran, is
@@ -164,7 +164,7 @@ public interface ICleanupProvider
         RunResidue? residue = null,
         RunActivity? activity = null,
         IProgress<double>? progress = null,
-        IProgress<CommandUnderway?>? underway = null,
+        IProgress<RunWait?>? underway = null,
         CancellationToken ct = default);
 
     /// <summary>§5.6 — assert the survivors.</summary>

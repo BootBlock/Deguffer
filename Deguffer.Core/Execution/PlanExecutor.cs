@@ -136,8 +136,8 @@ public sealed class PlanExecutor
     /// given a record of its own.
     /// </param>
     /// <param name="underway">
-    /// Each command step's tool as it starts, and null as it returns, so the page can say what a
-    /// cancellation would wait for. See <see cref="CommandUnderway"/>.
+    /// Each command step's tool as it starts, and each wait for the servicing stack, and null as either
+    /// ends, so the page can say what the run waits for. See <see cref="RunWait"/>.
     /// </param>
     /// <param name="ct">
     /// Stops new steps from starting, and each step under way that can stop. The steps run several at
@@ -151,7 +151,7 @@ public sealed class PlanExecutor
         RunResidue? residue,
         RunActivity? activity,
         IProgress<double>? progress,
-        IProgress<CommandUnderway?>? underway,
+        IProgress<RunWait?>? underway,
         CancellationToken ct)
     {
         // Before anything runs, so a plan this executor cannot finish removes nothing rather than half
@@ -270,7 +270,7 @@ public sealed class PlanExecutor
         IProgress<double>? progress,
         CancellationToken ct)
     {
-        if (step.HeldWhileUpdating && await _updateHold.WhyHeldAsync(step, ct).ConfigureAwait(false) is { } updating)
+        if (step.HeldWhileUpdating && await _updateHold.WhyHeldAsync(step, run, ct).ConfigureAwait(false) is { } updating)
         {
             return new StepOutcome(step.Description, Succeeded: false, BytesReclaimed: 0, Refusals.None, updating);
         }
@@ -316,7 +316,9 @@ public sealed class PlanExecutor
 
         // A narrowed step is the same kind of step, so the route ExecuteAsync found for the plan's step
         // carries it too.
-        return await _routes[step.GetType()].RunAsync(new StepRun(run, clock, progress), step, ct).ConfigureAwait(false);
+        return await _updateHold
+            .RememberAsync(step, () => _routes[step.GetType()].RunAsync(new StepRun(run, clock, progress), step, ct))
+            .ConfigureAwait(false);
     }
 
     /// <summary>

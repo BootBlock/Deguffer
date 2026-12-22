@@ -47,8 +47,11 @@ public sealed class OwnServicingWaitTests : IDisposable
         ],
     };
 
+    /// <summary>The one clean every row here runs in.</summary>
+    private readonly RunActivity _clean = new();
+
     private Task<CleanupResult> ExecuteAsync(CancellationToken ct = default) =>
-        Executor().ExecuteAsync(Prepared(), runReach: null, residue: null, activity: null, progress: null, underway: null, ct);
+        Executor().ExecuteAsync(Prepared(), runReach: null, residue: null, activity: _clean, progress: null, underway: null, ct);
 
     /// <summary>The plan, with its folder on the disk.</summary>
     private CleanupPlan Prepared()

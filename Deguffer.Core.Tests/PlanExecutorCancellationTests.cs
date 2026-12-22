@@ -211,8 +211,8 @@ public sealed class PlanExecutorCancellationTests : IDisposable
     public async Task ACommandsToolIsReportedAsUnderWayWhileItRunsAndClearedOnceItReturns()
     {
         const string dism = @"C:\Windows\System32\Dism.exe";
-        var underway = new ProgressRecorder<CommandUnderway?>();
-        IReadOnlyList<CommandUnderway?> whileRunning = [];
+        var underway = new ProgressRecorder<RunWait?>();
+        IReadOnlyList<RunWait?> whileRunning = [];
 
         var runner = new FakeProcessRunner().Replying(dism, _ =>
         {
@@ -248,7 +248,7 @@ public sealed class PlanExecutorCancellationTests : IDisposable
     public async Task AToolEndedByTheCancellationIsClearedFromUnderWay()
     {
         using var cts = new CancellationTokenSource();
-        var underway = new ProgressRecorder<CommandUnderway?>();
+        var underway = new ProgressRecorder<RunWait?>();
 
         var runner = new FakeProcessRunner().Replying("tool", _ =>
         {
@@ -276,7 +276,7 @@ public sealed class PlanExecutorCancellationTests : IDisposable
     [Fact]
     public async Task AStepThatRunsNoToolReportsNothingUnderWay()
     {
-        var underway = new ProgressRecorder<CommandUnderway?>();
+        var underway = new ProgressRecorder<RunWait?>();
 
         await Executor().ExecuteAsync(
             Plan([new DeleteDirectoryStep(Tree("cache"), "The cache")]),
