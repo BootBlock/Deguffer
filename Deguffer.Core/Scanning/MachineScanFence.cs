@@ -1,11 +1,13 @@
+using Deguffer.Core.Providers;
 using Deguffer.Core.Safety;
 
 namespace Deguffer.Core.Scanning;
 
 /// <summary>
 /// Whether this process may measure the machine it runs on through what every
-/// <see cref="UserEnvironment"/> shares: <see cref="DirectoryScanner.For"/>'s scanner of its volumes
-/// and the size cache in its account's application data.
+/// <see cref="UserEnvironment"/> shares: <see cref="DirectoryScanner.For"/>'s scanner of its volumes, and
+/// the size cache and <see cref="ClaudeCodeTranscriptAnswers.For"/>'s placements in its account's
+/// application data.
 ///
 /// <para>Open in the app. A test process closes it as its assembly loads, so a test that reaches this
 /// machine's scanner fails where it reaches it. Without the fence such a test passes, and on the way
@@ -26,8 +28,8 @@ internal static class MachineScanFence
         if (_closed)
         {
             throw new InvalidOperationException(
-                "This process does not measure the machine it runs on. Build the scanner, the size cache or the planner over the "
-                + "environment the test describes, such as a FakeUserEnvironment, rather than over UserEnvironment.Current.");
+                "This process does not measure the machine it runs on. Build the scanner, the size cache, the transcript answers or "
+                + "the planner over the environment the test describes, such as a FakeUserEnvironment, rather than over UserEnvironment.Current.");
         }
     }
 }

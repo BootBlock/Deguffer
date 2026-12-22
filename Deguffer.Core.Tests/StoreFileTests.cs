@@ -43,4 +43,16 @@ public class StoreFileTests
         Assert.Equal("{\"whole\":true}", File.ReadAllText(file));
         Assert.Equal(["store.json"], Directory.EnumerateFileSystemEntries(temp.Path).Select(Path.GetFileName));
     }
+
+    [Fact]
+    public void ReadsEveryByteUpToTheLongestItsStoreWritesAndNothingLonger()
+    {
+        using var temp = new TempDirectory();
+        var file = Path.Combine(temp.Path, "store.bin");
+        byte[] written = [1, 0, 255, 13, 10];
+        StoreFile.Replace(file, stream => stream.Write(written));
+
+        Assert.Equal(written, StoreFile.ReadBytes(file, written.Length));
+        Assert.Null(StoreFile.ReadBytes(file, written.Length - 1));
+    }
 }

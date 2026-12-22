@@ -3354,7 +3354,10 @@ can stay. Keeping a session keeps both.
   a project you open after it, stays.
 - **The title, project and date are read from the start and the end of each conversation**, never
   more. The last line of a conversation is the last thing you typed, word for word, and it is never
-  shown.
+  shown. Deguffer records the path, project and start of each conversation it read, with the size and
+  time it had then, in `%LOCALAPPDATA%\Deguffer\claude-code-placements.bin`, so that the next scan opens
+  only the conversations that changed. The record never holds a title, and a record that cannot be read
+  is no record.
 
 The expiry date is the one your own Claude Code settings set. A project's settings, or your
 organisation's, can set a different period, and the row says so.

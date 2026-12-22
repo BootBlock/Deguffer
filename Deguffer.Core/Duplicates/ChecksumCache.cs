@@ -294,17 +294,9 @@ public sealed class ChecksumCache
     {
         try
         {
-            using var stream = new FileStream(LongPath.Extended(_file), FileMode.Open, FileAccess.Read, FileShare.Read);
-
-            if (stream.Length > ChecksumStoreFormat.LongestStore)
-            {
-                return new();
-            }
-
-            var bytes = new byte[stream.Length];
-            stream.ReadExactly(bytes);
-
-            return new(ChecksumStoreFormat.Read(bytes) ?? []);
+            return StoreFile.ReadBytes(_file, ChecksumStoreFormat.LongestStore) is { } bytes
+                ? new(ChecksumStoreFormat.Read(bytes) ?? [])
+                : new();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

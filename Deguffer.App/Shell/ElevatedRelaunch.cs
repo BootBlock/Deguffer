@@ -63,10 +63,11 @@ public static class ElevatedRelaunch
         }
 
         // Before the replacement exists, not after this instance closes: it reads the stored window
-        // placement, the remembered sizes and the remembered ticks as it opens, and the remembered
-        // checksums as it first searches, so a write left to the close that follows is one it can miss.
+        // placement, the remembered sizes and the remembered ticks as it opens, the conversation
+        // placements as it first scans, and the remembered checksums as it first searches, so a write left to the close that follows is one it can miss.
         App.RememberWindowPlacement();
         App.RememberScanEstimates();
+        App.RememberConversationPlacements();
         App.RememberChecksums();
         App.RememberSelections();
 

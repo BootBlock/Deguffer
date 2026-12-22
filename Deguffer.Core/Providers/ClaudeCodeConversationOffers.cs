@@ -35,7 +35,7 @@ internal static class ClaudeCodeConversationOffers
         CancellationToken ct)
     {
         var offers = conversations.Offers;
-        var described = Titled(offers, evidence.Transcripts, ct);
+        var described = evidence.Transcripts.DescribeEach(offers, evidence.Tuning, ct);
         var targets = new List<DeletionTarget>(offers.Count * 2);
         var survivors = new List<(string Path, string Reason)>(conversations.Sorted.Survivors);
         var unplaced = conversations.Unplaced;
@@ -61,24 +61,6 @@ internal static class ClaudeCodeConversationOffers
             Notes = unplaced > 0 ? [.. conversations.Sorted.Notes, UnplacedNote(unplaced)] : conversations.Sorted.Notes,
             Refused = conversations.Sorted.Refused || survivors.Count > conversations.Sorted.Survivors.Count,
         };
-    }
-
-    /// <summary>
-    /// Every offer's title read at once, bounded (G4), in the offers' order, on threads of the read's own
-    /// rather than the pool's: each read blocks its thread on the disk. See <see cref="ListWorkers"/>.
-    /// </summary>
-    private static ClaudeCodeConversation?[] Titled(
-        IReadOnlyList<ClaudeCodeConversationOffer> offers, ClaudeCodeTranscriptAnswers transcripts, CancellationToken ct)
-    {
-        var described = new ClaudeCodeConversation?[offers.Count];
-
-        ListWorkers.Run(
-            offers.Count,
-            ClaudeCodeConversations.ReadParallelism,
-            index => described[index] = transcripts.Describe(offers[index].Transcript, offers[index].Placement, ct),
-            ct);
-
-        return described;
     }
 
     private static IEnumerable<DeletionTarget> Targets(
