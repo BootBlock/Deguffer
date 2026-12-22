@@ -57,13 +57,13 @@ public sealed class ClaudeCodeCleanRecheckTests : IDisposable
         var ended = _claude.RewindSnapshots(SessionB, folderAge: Old, snapshotAge: Old);
 
         var provider = RewindRow();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(resumed, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
         Resume(SessionA);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(resumed), "the snapshots of a session resumed after the preview were removed");
         Assert.False(Directory.Exists(ended), "the snapshots of a session that stayed ended were kept");
@@ -81,13 +81,13 @@ public sealed class ClaudeCodeCleanRecheckTests : IDisposable
         var session = _claude.RewindSnapshots(SessionA, folderAge: Old, snapshotAge: Old);
 
         var provider = RewindRow();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(session, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
         _claude.WriteText(Path.Combine(_claude.Sessions, "5150.json"), "not json");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(session), "snapshots were removed on a list nobody could read");
         Assert.StartsWith(
@@ -110,14 +110,14 @@ public sealed class ClaudeCodeCleanRecheckTests : IDisposable
         var otherEvents = _claude.FailedEvents(SessionB, age: Old);
 
         var provider = LeftoversRow();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(environment, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(events, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
         Resume(SessionA);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(environment), "a resumed session's hook environment was removed");
         Assert.True(File.Exists(events), "a resumed session's unsent events were removed");
@@ -137,13 +137,13 @@ public sealed class ClaudeCodeCleanRecheckTests : IDisposable
         var capture = _claude.ShellSnapshot(DateTime.UtcNow - Old);
 
         var provider = LeftoversRow();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(capture, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
         _claude.Registered(ResumedProcess, SessionC, domain: "linux:elsewhere");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(capture), "a capture a running session may have made was removed");
         AssertProvedStanding(result, capture);
@@ -164,7 +164,7 @@ public sealed class ClaudeCodeCleanRecheckTests : IDisposable
         TempDirectory.Age(stale, Old);
 
         var provider = LeftoversRow();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(rewritten, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(stale, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -172,7 +172,7 @@ public sealed class ClaudeCodeCleanRecheckTests : IDisposable
         _claude.EditorLockRewrittenNow(51234, processId: 4999);
         _inspector.WithProcess(4999, ProcessLiveness.Running(null));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(rewritten), "the handshake file of an editor started after the preview was removed");
         Assert.False(File.Exists(stale), "the handshake file of an editor that stayed closed was kept");
@@ -188,7 +188,7 @@ public sealed class ClaudeCodeCleanRecheckTests : IDisposable
     {
         var closedAMinuteAgo = _claude.EditorLock(51234, processId: 4101);
 
-        var plan = await LeftoversRow().PlanAsync();
+        var plan = await LeftoversRow().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(closedAMinuteAgo, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.True(plan.Keep.IsOn);

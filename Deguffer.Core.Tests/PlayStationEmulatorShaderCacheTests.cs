@@ -118,9 +118,9 @@ public sealed class PlayStationEmulatorShaderCacheTests : IDisposable
         var bios = WriteFile(Path.Combine(DuckStationRoot, "bios", "scph5501.bin"));
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(shaderFiles.Order(StringComparer.OrdinalIgnoreCase), plan.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
         Assert.Equal(["DuckStation"], plan.Steps.Select(step => step.Group).Distinct());
@@ -130,7 +130,7 @@ public sealed class PlayStationEmulatorShaderCacheTests : IDisposable
             Assert.True(Holds(plan.ProtectedPaths, survivor), $"{survivor} is not asserted to survive");
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.All(shaderFiles, file => Assert.False(File.Exists(file)));
@@ -145,7 +145,7 @@ public sealed class PlayStationEmulatorShaderCacheTests : IDisposable
         var current = WriteFile(Path.Combine(DuckStation(DuckStationRoot), "cache", "vulkan_pipelines.bin"));
         var older = WriteFile(Path.Combine(DuckStation(Path.Combine(_environment.Documents!, "DuckStation")), "cache", "d3d12_pipelines.bin"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(new[] { current, older }.Order(StringComparer.OrdinalIgnoreCase), plan.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
     }
@@ -159,11 +159,11 @@ public sealed class PlayStationEmulatorShaderCacheTests : IDisposable
         var defaultFolder = WriteFile(Path.Combine(DuckStationRoot, "cache", "vulkan_pipelines.bin"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([moved], plan.TargetedPaths);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(moved));
         Assert.True(File.Exists(defaultFolder));
@@ -189,7 +189,7 @@ public sealed class PlayStationEmulatorShaderCacheTests : IDisposable
 
         Declare(install);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(withProgram ? [pipelines] : [], plan.TargetedPaths);
         Assert.Equal(!withProgram, plan.Notes.Any(n => n.Message.Contains(install, StringComparison.OrdinalIgnoreCase)));
@@ -213,14 +213,14 @@ public sealed class PlayStationEmulatorShaderCacheTests : IDisposable
         var shaders = WriteFile(Path.Combine(install, "cache", "vulkan_shaders.bin"));
         Declare(install);
 
-        Assert.Equal([shaders], (await CreateProvider().PlanAsync()).TargetedPaths);
+        Assert.Equal([shaders], (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
 
         var provider = CreateProvider(new FakeProcessInspector(running));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(shaders));
     }
@@ -242,16 +242,16 @@ public sealed class PlayStationEmulatorShaderCacheTests : IDisposable
         WriteFile(Path.Combine(pcsx2, "inis", "PCSX2.ini"), 0);
         File.WriteAllText(Path.Combine(pcsx2, "inis", "PCSX2.ini"), $"[Folders]\nCache = {shared}\n");
 
-        var idle = await CreateProvider().PlanAsync();
+        var idle = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([pipelines], idle.TargetedPaths);
 
         var provider = CreateProvider(new FakeProcessInspector(running));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(pipelines));
     }
@@ -276,11 +276,11 @@ public sealed class PlayStationEmulatorShaderCacheTests : IDisposable
 
         var volumes = new FakeVolumeInventory().Substituting(letter, pcsx2);
         var provider = CreateProvider(running is null ? null : new FakeProcessInspector(running), volumes);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(running is null ? [pipelines] : [], plan.TargetedPaths);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(running is not null, File.Exists(pipelines));
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -296,12 +296,12 @@ public sealed class PlayStationEmulatorShaderCacheTests : IDisposable
         var pipelines = WriteFile(Path.Combine(DuckStation(DuckStationRoot), "cache", "vulkan_pipelines.bin"));
 
         var provider = CreateProvider(new FakeProcessInspector(program));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains("DuckStation", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(pipelines));
     }
@@ -330,7 +330,7 @@ public sealed class PlayStationEmulatorShaderCacheTests : IDisposable
         var states = WriteFile(Path.Combine(PpssppRoot, "PSP", "PPSSPP_STATE", "ULUS10041_1.00_0.ppst"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(shaderCaches.Order(StringComparer.OrdinalIgnoreCase), plan.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
 
@@ -339,7 +339,7 @@ public sealed class PlayStationEmulatorShaderCacheTests : IDisposable
             Assert.True(Holds(plan.ProtectedPaths, survivor), $"{survivor} is not asserted to survive");
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.All(shaderCaches, file => Assert.False(File.Exists(file)));
@@ -354,11 +354,11 @@ public sealed class PlayStationEmulatorShaderCacheTests : IDisposable
         var install = Path.Combine(_temp.Path, "emulators", "ppsspp");
         var shaders = WriteFile(Path.Combine(Ppsspp(Path.Combine(install, "memstick")), "ULUS10041.vkshadercache"));
 
-        Assert.Empty((await CreateProvider().PlanAsync()).Steps);
+        Assert.Empty((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
 
         Declare(install);
 
-        Assert.Equal([shaders], (await CreateProvider().PlanAsync()).TargetedPaths);
+        Assert.Equal([shaders], (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>
@@ -375,11 +375,11 @@ public sealed class PlayStationEmulatorShaderCacheTests : IDisposable
         File.WriteAllText(Path.Combine(install, "installed.txt"), memoryStick + "\n", new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
         Declare(install);
 
-        Assert.Equal([shaders], (await CreateProvider().PlanAsync()).TargetedPaths);
+        Assert.Equal([shaders], (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
 
         File.WriteAllText(Path.Combine(install, "installed.txt"), "This gets renamed to \"installed.txt\" in the installer.\n");
 
-        Assert.Empty((await CreateProvider().PlanAsync()).Steps);
+        Assert.Empty((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
     }
 
     /// <summary>
@@ -401,7 +401,7 @@ public sealed class PlayStationEmulatorShaderCacheTests : IDisposable
         Declare(install);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { Path.GetDirectoryName(game)!, Path.GetDirectoryName(homebrew)! }.Order(StringComparer.OrdinalIgnoreCase),
@@ -413,7 +413,7 @@ public sealed class PlayStationEmulatorShaderCacheTests : IDisposable
             Assert.True(Holds(plan.ProtectedPaths, survivor), $"{survivor} is not asserted to survive");
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(game));
@@ -433,7 +433,7 @@ public sealed class PlayStationEmulatorShaderCacheTests : IDisposable
         var game = Folder(Path.Combine(portable, "cache", "shaders", "PCSE00001"));
         Declare(declareThePortableFolder ? portable : install);
 
-        Assert.Equal([game], (await CreateProvider().PlanAsync()).TargetedPaths);
+        Assert.Equal([game], (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>
@@ -451,13 +451,13 @@ public sealed class PlayStationEmulatorShaderCacheTests : IDisposable
         Declare(install);
 
         var provider = CreateProvider(new FakeProcessInspector("rpcs3"));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([game], plan.TargetedPaths);
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("RPCS3", StringComparison.Ordinal));
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains(shaders + "'", StringComparison.OrdinalIgnoreCase));
 
-        var explore = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync());
+        var explore = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.True(explore.MayRemove(game).IsAllowed);
         Assert.False(explore.MayRemove(Path.Combine(install, "cache", "decrypted_selfs")).IsAllowed);
@@ -477,10 +477,10 @@ public sealed class PlayStationEmulatorShaderCacheTests : IDisposable
         var ps3 = Folder(Path.Combine(install, "cache", "BLUS30443"));
         Declare(install);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(new[] { vita, ps3 }.Order(StringComparer.OrdinalIgnoreCase), plan.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
-        Assert.Empty((await CreateProvider(new FakeProcessInspector("rpcs3")).PlanAsync()).Steps);
+        Assert.Empty((await CreateProvider(new FakeProcessInspector("rpcs3")).PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
     }
 
     /// <summary>Without its program, a folder holding <c>config.yml</c> is still read as an older RPCS3's.</summary>
@@ -494,11 +494,11 @@ public sealed class PlayStationEmulatorShaderCacheTests : IDisposable
         Declare(install);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([game], plan.TargetedPaths);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(game));
         Assert.True(Directory.Exists(vitaShaped));
@@ -513,15 +513,15 @@ public sealed class PlayStationEmulatorShaderCacheTests : IDisposable
         Declare(install);
 
         var provider = CreateProvider(new FakeProcessInspector("Vita3K"));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
 
-        var roots = await provider.DiscoverToolRootsAsync();
+        var roots = await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
         Assert.DoesNotContain(roots, root => root.Recognises(new ToolRootChild("PCSE00001", ChildKind.Folder)));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(game));
     }

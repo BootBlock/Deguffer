@@ -32,13 +32,13 @@ public sealed class MftAttributeListReadsInFlightTests
         using var source = new HeldReads(held: [1_000]);
         var handed = new List<long>();
 
-        var reading = Task.Run(() => Read(source, Deferred(clusters), handed));
+        var reading = Task.Run(() => Read(source, Deferred(clusters), handed), TestContext.Current.CancellationToken);
 
         try
         {
             for (var i = 0; i < Window; i++)
             {
-                Assert.True(await source.Started.WaitAsync(Patience), $"read {i} was never started while the oldest was held");
+                Assert.True(await source.Started.WaitAsync(Patience, TestContext.Current.CancellationToken), $"read {i} was never started while the oldest was held");
             }
         }
         finally
@@ -46,7 +46,7 @@ public sealed class MftAttributeListReadsInFlightTests
             source.Release(1_000, readable: true);
         }
 
-        await reading.WaitAsync(Patience);
+        await reading.WaitAsync(Patience, TestContext.Current.CancellationToken);
 
         Assert.Equal(clusters, handed);
         Assert.Equal(clusters, source.Reads.Select(r => r.Cluster).Order());
@@ -67,18 +67,18 @@ public sealed class MftAttributeListReadsInFlightTests
         using var source = new HeldReads(held: [700, 3_000, 7_000]);
         var handed = new List<long>();
 
-        var reading = Task.Run(() => Read(source, Deferred(clusters), handed));
+        var reading = Task.Run(() => Read(source, Deferred(clusters), handed), TestContext.Current.CancellationToken);
 
         for (var i = 0; i < 5; i++)
         {
-            Assert.True(await source.Started.WaitAsync(Patience), "every read fits the window and must start at once");
+            Assert.True(await source.Started.WaitAsync(Patience, TestContext.Current.CancellationToken), "every read fits the window and must start at once");
         }
 
         source.Release(7_000, readable: true);
         source.Release(3_000, readable: true);
         source.Release(700, readable: true);
 
-        await reading.WaitAsync(Patience);
+        await reading.WaitAsync(Patience, TestContext.Current.CancellationToken);
 
         Assert.Equal([700, 701, 702, 3_000, 5_000, 7_000, 9_000], handed);
         Assert.Contains((700L, 3), source.Reads.Select(r => (r.Cluster, r.Clusters)));
@@ -95,15 +95,15 @@ public sealed class MftAttributeListReadsInFlightTests
         using var source = new HeldReads(held: [700]);
         var handed = new List<long>();
 
-        var reading = Task.Run(() => Read(source, Deferred(clusters), handed));
+        var reading = Task.Run(() => Read(source, Deferred(clusters), handed), TestContext.Current.CancellationToken);
 
         for (var i = 0; i < 2; i++)
         {
-            Assert.True(await source.Started.WaitAsync(Patience), "the read after the held one must start while it is held");
+            Assert.True(await source.Started.WaitAsync(Patience, TestContext.Current.CancellationToken), "the read after the held one must start while it is held");
         }
 
         source.Release(700, readable: false);
-        await reading.WaitAsync(Patience);
+        await reading.WaitAsync(Patience, TestContext.Current.CancellationToken);
 
         Assert.Equal(clusters, handed);
         Assert.Equal(
@@ -125,19 +125,19 @@ public sealed class MftAttributeListReadsInFlightTests
         using var cancel = new CancellationTokenSource();
         var handed = new List<long>();
 
-        var reading = Task.Run(() => Read(source, Deferred(clusters), handed, cancel.Token));
+        var reading = Task.Run(() => Read(source, Deferred(clusters), handed, cancel.Token), TestContext.Current.CancellationToken);
 
         try
         {
             for (var i = 0; i < Window; i++)
             {
-                Assert.True(await source.Started.WaitAsync(Patience), $"read {i} was never started while the oldest was held");
+                Assert.True(await source.Started.WaitAsync(Patience, TestContext.Current.CancellationToken), $"read {i} was never started while the oldest was held");
             }
 
             await cancel.CancelAsync();
 
             // Long enough for a reader that did not wait for the held read to have returned.
-            await Task.WhenAny(reading, Task.Delay(TimeSpan.FromMilliseconds(200)));
+            await Task.WhenAny(reading, Task.Delay(TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken));
             Assert.False(reading.IsCompleted, "the reader returned while the held read was still in flight");
         }
         finally
@@ -145,7 +145,7 @@ public sealed class MftAttributeListReadsInFlightTests
             source.Release(1_000, readable: true);
         }
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reading.WaitAsync(Patience));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reading.WaitAsync(Patience, TestContext.Current.CancellationToken));
         Assert.Empty(handed);
     }
 

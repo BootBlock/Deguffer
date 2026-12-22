@@ -68,7 +68,7 @@ public sealed class ClaudeCodeConversationDeclarationTests : IDisposable
 
         Assert.InRange(_reads.Furthest, 1, FirstRead);
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { offered.Conversation, offered.Folder }.Order(StringComparer.OrdinalIgnoreCase),
@@ -111,7 +111,7 @@ public sealed class ClaudeCodeConversationDeclarationTests : IDisposable
         _claude.Registered(SessionProcess, SessionC, project: OtherProjectPath);
         var inspector = FakeProcessInspector.NothingRunning.WithProcess(SessionProcess, ProcessLiveness.Running(null));
 
-        var plan = await Provider(inspector: inspector).PlanAsync();
+        var plan = await Provider(inspector: inspector).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, TimesOpened(offered.Conversation));
         Assert.Equal(1, TimesOpened(occupied));
@@ -158,7 +158,7 @@ public sealed class ClaudeCodeConversationDeclarationTests : IDisposable
         Assert.False(policy.MayRemove(folder).IsAllowed, "Explore would remove the folder of what the plan holds back");
         Assert.True(policy.MayRemove(offered.Conversation).IsAllowed);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { offered.Conversation, offered.Folder }.Order(StringComparer.OrdinalIgnoreCase),
@@ -167,7 +167,7 @@ public sealed class ClaudeCodeConversationDeclarationTests : IDisposable
         Assert.Contains(plan.ProtectedPaths, kept => kept.Path.Equals(folder, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.Notes, note => note.Message.Contains("Left 1 conversation alone that Deguffer could not read", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(conversation), "the conversation was removed");
         Assert.True(Directory.Exists(folder), "the session's folder was removed");
@@ -184,7 +184,7 @@ public sealed class ClaudeCodeConversationDeclarationTests : IDisposable
         var (conversation, folder) = OldSession(SessionA);
         var provider = Provider(ProtectionScope.Within([Path.Combine(_temp.Path, "elsewhere")], _volumes));
 
-        var probed = await provider.DiscoverToolRootsAsync();
+        var probed = await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
         var roots = provider.ToolRoots;
 
         Assert.Empty(_reads.Opened);
@@ -199,7 +199,7 @@ public sealed class ClaudeCodeConversationDeclarationTests : IDisposable
 
         Assert.Equal(
             new[] { conversation, folder }.Order(StringComparer.OrdinalIgnoreCase),
-            (await provider.PlanAsync()).TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
+            (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
     }
 
     /// <summary>Every scope that may ask about a conversation gets the row's whole answer.</summary>
@@ -222,7 +222,7 @@ public sealed class ClaudeCodeConversationDeclarationTests : IDisposable
         };
         var provider = Provider(scope);
 
-        var probed = await provider.DiscoverToolRootsAsync();
+        var probed = await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         Assert.Empty(probed);
         Assert.True(Policy(provider.ToolRoots, probed).MayRemove(conversation).IsAllowed);
@@ -238,6 +238,6 @@ public sealed class ClaudeCodeConversationDeclarationTests : IDisposable
             .Providers.Single(provider => provider.Id == "claude-code-conversations");
         OldSession(SessionA);
 
-        Assert.Equal(_claude.Projects, Assert.Single(await row.DiscoverToolRootsAsync()).Path, StringComparer.OrdinalIgnoreCase);
+        Assert.Equal(_claude.Projects, Assert.Single(await row.DiscoverToolRootsAsync(TestContext.Current.CancellationToken)).Path, StringComparer.OrdinalIgnoreCase);
     }
 }

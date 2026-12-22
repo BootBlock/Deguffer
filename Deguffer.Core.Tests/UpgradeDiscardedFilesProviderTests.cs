@@ -64,8 +64,8 @@ public sealed class UpgradeDiscardedFilesProviderTests : IDisposable
         Leftover("Windows.old", PastTheWindow);
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public sealed class UpgradeDiscardedFilesProviderTests : IDisposable
     {
         Leftover("$Windows.~LS", PastTheWindow);
 
-        Assert.True(await CreateProvider().IsPresentAsync());
+        Assert.True(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -122,7 +122,7 @@ public sealed class UpgradeDiscardedFilesProviderTests : IDisposable
         var handlers = FakeDiskCleanupHandlers.Windows();
         var provider = CreateProvider(handlers);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(SafetyTier.UserData, plan.Tier);
         var step = Assert.IsType<DiskCleanupStep>(Assert.Single(plan.Steps));
@@ -133,7 +133,7 @@ public sealed class UpgradeDiscardedFilesProviderTests : IDisposable
         Assert.True(plan.RequiresElevation);
         Assert.Equal([("Upgrade Discarded Files", DiskCleanupQuestion.Starts)], handlers.Surveyed);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         var (handler, volume) = Assert.Single(handlers.Calls);
         Assert.Equal("Upgrade Discarded Files", handler);
@@ -174,7 +174,7 @@ public sealed class UpgradeDiscardedFilesProviderTests : IDisposable
         var handlers = FakeDiskCleanupHandlers.Windows();
         var provider = CreateProvider(handlers);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.HasRecentContentHeldBack);
@@ -184,7 +184,7 @@ public sealed class UpgradeDiscardedFilesProviderTests : IDisposable
         Assert.Contains("nothing of yours went missing", note.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("removes it by itself", note.Message, StringComparison.Ordinal);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(handlers.Calls);
         Assert.True(File.Exists(Path.Combine(ls, "file.bin")));
@@ -201,12 +201,12 @@ public sealed class UpgradeDiscardedFilesProviderTests : IDisposable
         var handlers = FakeDiskCleanupHandlers.NoneRegistered();
         var provider = CreateProvider(handlers);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(handlers.Calls);
         Assert.True(File.Exists(Path.Combine(q, "file.bin")));

@@ -85,7 +85,7 @@ public sealed class RemovalWalkPathTests
             [@"\\?\Q:\another-rows.bin"],
             [@"Q:\NOTES\"]);
 
-        var root = RemovalWalk.Gather(LongPath.Extended(@"Q:\"), MinimumAge.Off, bounds, tree.List, OneWorker, default);
+        var root = RemovalWalk.Gather(LongPath.Extended(@"Q:\"), MinimumAge.Off, bounds, tree.List, OneWorker, TestContext.Current.CancellationToken);
 
         Assert.Equal([@"\\?\Q:\session"], root.Spared);
         Assert.Equal([@"\\?\Q:\notes"], root.UserWork);

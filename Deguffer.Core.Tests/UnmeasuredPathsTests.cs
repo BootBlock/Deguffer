@@ -31,7 +31,7 @@ public sealed class UnmeasuredPathsTests : IDisposable
         CleanupPlan plan;
         using (DeniedDirectory.WithUnreadableAttributes(cache))
         {
-            plan = await new TargetsProvider(_environment, new DeletionTarget(cache, "A cache")).PlanAsync();
+            plan = await new TargetsProvider(_environment, new DeletionTarget(cache, "A cache")).PlanAsync(ct: TestContext.Current.CancellationToken);
         }
 
         Assert.False(Assert.Single(plan.Steps).RemovesSomething);
@@ -53,7 +53,7 @@ public sealed class UnmeasuredPathsTests : IDisposable
         CleanupPlan plan;
         using (new DeniedDirectory(cache))
         {
-            plan = await new TargetsProvider(_environment, new DeletionTarget(cache, "A cache")).PlanAsync();
+            plan = await new TargetsProvider(_environment, new DeletionTarget(cache, "A cache")).PlanAsync(ct: TestContext.Current.CancellationToken);
         }
 
         Assert.Equal(UnreadableRoot.Note(cache), Assert.Single(plan.Notes));
@@ -76,7 +76,7 @@ public sealed class UnmeasuredPathsTests : IDisposable
         using (DeniedDirectory.WithUnreadableAttributes(cache))
         {
             plan = await new TargetsProvider(
-                _environment, new DeletionTarget(cache, "A cache"), new DeletionTarget(logs, "Logs")).PlanAsync();
+                _environment, new DeletionTarget(cache, "A cache"), new DeletionTarget(logs, "Logs")).PlanAsync(ct: TestContext.Current.CancellationToken);
         }
 
         Assert.Equal(3000, plan.EstimatedBytes);
@@ -92,7 +92,7 @@ public sealed class UnmeasuredPathsTests : IDisposable
         _temp.CreateFile(1000, "cache", "a.bin");
         var cache = Path.Combine(_temp.Path, "cache");
 
-        var plan = await new TargetsProvider(_environment, new DeletionTarget(cache, "A cache")).PlanAsync();
+        var plan = await new TargetsProvider(_environment, new DeletionTarget(cache, "A cache")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.False(plan.HasUnreadableRoot);
         Assert.Empty(plan.Notes);

@@ -177,7 +177,7 @@ public sealed class RemovalWalkTests : IDisposable
         EntryTime.Set(stale, longAgo);
         EntryTime.SetFileTimes(dated, longAgo.ToFileTimeUtc(), EntryTime.PastTheLastDateTime);
 
-        var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.WithinHours(8, DateTime.UtcNow));
+        var outcome = await DirectoryRemover.RemoveAsync(root, MinimumAge.WithinHours(8, DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(stale));
         Assert.True(File.Exists(dated));

@@ -44,9 +44,9 @@ public sealed class NetworkLookupTests : IDisposable
     {
         _network.Hold(FakeNetwork.Discovery);
 
-        await using var lists = _lookup.SuggestAsync(string.Empty, Remembered, TestContext.Current.CancellationToken).GetAsyncEnumerator();
+        await using var lists = _lookup.SuggestAsync(string.Empty, Remembered, TestContext.Current.CancellationToken).GetAsyncEnumerator(TestContext.Current.CancellationToken);
 
-        Assert.True(await lists.MoveNextAsync().AsTask().WaitAsync(Patience));
+        Assert.True(await lists.MoveNextAsync().AsTask().WaitAsync(Patience, TestContext.Current.CancellationToken));
         Assert.Equal([@"\\files.test\team\Reports", @"\\vault.test"], Paths(lists.Current));
 
         // Connected and remembered connections answer in either order, and each is a list of its own.
@@ -54,7 +54,7 @@ public sealed class NetworkLookupTests : IDisposable
 
         do
         {
-            Assert.True(await lists.MoveNextAsync().AsTask().WaitAsync(Patience));
+            Assert.True(await lists.MoveNextAsync().AsTask().WaitAsync(Patience, TestContext.Current.CancellationToken));
             withConnections = lists.Current;
         }
         while (!withConnections.Any(s => s.Group is NetworkGroup.MappedDrive));
@@ -67,7 +67,7 @@ public sealed class NetworkLookupTests : IDisposable
 
         do
         {
-            Assert.True(await lists.MoveNextAsync().AsTask().WaitAsync(Patience));
+            Assert.True(await lists.MoveNextAsync().AsTask().WaitAsync(Patience, TestContext.Current.CancellationToken));
             all = lists.Current;
         }
         while (!all.Any(s => s.Group is NetworkGroup.Network));
@@ -113,14 +113,14 @@ public sealed class NetworkLookupTests : IDisposable
         _network.Computer("nas.test", new ListedShare("media", ShareKind.Disk, false));
         _network.Hold("nas.test");
 
-        await using var lists = _lookup.SuggestAsync(@"\\nas.test\", Remembered, TestContext.Current.CancellationToken).GetAsyncEnumerator();
+        await using var lists = _lookup.SuggestAsync(@"\\nas.test\", Remembered, TestContext.Current.CancellationToken).GetAsyncEnumerator(TestContext.Current.CancellationToken);
 
-        Assert.True(await lists.MoveNextAsync().AsTask().WaitAsync(Patience));
+        Assert.True(await lists.MoveNextAsync().AsTask().WaitAsync(Patience, TestContext.Current.CancellationToken));
         Assert.Empty(lists.Current);
 
         _network.Release("nas.test");
 
-        Assert.True(await lists.MoveNextAsync().AsTask().WaitAsync(Patience));
+        Assert.True(await lists.MoveNextAsync().AsTask().WaitAsync(Patience, TestContext.Current.CancellationToken));
         Assert.Equal([@"\\nas.test\media"], Paths(lists.Current));
         Assert.False(await lists.MoveNextAsync());
     }

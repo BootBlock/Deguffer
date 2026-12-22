@@ -23,14 +23,14 @@ public sealed class ListWorkersTests
     {
         var worked = new int[1000];
 
-        ListWorkers.Run(worked.Length, 8, index => Interlocked.Increment(ref worked[index]), default);
+        ListWorkers.Run(worked.Length, 8, index => Interlocked.Increment(ref worked[index]), TestContext.Current.CancellationToken);
 
         Assert.All(worked, count => Assert.Equal(1, count));
     }
 
     [Fact]
     public void WorksNothingInAnEmptyList() =>
-        ListWorkers.Run(0, 8, _ => Assert.Fail("No item was asked for."), default);
+        ListWorkers.Run(0, 8, _ => Assert.Fail("No item was asked for."), TestContext.Current.CancellationToken);
 
     /// <summary>
     /// Every one of the first items waits until all of them are under way, which only a run at its
@@ -65,7 +65,7 @@ public sealed class ListWorkersTests
 
                 return true;
             },
-            default);
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(0, apart);
         Assert.Equal(0, onThePool);
@@ -89,7 +89,7 @@ public sealed class ListWorkersTests
             }
 
             Thread.Sleep(1);
-        }, default));
+        }, TestContext.Current.CancellationToken));
 
         Assert.Same(failure, thrown);
         Assert.InRange(worked, 1, 100);

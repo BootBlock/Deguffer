@@ -991,7 +991,7 @@ public sealed class ExploreActionPolicyTests : IDisposable
 
         var provider = new FirefoxCacheProvider(_environment);
         var policy = new ExploreActionPolicy([], provider.ToolRoots, new FakeVolumeInventory());
-        var profile = Assert.Single(provider.Profiles());
+        var profile = Assert.Single(provider.Profiles(TestContext.Current.CancellationToken));
         var root = local ? profile.LocalPath : profile.RoamingPath;
 
         Assert.Equal(
@@ -1026,7 +1026,7 @@ public sealed class ExploreActionPolicyTests : IDisposable
 
         var provider = new ThunderbirdCacheProvider(_environment);
         var policy = new ExploreActionPolicy([], provider.ToolRoots, new FakeVolumeInventory());
-        var profile = Assert.Single(provider.Profiles());
+        var profile = Assert.Single(provider.Profiles(TestContext.Current.CancellationToken));
         var root = local ? profile.LocalPath : profile.RoamingPath;
 
         Assert.Equal(
@@ -1075,7 +1075,7 @@ public sealed class ExploreActionPolicyTests : IDisposable
         var provider = new FirefoxCacheProvider(_environment);
         var policy = new ExploreActionPolicy([], provider.ToolRoots, new FakeVolumeInventory());
 
-        Assert.Empty(provider.Profiles());
+        Assert.Empty(provider.Profiles(TestContext.Current.CancellationToken));
         Assert.False(policy.MayRemove(profile).IsAllowed);
         Assert.False(policy.MayRemove(Path.Combine(profile, "logins.json")).IsAllowed);
     }
@@ -1095,7 +1095,7 @@ public sealed class ExploreActionPolicyTests : IDisposable
         // The probed route first, on a provider nothing else has asked: Explore builds a new set of
         // providers for each policy, and this route must not depend on ToolRoots having run.
         var provider = new FirefoxCacheProvider(_environment);
-        var root = Assert.Single(await provider.DiscoverToolRootsAsync());
+        var root = Assert.Single(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.DoesNotContain(
             provider.ToolRoots, declared => declared.Path.Equals(drive, StringComparison.OrdinalIgnoreCase));
@@ -1117,7 +1117,7 @@ public sealed class ExploreActionPolicyTests : IDisposable
     {
         RegisterFirefoxProfile(_temp.CreateDirectory("Documents", "FirefoxProfile"), isRelative: false);
 
-        Assert.Empty(await new FirefoxCacheProvider(_environment).DiscoverToolRootsAsync());
+        Assert.Empty(await new FirefoxCacheProvider(_environment).DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -1815,7 +1815,7 @@ public sealed class ExploreActionPolicyTests : IDisposable
     public async Task ThePolicyReadsSection52OutOfTheProvidersThemselves()
     {
         var provider = new GradleCacheProvider(_environment, system: _system);
-        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider]);
+        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         Assert.Equal(GradleRoot, provider.ResolveHome());
         Assert.False(policy.MayRemove(GradleRoot).IsAllowed);
@@ -1835,7 +1835,7 @@ public sealed class ExploreActionPolicyTests : IDisposable
         _volumes.With(Drive);
         _environment.WithEnvironmentVariable(GradleCacheProvider.HomeVariable, moved);
         var policy = await ExploreActionPolicy.ForAsync(
-            _system, _environment, _volumes, [new GradleCacheProvider(_environment, system: _system)]);
+            _system, _environment, _volumes, [new GradleCacheProvider(_environment, system: _system)], TestContext.Current.CancellationToken);
 
         foreach (var home in (string[])[moved, GradleRoot])
         {
@@ -1856,7 +1856,7 @@ public sealed class ExploreActionPolicyTests : IDisposable
         _volumes.With(Drive);
         _environment.WithEnvironmentVariable(GradleCacheProvider.HomeVariable, Drive);
         var policy = await ExploreActionPolicy.ForAsync(
-            _system, _environment, _volumes, [new GradleCacheProvider(_environment, system: _system)]);
+            _system, _environment, _volumes, [new GradleCacheProvider(_environment, system: _system)], TestContext.Current.CancellationToken);
 
         var properties = policy.MayRemove(Path.Join(Drive, "gradle.properties"));
         Assert.False(properties.IsAllowed);
@@ -1877,7 +1877,7 @@ public sealed class ExploreActionPolicyTests : IDisposable
     {
         _environment.WithEnvironmentVariable(CargoCacheProvider.HomeVariable, _environment.UserProfile);
         var policy = await ExploreActionPolicy.ForAsync(
-            _system, _environment, _volumes, [new CargoCacheProvider(_environment, system: _system)]);
+            _system, _environment, _volumes, [new CargoCacheProvider(_environment, system: _system)], TestContext.Current.CancellationToken);
 
         Assert.False(policy.MayRemove(Path.Combine(_environment.UserProfile, "credentials.toml")).IsAllowed);
         Assert.False(policy.MayRemove(Path.Combine(_environment.UserProfile, "bin", "ripgrep.exe")).IsAllowed);
@@ -1900,7 +1900,7 @@ public sealed class ExploreActionPolicyTests : IDisposable
             _system,
             _environment,
             _volumes,
-            [new GradleCacheProvider(_environment, system: _system), new CargoCacheProvider(_environment, system: _system)]);
+            [new GradleCacheProvider(_environment, system: _system), new CargoCacheProvider(_environment, system: _system)], TestContext.Current.CancellationToken);
 
         Assert.False(policy.MayRemove(Path.Join(Drive, "gradle.properties")).IsAllowed);
         Assert.False(policy.MayRemove(Path.Join(Drive, "credentials.toml")).IsAllowed);
@@ -1929,7 +1929,7 @@ public sealed class ExploreActionPolicyTests : IDisposable
             _system,
             _environment,
             new FakeVolumeInventory(),
-            [new DeclaringRow([declared], [VendorTool(moved)])]);
+            [new DeclaringRow([declared], [VendorTool(moved)])], TestContext.Current.CancellationToken);
 
         Assert.True(policy.MayRemove(Path.Combine(GradleRoot, "caches")).IsAllowed);
         Assert.False(policy.MayRemove(Path.Combine(GradleRoot, "gradle.properties")).IsAllowed);
@@ -1966,7 +1966,7 @@ public sealed class ExploreActionPolicyTests : IDisposable
                         await declared.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
                         return [];
                     }),
-            ]);
+            ], TestContext.Current.CancellationToken);
 
         Assert.True(policy.MayRemove(Path.Combine(GradleRoot, "caches")).IsAllowed);
         Assert.False(policy.MayRemove(Path.Combine(GradleRoot, "gradle.properties")).IsAllowed);
@@ -1999,7 +1999,7 @@ public sealed class ExploreActionPolicyTests : IDisposable
                         Volatile.Write(ref probed, true);
                         return [];
                     }),
-            ]);
+            ], TestContext.Current.CancellationToken);
 
         Assert.True(probedFirst);
     }
@@ -2263,7 +2263,7 @@ public sealed class ExploreActionPolicyTests : IDisposable
         RegisterFirefoxProfile();
 
         var provider = new FirefoxCacheProvider(_environment);
-        var local = Assert.Single(provider.Profiles()).LocalPath;
+        var local = Assert.Single(provider.Profiles(TestContext.Current.CancellationToken)).LocalPath;
         Directory.CreateDirectory(Path.Combine(local, "startupCache"));
         File.WriteAllBytes(Path.Combine(local, "cache2"), new byte[64]);
         DirectoryLink.Create(kind, Path.Combine(local, "thumbnails"), _temp.CreateDirectory("elsewhere", "thumbnails"));

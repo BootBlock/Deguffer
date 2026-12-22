@@ -40,13 +40,13 @@ public sealed class TableReadBesideTheWalkTests
                 },
                 TestContext.Current.CancellationToken,
                 TaskCreationOptions.LongRunning,
-                TaskScheduler.Default).WaitAsync(Patience);
+                TaskScheduler.Default).WaitAsync(Patience, TestContext.Current.CancellationToken);
 
-            await volume.ReadStarted.WaitAsync(Patience);
+            await volume.ReadStarted.WaitAsync(Patience, TestContext.Current.CancellationToken);
             Assert.False(building.IsCompleted, "The build ended while its table was still held shut.");
 
             volume.Release();
-            var built = await building.WaitAsync(Patience);
+            var built = await building.WaitAsync(Patience, TestContext.Current.CancellationToken);
 
             Assert.NotNull(built.Index);
             Assert.NotEqual(asking, volume.ReadThread);
@@ -69,7 +69,7 @@ public sealed class TableReadBesideTheWalkTests
         var cache = new MftVolumeIndexCache(new OneVolume(letter, new TableNotFound()), ScanTuner.Shipped);
         using var hold = cache.Hold();
 
-        var built = await cache.Get(letter).WaitAsync(Patience);
+        var built = await cache.Get(letter).WaitAsync(Patience, TestContext.Current.CancellationToken);
 
         Assert.Null(built.Index);
         Assert.Equal(FallbackReason.MasterFileTableIncomplete, built.Reason);

@@ -66,7 +66,7 @@ public sealed class ContentReaderTests : IDisposable
             NoPath);
         using var checksum = new Watched(_ => throw new InvalidOperationException("A file not on this device was read."));
 
-        Assert.Equal(ContentReadResult.OnlyInTheCloud, reader.Read(file, ContentPart.Whole, checksum, default).Result);
+        Assert.Equal(ContentReadResult.OnlyInTheCloud, reader.Read(file, ContentPart.Whole, checksum, TestContext.Current.CancellationToken).Result);
     }
 
     /// <summary>
@@ -89,7 +89,7 @@ public sealed class ContentReaderTests : IDisposable
             }
         });
 
-        var reading = ContentReader.Default.Read(file, ContentPart.Whole, checksum, default);
+        var reading = ContentReader.Default.Read(file, ContentPart.Whole, checksum, TestContext.Current.CancellationToken);
 
         Assert.True(moved);
         Assert.Equal(ContentReadResult.Changed, reading.Result);
@@ -175,7 +175,7 @@ public sealed class ContentReaderTests : IDisposable
         var reader = new ContentReader(files, files.Hold, FileInformation.OpenById, NoPath);
         using var checksum = Checksum.For(ChecksumAlgorithm.XxHash128);
 
-        Assert.Equal(ContentReadResult.Read, reader.Read(file, whole ? ContentPart.Whole : ContentPart.Ends, checksum, default).Result);
+        Assert.Equal(ContentReadResult.Read, reader.Read(file, whole ? ContentPart.Whole : ContentPart.Ends, checksum, TestContext.Current.CancellationToken).Result);
         Assert.Equal(0, asked);
     }
 
@@ -243,8 +243,8 @@ public sealed class ContentReaderTests : IDisposable
         var file = Candidate(path);
         using var checksum = Checksum.For(ChecksumAlgorithm.Sha256);
 
-        var ends = ContentReader.Default.Read(file, ContentPart.Ends, checksum, default);
-        var whole = ContentReader.Default.Read(file, ContentPart.Whole, checksum, default);
+        var ends = ContentReader.Default.Read(file, ContentPart.Ends, checksum, TestContext.Current.CancellationToken);
+        var whole = ContentReader.Default.Read(file, ContentPart.Whole, checksum, TestContext.Current.CancellationToken);
 
         Assert.True(ContentReader.IsWhole(ContentPart.Ends, file.Length));
         Assert.Equal(whole.Checksum, ends.Checksum);
@@ -293,7 +293,7 @@ public sealed class ContentReaderTests : IDisposable
 
         while (synced.FetchRequests == 0 && clock.Elapsed < TimeSpan.FromSeconds(10))
         {
-            await Task.Delay(50);
+            await Task.Delay(50, TestContext.Current.CancellationToken);
         }
 
         Assert.True(synced.FetchRequests > 0, "Reading the file's data asked the sync app for nothing.");
@@ -336,7 +336,7 @@ public sealed class ContentReaderTests : IDisposable
             NoPath);
         using var checksum = Checksum.For(ChecksumAlgorithm.Sha256);
 
-        var reading = reader.Read(file, ContentPart.Whole, checksum, default);
+        var reading = reader.Read(file, ContentPart.Whole, checksum, TestContext.Current.CancellationToken);
 
         Assert.True(replaced);
         Assert.Equal(other, File.ReadAllBytes(path));

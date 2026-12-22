@@ -61,7 +61,7 @@ public sealed class TemporaryUserWorkTests : IDisposable
         var build = Abandoned(1024, "temp", "arduino-sketch-0123456789ABCDEF", "sketch_jul15a.ino.elf");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<ClearDirectoryStep>(), s => s.Path == UserTemp);
 
@@ -73,7 +73,7 @@ public sealed class TemporaryUserWorkTests : IDisposable
         Assert.Contains(plan.Notes, n =>
             n.Severity == PlanNoteSeverity.Information && n.Message.Contains("Arduino IDE sketch", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(code), "an unsaved sketch was removed");
         Assert.False(File.Exists(build), "ordinary scratch beside the sketch was kept");
@@ -94,11 +94,11 @@ public sealed class TemporaryUserWorkTests : IDisposable
         Abandoned(4096, "temp", UnsavedSketch, "sketch_jul15a", "sketch_jul15a.ino");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Directory.Delete(sketch, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(sketch, StringComparison.OrdinalIgnoreCase));
@@ -118,13 +118,13 @@ public sealed class TemporaryUserWorkTests : IDisposable
         var build = Abandoned(1024, "temp", "arduino-sketch-0123456789ABCDEF", "sketch_jul15a.ino.elf");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(sketch, Assert.Single(plan.Steps.OfType<ClearDirectoryStep>(), s => s.Path == UserTemp).UserWork);
 
         Directory.Delete(sketch, recursive: true);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         var verification = result.Verification!;
 
         Assert.False(File.Exists(build), "ordinary scratch beside the saved sketch was kept");
@@ -146,13 +146,13 @@ public sealed class TemporaryUserWorkTests : IDisposable
         Abandoned(1024, "temp", "abandoned.tmp");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(Assert.Single(plan.Steps.OfType<ClearDirectoryStep>(), s => s.Path == UserTemp).UserWork);
 
         var code = _temp.CreateFile(4096, "temp", ".arduinoIDE-unsaved20261102-4242-abcdef.ghij", "sketch_nov2a", "sketch_nov2a.ino");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(code), "a sketch begun after the preview was removed");
         Assert.Equal(1024, result.BytesReclaimed);
@@ -173,7 +173,7 @@ public sealed class TemporaryUserWorkTests : IDisposable
         Abandoned(1024, "profile", "AppData", "Local", "Temp", "abandoned", "old.tmp");
 
         var provider = CreateProvider();
-        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider]);
+        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         Assert.False(policy.MayRemove(sketch).IsAllowed);
         Assert.False(policy.MayRemove(Path.Combine(sketch, "sketch_jul15a", "sketch_jul15a.ino")).IsAllowed);
@@ -195,8 +195,8 @@ public sealed class TemporaryUserWorkTests : IDisposable
         using var denied = new DeniedDirectory(UserTemp);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
-        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider]);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(plan.Steps.OfType<ClearDirectoryStep>(), s => s.Path.Equals(UserTemp, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(UserTemp, StringComparison.OrdinalIgnoreCase));
@@ -243,13 +243,13 @@ public sealed class TemporaryUserWorkTests : IDisposable
             preferences: new FakePreferences(AppPreferences.Default with { MinimumTemporaryFileAgeDays = 0 }),
             volumes: new FakeVolumeInventory());
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var step = Assert.Single(plan.Steps.OfType<ClearDirectoryStep>(), s => s.Path == UserTemp);
 
         Assert.Equal([sketch], step.UserWork);
         Assert.Empty(step.Spared);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, result.Steps.Sum(step => step.UserWork));
         Assert.Equal(0, result.Steps.Sum(step => step.Spared));
@@ -271,7 +271,7 @@ public sealed class TemporaryUserWorkTests : IDisposable
         var other = Abandoned(1024, "temp", "notes-autosave.kra");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<ClearDirectoryStep>(), s => s.Path == UserTemp);
 
@@ -282,7 +282,7 @@ public sealed class TemporaryUserWorkTests : IDisposable
         Assert.Contains(plan.Notes, n =>
             n.Severity == PlanNoteSeverity.Information && n.Message.Contains("Krita's autosave", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(shown), "Krita's autosave was removed");
         Assert.True(File.Exists(hidden), "Krita's hidden autosave was removed");
@@ -299,11 +299,11 @@ public sealed class TemporaryUserWorkTests : IDisposable
         var autosave = Abandoned(4096, "temp", "krita-1234-document_1-autosave.kra");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         File.Delete(autosave);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(autosave, StringComparison.OrdinalIgnoreCase));
@@ -319,11 +319,11 @@ public sealed class TemporaryUserWorkTests : IDisposable
         Abandoned(1024, "temp", "abandoned.tmp");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var autosave = _temp.CreateFile(4096, "temp", "krita-4242-document_3-autosave.kra");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(autosave), "an autosave written after the preview was removed");
         Assert.Equal(1024, result.BytesReclaimed);
@@ -361,14 +361,14 @@ public sealed class TemporaryUserWorkTests : IDisposable
             tenants: [installers],
             volumes: new FakeVolumeInventory());
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var step = Assert.Single(plan.Steps.OfType<ClearDirectoryStep>(), s => s.Path == UserTemp);
 
         Assert.Equal([unnamed, quit, autosave], step.UserWork.Order(StringComparer.OrdinalIgnoreCase));
         Assert.Empty(step.OwnedElsewhere);
         Assert.Equal(256, step.EstimatedBytes);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.All([quit, autosave, unnamed], kept => Assert.True(File.Exists(kept), $"{kept} was removed"));
         Assert.Equal(3, result.Steps.Sum(step => step.UserWork));
@@ -387,7 +387,7 @@ public sealed class TemporaryUserWorkTests : IDisposable
         var other = Abandoned(1024, "temp", "Highlights-old", "clip.mp4");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var step = Assert.Single(plan.Steps.OfType<ClearDirectoryStep>(), s => s.Path == UserTemp);
 
         Assert.Equal([highlights], step.UserWork);
@@ -395,7 +395,7 @@ public sealed class TemporaryUserWorkTests : IDisposable
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(highlights, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.Notes, n => n.Message.Contains("NVIDIA Highlights", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(clip), "a Highlights clip was removed");
         Assert.False(File.Exists(other), "a folder only named like Highlights was kept");
@@ -431,7 +431,7 @@ public sealed class TemporaryUserWorkTests : IDisposable
         Abandoned(1024, "profile", "AppData", "Local", "Temp", "abandoned.tmp");
 
         var provider = CreateProvider();
-        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider]);
+        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         Assert.False(policy.MayRemove(autosave).IsAllowed);
         Assert.True(policy.MayRemove(idle).IsAllowed);

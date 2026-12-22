@@ -46,7 +46,7 @@ public sealed class LiveTreeQuestionSourceTests : IDisposable
         var second = source.ForAsync(First, TestContext.Current.CancellationToken);
         finish.SetResult(Question());
 
-        Assert.Same(await first.WaitAsync(Patience), await second.WaitAsync(Patience));
+        Assert.Same(await first.WaitAsync(Patience, TestContext.Current.CancellationToken), await second.WaitAsync(Patience, TestContext.Current.CancellationToken));
         Assert.Equal(1, built);
     }
 
@@ -73,14 +73,14 @@ public sealed class LiveTreeQuestionSourceTests : IDisposable
         });
 
         var held = Task.Run(() => source.ForAsync(First, TestContext.Current.CancellationToken));
-        Assert.True(_building.Wait(Patience));
+        Assert.True(_building.Wait(Patience, TestContext.Current.CancellationToken));
 
         var newer = Task.Run(() => source.ForAsync(Second, TestContext.Current.CancellationToken));
-        var finished = await Task.WhenAny(newer, Task.Delay(Patience));
+        var finished = await Task.WhenAny(newer, Task.Delay(Patience, TestContext.Current.CancellationToken));
 
         _release.Set();
         Assert.Same(newer, finished);
-        await held.WaitAsync(Patience);
+        await held.WaitAsync(Patience, TestContext.Current.CancellationToken);
     }
 
     /// <summary>
@@ -124,12 +124,12 @@ public sealed class LiveTreeQuestionSourceTests : IDisposable
         });
 
         var cancelled = source.ForAsync(First, starter.Token);
-        await started.Task.WaitAsync(Patience);
+        await started.Task.WaitAsync(Patience, TestContext.Current.CancellationToken);
         var waiting = source.ForAsync(First, TestContext.Current.CancellationToken);
         await starter.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled.WaitAsync(Patience));
-        Assert.NotNull(await waiting.WaitAsync(Patience));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled.WaitAsync(Patience, TestContext.Current.CancellationToken));
+        Assert.NotNull(await waiting.WaitAsync(Patience, TestContext.Current.CancellationToken));
         Assert.Equal(2, built);
     }
 

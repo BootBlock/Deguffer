@@ -26,7 +26,7 @@ public sealed class FakeProcessRunnerTests
         Assert.False(first.IsCompleted, "A held run replied before the second run of its set had started.");
 
         var second = runner.RunAsync(Tool, "query second", ToolRun.Query, TestContext.Current.CancellationToken);
-        var replies = await Task.WhenAll(first, second).WaitAsync(Deadline * 2);
+        var replies = await Task.WhenAll(first, second).WaitAsync(Deadline * 2, TestContext.Current.CancellationToken);
 
         Assert.Equal(["one", "two"], replies.Select(reply => reply.StandardOutput));
         Assert.True(held.StartedTogether);
@@ -59,7 +59,7 @@ public sealed class FakeProcessRunnerTests
         Assert.False(run.IsCompleted, "A run held by a task replied before the task completed.");
 
         release.SetResult();
-        var reply = await run.WaitAsync(Deadline * 2);
+        var reply = await run.WaitAsync(Deadline * 2, TestContext.Current.CancellationToken);
 
         Assert.Equal("answer", reply.StandardOutput);
     }
@@ -83,10 +83,10 @@ public sealed class FakeProcessRunnerTests
         var held = new HeldRuns(together: 1, Deadline);
         var runner = new FakeProcessRunner().Holding(Tool, "query", held);
 
-        await runner.RunAsync(Tool, "query", ToolRun.Query, TestContext.Current.CancellationToken).WaitAsync(Deadline);
+        await runner.RunAsync(Tool, "query", ToolRun.Query, TestContext.Current.CancellationToken).WaitAsync(Deadline, TestContext.Current.CancellationToken);
         var later = runner.RunAsync(Tool, "query", ToolRun.Query, TestContext.Current.CancellationToken);
 
-        await later.WaitAsync(Deadline);
+        await later.WaitAsync(Deadline, TestContext.Current.CancellationToken);
         Assert.Equal(2, held.Started);
         Assert.Equal(1, held.MostAtOnce);
     }
@@ -107,9 +107,9 @@ public sealed class FakeProcessRunnerTests
 
         Assert.False(cancelled.IsCompleted, "A held run ended before its set was released.");
 
-        var released = await runner.RunAsync(Tool, "query", ToolRun.Query, TestContext.Current.CancellationToken).WaitAsync(Deadline);
+        var released = await runner.RunAsync(Tool, "query", ToolRun.Query, TestContext.Current.CancellationToken).WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled.WaitAsync(Deadline));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled.WaitAsync(Deadline, TestContext.Current.CancellationToken));
         Assert.Equal("answer", released.StandardOutput);
     }
 
@@ -124,9 +124,9 @@ public sealed class FakeProcessRunnerTests
 
         var cancelled = runner.RunAsync(Tool, "install", finishes, cancel.Token);
         await cancel.CancelAsync();
-        await runner.RunAsync(Tool, "install", finishes, TestContext.Current.CancellationToken).WaitAsync(Deadline);
+        await runner.RunAsync(Tool, "install", finishes, TestContext.Current.CancellationToken).WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
-        Assert.Equal("done", (await cancelled.WaitAsync(Deadline)).StandardOutput);
+        Assert.Equal("done", (await cancelled.WaitAsync(Deadline, TestContext.Current.CancellationToken)).StandardOutput);
     }
 
     /// <summary>Every existing test relies on these: each reply is given before the call returns, in call order.</summary>

@@ -47,9 +47,9 @@ public sealed class GradleCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Equal(0, plan.EstimatedBytes);
     }
@@ -61,7 +61,7 @@ public sealed class GradleCacheProviderTests : IDisposable
         CreateAt(root, "caches", 4096);
         CreateAt(root, "wrapper", 2048);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [Path.Combine(root, "caches"), Path.Combine(root, "wrapper")],
@@ -76,7 +76,7 @@ public sealed class GradleCacheProviderTests : IDisposable
         var provider = CreateProvider();
         CreateAt(provider.ResolveHome()!, "caches", 1024);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(provider.ResolveHome()!, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.All(plan.TargetedPaths, path => Assert.NotEqual(
@@ -93,7 +93,7 @@ public sealed class GradleCacheProviderTests : IDisposable
         var properties = Path.Combine(root, "gradle.properties");
         File.WriteAllText(properties, "signing.keyId=DEADBEEF");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(properties, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.All(plan.TargetedPaths, path =>
@@ -113,7 +113,7 @@ public sealed class GradleCacheProviderTests : IDisposable
 
         Assert.Equal(SafetyTier.DoNotTouch, GradleCacheProvider.DisposableChildren.Classify("daemon").Tier);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(unknown, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n => n.Message.Contains("daemon", StringComparison.Ordinal));
@@ -139,9 +139,9 @@ public sealed class GradleCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.False(plan.WasNotExamined);
@@ -168,9 +168,9 @@ public sealed class GradleCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(Directory.Exists(stranger));
@@ -205,9 +205,9 @@ public sealed class GradleCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(Directory.Exists(stranger));
@@ -226,7 +226,7 @@ public sealed class GradleCacheProviderTests : IDisposable
         CreateAt(root, "caches", 1024);
 
         var provider = new GradleCacheProvider(_environment, new FakeProcessRunner(), new FakeProcessInspector("java"));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning);
     }
@@ -240,12 +240,12 @@ public sealed class GradleCacheProviderTests : IDisposable
         File.WriteAllText(properties, "org.gradle.jvmargs=-Xmx2g");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // Simulate the over-broad rule §5.6 exists to catch.
         File.Delete(properties);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(properties, StringComparison.OrdinalIgnoreCase));
@@ -261,12 +261,12 @@ public sealed class GradleCacheProviderTests : IDisposable
         File.WriteAllText(properties, "org.gradle.caching=true");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(root, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(result.BytesReclaimed > 0);
@@ -306,7 +306,7 @@ public sealed class GradleCacheProviderTests : IDisposable
         }
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.All(plan.TargetedPaths, target =>
             Assert.False(IsAtOrUnder(path, target), $"{target} would have taken {name} with it."));
@@ -314,7 +314,7 @@ public sealed class GradleCacheProviderTests : IDisposable
             p.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present
             && p.Reason == reason);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(Path.Combine(root, "caches")));
         Assert.True(isDirectory ? Directory.Exists(path) : File.Exists(path), $"{name} was removed with the caches.");
@@ -336,9 +336,9 @@ public sealed class GradleCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains(root));
@@ -385,9 +385,9 @@ public sealed class GradleCacheProviderTests : IDisposable
         Assert.True(LongPath.IsReparsePoint(root));
 
         // The row appears. Everything else here is a sentence the user only reaches through it.
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Empty(plan.TargetedPaths);
@@ -417,9 +417,9 @@ public sealed class GradleCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
         Assert.Equal(moved, provider.ResolveHome());
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [Path.Combine(moved, "caches"), Path.Combine(moved, "wrapper")],
@@ -456,8 +456,8 @@ public sealed class GradleCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -499,12 +499,12 @@ public sealed class GradleCacheProviderTests : IDisposable
         File.WriteAllText(properties, "signing.keyId=DEADBEEF");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(properties, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(moved, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(Path.Combine(moved, "caches")));
@@ -527,10 +527,10 @@ public sealed class GradleCacheProviderTests : IDisposable
         var provider = CreateProvider();
 
         Assert.Null(provider.ResolveHome());
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Equal([provider.DefaultHome], provider.ToolRoots.Select(root => root.Path));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.DoesNotContain(stale, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -549,9 +549,9 @@ public sealed class GradleCacheProviderTests : IDisposable
         var provider = CreateProvider();
 
         Assert.Null(provider.ResolveHome());
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains("root of a drive", StringComparison.Ordinal));
@@ -571,9 +571,9 @@ public sealed class GradleCacheProviderTests : IDisposable
         var provider = CreateProvider();
 
         Assert.Null(provider.ResolveHome());
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.DoesNotContain(theirs, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);

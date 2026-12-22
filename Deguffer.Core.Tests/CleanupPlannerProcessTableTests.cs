@@ -25,7 +25,7 @@ public sealed class CleanupPlannerProcessTableTests
         var readWhilePlanning = false;
         var row = new FakeCleanupProvider("row") { WhilePlanning = () => readWhilePlanning = opened.Wait(TimeSpan.FromSeconds(10)) };
 
-        await new CleanupPlanner([row], liveTrees: inspector).PlanAllAsync();
+        await new CleanupPlanner([row], liveTrees: inspector).PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(readWhilePlanning);
         Assert.Equal(1, calls.ListCount);

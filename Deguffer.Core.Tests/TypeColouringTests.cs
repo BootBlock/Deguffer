@@ -22,7 +22,7 @@ public sealed class TypeColouringTests
     public void AFolderIsPaintedItsLargestKindAndAFileItsOwn()
     {
         var tree = TypeBreakdownTests.Tree();
-        var colours = ShapeColours.For(tree, ExploreColouring.Type, ExploreScheme.Standard, Now, growth: null, DominantTypes.Measure(tree));
+        var colours = ShapeColours.For(tree, ExploreColouring.Type, ExploreScheme.Standard, Now, growth: null, DominantTypes.Measure(tree, TestContext.Current.CancellationToken));
         var surface = Surface(tree, colours);
 
         var videos = TypeBreakdownTests.Child(tree, tree.RootNode, "Videos");
@@ -48,7 +48,7 @@ public sealed class TypeColouringTests
         var videos = TypeBreakdownTests.Child(tree, tree.RootNode, "Videos");
         var image = TypeBreakdownTests.Child(tree, tree.RootNode, "big.vhdx");
 
-        foreach (var types in new[] { null, DominantTypes.Measure(another) })
+        foreach (var types in new[] { null, DominantTypes.Measure(another, TestContext.Current.CancellationToken) })
         {
             var colours = ShapeColours.For(tree, ExploreColouring.Type, ExploreScheme.Standard, Now, growth: null, types);
             var surface = Surface(tree, colours);
@@ -63,7 +63,7 @@ public sealed class TypeColouringTests
     public void ColouringByTypeChangesWhatIsPainted()
     {
         var tree = TypeBreakdownTests.Tree();
-        var types = DominantTypes.Measure(tree);
+        var types = DominantTypes.Measure(tree, TestContext.Current.CancellationToken);
 
         var byBranch = Painted(tree, ShapeColours.ByBranch(ExploreScheme.Standard));
         var byType = Painted(tree, ShapeColours.For(tree, ExploreColouring.Type, ExploreScheme.Standard, Now, growth: null, types));

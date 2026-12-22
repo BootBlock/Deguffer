@@ -23,7 +23,7 @@ public sealed class FileRemoverTests : IDisposable
     {
         var file = _temp.CreateFile(8192, "dumps", "MEMORY.DMP");
 
-        var outcome = await FileRemover.RemoveAsync(file);
+        var outcome = await FileRemover.RemoveAsync(file, ct: TestContext.Current.CancellationToken);
 
         Assert.True(outcome.Removed);
         Assert.True(outcome.Took);
@@ -40,7 +40,7 @@ public sealed class FileRemoverTests : IDisposable
     [Fact]
     public async Task AFileThatIsAlreadyGoneCountsAsRemoved()
     {
-        var outcome = await FileRemover.RemoveAsync(Path.Combine(_temp.Path, "never-existed.dmp"));
+        var outcome = await FileRemover.RemoveAsync(Path.Combine(_temp.Path, "never-existed.dmp"), ct: TestContext.Current.CancellationToken);
 
         Assert.True(outcome.Removed);
         Assert.False(outcome.Took, "a file that was already gone was counted as taken");
@@ -57,7 +57,7 @@ public sealed class FileRemoverTests : IDisposable
     {
         var impostor = _temp.CreateDirectory("MEMORY.DMP");
 
-        var outcome = await FileRemover.RemoveAsync(impostor);
+        var outcome = await FileRemover.RemoveAsync(impostor, ct: TestContext.Current.CancellationToken);
 
         Assert.False(outcome.Removed);
         Assert.Equal(0, outcome.BytesReclaimed);
@@ -79,7 +79,7 @@ public sealed class FileRemoverTests : IDisposable
 
         DirectoryLink.Create(kind, link, target);
 
-        var outcome = await FileRemover.RemoveAsync(link);
+        var outcome = await FileRemover.RemoveAsync(link, ct: TestContext.Current.CancellationToken);
 
         Assert.False(outcome.Removed);
         Assert.Equal(0, outcome.BytesReclaimed);
@@ -100,7 +100,7 @@ public sealed class FileRemoverTests : IDisposable
 
         SymbolicLink.ToFile(link, bystander);
 
-        var outcome = await FileRemover.RemoveAsync(link);
+        var outcome = await FileRemover.RemoveAsync(link, ct: TestContext.Current.CancellationToken);
 
         Assert.True(outcome.Removed);
         Assert.True(outcome.Took);
@@ -132,7 +132,7 @@ public sealed class FileRemoverTests : IDisposable
 
         var fs = new RecordingFileSystem(WindowsFileSystem.Default);
 
-        var outcome = await FileRemover.RemoveAsync(path, fileSystem: fs);
+        var outcome = await FileRemover.RemoveAsync(path, fileSystem: fs, ct: TestContext.Current.CancellationToken);
 
         Assert.True(outcome.Removed);
         Assert.Equal(isLink ? 0 : 64, outcome.BytesReclaimed);
@@ -156,7 +156,7 @@ public sealed class FileRemoverTests : IDisposable
         SymbolicLink.ToFile(link, target);
         File.Delete(target);
 
-        var outcome = await FileRemover.RemoveAsync(link);
+        var outcome = await FileRemover.RemoveAsync(link, ct: TestContext.Current.CancellationToken);
 
         Assert.True(outcome.Removed);
         Assert.Equal(0, outcome.BytesReclaimed);
@@ -171,7 +171,7 @@ public sealed class FileRemoverTests : IDisposable
 
         using var held = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
 
-        var outcome = await FileRemover.RemoveAsync(file);
+        var outcome = await FileRemover.RemoveAsync(file, ct: TestContext.Current.CancellationToken);
 
         Assert.False(outcome.Removed);
         Assert.Equal(new RefusalTally(1, 2048), outcome.Refused.InUse);
@@ -192,7 +192,7 @@ public sealed class FileRemoverTests : IDisposable
 
         using var undeletable = new UndeletableFile(file);
 
-        var outcome = await FileRemover.RemoveAsync(file);
+        var outcome = await FileRemover.RemoveAsync(file, ct: TestContext.Current.CancellationToken);
 
         Assert.False(outcome.Removed);
         Assert.Equal(new RefusalTally(1, 4096), outcome.Refused.Denied);
@@ -207,7 +207,7 @@ public sealed class FileRemoverTests : IDisposable
         var file = _temp.CreateFile(1024, "dumps", "MEMORY.DMP");
         File.SetAttributes(file, FileAttributes.ReadOnly);
 
-        var outcome = await FileRemover.RemoveAsync(file);
+        var outcome = await FileRemover.RemoveAsync(file, ct: TestContext.Current.CancellationToken);
 
         Assert.True(outcome.Removed);
         Assert.Equal(1024, outcome.BytesReclaimed);
@@ -227,7 +227,7 @@ public sealed class FileRemoverTests : IDisposable
         var file = _temp.CreateFile(2048, "dumps", "MEMORY.DMP");
 
         var outcome = await FileRemover.RemoveAsync(
-            file, MinimumAge.Off, default, new VanishingFileSystem(WindowsFileSystem.Default, thrown));
+            file, MinimumAge.Off, TestContext.Current.CancellationToken, new VanishingFileSystem(WindowsFileSystem.Default, thrown));
 
         Assert.True(outcome.Removed);
         Assert.True(outcome.Refused.IsEmpty);
@@ -289,7 +289,7 @@ public sealed class FileRemoverTests : IDisposable
         File.SetAttributes(LongPath.Extended(file), FileAttributes.ReadOnly);
 
         var recorder = new RecordingFileSystem(WindowsFileSystem.Default);
-        var outcome = await FileRemover.RemoveAsync(file, MinimumAge.Off, default, recorder);
+        var outcome = await FileRemover.RemoveAsync(file, MinimumAge.Off, TestContext.Current.CancellationToken, recorder);
 
         Assert.True(outcome.Removed);
         Assert.Equal(4096, outcome.BytesReclaimed);
@@ -309,7 +309,7 @@ public sealed class FileRemoverTests : IDisposable
     {
         var file = _temp.CreateFile(4096, "dumps", "MEMORY.DMP");
 
-        var outcome = await FileRemover.RemoveAsync(file, MinimumAge.WithinHours(8, DateTime.UtcNow));
+        var outcome = await FileRemover.RemoveAsync(file, MinimumAge.WithinHours(8, DateTime.UtcNow), TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(file), "a file inside the guard window was deleted");
         Assert.True(outcome.Kept);
@@ -332,7 +332,7 @@ public sealed class FileRemoverTests : IDisposable
 
         SymbolicLink.ToFile(link, target);
 
-        var outcome = await FileRemover.RemoveAsync(link, MinimumAge.WithinHours(8, DateTime.UtcNow));
+        var outcome = await FileRemover.RemoveAsync(link, MinimumAge.WithinHours(8, DateTime.UtcNow), TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(link), "a link made a moment ago was removed under a guard");
         Assert.True(outcome.Kept);
@@ -347,7 +347,7 @@ public sealed class FileRemoverTests : IDisposable
     {
         var file = TempDirectory.Age(_temp.CreateFile(4096, "dumps", "MEMORY.DMP"), TimeSpan.FromDays(9));
 
-        var outcome = await FileRemover.RemoveAsync(file, MinimumAge.WithinHours(8, DateTime.UtcNow));
+        var outcome = await FileRemover.RemoveAsync(file, MinimumAge.WithinHours(8, DateTime.UtcNow), TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(file));
         Assert.False(outcome.Kept);
@@ -367,7 +367,7 @@ public sealed class FileRemoverTests : IDisposable
     {
         var file = TempDirectory.Age(_temp.CreateFile(4096, "Downloads", name), TimeSpan.FromDays(90));
 
-        var outcome = await FileRemover.RemoveAsync(file);
+        var outcome = await FileRemover.RemoveAsync(file, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(file), "an Outlook data file was deleted");
         Assert.True(outcome.MailStore);
@@ -383,7 +383,7 @@ public sealed class FileRemoverTests : IDisposable
     {
         var file = _temp.CreateFile(4096, "Downloads", "archive.pst.txt");
 
-        var outcome = await FileRemover.RemoveAsync(file);
+        var outcome = await FileRemover.RemoveAsync(file, ct: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(file));
         Assert.False(outcome.MailStore);
@@ -403,7 +403,7 @@ public sealed class FileRemoverTests : IDisposable
 
         SymbolicLink.ToFile(link, target);
 
-        var outcome = await FileRemover.RemoveAsync(link);
+        var outcome = await FileRemover.RemoveAsync(link, ct: TestContext.Current.CancellationToken);
 
         Assert.True(LongPath.IsReparsePoint(link), "a file carrying a link's mark and named like a store was removed");
         Assert.True(outcome.MailStore);

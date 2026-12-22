@@ -102,9 +102,9 @@ public sealed class ThunderbirdCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.Empty(provider.Profiles());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Empty(provider.Profiles(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>The three directories a measured Thunderbird profile held in its local half.</summary>
@@ -118,9 +118,9 @@ public sealed class ThunderbirdCacheProviderTests : IDisposable
             .ToArray();
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             caches.Order(StringComparer.OrdinalIgnoreCase),
@@ -156,13 +156,13 @@ public sealed class ThunderbirdCacheProviderTests : IDisposable
         Assert.Equal(SafetyTier.DoNotTouch, ThunderbirdCacheProvider.Children.Classify(name).Tier);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(sibling, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(sibling, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(cache));
@@ -184,7 +184,7 @@ public sealed class ThunderbirdCacheProviderTests : IDisposable
         var startup = CreateDirectory(Path.Combine(profile.Local, "startupCache"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(impostor, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
@@ -194,7 +194,7 @@ public sealed class ThunderbirdCacheProviderTests : IDisposable
                 p.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(cache));
@@ -212,12 +212,12 @@ public sealed class ThunderbirdCacheProviderTests : IDisposable
         CreateDirectory(Path.Combine(profile.Local, "cache2"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var mail = Path.Combine(profile.Roaming, "Mail");
         Directory.Delete(mail, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(mail, StringComparison.OrdinalIgnoreCase));
@@ -235,9 +235,9 @@ public sealed class ThunderbirdCacheProviderTests : IDisposable
         var mailCache = CreateDirectory(Path.Combine(thunderbird.Local, "cache2"));
         var webCache = CreateDirectory(Path.Combine(firefox.Local, "cache2"));
 
-        var thunderbirdPlan = await CreateProvider().PlanAsync();
+        var thunderbirdPlan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
         var firefoxPlan = await new FirefoxCacheProvider(
-            _environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning).PlanAsync();
+            _environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([mailCache], thunderbirdPlan.TargetedPaths);
         Assert.Equal([webCache], firefoxPlan.TargetedPaths);
@@ -250,7 +250,7 @@ public sealed class ThunderbirdCacheProviderTests : IDisposable
         var profile = AddProfile();
         CreateDirectory(Path.Combine(profile.Local, "cache2"));
 
-        var plan = await CreateProvider(FakeProcessInspector.NothingRunning.WithRunning("thunderbird")).PlanAsync();
+        var plan = await CreateProvider(FakeProcessInspector.NothingRunning.WithRunning("thunderbird")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, note => note.Severity == PlanNoteSeverity.Warning);
     }

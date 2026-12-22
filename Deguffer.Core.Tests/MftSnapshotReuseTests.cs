@@ -65,7 +65,7 @@ public sealed class MftSnapshotReuseTests
             },
             () => ExploreChildOrder.ByName);
 
-        MftExploreReader.Read(source, Root, [], TableTuning.Default, progress, default, assembly, clock);
+        MftExploreReader.Read(source, Root, [], TableTuning.Default, progress, TestContext.Current.CancellationToken, assembly, clock);
 
         Assert.True(allocations.Count >= 3, $"The read assembled {allocations.Count} snapshots, not one at each of four reports.");
         Assert.All(trees, tree => Assert.Equal(4096 + 8192, tree.TotalBytes));

@@ -51,9 +51,9 @@ public sealed class GoCacheProviderTests : IDisposable
         var provider = new GoCacheProvider(
             new FakeUserEnvironment(_temp.Path), new FakeProcessRunner(), FakeProcessInspector.NothingRunning);
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
     }
 
@@ -82,7 +82,7 @@ public sealed class GoCacheProviderTests : IDisposable
         Populate(BuildCache);
         Populate(ModuleCache);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.All(plan.Steps.OfType<RunCommandStep>(), s => Assert.Equal(Go, s.FileName));
         Assert.Equal(
@@ -105,7 +105,7 @@ public sealed class GoCacheProviderTests : IDisposable
         Populate(BuildCache);
         Populate(ModuleCache);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
     }
@@ -115,7 +115,7 @@ public sealed class GoCacheProviderTests : IDisposable
     {
         Populate(BuildCache);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<RunCommandStep>());
         Assert.Equal(Go, step.FileName);
@@ -127,9 +127,9 @@ public sealed class GoCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains("cached nothing yet", StringComparison.Ordinal));
@@ -147,7 +147,7 @@ public sealed class GoCacheProviderTests : IDisposable
 
         using var denied = DeniedDirectory.WithUnreadableAttributes(ModuleCache);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Empty(plan.Steps);
@@ -169,7 +169,7 @@ public sealed class GoCacheProviderTests : IDisposable
 
         using var denied = DeniedDirectory.WithUnreadableAttributes(ModuleCache);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<RunCommandStep>());
         Assert.Equal(Go, step.FileName);
@@ -191,7 +191,7 @@ public sealed class GoCacheProviderTests : IDisposable
         var buildCache = Populate(Path.Combine(_temp.Path, "elsewhere", "build"));
         var moduleCache = Populate(Path.Combine(_temp.Path, "elsewhere", "mod"));
 
-        var plan = await CreateProvider(Reporting(buildCache, moduleCache, GoPath)).PlanAsync();
+        var plan = await CreateProvider(Reporting(buildCache, moduleCache, GoPath)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [buildCache, moduleCache],
@@ -209,7 +209,7 @@ public sealed class GoCacheProviderTests : IDisposable
         Populate(Path.Combine(_environment.LocalAppData, "go-build"));
         Populate(Path.Combine(_environment.UserProfile, "go", "pkg", "mod"));
 
-        var plan = await CreateProvider(new FakeProcessRunner().Responding(Go, "env", "\r\n\r\n\r\n")).PlanAsync();
+        var plan = await CreateProvider(new FakeProcessRunner().Responding(Go, "env", "\r\n\r\n\r\n")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [
@@ -252,7 +252,7 @@ public sealed class GoCacheProviderTests : IDisposable
         Populate(Path.Combine(_environment.LocalAppData, "go-build"));
 
         var plan = await CreateProvider(new FakeProcessRunner().Responding(Go, "env", string.Empty, exitCode: 1))
-            .PlanAsync();
+            .PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Message.Contains("Go did not say where", StringComparison.Ordinal));
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("Go reports", StringComparison.Ordinal));
@@ -274,7 +274,7 @@ public sealed class GoCacheProviderTests : IDisposable
 
         var runner = new FakeProcessRunner().Responding(
             Go, "env", $"{printedBuild}\r\n{printedModules}\r\n{GoPath}\r\n", exitCode: 1);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [BuildCache, defaultModuleCache],
@@ -296,7 +296,7 @@ public sealed class GoCacheProviderTests : IDisposable
         var moduleCache = Populate(Path.Combine(_temp.Path, "elsewhere", "mod"));
 
         var runner = new FakeProcessRunner().Responding(Go, "env", $"\r\n{moduleCache}\r\n{GoPath}\r\n");
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n =>
             n.Message.StartsWith(
@@ -309,7 +309,7 @@ public sealed class GoCacheProviderTests : IDisposable
     public async Task SaysTheDefaultsAreMissingRatherThanTheCachesWhenGoDidNotAnswer()
     {
         var plan = await CreateProvider(new FakeProcessRunner().Responding(Go, "env", string.Empty, exitCode: 1))
-            .PlanAsync();
+            .PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.StartsWith(
@@ -329,7 +329,7 @@ public sealed class GoCacheProviderTests : IDisposable
         Populate(Path.Combine(GoPath, "bin"));
         Populate(Path.Combine(GoPath, "src"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var path in (string[])[GoPath, Path.Combine(GoPath, "bin"), Path.Combine(GoPath, "src")])
         {
@@ -345,12 +345,12 @@ public sealed class GoCacheProviderTests : IDisposable
         var installed = Populate(Path.Combine(GoPath, "bin"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // Simulate the over-broad command §5.6 exists to catch.
         Directory.Delete(installed, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(installed, StringComparison.OrdinalIgnoreCase));
@@ -367,9 +367,9 @@ public sealed class GoCacheProviderTests : IDisposable
         var runner = Reporting(BuildCache, ModuleCache, GoPath);
         var provider = CreateProvider(runner);
 
-        await provider.IsPresentAsync();
-        await provider.PlanAsync();
-        await provider.PlanAsync();
+        await provider.IsPresentAsync(TestContext.Current.CancellationToken);
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(runner.Invocations);
         Assert.Equal("env GOCACHE GOMODCACHE GOPATH", runner.Invocations[0].Arguments);
@@ -386,9 +386,9 @@ public sealed class GoCacheProviderTests : IDisposable
         var runner = Reporting(BuildCache, ModuleCache, GoPath);
         var provider = CreateProvider(runner);
 
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         provider.InvalidateCaches();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, runner.Invocations.Count);
     }
@@ -401,7 +401,7 @@ public sealed class GoCacheProviderTests : IDisposable
         var provider = new GoCacheProvider(
             _environment, Reporting(BuildCache, ModuleCache, GoPath), new FakeProcessInspector("go"));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning);
     }
@@ -421,9 +421,9 @@ public sealed class GoCacheProviderTests : IDisposable
         Populate(BuildCache);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var policy = await ExploreActionPolicy.ForAsync(
-            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider]);
+            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         Assert.NotEqual(provider.DefaultGoPath, GoPath);
         Assert.All(
@@ -459,9 +459,9 @@ public sealed class GoCacheProviderTests : IDisposable
 
         // No GOMODCACHE, so the provider has to work out where the list puts it.
         var provider = CreateProvider(Reporting(BuildCache, string.Empty, $"{first}{Path.PathSeparator}{second}"));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var policy = await ExploreActionPolicy.ForAsync(
-            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider]);
+            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Steps.OfType<RunCommandStep>(), s => s.MeasuredPaths.Contains(firstModules));
 
@@ -488,7 +488,7 @@ public sealed class GoCacheProviderTests : IDisposable
 
         var provider = CreateProvider(Reporting(BuildCache, ModuleCache, profile));
         var policy = await ExploreActionPolicy.ForAsync(
-            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider]);
+            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         Assert.True(policy.MayRemove(documents).IsAllowed);
         Assert.False(policy.MayRemove(Path.Combine(profile, "bin")).IsAllowed);
@@ -507,7 +507,7 @@ public sealed class GoCacheProviderTests : IDisposable
 
         var roots = await new GoCacheProvider(
             new FakeUserEnvironment(_temp.Path), runner, FakeProcessInspector.NothingRunning)
-            .DiscoverToolRootsAsync();
+            .DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         Assert.Empty(roots);
         Assert.Empty(runner.Invocations);

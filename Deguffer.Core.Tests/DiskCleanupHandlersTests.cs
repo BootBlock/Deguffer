@@ -104,7 +104,7 @@ public sealed class DiskCleanupHandlersTests
 
         var run = Task.Run(() => new DiskCleanupHandlers(new RecordingLoader(cache)).Run(Handler, Volume, mayPurge, TestContext.Current.CancellationToken));
 
-        await cache.MeasuredSignal.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await cache.MeasuredSignal.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         Assert.False(run.IsCompleted);
         Assert.DoesNotContain("Purge", cache.Calls);
 

@@ -62,28 +62,28 @@ public sealed class FakeInspectorSnapshotTests
         var lockFile = Path.Combine(Folder, "app.lock");
         var inspector = FakeLiveTreeInspector.NothingLive;
         LiveTreeQuery[] asked = [new(Folder, Folder, ["app.lock"])];
-        Assert.Empty((await inspector.FindLiveAsync(asked)).Live);
+        Assert.Empty((await inspector.FindLiveAsync(asked, TestContext.Current.CancellationToken)).Live);
 
         inspector.WithProgram("editor", workingDirectory: Folder).WithHeldFile(lockFile, "indexer");
 
-        Assert.Equal(["indexer has it open"], Assert.Single((await inspector.FindLiveAsync(asked)).Live).Holders);
-        Assert.Empty((await inspector.FindOccupiedDirectoriesAsync()).Live);
+        Assert.Equal(["indexer has it open"], Assert.Single((await inspector.FindLiveAsync(asked, TestContext.Current.CancellationToken)).Live).Holders);
+        Assert.Empty((await inspector.FindOccupiedDirectoriesAsync(TestContext.Current.CancellationToken)).Live);
 
         inspector.PassTheReadingLimit().DiscardOlderThan(IUseCheck.ReadingLimit);
 
-        Assert.Contains("editor is working in it", Assert.Single((await inspector.FindOccupiedDirectoriesAsync()).Live).Holders);
+        Assert.Contains("editor is working in it", Assert.Single((await inspector.FindOccupiedDirectoriesAsync(TestContext.Current.CancellationToken)).Live).Holders);
     }
 
     [Fact]
     public async Task ATableThatBecameUnreadableIsSeenOnlyOnceTheSnapshotIsDropped()
     {
         var inspector = FakeLiveTreeInspector.NothingLive;
-        Assert.True((await inspector.FindOccupiedDirectoriesAsync()).Complete);
+        Assert.True((await inspector.FindOccupiedDirectoriesAsync(TestContext.Current.CancellationToken)).Complete);
 
         inspector.CannotTellFromNow();
-        Assert.True((await inspector.FindOccupiedDirectoriesAsync()).Complete);
+        Assert.True((await inspector.FindOccupiedDirectoriesAsync(TestContext.Current.CancellationToken)).Complete);
 
         inspector.Invalidate();
-        Assert.False((await inspector.FindOccupiedDirectoriesAsync()).Complete);
+        Assert.False((await inspector.FindOccupiedDirectoriesAsync(TestContext.Current.CancellationToken)).Complete);
     }
 }

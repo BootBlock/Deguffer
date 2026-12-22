@@ -35,16 +35,16 @@ public sealed class PassStartTests
 
         for (var i = 0; i < bound; i++)
         {
-            Assert.True(await begun.WaitAsync(Deadline), $"only {i} of {bound} queries started while places were free");
+            Assert.True(await begun.WaitAsync(Deadline, TestContext.Current.CancellationToken), $"only {i} of {bound} queries started while places were free");
         }
 
         // Nothing returns a place while every query is held, so a fourth query can only start by
         // taking one the bound does not have.
-        Assert.False(await begun.WaitAsync(TimeSpan.FromMilliseconds(200)), "a query started beyond the bound");
+        Assert.False(await begun.WaitAsync(TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken), "a query started beyond the bound");
         Assert.Equal(bound, Volatile.Read(ref running));
 
         release.SetResult();
-        await Task.WhenAll(asked).WaitAsync(Deadline);
+        await Task.WhenAll(asked).WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, running);
     }
@@ -70,8 +70,8 @@ public sealed class PassStartTests
 
         await pass.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting.WaitAsync(Deadline));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => holding.WaitAsync(Deadline));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting.WaitAsync(Deadline, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => holding.WaitAsync(Deadline, TestContext.Current.CancellationToken));
         Assert.Equal(0, queued);
     }
 
@@ -85,10 +85,10 @@ public sealed class PassStartTests
         using var start = new PassStart(1, TestContext.Current.CancellationToken);
 
         var failed = start.Ask(_ => throw new InvalidOperationException("The tool could not be started."));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => failed.WaitAsync(Deadline));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => failed.WaitAsync(Deadline, TestContext.Current.CancellationToken));
 
         var next = start.Ask(_ => Task.CompletedTask);
-        await next.WaitAsync(Deadline);
+        await next.WaitAsync(Deadline, TestContext.Current.CancellationToken);
     }
 
     /// <summary>
@@ -104,11 +104,11 @@ public sealed class PassStartTests
         var holding = start.Ask(ct => release.Task.WaitAsync(ct));
         var asked = start.AskAtOnce(_ => Task.CompletedTask);
 
-        await asked.WaitAsync(Deadline);
+        await asked.WaitAsync(Deadline, TestContext.Current.CancellationToken);
         Assert.False(holding.IsCompleted);
 
         release.SetResult();
-        await holding.WaitAsync(Deadline);
+        await holding.WaitAsync(Deadline, TestContext.Current.CancellationToken);
     }
 
     /// <summary>A question asked at once after the pass has ended never starts.</summary>
@@ -125,7 +125,7 @@ public sealed class PassStartTests
         {
             Interlocked.Increment(ref asked);
             return Task.CompletedTask;
-        }).WaitAsync(Deadline));
+        }).WaitAsync(Deadline, TestContext.Current.CancellationToken));
         Assert.Equal(0, asked);
     }
 
@@ -148,6 +148,6 @@ public sealed class PassStartTests
         Assert.False(asked.IsCompleted);
 
         check.Set();
-        await asked.WaitAsync(Deadline);
+        await asked.WaitAsync(Deadline, TestContext.Current.CancellationToken);
     }
 }

@@ -37,7 +37,7 @@ public sealed class DeclaredLocationsTests : IDisposable
         using var denied = DeniedDirectory.WithUnreadableAttributes(Path.Combine(_temp.Path, "root"));
 
         var scan = DeclaredLocations.Examine(
-            [Root(Path.Combine(_temp.Path, "root"), new DeclaredLocation("logs", "Servicing logs."))]);
+            [Root(Path.Combine(_temp.Path, "root"), new DeclaredLocation("logs", "Servicing logs."))], TestContext.Current.CancellationToken);
 
         Assert.False(scan.FoundNothing);
         Assert.True(scan.CouldNotBeReached);
@@ -81,7 +81,7 @@ public sealed class DeclaredLocationsTests : IDisposable
                 new DeclaredLocation("below", "Written inside.", Age: DeclaredLocationAge.OneLevelDown),
                 new DeclaredLocation("itself", "Made whole once.", Age: DeclaredLocationAge.Itself),
                 new DeclaredLocation("unreported", "Nested.", Age: DeclaredLocationAge.Unreported)),
-        ]);
+        ], TestContext.Current.CancellationToken);
 
         var below = scan.Targets.Single(t => t.Path.EndsWith("below", StringComparison.Ordinal));
         var itself = scan.Targets.Single(t => t.Path.EndsWith("itself", StringComparison.Ordinal));
@@ -116,7 +116,7 @@ public sealed class DeclaredLocationsTests : IDisposable
         DirectoryLink.Create(kind, Path.Combine(root, "Logs"), Path.Combine(_temp.Path, "elsewhere"));
 
         var scan = DeclaredLocations.Examine(
-            [Root(root, new DeclaredLocation("Logs/CBS", "Servicing logs."))]);
+            [Root(root, new DeclaredLocation("Logs/CBS", "Servicing logs."))], TestContext.Current.CancellationToken);
 
         Assert.Empty(scan.Targets);
         Assert.Contains(Path.Combine(root, "Logs"), scan.Declined, StringComparer.OrdinalIgnoreCase);
@@ -143,7 +143,7 @@ public sealed class DeclaredLocationsTests : IDisposable
                 root,
                 new DeclaredLocation(Path.Combine("Logs", "CBS"), "Servicing logs."),
                 new DeclaredLocation(Path.Combine("Logs", "WindowsUpdate"), "Update logs.")),
-        ]);
+        ], TestContext.Current.CancellationToken);
 
         Assert.Single(scan.Declined);
         Assert.Single(scan.Notes);
@@ -161,7 +161,7 @@ public sealed class DeclaredLocationsTests : IDisposable
         _temp.CreateDirectory("root", "Logs");
 
         var scan = DeclaredLocations.Examine(
-            [Root(root, new DeclaredLocation(Path.Combine("Logs", "CBS"), "Servicing logs."))]);
+            [Root(root, new DeclaredLocation(Path.Combine("Logs", "CBS"), "Servicing logs."))], TestContext.Current.CancellationToken);
 
         Assert.Empty(scan.Targets);
         Assert.DoesNotContain(

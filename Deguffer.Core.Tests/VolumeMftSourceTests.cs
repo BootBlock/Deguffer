@@ -39,7 +39,7 @@ public class VolumeMftSourceTests
         Assert.Equal(FallbackReason.None, reason);
         Assert.NotNull(source);
         Assert.Equal(23, source.RecordCount);
-        Assert.True(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out var index));
+        Assert.True(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out var index, TestContext.Current.CancellationToken));
 
         Assert.Equal(AcrossStride + 8192, index.TryMeasure(["Users", "testuser", ".npm-cache"])!.Value.Allocated);
         Assert.Equal(4096, index.TryMeasure(["Users", "testuser", ".config"])!.Value.Allocated);
@@ -100,7 +100,7 @@ public class VolumeMftSourceTests
     {
         var path = Path.Combine(Path.GetTempPath(), $"deguffer-{Guid.NewGuid():N}.bin");
         var bytes = Enumerable.Range(0, 3 * 4096).Select(i => (byte)(i * 7)).ToArray();
-        await File.WriteAllBytesAsync(path, bytes);
+        await File.WriteAllBytesAsync(path, bytes, TestContext.Current.CancellationToken);
 
         try
         {

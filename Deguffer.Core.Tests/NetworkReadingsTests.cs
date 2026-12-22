@@ -74,7 +74,7 @@ public sealed class NetworkReadingsTests : IDisposable
         await _time.WhenWaitingAsync(Patience);
         _time.Advance(NetworkReadings.Limit);
 
-        Assert.Equal(NetworkFailure.NoAnswer, (await asked.WaitAsync(Patience)).Failure);
+        Assert.Equal(NetworkFailure.NoAnswer, (await asked.WaitAsync(Patience, TestContext.Current.CancellationToken)).Failure);
 
         _network.Release("slow.test");
 
@@ -96,7 +96,7 @@ public sealed class NetworkReadingsTests : IDisposable
         var asked = _readings.SharesAsync("slow.test", stop.Token);
         stop.Cancel();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asked.WaitAsync(Patience));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asked.WaitAsync(Patience, TestContext.Current.CancellationToken));
 
         _network.Release("slow.test");
         var later = await AnswerAsync(() => _readings.SharesAsync("slow.test", TestContext.Current.CancellationToken));
@@ -127,11 +127,11 @@ public sealed class NetworkReadingsTests : IDisposable
         // Every wait runs out of time while the four calls still hang: the callers are told there
         // was no answer, and the calls keep their slots.
         _time.Advance(NetworkReadings.Limit);
-        var answers = await Task.WhenAll(asked).WaitAsync(Patience);
+        var answers = await Task.WhenAll(asked).WaitAsync(Patience, TestContext.Current.CancellationToken);
 
         Assert.All(answers, answer => Assert.Equal(NetworkFailure.NoAnswer, answer.Failure));
 
-        await Task.Delay(100);
+        await Task.Delay(100, TestContext.Current.CancellationToken);
 
         Assert.Equal(4, servers.Count(server => _network.Asked(server) > 0));
 
@@ -163,8 +163,8 @@ public sealed class NetworkReadingsTests : IDisposable
         var second = _readings.SharesAsync("slow.test", TestContext.Current.CancellationToken);
         _network.Release("slow.test");
 
-        Assert.Single((await first.WaitAsync(Patience)).Entries);
-        Assert.Single((await second.WaitAsync(Patience)).Entries);
+        Assert.Single((await first.WaitAsync(Patience, TestContext.Current.CancellationToken)).Entries);
+        Assert.Single((await second.WaitAsync(Patience, TestContext.Current.CancellationToken)).Entries);
         Assert.Equal(1, _network.Asked("slow.test"));
     }
 

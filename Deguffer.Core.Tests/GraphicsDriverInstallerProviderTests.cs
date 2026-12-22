@@ -65,8 +65,8 @@ public sealed class GraphicsDriverInstallerProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -83,9 +83,9 @@ public sealed class GraphicsDriverInstallerProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.False(plan.WasNotExamined);
@@ -102,9 +102,9 @@ public sealed class GraphicsDriverInstallerProviderTests : IDisposable
         var legacy = AmdRelease("AMD_Software_Installer_22.10.3");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { release, older, latest, download, installer, legacy }.Order(StringComparer.OrdinalIgnoreCase),
@@ -170,7 +170,7 @@ public sealed class GraphicsDriverInstallerProviderTests : IDisposable
         var neighbour = Populate(Path.Combine(Drive, "Games"), "save.dat");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { release, download, legacy }.Order(StringComparer.OrdinalIgnoreCase),
@@ -190,7 +190,7 @@ public sealed class GraphicsDriverInstallerProviderTests : IDisposable
                 p.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(release));
@@ -214,7 +214,7 @@ public sealed class GraphicsDriverInstallerProviderTests : IDisposable
         var chipset = AmdRelease("Chipset_Software");
         var legacy = AmdRelease("AMD_Software_Installer_22.10.3");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([legacy], plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("Chipset_Software", StringComparison.Ordinal));
@@ -236,12 +236,12 @@ public sealed class GraphicsDriverInstallerProviderTests : IDisposable
         SymbolicLink.ToDirectory(Path.Combine(folder, "Packages"), elsewhere);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(folder, StringComparison.OrdinalIgnoreCase));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(Path.Combine(folder, "irreplaceable.bin")), "a folder was taken on a package found through a link");
     }
@@ -259,7 +259,7 @@ public sealed class GraphicsDriverInstallerProviderTests : IDisposable
     {
         var folder = Populate(Path.Combine(DisplayDriver, name));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(folder, StringComparison.OrdinalIgnoreCase));
@@ -278,7 +278,7 @@ public sealed class GraphicsDriverInstallerProviderTests : IDisposable
     {
         var folder = Populate(Path.Combine(Downloader, name));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(folder, StringComparison.OrdinalIgnoreCase));
@@ -336,14 +336,14 @@ public sealed class GraphicsDriverInstallerProviderTests : IDisposable
         DirectoryLink.Create(kind, Path.Combine(Drive, "NVIDIA"), outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n =>
             n.Message.Contains("NVIDIA", StringComparison.Ordinal) && n.Message.Contains("link", StringComparison.Ordinal));
         Assert.True(plan.WasNotExamined);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(Path.Combine(bystander, "irreplaceable.bin")), "planning looked through a linked parent");
     }
@@ -361,9 +361,9 @@ public sealed class GraphicsDriverInstallerProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.HasUnreadableRoot);
@@ -375,7 +375,7 @@ public sealed class GraphicsDriverInstallerProviderTests : IDisposable
     {
         Populate(Path.Combine(Amd, "AMD-Software-Installer"), Path.Combine("Bin64", "AMDSoftwareInstaller.exe"));
 
-        var plan = await CreateProvider(new FakeProcessInspector("AMDSoftwareInstaller")).PlanAsync();
+        var plan = await CreateProvider(new FakeProcessInspector("AMDSoftwareInstaller")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning);
     }
@@ -391,7 +391,7 @@ public sealed class GraphicsDriverInstallerProviderTests : IDisposable
         var liveTrees = FakeLiveTreeInspector.NothingLive.WithProgram(
             "AMDSoftwareInstaller", executable: Path.Combine(installer, "Bin64", "AMDSoftwareInstaller.exe"));
 
-        var plan = await CreateProvider(liveTrees: liveTrees).PlanAsync();
+        var plan = await CreateProvider(liveTrees: liveTrees).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);

@@ -195,10 +195,10 @@ public class ExploreTreeBuilderTests
             TestContext.Current.CancellationToken,
             TaskCreationOptions.LongRunning,
             TaskScheduler.Default);
-        Assert.True(entered.Wait(TimeSpan.FromSeconds(30)), "The lock was never taken.");
+        Assert.True(entered.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken), "The lock was never taken.");
 
         var assembling = Task.Run(() => capture.Build(ExploreChildOrder.ByName));
-        var first = await Task.WhenAny(assembling, Task.Delay(TimeSpan.FromSeconds(30)));
+        var first = await Task.WhenAny(assembling, Task.Delay(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
 
         released.Set();
         await holding;
@@ -263,9 +263,9 @@ public class ExploreTreeBuilderTests
         AddFiles(builder, 0, batches);
 
         var capture = builder.Capture();
-        var recording = Task.Run(() => AddFiles(builder, batches, batches * 2));
+        var recording = Task.Run(() => AddFiles(builder, batches, batches * 2), TestContext.Current.CancellationToken);
 
-        var tree = capture.Build(ExploreChildOrder.ByName);
+        var tree = capture.Build(ExploreChildOrder.ByName, TestContext.Current.CancellationToken);
         await recording;
 
         Assert.Equal((batches * perBatch) + 1, tree.NodeCount);

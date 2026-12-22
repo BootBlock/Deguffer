@@ -116,13 +116,13 @@ public sealed class PnpmStoreProviderMemoryTests : IDisposable
     {
         var provider = CreateProvider();
 
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.False(_memory.Holds(Key));
         provider.InvalidateCaches();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(_memory.Holds(Key));
         provider.InvalidateCaches();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, StoreAsks);
         Assert.Equal(2, GlobalConfigAsks);
@@ -155,7 +155,7 @@ public sealed class PnpmStoreProviderMemoryTests : IDisposable
 
         _environment.WithToolEnvironmentVariable("npm_config_store_dir", InProfile("elsewhere"));
         provider.InvalidateCaches();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, StoreAsks);
     }
@@ -174,7 +174,7 @@ public sealed class PnpmStoreProviderMemoryTests : IDisposable
         File.Move(replacement, _pnpm, overwrite: true);
 
         provider.InvalidateCaches();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, StoreAsks);
     }
@@ -195,7 +195,7 @@ public sealed class PnpmStoreProviderMemoryTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(rc)!);
         File.WriteAllText(rc, "store-dir=D:\elsewhere");
         provider.InvalidateCaches();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, StoreAsks);
     }
@@ -208,7 +208,7 @@ public sealed class PnpmStoreProviderMemoryTests : IDisposable
 
         await TrustAsync(provider);
         provider.InvalidateCaches();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, StoreAsks);
     }
@@ -223,8 +223,8 @@ public sealed class PnpmStoreProviderMemoryTests : IDisposable
         await TrustAsync(CreateProvider());
 
         var second = CreateProvider();
-        var roots = await second.DiscoverToolRootsAsync();
-        var places = await second.CleanedPlacesAsync();
+        var roots = await second.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
+        var places = await second.CleanedPlacesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(0, StoreAsks);
         Assert.Contains(roots, r => r.Path.Equals(Store, StringComparison.OrdinalIgnoreCase));
@@ -241,12 +241,12 @@ public sealed class PnpmStoreProviderMemoryTests : IDisposable
     {
         var system = new FakeSystemDirectories(_temp.CreateDirectory("machine"));
 
-        var first = await ExploreActionPolicy.ForAsync(system, _environment, new FakeVolumeInventory(), [CreateProvider()]);
-        await ExploreActionPolicy.ForAsync(system, _environment, new FakeVolumeInventory(), [CreateProvider()]);
+        var first = await ExploreActionPolicy.ForAsync(system, _environment, new FakeVolumeInventory(), [CreateProvider()], TestContext.Current.CancellationToken);
+        await ExploreActionPolicy.ForAsync(system, _environment, new FakeVolumeInventory(), [CreateProvider()], TestContext.Current.CancellationToken);
         Assert.True(_memory.Holds(Key));
         Assert.Equal(2, StoreAsks);
 
-        var third = await ExploreActionPolicy.ForAsync(system, _environment, new FakeVolumeInventory(), [CreateProvider()]);
+        var third = await ExploreActionPolicy.ForAsync(system, _environment, new FakeVolumeInventory(), [CreateProvider()], TestContext.Current.CancellationToken);
 
         Assert.Equal(2, StoreAsks);
         Assert.False(first.MayRemove(Store).IsAllowed);
@@ -267,7 +267,7 @@ public sealed class PnpmStoreProviderMemoryTests : IDisposable
         Write(".npmrc", $"store-dir={Path.GetDirectoryName(moved)}");
         _runner.Responding(_pnpm, "store path", moved + "\r\n");
         provider.InvalidateCaches();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, StoreAsks);
         Assert.Empty(plan.TargetedPaths);
@@ -280,10 +280,10 @@ public sealed class PnpmStoreProviderMemoryTests : IDisposable
         }
 
         Assert.DoesNotContain(plan.ProtectedPaths, p => p.Path.Equals(Store, StringComparison.OrdinalIgnoreCase));
-        Assert.Equal(moved, Assert.Single(await provider.DiscoverToolRootsAsync()).Path);
+        Assert.Equal(moved, Assert.Single(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken)).Path);
 
         Directory.Delete(moved, recursive: true);
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(moved, StringComparison.OrdinalIgnoreCase));
@@ -302,10 +302,10 @@ public sealed class PnpmStoreProviderMemoryTests : IDisposable
         Write(".npmrc", "registry=https://registry.example.test/");
         _runner.Responding(_pnpm, "store path", Store, exitCode: 1);
         provider.InvalidateCaches();
-        Assert.True((await provider.PlanAsync()).WasNotExamined);
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).WasNotExamined);
         Assert.False(_memory.Holds(Key));
         provider.InvalidateCaches();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, StoreAsks);
     }
@@ -334,7 +334,7 @@ public sealed class PnpmStoreProviderMemoryTests : IDisposable
         for (var pass = 0; pass < 3; pass++)
         {
             provider.InvalidateCaches();
-            var plan = await provider.PlanAsync();
+            var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
             Assert.Equal([Store], Assert.Single(plan.Steps.OfType<RunCommandStep>()).MeasuredPaths);
             Assert.False(_memory.Holds(Key));

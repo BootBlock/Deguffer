@@ -83,8 +83,8 @@ public sealed class ChromiumSearchScopeTests : IDisposable
         Directory.CreateDirectory(Path.Combine(_environment.LocalAppData, "Other", "EBWebView"));
         CreateUserData(Path.Combine(_environment.LocalAppData, "Google", "Chrome", "User Data", "EBWebView"));
 
-        var fromTree = Discovery(Scanned(_temp.Path)).Discover();
-        var fromDisk = Discovery().Discover();
+        var fromTree = Discovery(Scanned(_temp.Path)).Discover(TestContext.Current.CancellationToken);
+        var fromDisk = Discovery().Discover(TestContext.Current.CancellationToken);
 
         Assert.Equal(3, fromDisk.Count);
         Assert.Equal(Described(fromDisk), Described(fromTree));
@@ -103,9 +103,9 @@ public sealed class ChromiumSearchScopeTests : IDisposable
 
         var discovery = Discovery(scope);
 
-        Assert.DoesNotContain(discovery.Discover(), application => application.Path == later);
-        Assert.Contains(Discovery().Discover(), application => application.Path == later);
-        Assert.Empty(await discovery.NotSearchedAsync());
+        Assert.DoesNotContain(discovery.Discover(TestContext.Current.CancellationToken), application => application.Path == later);
+        Assert.Contains(Discovery().Discover(TestContext.Current.CancellationToken), application => application.Path == later);
+        Assert.Empty(await discovery.NotSearchedAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -127,7 +127,7 @@ public sealed class ChromiumSearchScopeTests : IDisposable
 
         Assert.Equal(
             [packaged, vendor, webView],
-            Discovery(scope).Discover().Select(application => application.Path).Order(StringComparer.OrdinalIgnoreCase));
+            Discovery(scope).Discover(TestContext.Current.CancellationToken).Select(application => application.Path).Order(StringComparer.OrdinalIgnoreCase));
     }
 
     /// <summary>
@@ -142,8 +142,8 @@ public sealed class ChromiumSearchScopeTests : IDisposable
 
         var discovery = Discovery(ProtectionScope.Scanned(_temp.Path, Task.FromResult<ExploreScan?>(scan), _volumes));
 
-        Assert.Equal(later, Assert.Single(discovery.Discover()).Path);
-        Assert.Equal(FolderReach.Reached, (await ProtectionScope.Scanned(_temp.Path, Task.FromResult<ExploreScan?>(scan), _volumes).ReachAsync(_environment.LocalAppData)).Reach);
+        Assert.Equal(later, Assert.Single(discovery.Discover(TestContext.Current.CancellationToken)).Path);
+        Assert.Equal(FolderReach.Reached, (await ProtectionScope.Scanned(_temp.Path, Task.FromResult<ExploreScan?>(scan), _volumes).ReachAsync(_environment.LocalAppData, TestContext.Current.CancellationToken)).Reach);
     }
 
     /// <summary>
@@ -154,12 +154,12 @@ public sealed class ChromiumSearchScopeTests : IDisposable
     public void InvalidatingWalksTheDiskRatherThanReadingTheTree()
     {
         var discovery = Discovery(Scanned(_temp.Path));
-        Assert.Empty(discovery.Discover());
+        Assert.Empty(discovery.Discover(TestContext.Current.CancellationToken));
 
         var later = CreateUserData(Path.Combine(_environment.LocalAppData, "Later"));
         discovery.Invalidate();
 
-        Assert.Equal(later, Assert.Single(discovery.Discover()).Path);
+        Assert.Equal(later, Assert.Single(discovery.Discover(TestContext.Current.CancellationToken)).Path);
     }
 
     /// <summary>
@@ -180,8 +180,8 @@ public sealed class ChromiumSearchScopeTests : IDisposable
         var scope = ProtectionScope.Within([elsewhere], _volumes);
         var discovery = Discovery(scope);
 
-        Assert.Empty(discovery.Discover());
-        Assert.Equal([_environment.RoamingAppData, _environment.LocalAppData], await discovery.NotSearchedAsync());
+        Assert.Empty(discovery.Discover(TestContext.Current.CancellationToken));
+        Assert.Equal([_environment.RoamingAppData, _environment.LocalAppData], await discovery.NotSearchedAsync(TestContext.Current.CancellationToken));
 
         var policy = await PolicyAsync(scope);
 
@@ -228,8 +228,8 @@ public sealed class ChromiumSearchScopeTests : IDisposable
 
         var discovery = Discovery(Scanned(inside));
 
-        Assert.Equal(browser, Assert.Single(discovery.Discover()).Path);
-        Assert.Equal([_environment.RoamingAppData], await discovery.NotSearchedAsync());
+        Assert.Equal(browser, Assert.Single(discovery.Discover(TestContext.Current.CancellationToken)).Path);
+        Assert.Equal([_environment.RoamingAppData], await discovery.NotSearchedAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -244,8 +244,8 @@ public sealed class ChromiumSearchScopeTests : IDisposable
 
         var discovery = Discovery(ProtectionScope.Scanned(elsewhere, Task.FromResult<ExploreScan?>(null), _volumes));
 
-        Assert.Equal(browser, Assert.Single(discovery.Discover()).Path);
-        Assert.Empty(await discovery.NotSearchedAsync());
+        Assert.Equal(browser, Assert.Single(discovery.Discover(TestContext.Current.CancellationToken)).Path);
+        Assert.Empty(await discovery.NotSearchedAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -258,7 +258,7 @@ public sealed class ChromiumSearchScopeTests : IDisposable
         var volumes = _volumes.Substituting(@"S:\", _environment.UserProfile);
         var scope = ProtectionScope.Within([@"S:\AppData"], volumes);
 
-        Assert.Equal(FolderReach.Reached, (await scope.ReachAsync(_environment.LocalAppData)).Reach);
-        Assert.Equal(FolderReach.Outside, (await scope.ReachAsync(_temp.CreateDirectory("Music"))).Reach);
+        Assert.Equal(FolderReach.Reached, (await scope.ReachAsync(_environment.LocalAppData, TestContext.Current.CancellationToken)).Reach);
+        Assert.Equal(FolderReach.Outside, (await scope.ReachAsync(_temp.CreateDirectory("Music"), TestContext.Current.CancellationToken)).Reach);
     }
 }

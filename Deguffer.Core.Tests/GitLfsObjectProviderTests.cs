@@ -211,7 +211,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         var gitDirectory = Path.Combine(game, ".git");
         DryRunReports(gitDirectory, Report(3, old, older));
 
-        var plan = await CreateProvider(Runner()).PlanAsync();
+        var plan = await CreateProvider(Runner()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = TheStep(plan);
         Assert.Equal(SafetyTier.RegenerableWithCost, plan.Tier);
@@ -238,7 +238,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         DryRunReports(Path.Combine(game, ".git"), Report(1, old));
         var runner = Runner();
 
-        var step = TheStep(await CreateProvider(runner).PlanAsync());
+        var step = TheStep(await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.Equal(ToolOutputEncoding.Utf8, step.Output);
         Assert.Equal(4, runner.Invocations.Count);
@@ -255,7 +255,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         File.SetAttributes(gitDirectory, FileAttributes.Directory | FileAttributes.Hidden | FileAttributes.System);
         DryRunReports(gitDirectory, Report(1, old));
 
-        Assert.Equal(3_000, TheStep(await CreateProvider(Runner()).PlanAsync()).EstimatedBytes);
+        Assert.Equal(3_000, TheStep(await CreateProvider(Runner()).PlanAsync(ct: TestContext.Current.CancellationToken)).EstimatedBytes);
     }
 
     /// <summary>
@@ -271,7 +271,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         var gitDirectory = Path.Combine(game, ".git");
         DryRunReports(gitDirectory, Report(1, old));
 
-        var step = TheStep(await CreateProvider(Runner()).PlanAsync());
+        var step = TheStep(await CreateProvider(Runner()).PlanAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.Equal(
             $"\"--git-dir={Forward(gitDirectory)}\" \"--work-tree={Forward(game)}\" "
@@ -294,7 +294,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         DryRunReports(gitDirectory, Report(1, old));
         var runner = Runner();
 
-        await CreateProvider(runner).PlanAsync();
+        await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var dryRun = Assert.Single(runner.Invocations, i => i.Arguments.Contains("--dry-run", StringComparison.Ordinal));
         Assert.Equal(
@@ -318,7 +318,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         DryRunReports(Path.Combine(game, ".git"), Report(1, old));
         var runner = Runner();
 
-        var step = TheStep(await CreateProvider(runner).PlanAsync());
+        var step = TheStep(await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.NotEmpty(runner.Invocations);
         Assert.All(runner.Invocations, invocation => Assert.True(
@@ -340,7 +340,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         DryRunReports(Path.Combine(game, ".git"), Report(1, old));
         var runner = Runner();
 
-        var step = TheStep(await CreateProvider(runner).PlanAsync());
+        var step = TheStep(await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.All(
             runner.Invocations.Select(i => i.Arguments).Append(step.Arguments),
@@ -361,7 +361,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         File.WriteAllText(Path.Combine(gitDirectory, "packed-refs"), "# pack-refs\n");
         DryRunReports(gitDirectory, Report(2, old));
 
-        var plan = await CreateProvider(Runner()).PlanAsync();
+        var plan = await CreateProvider(Runner()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         string[] survivors =
         [
@@ -386,11 +386,11 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         var game = CreateRepository(_root, "game", (old, 3_000));
         DryRunReports(Path.Combine(game, ".git"), Report(1, old));
         var provider = CreateProvider(Runner());
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         File.Delete(Path.Combine(game, ".git", "HEAD"));
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, f => f.Subject.Equals(Path.Combine(game, ".git", "HEAD"), StringComparison.OrdinalIgnoreCase));
@@ -405,7 +405,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         File.WriteAllBytes(Path.Combine(impostor, "lfs", "objects", "ab", "cd", Oid("x")), new byte[100]);
         var runner = Runner();
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Empty(runner.Invocations);
@@ -421,7 +421,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         Directory.Delete(Path.Combine(plain, ".git", "lfs"), recursive: true);
         var runner = Runner();
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.False(plan.WasNotExamined);
@@ -436,7 +436,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         var game = CreateRepository(_root, "game", (Oid("current"), 1_000));
         DryRunReports(Path.Combine(game, ".git"), Report(1));
 
-        var plan = await CreateProvider(Runner()).PlanAsync();
+        var plan = await CreateProvider(Runner()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.False(plan.WasNotExamined);
@@ -454,7 +454,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         Configured(gitDirectory, ("lfs.storage", Forward(Path.Combine(_temp.Path, "shared"))));
         var runner = Runner();
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Empty(DryRunsOf(runner));
@@ -472,7 +472,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         Configured(gitDirectory, ("lfs.storage", "lfs"), Origin);
         DryRunReports(gitDirectory, Report(1, old));
 
-        Assert.Equal(3_000, TheStep(await CreateProvider(Runner()).PlanAsync()).EstimatedBytes);
+        Assert.Equal(3_000, TheStep(await CreateProvider(Runner()).PlanAsync(ct: TestContext.Current.CancellationToken)).EstimatedBytes);
     }
 
     /// <summary>A store reached through a junction is how repositories share one, so it is not pruned.</summary>
@@ -487,7 +487,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         Junction.ToDirectory(Path.Combine(gitDirectory, "lfs"), shared);
         var runner = Runner();
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Empty(runner.Invocations);
@@ -511,7 +511,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         DryRunReports(gitDirectory, Report(1, top));
         DryRunReports(module, Report(1, art));
 
-        var plan = await CreateProvider(Runner()).PlanAsync();
+        var plan = await CreateProvider(Runner()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var steps = plan.Steps.OfType<RunCommandStep>().ToList();
         Assert.Equal(2, steps.Count);
@@ -530,7 +530,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         var module = CreateGitDirectory(Path.Combine(game, ".git", "modules", "art"), (Oid("art"), 4_000));
         var runner = Runner();
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Empty(DryRunsOf(runner));
@@ -545,7 +545,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         CreateRepository(_root, "game", (Oid("old"), 3_000));
         var runner = Runner(lfsInstalled: false);
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.True(plan.WasNotExamined);
@@ -559,7 +559,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         var game = CreateRepository(_root, "game", (Oid("old"), 3_000));
         DryRunReports(Path.Combine(game, ".git"), "Prune error: Git can't resolve ref: \"HEAD\"", exitCode: 2);
 
-        var plan = await CreateProvider(Runner()).PlanAsync();
+        var plan = await CreateProvider(Runner()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.True(plan.WasNotExamined);
@@ -574,7 +574,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         var game = CreateRepository(_root, "game", (old, 3_000), (older, 3_000));
         DryRunReports(Path.Combine(game, ".git"), $"2 local objects, 0 retained, done.\n\n * {older} (3 KB), done.\n");
 
-        var plan = await CreateProvider(Runner()).PlanAsync();
+        var plan = await CreateProvider(Runner()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains("did not list every old file", StringComparison.Ordinal));
@@ -588,7 +588,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         var gitDirectory = Path.Combine(game, ".git");
         var runner = Runner();
 
-        var plan = await CreateProvider(runner, new FakeLiveTreeInspector(gitDirectory)).PlanAsync();
+        var plan = await CreateProvider(runner, new FakeLiveTreeInspector(gitDirectory)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Empty(DryRunsOf(runner));
@@ -608,7 +608,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         DryRunReports(gitDirectory, Report(2, old));
         var liveTrees = new FakeLiveTreeInspector();
 
-        var step = TheStep(await CreateProvider(Runner(), liveTrees).PlanAsync());
+        var step = TheStep(await CreateProvider(Runner(), liveTrees).PlanAsync(ct: TestContext.Current.CancellationToken));
         var check = Assert.IsType<GitLfsPruneTarget>(step.TargetCheck);
 
         Assert.Null(await check.WhyNotAsync(step, TestContext.Current.CancellationToken));
@@ -656,7 +656,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         Described(gitDirectory, $"Endpoint={endpoint} (auth=none)\nPruneRemoteName=origin\n");
         var runner = Runner();
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.False(plan.WasNotExamined);
@@ -673,7 +673,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         Configured(Path.Combine(game, ".git"));
         var runner = Runner();
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Empty(DryRunsOf(runner));
@@ -700,7 +700,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         DryRunReports(gitDirectory, Report(1, old));
         var runner = Runner();
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(offered, !plan.IsEmpty);
 
@@ -718,7 +718,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         var game = CreateRepository(_root, "game", (Oid("old"), 3_000));
         Described(Path.Combine(game, ".git"), "Error: not a git repository", exitCode: 2);
 
-        var plan = await CreateProvider(Runner()).PlanAsync();
+        var plan = await CreateProvider(Runner()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.True(plan.WasNotExamined);
@@ -736,7 +736,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         var idle = CreateRepository(_root, "idle", (Oid("older"), 3_000));
         var liveTrees = new FakeLiveTreeInspector().WithProgram("Code", workingDirectory: busy);
 
-        var roots = await CreateProvider(Runner(), liveTrees).DiscoverToolRootsAsync();
+        var roots = await CreateProvider(Runner(), liveTrees).DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         var declared = Assert.Single(roots);
         Assert.Equal(Path.Combine(busy, ".git"), declared.Path, StringComparer.OrdinalIgnoreCase);
@@ -744,7 +744,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
 
         var system = new FakeSystemDirectories(Path.Combine(_temp.Path, "system"));
         var policy = await Deguffer.Core.Exploring.Acting.ExploreActionPolicy.ForAsync(
-            system, _environment, new FakeVolumeInventory(), [CreateProvider(Runner(), liveTrees)]);
+            system, _environment, new FakeVolumeInventory(), [CreateProvider(Runner(), liveTrees)], TestContext.Current.CancellationToken);
 
         Assert.False(policy.MayRemove(Path.Combine(busy, ".git", "lfs", "objects")).IsAllowed);
         Assert.False(policy.MayRemove(Path.Combine(busy, ".git")).IsAllowed);
@@ -762,8 +762,8 @@ public sealed class GitLfsObjectProviderTests : IDisposable
             FakeProcessInspector.NothingRunning,
             new FakeDirectoryScanner());
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True(await CreateProvider(Runner()).IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True(await CreateProvider(Runner()).IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -791,7 +791,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         var dryRuns = new HeldRuns(together: names.Length);
         var runner = Runner().Holding(Git, " config -z --get-regexp ", settings).Holding(Git, " lfs prune --dry-run ", dryRuns);
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(settings.StartedTogether, "The stores' settings were read one store after another.");
         Assert.True(dryRuns.StartedTogether, "The stores' dry runs were run one store after another.");
@@ -843,7 +843,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         var dryRuns = new HeldRuns(together: GitLfsObjectProvider.StoresAtOnce);
         var runner = Runner().Holding(Git, " config -z --get-regexp ", settings).Holding(Git, " lfs prune --dry-run ", dryRuns);
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(count, plan.Steps.OfType<RunCommandStep>().Count());
         Assert.True(settings.StartedTogether);
@@ -882,7 +882,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         {
             environments.Answer(arguments);
             dryRuns.Answer(arguments);
-        })).PlanAsync();
+        })).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
 

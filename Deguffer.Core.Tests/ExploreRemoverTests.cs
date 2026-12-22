@@ -48,7 +48,7 @@ public sealed class ExploreRemoverTests : IDisposable
             [new ExploreItem(file, IsDirectory: false, Bytes: 64, LowerBound: false)],
             ExploreRemovalMode.RecycleBin,
             _policy,
-            bin);
+            bin, ct: TestContext.Current.CancellationToken);
 
         Assert.Single(report.Removed);
         Assert.Equal(64, report.BytesRemoved);
@@ -78,7 +78,7 @@ public sealed class ExploreRemoverTests : IDisposable
             ],
             ExploreRemovalMode.RecycleBin,
             _policy,
-            bin);
+            bin, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([[first, folder], [last]], bin.Batches);
         Assert.Equal([first, folder, last], report.Removed.Select(item => item.Path));
@@ -107,7 +107,7 @@ public sealed class ExploreRemoverTests : IDisposable
             [new ExploreItem(lost, IsDirectory: false, Bytes: 64, LowerBound: false), new ExploreItem(binned, IsDirectory: false, Bytes: 32, LowerBound: false)],
             ExploreRemovalMode.RecycleBin,
             _policy,
-            bin);
+            bin, ct: TestContext.Current.CancellationToken);
 
         Assert.True(report.Verification.Passed);
         Assert.Contains("Moved 'binned.bin' (32 B) to the Recycle Bin.", report.Summary);
@@ -131,9 +131,9 @@ public sealed class ExploreRemoverTests : IDisposable
         });
 
         var one = await ExploreRemover.RemoveAsync(
-            [new ExploreItem(partial, IsDirectory: false, Bytes: 64, LowerBound: true)], ExploreRemovalMode.RecycleBin, _policy, bin);
+            [new ExploreItem(partial, IsDirectory: false, Bytes: 64, LowerBound: true)], ExploreRemovalMode.RecycleBin, _policy, bin, ct: TestContext.Current.CancellationToken);
         var other = await ExploreRemover.RemoveAsync(
-            [new ExploreItem(whole, IsDirectory: false, Bytes: 32, LowerBound: false)], ExploreRemovalMode.RecycleBin, _policy, bin);
+            [new ExploreItem(whole, IsDirectory: false, Bytes: 32, LowerBound: false)], ExploreRemovalMode.RecycleBin, _policy, bin, ct: TestContext.Current.CancellationToken);
 
         Assert.Contains("Moved 'partial.bin' (≥ 64 B) to the Recycle Bin.", one.Summary);
         Assert.Contains("Moved 'whole.bin' (32 B) to the Recycle Bin.", other.Summary);
@@ -160,7 +160,7 @@ public sealed class ExploreRemoverTests : IDisposable
             [new ExploreItem(awkward, IsDirectory: false, Bytes: 8, LowerBound: false)],
             ExploreRemovalMode.RecycleBin,
             _policy,
-            bin);
+            bin, ct: TestContext.Current.CancellationToken);
 
         var handed = Assert.Single(bin.Paths);
 
@@ -184,7 +184,7 @@ public sealed class ExploreRemoverTests : IDisposable
             ExploreRemovalMode.Permanent,
             _policy,
             recycleBin: null,
-            fileSystem: recorder);
+            fileSystem: recorder, ct: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(recorder.Paths);
         Assert.All(recorder.Paths, p => Assert.StartsWith(@"\\?\", p, StringComparison.Ordinal));
@@ -220,7 +220,7 @@ public sealed class ExploreRemoverTests : IDisposable
         var report = await ExploreRemover.RemoveAsync(
             [new ExploreItem(item, isDirectory, Bytes: 16, LowerBound: false)],
             ExploreRemovalMode.Permanent,
-            _policy);
+            _policy, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(item, Assert.Single(report.Removed).Path);
         Assert.Equal(PathPresence.Absent, LongPath.ProbeEntry(item));
@@ -249,7 +249,7 @@ public sealed class ExploreRemoverTests : IDisposable
             [new ExploreItem(item, IsDirectory: false, Bytes: 16, LowerBound: false)],
             ExploreRemovalMode.RecycleBin,
             _policy,
-            bin);
+            bin, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(handed);
         Assert.Empty(report.Removed);
@@ -268,7 +268,7 @@ public sealed class ExploreRemoverTests : IDisposable
         var report = await ExploreRemover.RemoveAsync(
             [new ExploreItem(folder, IsDirectory: true, Bytes: 64, LowerBound: false)],
             ExploreRemovalMode.Permanent,
-            _policy);
+            _policy, ct: TestContext.Current.CancellationToken);
 
         Assert.Single(report.Removed);
         Assert.False(LongPath.DirectoryExists(folder));
@@ -288,7 +288,7 @@ public sealed class ExploreRemoverTests : IDisposable
         var report = await ExploreRemover.RemoveAsync(
             [new ExploreItem(file, IsDirectory: true, Bytes: 32, LowerBound: false)],
             ExploreRemovalMode.Permanent,
-            _policy);
+            _policy, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(report.Removed);
         Assert.Equal(
@@ -315,7 +315,7 @@ public sealed class ExploreRemoverTests : IDisposable
             [new ExploreItem(file, IsDirectory: true, Bytes: 32, LowerBound: false)],
             ExploreRemovalMode.RecycleBin,
             _policy,
-            bin);
+            bin, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(bin.Paths);
         Assert.Empty(report.Removed);
@@ -343,7 +343,7 @@ public sealed class ExploreRemoverTests : IDisposable
             report = await ExploreRemover.RemoveAsync(
                 [new ExploreItem(file, IsDirectory: false, Bytes: 16, LowerBound: false)],
                 ExploreRemovalMode.Permanent,
-                _policy);
+                _policy, ct: TestContext.Current.CancellationToken);
         }
 
         Assert.Contains("another program had 1 file", Assert.Single(report.Refused).Message, StringComparison.Ordinal);
@@ -370,7 +370,7 @@ public sealed class ExploreRemoverTests : IDisposable
             ExploreRemovalMode.Permanent,
             _policy,
             recycleBin: null,
-            fileSystem: fs);
+            fileSystem: fs, ct: TestContext.Current.CancellationToken);
 
         var message = Assert.Single(report.Refused).Message;
 
@@ -477,7 +477,7 @@ public sealed class ExploreRemoverTests : IDisposable
             report = await ExploreRemover.RemoveAsync(
                 [new ExploreItem(folder, IsDirectory: true, Bytes: 32, LowerBound: false)],
                 ExploreRemovalMode.Permanent,
-                _policy);
+                _policy, ct: TestContext.Current.CancellationToken);
         }
 
         Assert.Equal(
@@ -501,7 +501,7 @@ public sealed class ExploreRemoverTests : IDisposable
             [new ExploreItem(inside, IsDirectory: true, Bytes: 1024, LowerBound: false)],
             ExploreRemovalMode.RecycleBin,
             _policy,
-            bin);
+            bin, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(report.Removed);
         Assert.Empty(bin.Paths);
@@ -526,7 +526,7 @@ public sealed class ExploreRemoverTests : IDisposable
             ExploreRemovalMode.RecycleBin,
             _policy,
             new FakeRecycleBin(),
-            refusedBeforeAsking: [refusal]);
+            refusedBeforeAsking: [refusal], ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(refusal, Assert.Single(report.Refused));
         Assert.Empty(report.Verification.Checks);
@@ -554,7 +554,7 @@ public sealed class ExploreRemoverTests : IDisposable
             ],
             mode,
             _policy,
-            bin);
+            bin, ct: TestContext.Current.CancellationToken);
 
         Assert.True(LongPath.FileExists(mailbox));
         Assert.False(LongPath.FileExists(ordinary));
@@ -583,7 +583,7 @@ public sealed class ExploreRemoverTests : IDisposable
             [new ExploreItem(folder, IsDirectory: true, Bytes: 96, LowerBound: false)],
             ExploreRemovalMode.RecycleBin,
             _policy,
-            bin);
+            bin, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(bin.Paths);
         Assert.True(LongPath.FileExists(store), "a folder holding a data file was moved to the Recycle Bin");
@@ -610,7 +610,7 @@ public sealed class ExploreRemoverTests : IDisposable
         var report = await ExploreRemover.RemoveAsync(
             [new ExploreItem(folder, IsDirectory: true, Bytes: 96, LowerBound: false)],
             ExploreRemovalMode.Permanent,
-            _policy);
+            _policy, ct: TestContext.Current.CancellationToken);
 
         Assert.True(LongPath.FileExists(store), "a data file inside the folder was deleted");
         Assert.True(LongPath.DirectoryExists(Path.GetDirectoryName(store)!));
@@ -656,7 +656,7 @@ public sealed class ExploreRemoverTests : IDisposable
                 [new ExploreItem(folder, IsDirectory: true, Bytes: 96, LowerBound: false)],
                 ExploreRemovalMode.Permanent,
                 _policy,
-                fileSystem: fs);
+                fileSystem: fs, ct: TestContext.Current.CancellationToken);
 
             Assert.NotNull(denied);
             var check = Assert.Single(report.Verification.Checks, check =>
@@ -703,7 +703,7 @@ public sealed class ExploreRemoverTests : IDisposable
                 [new ExploreItem(target, IsDirectory: false, Bytes: 8, LowerBound: false)],
                 ExploreRemovalMode.RecycleBin,
                 _policy,
-                bin);
+                bin, ct: TestContext.Current.CancellationToken);
 
             var check = Assert.Single(report.Verification.Checks, check =>
                 check.Reason.StartsWith("The folder the item was taken out of", StringComparison.Ordinal));
@@ -729,7 +729,7 @@ public sealed class ExploreRemoverTests : IDisposable
             [new ExploreItem(folder, IsDirectory: true, Bytes: 32, LowerBound: false)],
             ExploreRemovalMode.RecycleBin,
             _policy,
-            bin);
+            bin, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(folder, Assert.Single(bin.Paths));
         Assert.Single(report.Removed);
@@ -755,7 +755,7 @@ public sealed class ExploreRemoverTests : IDisposable
         var report = await ExploreRemover.RemoveAsync(
             [new ExploreItem(link, IsDirectory: true, Bytes: 0, LowerBound: false)],
             ExploreRemovalMode.Permanent,
-            _policy);
+            _policy, ct: TestContext.Current.CancellationToken);
 
         Assert.Single(report.Removed);
         Assert.False(Path.Exists(link));
@@ -786,7 +786,7 @@ public sealed class ExploreRemoverTests : IDisposable
             [new ExploreItem(link, IsDirectory: true, Bytes: 0, LowerBound: false)],
             ExploreRemovalMode.RecycleBin,
             _policy,
-            bin);
+            bin, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(link, Assert.Single(bin.Paths));
         Assert.Single(report.Removed);
@@ -811,7 +811,7 @@ public sealed class ExploreRemoverTests : IDisposable
             ExploreRemovalMode.RecycleBin,
             _policy,
             bin,
-            new UndescribableDirectoryFileSystem(WindowsFileSystem.Default, folder));
+            new UndescribableDirectoryFileSystem(WindowsFileSystem.Default, folder), ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(bin.Paths);
         Assert.True(LongPath.FileExists(store), "a folder nobody could look inside was moved to the Recycle Bin");
@@ -839,7 +839,7 @@ public sealed class ExploreRemoverTests : IDisposable
             ExploreRemovalMode.RecycleBin,
             _policy,
             bin,
-            new UnlistableFileSystem(WindowsFileSystem.Default, locked));
+            new UnlistableFileSystem(WindowsFileSystem.Default, locked), ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(bin.Paths);
         Assert.True(LongPath.FileExists(store), "a folder holding one nobody could list was moved to the Recycle Bin");
@@ -862,7 +862,7 @@ public sealed class ExploreRemoverTests : IDisposable
         var report = await ExploreRemover.RemoveAsync(
             [new ExploreItem(_environment.UserProfile, IsDirectory: true, Bytes: 1, LowerBound: false)],
             ExploreRemovalMode.Permanent,
-            _policy);
+            _policy, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(report.Removed);
         Assert.True(LongPath.DirectoryExists(_environment.UserProfile));
@@ -880,7 +880,7 @@ public sealed class ExploreRemoverTests : IDisposable
             [new ExploreItem(target, IsDirectory: false, Bytes: 8, LowerBound: false)],
             ExploreRemovalMode.RecycleBin,
             _policy,
-            new FakeRecycleBin());
+            new FakeRecycleBin(), ct: TestContext.Current.CancellationToken);
 
         Assert.True(report.Verification.Passed);
         Assert.Contains(
@@ -903,7 +903,7 @@ public sealed class ExploreRemoverTests : IDisposable
             [new ExploreItem(target, IsDirectory: false, Bytes: 8, LowerBound: false)],
             ExploreRemovalMode.RecycleBin,
             _policy,
-            FakeRecycleBin.TakingTheParentToo());
+            FakeRecycleBin.TakingTheParentToo(), ct: TestContext.Current.CancellationToken);
 
         Assert.False(LongPath.FileExists(target));
         Assert.False(report.Verification.Passed);
@@ -927,7 +927,7 @@ public sealed class ExploreRemoverTests : IDisposable
             [new ExploreItem(target, IsDirectory: false, Bytes: 8, LowerBound: false)],
             ExploreRemovalMode.RecycleBin,
             _policy,
-            FakeRecycleBin.TakingAlso("keep-one.bin"));
+            FakeRecycleBin.TakingAlso("keep-one.bin"), ct: TestContext.Current.CancellationToken);
 
         Assert.True(LongPath.DirectoryExists(Path.GetDirectoryName(target)!));
         Assert.True(LongPath.FileExists(Path.Combine(Path.GetDirectoryName(target)!, "keep-two.bin")));
@@ -958,7 +958,7 @@ public sealed class ExploreRemoverTests : IDisposable
             [new ExploreItem(target, IsDirectory: false, Bytes: 8, LowerBound: false)],
             ExploreRemovalMode.RecycleBin,
             _policy,
-            FakeRecycleBin.TakingAlso("A.bin"));
+            FakeRecycleBin.TakingAlso("A.bin"), ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(folder));
         Assert.Contains(
@@ -987,7 +987,7 @@ public sealed class ExploreRemoverTests : IDisposable
             ],
             ExploreRemovalMode.RecycleBin,
             _policy,
-            FakeRecycleBin.TakingAlso("junk.bin"));
+            FakeRecycleBin.TakingAlso("junk.bin"), ct: TestContext.Current.CancellationToken);
 
         Assert.False(report.Verification.Passed);
         Assert.Contains(
@@ -1014,7 +1014,7 @@ public sealed class ExploreRemoverTests : IDisposable
             ExploreRemovalMode.RecycleBin,
             _policy,
             new FakeRecycleBin(),
-            new UnlistableFileSystem(WindowsFileSystem.Default, parent));
+            new UnlistableFileSystem(WindowsFileSystem.Default, parent), ct: TestContext.Current.CancellationToken);
 
         Assert.Single(report.Removed);
         Assert.False(report.Verification.Passed);
@@ -1037,7 +1037,7 @@ public sealed class ExploreRemoverTests : IDisposable
             [new ExploreItem(file, IsDirectory: false, Bytes: 8, LowerBound: false)],
             ExploreRemovalMode.RecycleBin,
             _policy,
-            FakeRecycleBin.Refusing("Windows would not move this to the Recycle Bin."));
+            FakeRecycleBin.Refusing("Windows would not move this to the Recycle Bin."), ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(report.Removed);
         Assert.True(LongPath.FileExists(file));
@@ -1061,7 +1061,7 @@ public sealed class ExploreRemoverTests : IDisposable
         var report = await ExploreRemover.RemoveAsync(
             [new ExploreItem(properties, IsDirectory: false, Bytes: 8, LowerBound: false)],
             ExploreRemovalMode.Permanent,
-            policy);
+            policy, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(report.Removed);
         Assert.True(LongPath.FileExists(properties));
@@ -1091,7 +1091,7 @@ public sealed class ExploreRemoverTests : IDisposable
                 new ExploreItem(ordinary, IsDirectory: true, Bytes: 32, LowerBound: false),
             ],
             ExploreRemovalMode.Permanent,
-            policy);
+            policy, ct: TestContext.Current.CancellationToken);
 
         Assert.True(LongPath.FileExists(settings));
         Assert.Equal(vendor, Assert.Single(report.Refused).Path);

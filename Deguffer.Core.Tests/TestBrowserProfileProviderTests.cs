@@ -68,7 +68,7 @@ public sealed class TestBrowserProfileProviderTests : IDisposable
             _temp.CreateFile(1024, "temp", "puppeteer_dev_chrome_profile-g7H8i9", "Default", "Preferences")))!;
         _temp.CreateDirectory("temp", "playwright_chromiumdev_profile-toolong");
 
-        var claimed = await CreateProvider().ClaimedEntriesAsync([UserTemp, MachineTemp]);
+        var claimed = await CreateProvider().ClaimedEntriesAsync([UserTemp, MachineTemp], TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { old, recent }.Order(StringComparer.Ordinal),
@@ -116,9 +116,9 @@ public sealed class TestBrowserProfileProviderTests : IDisposable
         }
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(profiles.Order(StringComparer.OrdinalIgnoreCase), plan.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
         Assert.All(plan.TargetedPaths, path => Assert.DoesNotContain(@"\\?\", path, StringComparison.Ordinal));
@@ -131,7 +131,7 @@ public sealed class TestBrowserProfileProviderTests : IDisposable
         Assert.Contains(plan.ProtectedPaths, p => p.Path.EndsWith("playwright_chromiumdev_profile-short", StringComparison.Ordinal));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.EndsWith("Playwright_chromiumdev_profile-p7Q8r9", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -151,7 +151,7 @@ public sealed class TestBrowserProfileProviderTests : IDisposable
         var profile = TempDirectory.Age(
             _temp.CreateDirectory("temp", "playwright_webkitdev_profile-b1C2d3"), TimeSpan.FromDays(30));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<DeleteStep>());
         Assert.Equal(profile, step.Path, StringComparer.OrdinalIgnoreCase);
@@ -170,11 +170,11 @@ public sealed class TestBrowserProfileProviderTests : IDisposable
         var profile = _temp.CreateDirectory("temp", "playwright_webkitdev_profile-i1J2k3");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         Assert.True(Directory.Exists(profile), "an empty profile made this minute was deleted");
     }
 
@@ -187,16 +187,16 @@ public sealed class TestBrowserProfileProviderTests : IDisposable
     {
         var recent = _temp.CreateFile(4096, "temp", "playwright_chromiumdev_profile-e4F5g6", "Default", "Cookies");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.Keep.IsOn);
         Assert.Equal(0, plan.EstimatedBytes);
 
-        await CreateProvider().ExecuteAsync(plan);
+        await CreateProvider().ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         Assert.True(File.Exists(recent), "a profile written this minute was deleted");
 
         var unlimited = await CreateProvider(
-            preferences: AppPreferences.Default with { MinimumTemporaryFileAgeDays = 0 }).PlanAsync();
+            preferences: AppPreferences.Default with { MinimumTemporaryFileAgeDays = 0 }).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(4096, unlimited.EstimatedBytes);
     }
@@ -215,13 +215,13 @@ public sealed class TestBrowserProfileProviderTests : IDisposable
             .WithProgram("chrome-headless-shell", arguments: [live]);
 
         var provider = CreateProvider(liveTrees);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([abandoned], plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning
             && n.Message.Contains("chrome-headless-shell was started with it", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(live), "a profile a running browser was started with was deleted");
         Assert.False(Directory.Exists(abandoned));
@@ -237,7 +237,7 @@ public sealed class TestBrowserProfileProviderTests : IDisposable
         var liveTrees = FakeLiveTreeInspector.NothingLive
             .WithProgram("node", workingDirectory: Path.Combine(live, "Default"));
 
-        var plan = await CreateProvider(liveTrees).PlanAsync();
+        var plan = await CreateProvider(liveTrees).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
     }
@@ -253,13 +253,13 @@ public sealed class TestBrowserProfileProviderTests : IDisposable
         var profile = AbandonedProfile("playwright_chromiumdev_profile-q7R8s9");
 
         var provider = CreateProvider(FakeLiveTreeInspector.CannotTell);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning
             && n.Message.Contains("could not check whether anything is using one of these", StringComparison.Ordinal));
 
-        var declared = Assert.Single(await provider.DiscoverToolRootsAsync());
+        var declared = Assert.Single(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal(profile, declared.Path, ignoreCase: true);
         Assert.Equal(LiveTreeVeto.UncheckedReason, declared.Reason);
@@ -274,11 +274,11 @@ public sealed class TestBrowserProfileProviderTests : IDisposable
     {
         _temp.CreateFile(64, "temp", "someone-elses", "file.tmp");
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
 
         _temp.CreateDirectory("temp", "puppeteer_dev_firefox_profile-t1U2v3");
 
-        Assert.True(await CreateProvider().IsPresentAsync());
+        Assert.True(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -293,7 +293,7 @@ public sealed class TestBrowserProfileProviderTests : IDisposable
             TimeSpan.FromDays(30));
         TempDirectory.Age(Path.Combine(MachineTemp, "playwright_chromiumdev_profile-w4X5y6"), TimeSpan.FromDays(30));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<DeleteStep>());
         Assert.Equal(Path.Combine(MachineTemp, "playwright_chromiumdev_profile-w4X5y6"), step.Path, StringComparer.OrdinalIgnoreCase);
@@ -313,12 +313,12 @@ public sealed class TestBrowserProfileProviderTests : IDisposable
             Path.GetDirectoryName(outside)!);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("playwright_chromiumdev_profile-z7A8b9", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         Assert.True(File.Exists(outside));
     }
 
@@ -333,7 +333,7 @@ public sealed class TestBrowserProfileProviderTests : IDisposable
 
         var liveTrees = FakeLiveTreeInspector.NothingLive.WithProgram("firefox", arguments: [live]);
 
-        var roots = await CreateProvider(liveTrees).DiscoverToolRootsAsync();
+        var roots = await CreateProvider(liveTrees).DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         var root = Assert.Single(roots);
         Assert.Equal(live, root.Path, StringComparer.OrdinalIgnoreCase);
@@ -352,10 +352,10 @@ public sealed class TestBrowserProfileProviderTests : IDisposable
         AbandonedProfile("playwright_chromiumdev_profile-o7P8q9");
 
         var provider = CreateProvider(FakeLiveTreeInspector.NothingLive.WithProgram("firefox", arguments: [live]));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Directory.Delete(live, recursive: true);
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
     }
@@ -370,8 +370,8 @@ public sealed class TestBrowserProfileProviderTests : IDisposable
         AbandonedProfile("puppeteer_dev_chrome_profile-r1S2t3");
 
         var off = await CreateProvider(
-            preferences: AppPreferences.Default with { MinimumTemporaryFileAgeDays = 0 }).PlanAsync();
-        var on = await CreateProvider().PlanAsync();
+            preferences: AppPreferences.Default with { MinimumTemporaryFileAgeDays = 0 }).PlanAsync(ct: TestContext.Current.CancellationToken);
+        var on = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(off.Notes, n => n.Severity == PlanNoteSeverity.Warning
             && n.Message.Contains("No age limit is set", StringComparison.Ordinal));
@@ -388,7 +388,7 @@ public sealed class TestBrowserProfileProviderTests : IDisposable
         AbandonedProfile("playwright_chromiumdev_profile-u4V5w6");
         using var denied = new DeniedDirectory(_temp.CreateDirectory("Windows", "Temp"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var note = Assert.Single(plan.Notes, n => n.Message.Contains(MachineTemp, StringComparison.OrdinalIgnoreCase));
         Assert.Equal(PlanNoteSeverity.Information, note.Severity);

@@ -59,7 +59,7 @@ public sealed class PlanNarrowingTests : IDisposable
         {
             narrowed = await new PlanNarrowing(ScanTuner.Shipped).NarrowAsync(
                 [new ChosenSteps(first, [chosenFirst]), new ChosenSteps(second, [chosenSecond])],
-                default);
+                TestContext.Current.CancellationToken);
 
             string[] declined = [holding, skeleton, empty, absent, refused];
             alone = [.. declined.Select(path => new ProtectedPath(path, Reason, PathPresence.Present, DirectoryContent.IsPresent(path)))];
@@ -92,7 +92,7 @@ public sealed class PlanNarrowingTests : IDisposable
 
         var narrowed = await new PlanNarrowing(TunedTo(2), _ => both.SignalAndWait(Patience)).NarrowAsync(
             [new ChosenSteps(first, [first.Steps[1]]), new ChosenSteps(second, [second.Steps[1]])],
-            default);
+            TestContext.Current.CancellationToken);
 
         Assert.All(narrowed.SelectMany(plan => plan.ProtectedPaths), path => Assert.True(path.HeldContentBefore, path.Path));
     }
@@ -125,7 +125,7 @@ public sealed class PlanNarrowingTests : IDisposable
 
                     // Content on the even subjects only, so a protection paired with its neighbour's answer differs.
                     return waited && index % 2 == 0;
-                }).NarrowAsync([new ChosenSteps(first, [first.Steps[3]]), new ChosenSteps(second, [second.Steps[3]])], default);
+                }).NarrowAsync([new ChosenSteps(first, [first.Steps[3]]), new ChosenSteps(second, [second.Steps[3]])], TestContext.Current.CancellationToken);
 
             var protections = narrowed.SelectMany(plan => plan.ProtectedPaths).ToList();
 
@@ -147,7 +147,7 @@ public sealed class PlanNarrowingTests : IDisposable
     {
         var plan = PlanOf([Step(Subject(0)), Step(Subject(1))]);
 
-        var narrowed = await new PlanNarrowing(TunedTo(2), NeverWalked).NarrowAsync([new ChosenSteps(plan, plan.Steps)], default);
+        var narrowed = await new PlanNarrowing(TunedTo(2), NeverWalked).NarrowAsync([new ChosenSteps(plan, plan.Steps)], TestContext.Current.CancellationToken);
 
         Assert.Same(plan, Assert.Single(narrowed));
     }

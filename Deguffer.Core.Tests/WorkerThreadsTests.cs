@@ -33,12 +33,12 @@ public sealed class WorkerThreadsTests
             });
         }
 
-        var reached = allRunning.Wait(Patience);
+        var reached = allRunning.Wait(Patience, TestContext.Current.CancellationToken);
         var running = Pieces - allRunning.CurrentCount;
         released.Set();
 
         Assert.True(reached, $"{running} of {Pieces} pieces of work were running at once.");
-        Assert.True(allEnded.Wait(Patience));
+        Assert.True(allEnded.Wait(Patience, TestContext.Current.CancellationToken));
         Assert.Equal(Pieces, set.Count);
     }
 
@@ -55,7 +55,7 @@ public sealed class WorkerThreadsTests
 
         var held = HandOver(set, ran);
 
-        Assert.True(ran.Wait(Patience));
+        Assert.True(ran.Wait(Patience, TestContext.Current.CancellationToken));
         Assert.True(SpinWait.SpinUntil(() => set.Idle == 1, Patience));
 
         GC.Collect();
@@ -184,12 +184,12 @@ public sealed class WorkerThreadsTests
             },
             TestContext.Current.CancellationToken)).ToArray();
 
-        var reached = allRunning.Wait(Patience);
+        var reached = allRunning.Wait(Patience, TestContext.Current.CancellationToken);
         var started = passes - allRunning.CurrentCount;
         released.Set();
 
         Assert.True(reached, $"{started} of {passes} passes were running at once.");
-        await Task.WhenAll(running).WaitAsync(Patience);
+        await Task.WhenAll(running).WaitAsync(Patience, TestContext.Current.CancellationToken);
     }
 
     /// <summary>A failure reaches whoever awaits the pass, and never the thread, where it would end the process.</summary>
@@ -309,7 +309,7 @@ public sealed class WorkerThreadsTests
                 TaskScheduler.Default);
         followed.Set();
 
-        var (pass, next) = await threads.WaitAsync(Patience);
+        var (pass, next) = await threads.WaitAsync(Patience, TestContext.Current.CancellationToken);
         Assert.NotEqual(pass, next);
     }
 

@@ -34,7 +34,7 @@ public sealed class VisualStudioSolutionCacheProviderTests : IDisposable
     {
         var folder = VisualStudioFolderFixture.Create(Path.Combine(ApproveRoot(), "App"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(SafetyTier.RegenerableCache, plan.Tier);
         Assert.Equal([.. folder.Caches.Order(StringComparer.OrdinalIgnoreCase)], [.. plan.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase)]);
@@ -52,7 +52,7 @@ public sealed class VisualStudioSolutionCacheProviderTests : IDisposable
     {
         var folder = VisualStudioFolderFixture.Create(Path.Combine(ApproveRoot(), "App"));
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var kept in folder.Kept)
         {
@@ -68,7 +68,7 @@ public sealed class VisualStudioSolutionCacheProviderTests : IDisposable
         Assert.Contains(plan.ProtectedPaths, p => p.Path == folder.Solution);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == folder.Version);
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
 
         Assert.All(folder.Caches, cache => Assert.False(LongPath.EntryExists(cache), $"{cache} was not removed"));
         Assert.All(folder.Kept, kept => Assert.True(LongPath.EntryExists(kept), $"{kept} was removed"));
@@ -76,7 +76,7 @@ public sealed class VisualStudioSolutionCacheProviderTests : IDisposable
         Assert.True(File.Exists(Path.Combine(folder.Version, "Server", "sqlite3", "storage.ide")));
         Assert.True(File.Exists(folder.SolutionFile));
         Assert.True(Directory.Exists(folder.Vs));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>
@@ -91,7 +91,7 @@ public sealed class VisualStudioSolutionCacheProviderTests : IDisposable
         var orphan = Path.Combine(folder.Vs, "App");
         VisualStudioFolderFixture.WriteBytes(Path.Combine(orphan, "FileContentIndex", "0f8fad5b-d9cb-469f-a165-70867728950e.vsidx"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(Path.Combine(folder.Vs, "App.slnx"), folder.Solution);
         Assert.Contains(folder.FileContentIndex, plan.TargetedPaths);
@@ -110,12 +110,12 @@ public sealed class VisualStudioSolutionCacheProviderTests : IDisposable
         File.Delete(folder.SolutionFile);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == folder.Vs);
         Assert.Contains(plan.Notes, n => n.Message.Contains("could not be confirmed as a Visual Studio solution's .vs folder", StringComparison.Ordinal));
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.All(folder.Caches, cache => Assert.True(LongPath.EntryExists(cache)));
     }
 
@@ -170,15 +170,15 @@ public sealed class VisualStudioSolutionCacheProviderTests : IDisposable
         };
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(spoilt, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Equal(folder.Caches.Count - 1, plan.TargetedPaths.Count);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(spoilt, StringComparison.OrdinalIgnoreCase));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(LongPath.EntryExists(spoilt));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
 
         static string Spoil(string path, Action spoil)
         {
@@ -209,7 +209,7 @@ public sealed class VisualStudioSolutionCacheProviderTests : IDisposable
         var misplacedDatabase = Path.Combine(folder.Solution, "Browse.VC.db");
         VisualStudioFolderFixture.WriteDatabase(misplacedDatabase);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [folder.DesignTimeBuild, folder.FileContentIndex, folder.ProjectEvaluation],
@@ -230,12 +230,12 @@ public sealed class VisualStudioSolutionCacheProviderTests : IDisposable
         Junction.ToDirectory(folder.DesignTimeBuild, elsewhere);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(folder.DesignTimeBuild, plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("it is a link to somewhere else", StringComparison.Ordinal));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(File.Exists(Path.Combine(elsewhere, ".dtbcache.v2")));
     }
 
@@ -258,16 +258,16 @@ public sealed class VisualStudioSolutionCacheProviderTests : IDisposable
             : FakeLiveTreeInspector.NothingLive.WithHeldFile(open.IndexFile, "DevHub");
 
         var provider = CreateProvider(live: live);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(idle.Caches.Count, plan.TargetedPaths.Count);
         Assert.All(plan.TargetedPaths, path => Assert.True(LongPath.Contains(idle.Vs, path)));
         Assert.Contains(plan.ProtectedPaths, p => p.Path == open.Vs);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.StartsWith("Left .vs in Open", StringComparison.Ordinal));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.All(open.Caches, cache => Assert.True(LongPath.EntryExists(cache)));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>
@@ -289,18 +289,18 @@ public sealed class VisualStudioSolutionCacheProviderTests : IDisposable
             new FakeProcessTableCalls().With(FakeProcessTableCalls.Own), new FakeVolumeInventory(), holdersOf: holders.Query);
 
         var provider = CreateProvider(live: live);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p => p.Path == open.Vs);
         Assert.Contains(plan.Notes, n => n.Message.StartsWith("Left .vs in App5", StringComparison.Ordinal) && n.Message.Contains("DevHub", StringComparison.Ordinal));
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("App4", StringComparison.Ordinal) || n.Message.Contains("App6", StringComparison.Ordinal));
         Assert.All(folders, folder => Assert.Contains(folder.IndexFile, holders.Sessions[0]));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.All(open.Caches, cache => Assert.True(LongPath.EntryExists(cache), $"{cache} was removed"));
         Assert.All(folders.Except([open]).SelectMany(folder => folder.Caches), cache => Assert.False(LongPath.EntryExists(cache), $"{cache} was not removed"));
         Assert.All(folders.SelectMany(folder => folder.Kept), kept => Assert.True(LongPath.EntryExists(kept), $"{kept} was removed"));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>
@@ -315,7 +315,7 @@ public sealed class VisualStudioSolutionCacheProviderTests : IDisposable
         VisualStudioFolderFixture.WriteBytes(folder.BrowseDatabase + "-wal");
         var inspector = FakeLiveTreeInspector.NothingLive;
 
-        await CreateProvider(live: inspector).PlanAsync();
+        await CreateProvider(live: inspector).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var asked = Assert.Single(inspector.Asked);
         Assert.Equal(folder.Vs, asked.Directory);
@@ -358,7 +358,7 @@ public sealed class VisualStudioSolutionCacheProviderTests : IDisposable
             return VisualStudioCacheReader.List(directory);
         });
 
-        var plan = await CreateProvider(reader: reader).PlanAsync();
+        var plan = await CreateProvider(reader: reader).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([.. folder.Caches.Order(StringComparer.OrdinalIgnoreCase)], [.. plan.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase)]);
         Assert.All(listed, entry => Assert.True(entry.Value == 1, $"{entry.Key} was listed {entry.Value} times"));
@@ -405,7 +405,7 @@ public sealed class VisualStudioSolutionCacheProviderTests : IDisposable
         });
 
         var provider = CreateProvider(live: inspector, reader: reader);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(folder.PrecompiledHeaders, plan.TargetedPaths);
         Assert.DoesNotContain(folder.BrowseDatabase, plan.TargetedPaths);
@@ -418,11 +418,11 @@ public sealed class VisualStudioSolutionCacheProviderTests : IDisposable
         Assert.Equal(future, designTime.LastWritten);
 
         // §5.6 on the same reading: what it declined survives the clean, and the rest goes.
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(Directory.Exists(header));
         Assert.True(File.Exists(folder.BrowseDatabase));
         Assert.False(Directory.Exists(folder.DesignTimeBuild));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>
@@ -438,7 +438,7 @@ public sealed class VisualStudioSolutionCacheProviderTests : IDisposable
         var reader = new VisualStudioCacheReader(directory =>
             directory.Equals(header, StringComparison.OrdinalIgnoreCase) ? [] : VisualStudioCacheReader.List(directory));
 
-        var plan = await CreateProvider(reader: reader).PlanAsync();
+        var plan = await CreateProvider(reader: reader).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(folder.PrecompiledHeaders, plan.TargetedPaths);
         Assert.Equal(folder.Caches.Count - 1, plan.TargetedPaths.Count);
@@ -463,17 +463,17 @@ public sealed class VisualStudioSolutionCacheProviderTests : IDisposable
         var inspector = FakeLiveTreeInspector.NothingLive;
 
         var provider = CreateProvider(live: inspector);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(folder.FileContentIndex, plan.TargetedPaths);
         Assert.DoesNotContain(decoy, plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == decoy);
         Assert.Contains(Path.Combine(decoy, "notes.txt"), Assert.Single(inspector.Asked).LockFileNames);
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(File.Exists(Path.Combine(decoy, "notes.txt")));
         Assert.False(Directory.Exists(folder.FileContentIndex));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>"Could not tell" is not "nothing is using it", so an answer that is not whole offers nothing.</summary>
@@ -482,7 +482,7 @@ public sealed class VisualStudioSolutionCacheProviderTests : IDisposable
     {
         var folder = VisualStudioFolderFixture.Create(Path.Combine(ApproveRoot(), "App"));
 
-        var plan = await CreateProvider(live: FakeLiveTreeInspector.CannotTell).PlanAsync();
+        var plan = await CreateProvider(live: FakeLiveTreeInspector.CannotTell).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == folder.Vs);
@@ -498,13 +498,13 @@ public sealed class VisualStudioSolutionCacheProviderTests : IDisposable
         var live = FakeLiveTreeInspector.NothingLive;
 
         var provider = CreateProvider(live: live);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(opened.Caches.Count + idle.Caches.Count, plan.TargetedPaths.Count);
 
         live.WithProgram("devenv", workingDirectory: opened.SolutionFolder).PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.All(opened.Caches, cache => Assert.True(LongPath.EntryExists(cache), $"{cache} was removed under an open solution"));
         Assert.All(idle.Caches, cache => Assert.False(LongPath.EntryExists(cache)));
@@ -528,7 +528,7 @@ public sealed class VisualStudioSolutionCacheProviderTests : IDisposable
         var live = FakeLiveTreeInspector.NothingLive;
 
         var provider = CreateProvider(live: live);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(opened.Caches.Count + idle.Caches.Count, plan.TargetedPaths.Count);
 
@@ -543,7 +543,7 @@ public sealed class VisualStudioSolutionCacheProviderTests : IDisposable
 
         live.WithHeldFile(opened.IndexFile, "DevHub");
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.All(opened.Caches, cache => Assert.True(LongPath.EntryExists(cache), $"{cache} was removed while DevHub held the index"));
         Assert.All(idle.Caches, cache => Assert.False(LongPath.EntryExists(cache)));
@@ -561,7 +561,7 @@ public sealed class VisualStudioSolutionCacheProviderTests : IDisposable
         _environment.WithExecutable("git");
         var runner = new FakeProcessRunner().Responding(Git, "ls-files", "fixtures/committed/.vs/App/v17/.suo\0");
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.All(plan.TargetedPaths, path => Assert.True(LongPath.Contains(ignored.Vs, path)));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(committed.Vs, StringComparison.OrdinalIgnoreCase));
@@ -573,9 +573,9 @@ public sealed class VisualStudioSolutionCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.True(provider.IsAwaitingSourceFolders);
-        Assert.Empty((await provider.PlanAsync()).TargetedPaths);
+        Assert.Empty((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>Explore refuses a <c>.vs</c> folder the plan holds back as in use (§7.1).</summary>
@@ -588,7 +588,7 @@ public sealed class VisualStudioSolutionCacheProviderTests : IDisposable
 
         var provider = CreateProvider(live: FakeLiveTreeInspector.NothingLive.WithProgram("devenv", workingDirectory: open.SolutionFolder));
 
-        var declared = Assert.Single(await provider.DiscoverToolRootsAsync());
+        var declared = Assert.Single(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
         Assert.Equal(open.Vs, declared.Path);
     }
 

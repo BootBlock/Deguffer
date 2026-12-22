@@ -100,12 +100,12 @@ public class SelectionWriteTests
         await store.WriteStartedAsync();
         await RememberAsync(service, 2);
 
-        var flush = Task.Run(service.Flush);
-        await Task.WhenAny(flush, Task.Delay(TimeSpan.FromMilliseconds(250)));
+        var flush = Task.Run(service.Flush, TestContext.Current.CancellationToken);
+        await Task.WhenAny(flush, Task.Delay(TimeSpan.FromMilliseconds(250), TestContext.Current.CancellationToken));
         Assert.False(flush.IsCompleted);
 
         store.Release();
-        await flush.WaitAsync(Bound);
+        await flush.WaitAsync(Bound, TestContext.Current.CancellationToken);
 
         Assert.Equal(StepOf(2), WrittenStep(store));
     }

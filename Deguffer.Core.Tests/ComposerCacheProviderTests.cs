@@ -106,8 +106,8 @@ public sealed class ComposerCacheProviderTests : IDisposable
     {
         var provider = CreateProvider(new FakeProcessRunner());
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>#450: Composer is asked for every setting as the pass begins, and the plan awaits those answers.</summary>
@@ -153,7 +153,7 @@ public sealed class ComposerCacheProviderTests : IDisposable
         PopulateCache();
         var runner = ComposerAnswering();
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         var command = Assert.IsType<RunCommandStep>(Assert.Single(plan.Steps));
@@ -172,7 +172,7 @@ public sealed class ComposerCacheProviderTests : IDisposable
 
         for (var failing = 0; failing < 7; failing++)
         {
-            var plan = await CreateProvider(ComposerAnswering(failing: failing)).PlanAsync();
+            var plan = await CreateProvider(ComposerAnswering(failing: failing)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
             Assert.True(plan.WasNotExamined, $"Query {failing} failed and the plan was examined anyway.");
             Assert.Empty(plan.Steps);
@@ -193,7 +193,7 @@ public sealed class ComposerCacheProviderTests : IDisposable
         var elsewhere = _temp.CreateDirectory("Projects");
         var runner = ComposerAnswering(new() { [setting] = elsewhere });
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, n => n.Message.Contains(setting, StringComparison.Ordinal));
@@ -204,7 +204,7 @@ public sealed class ComposerCacheProviderTests : IDisposable
     {
         PopulateCache();
 
-        var plan = await CreateProvider(ComposerAnswering(new() { ["cache-vcs-dir"] = "nul" })).PlanAsync();
+        var plan = await CreateProvider(ComposerAnswering(new() { ["cache-vcs-dir"] = "nul" })).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.IsType<RunCommandStep>(Assert.Single(plan.Steps));
     }
@@ -212,7 +212,7 @@ public sealed class ComposerCacheProviderTests : IDisposable
     [Fact]
     public async Task OffersNothingWhereTheCacheIsTurnedOff()
     {
-        var plan = await CreateProvider(ComposerAnswering(new() { ["cache-dir"] = "nul" })).PlanAsync();
+        var plan = await CreateProvider(ComposerAnswering(new() { ["cache-dir"] = "nul" })).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Empty(plan.Steps);
@@ -226,7 +226,7 @@ public sealed class ComposerCacheProviderTests : IDisposable
     {
         PopulateCache();
 
-        var plan = await CreateProvider(ComposerAnswering(new() { ["cache-read-only"] = answer })).PlanAsync();
+        var plan = await CreateProvider(ComposerAnswering(new() { ["cache-read-only"] = answer })).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
     }
@@ -242,7 +242,7 @@ public sealed class ComposerCacheProviderTests : IDisposable
             ["data-dir"] = Path.Combine(Cache, "home"),
         });
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, n => n.Message.Contains("credentials", StringComparison.Ordinal));
@@ -266,7 +266,7 @@ public sealed class ComposerCacheProviderTests : IDisposable
             ["cache-vcs-dir"] = Path.Combine(temp, "vcs"),
         });
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, n => n.Message.Contains("temporary", StringComparison.Ordinal));
@@ -285,7 +285,7 @@ public sealed class ComposerCacheProviderTests : IDisposable
         // would still inherit it.
         _environment.WithToolEnvironmentVariable("COMPOSER", @"C:\Users\testuser\Projects\app\composer.json");
 
-        var plan = await CreateProvider(ComposerAnswering()).PlanAsync();
+        var plan = await CreateProvider(ComposerAnswering()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, n => n.Message.Contains("COMPOSER", StringComparison.Ordinal));
@@ -309,7 +309,7 @@ public sealed class ComposerCacheProviderTests : IDisposable
             File.WriteAllText(stranger, "mine");
         }
 
-        var plan = await CreateProvider(ComposerAnswering()).PlanAsync();
+        var plan = await CreateProvider(ComposerAnswering()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, n => n.Message.Contains(name, StringComparison.Ordinal));
@@ -323,7 +323,7 @@ public sealed class ComposerCacheProviderTests : IDisposable
         var elsewhere = _temp.CreateDirectory("elsewhere");
         Junction.ToDirectory(Path.Combine(Cache, "vcs"), elsewhere);
 
-        var plan = await CreateProvider(ComposerAnswering()).PlanAsync();
+        var plan = await CreateProvider(ComposerAnswering()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
     }
@@ -336,14 +336,14 @@ public sealed class ComposerCacheProviderTests : IDisposable
         var provider = CreateProvider(ComposerAnswering());
         var auth = Path.Combine(Home, "auth.json");
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(auth, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(Home, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(Cache, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
-        var verification = await provider.VerifyAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.BytesReclaimed >= 5120);
         Assert.True(verification.Passed);

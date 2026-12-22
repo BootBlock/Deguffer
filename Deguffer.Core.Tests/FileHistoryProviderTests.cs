@@ -142,9 +142,9 @@ public sealed class FileHistoryProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.False(plan.WasNotExamined);
@@ -155,7 +155,7 @@ public sealed class FileHistoryProviderTests : IDisposable
     {
         Configure(CreateDrive());
 
-        Assert.True(await CreateProvider().IsPresentAsync());
+        Assert.True(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -169,7 +169,7 @@ public sealed class FileHistoryProviderTests : IDisposable
     {
         CreateConfiguredDrive();
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.IsType<RunCommandStep>(Assert.Single(plan.Steps));
         Assert.Equal(Manager, step.FileName);
@@ -187,7 +187,7 @@ public sealed class FileHistoryProviderTests : IDisposable
     {
         CreateConfiguredDrive();
 
-        var step = Assert.IsType<RunCommandStep>(Assert.Single((await CreateProvider().PlanAsync()).Steps));
+        var step = Assert.IsType<RunCommandStep>(Assert.Single((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps));
 
         Assert.True(step.ActsForCallingAccount);
     }
@@ -219,14 +219,14 @@ public sealed class FileHistoryProviderTests : IDisposable
             Path.Combine(CreateHistory(drive), "Data"), "archive (2024_01_02 03_04_05 UTC).pst", 4096, TimeSpan.FromDays(800));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(archive, StringComparison.OrdinalIgnoreCase)
             && p.Withheld == Withholding.MailStore);
         Assert.Contains(plan.Notes, n => n.Message.Contains("Outlook data file", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(_runner.Invocations, i => i.Arguments.Contains("-cleanup", StringComparison.Ordinal));
     }
@@ -241,7 +241,7 @@ public sealed class FileHistoryProviderTests : IDisposable
     {
         CreateConfiguredDrive(oldBytes: 4096, recentBytes: 8192);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(4096, plan.EstimatedBytes);
     }
@@ -256,7 +256,7 @@ public sealed class FileHistoryProviderTests : IDisposable
     {
         CreateConfiguredDrive();
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.Estimated.IsApproximate);
         Assert.Contains(plan.Notes, n => n.Message.Contains("will usually free less", StringComparison.Ordinal));
@@ -273,7 +273,7 @@ public sealed class FileHistoryProviderTests : IDisposable
     {
         CreateConfiguredDrive(oldBytes: 4096, recentBytes: 8192);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
         var step = Assert.IsType<RunCommandStep>(Assert.Single(plan.Steps));
 
         Assert.Equal(Manager, step.FileName);
@@ -291,7 +291,7 @@ public sealed class FileHistoryProviderTests : IDisposable
         var drive = CreateConfiguredDrive(oldBytes: 4096, recentBytes: 8192);
         var scanner = new FakeDirectoryScanner();
 
-        var plan = await CreateProvider(scanner: scanner).PlanAsync();
+        var plan = await CreateProvider(scanner: scanner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(4096, plan.EstimatedBytes);
         Assert.Equal([Path.Combine(CreateHistory(drive), "Data")], scanner.Measured);
@@ -307,7 +307,7 @@ public sealed class FileHistoryProviderTests : IDisposable
     {
         CreateConfiguredDrive(oldBytes: 0, recentBytes: 8192);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, plan.EstimatedBytes);
         Assert.True(plan.HasRecentContentHeldBack);
@@ -323,7 +323,7 @@ public sealed class FileHistoryProviderTests : IDisposable
     {
         CreateConfiguredDrive(oldBytes: 0, recentBytes: 0);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, plan.EstimatedBytes);
         Assert.False(plan.HasRecentContentHeldBack);
@@ -346,7 +346,7 @@ public sealed class FileHistoryProviderTests : IDisposable
         CreateVersion(CreateData(drive), "notes (newer).txt", 1024, TimeSpan.FromDays(20));
 
         var plan = await CreateProvider(AppPreferences.Default with { FileHistoryRetentionDays = 30 })
-            .PlanAsync();
+            .PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.IsType<RunCommandStep>(Assert.Single(plan.Steps));
 
@@ -370,7 +370,7 @@ public sealed class FileHistoryProviderTests : IDisposable
         CreateConfiguredDrive();
 
         var plan = await CreateProvider(AppPreferences.Default with { FileHistoryRetentionDays = configured })
-            .PlanAsync();
+            .PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.IsType<RunCommandStep>(Assert.Single(plan.Steps));
 
@@ -389,7 +389,7 @@ public sealed class FileHistoryProviderTests : IDisposable
         CreateConfiguredDrive();
 
         var plan = await CreateProvider(AppPreferences.Default with { FileHistoryRetentionDays = int.MaxValue })
-            .PlanAsync();
+            .PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.IsType<RunCommandStep>(Assert.Single(plan.Steps));
 
@@ -409,7 +409,7 @@ public sealed class FileHistoryProviderTests : IDisposable
         var theirs = CreateAnotherAccountsHistory(drive);
         var elsewhere = CreateAnotherMachinesHistory(drive);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(theirs, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(elsewhere, StringComparison.OrdinalIgnoreCase));
@@ -427,7 +427,7 @@ public sealed class FileHistoryProviderTests : IDisposable
         var catalogue = Directory.CreateDirectory(
             Path.Combine(CreateHistory(drive), "Configuration")).FullName;
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(catalogue, StringComparison.OrdinalIgnoreCase)
             && p.PresenceBefore is PathPresence.Present);
@@ -445,7 +445,7 @@ public sealed class FileHistoryProviderTests : IDisposable
         var settings = Path.Combine(
             _environment.LocalAppData, "Microsoft", "Windows", "FileHistory", "Configuration");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(settings, StringComparison.OrdinalIgnoreCase)
             && p.PresenceBefore is PathPresence.Present);
@@ -467,7 +467,7 @@ public sealed class FileHistoryProviderTests : IDisposable
 
         using var denied = new DeniedDirectory(refused);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(plan.Steps);
         Assert.True(plan.HasUnreadableRoot);
@@ -495,7 +495,7 @@ public sealed class FileHistoryProviderTests : IDisposable
         });
 
         var provider = CreateProvider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.Verification!.Passed);
         Assert.Contains(
@@ -526,7 +526,7 @@ public sealed class FileHistoryProviderTests : IDisposable
         });
 
         var provider = CreateProvider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(theirData));
         Assert.False(result.Verification!.Passed);
@@ -559,8 +559,8 @@ public sealed class FileHistoryProviderTests : IDisposable
         });
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         // The shape the exemption exists for, asserted rather than assumed: every folder above Data
         // was recorded as holding something, and none of them holds a file now.
@@ -582,7 +582,7 @@ public sealed class FileHistoryProviderTests : IDisposable
     {
         Configure(CreateDrive());
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.True(plan.WasNotExamined);
@@ -603,7 +603,7 @@ public sealed class FileHistoryProviderTests : IDisposable
         using var denied = DeniedDirectory.WithUnreadableAttributes(data);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.True(plan.HasUnreadableRoot);
@@ -663,7 +663,7 @@ public sealed class FileHistoryProviderTests : IDisposable
         CreateConfiguredDrive();
         File.Delete(Manager);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.True(plan.WasNotExamined);
@@ -685,7 +685,7 @@ public sealed class FileHistoryProviderTests : IDisposable
         var planted = _temp.CreateFile(64, "writable", "FhManagew.exe");
         _environment.WithExecutable("FhManagew", planted);
 
-        var step = Assert.IsType<RunCommandStep>(Assert.Single((await CreateProvider().PlanAsync()).Steps));
+        var step = Assert.IsType<RunCommandStep>(Assert.Single((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps));
 
         Assert.Equal(Manager, step.FileName);
     }
@@ -700,7 +700,7 @@ public sealed class FileHistoryProviderTests : IDisposable
         File.Delete(Manager);
         _environment.WithExecutable("FhManagew", _temp.CreateFile(64, "writable", "FhManagew.exe"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.WasNotExamined);
         Assert.Empty(plan.Steps);
@@ -718,7 +718,7 @@ public sealed class FileHistoryProviderTests : IDisposable
         CleanupPlan plan;
         using (DeniedDirectory.WithUnreadableFile(Manager))
         {
-            plan = await CreateProvider().PlanAsync();
+            plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
         }
 
         Assert.Empty(plan.Steps);
@@ -770,13 +770,13 @@ public sealed class FileHistoryProviderTests : IDisposable
         Configure(drive);
 
         var provider = CreateProvider();
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
 
         CreateData(drive);
         CreateVersion(Path.Combine(CreateHistory(drive), "Data"), "old.txt", 4096, TimeSpan.FromDays(800));
         provider.InvalidateCaches();
 
-        Assert.Equal(4096, (await provider.PlanAsync()).EstimatedBytes);
+        Assert.Equal(4096, (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).EstimatedBytes);
         Assert.Equal(1, _environment.InvalidateCount);
     }
 }

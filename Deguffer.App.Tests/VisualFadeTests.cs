@@ -36,7 +36,7 @@ public sealed class VisualFadeTests
             return (visual, batch);
         });
 
-        var first = await Task.WhenAny(completed.Task, Task.Delay(TimeSpan.FromSeconds(1)));
+        var first = await Task.WhenAny(completed.Task, Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken));
 
         GC.KeepAlive(visual);
         GC.KeepAlive(batch);

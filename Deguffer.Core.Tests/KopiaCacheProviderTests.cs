@@ -84,8 +84,8 @@ public sealed class KopiaCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     [Fact]
@@ -96,9 +96,9 @@ public sealed class KopiaCacheProviderTests : IDisposable
         var logs = Populate(Path.Combine(LocalFolder, "cli-logs"));
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps.OfType<RunCommandStep>());
         Assert.Equal(
@@ -121,7 +121,7 @@ public sealed class KopiaCacheProviderTests : IDisposable
         CreateCache(elsewhere);
         Connect(elsewhere, "repository-1700000000000.config");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(Path.Combine(elsewhere, "contents"), plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
     }
@@ -132,8 +132,8 @@ public sealed class KopiaCacheProviderTests : IDisposable
     {
         CreateCache();
 
-        Assert.True(await CreateProvider().IsPresentAsync());
-        Assert.Contains(Path.Combine(Cache, "metadata"), (await CreateProvider().PlanAsync()).TargetedPaths, StringComparer.OrdinalIgnoreCase);
+        Assert.True(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Contains(Path.Combine(Cache, "metadata"), (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths, StringComparer.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public sealed class KopiaCacheProviderTests : IDisposable
         Connect(Recorded(Cache));
         _environment.WithEnvironmentVariable(KopiaCacheLayout.CacheVariable, moved);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(Path.Combine(moved, "contents"), plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
     }
@@ -160,9 +160,9 @@ public sealed class KopiaCacheProviderTests : IDisposable
         Connect(_environment.UserProfile);
 
         var provider = CreateProvider();
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(shared, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Empty(plan.Steps);
@@ -176,7 +176,7 @@ public sealed class KopiaCacheProviderTests : IDisposable
         CreateCache();
         var stranger = Populate(Path.Combine(Cache, "mine"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(stranger, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(stranger, StringComparison.OrdinalIgnoreCase));
@@ -190,7 +190,7 @@ public sealed class KopiaCacheProviderTests : IDisposable
         var link = Path.Combine(Cache, "blob-list");
         SymbolicLink.ToDirectory(link, outside);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(link, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(link, StringComparison.OrdinalIgnoreCase));
@@ -205,7 +205,7 @@ public sealed class KopiaCacheProviderTests : IDisposable
         Connect(Recorded(Cache));
         _inspector.WithRunning(process);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -225,7 +225,7 @@ public sealed class KopiaCacheProviderTests : IDisposable
         var stranger = Populate(Path.Combine(Cache, "mine"));
 
         var provider = CreateProvider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.Equal(4 * 4096, result.BytesReclaimed);
@@ -243,10 +243,10 @@ public sealed class KopiaCacheProviderTests : IDisposable
         CreateCache();
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         _inspector.WithRunning("KopiaUI").PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(Path.Combine(Cache, "contents")));
         Assert.Equal(0, result.BytesReclaimed);
@@ -263,9 +263,9 @@ public sealed class KopiaCacheProviderTests : IDisposable
         using var denied = DeniedDirectory.WithUnreadableAttributes(LocalFolder);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.HasUnreadableRoot);
@@ -292,13 +292,13 @@ public sealed class KopiaCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
         var policy = new ExploreActionPolicy(
-            [], provider.ToolRoots, new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync());
+            [], provider.ToolRoots, new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.False(policy.MayRemove(connection).IsAllowed);
         Assert.False(policy.MayRemove(password).IsAllowed);
         Assert.True(policy.MayRemove(mine).IsAllowed);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(connection, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.ProtectedPaths, p =>
@@ -333,7 +333,7 @@ public sealed class KopiaCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
         var policy = new ExploreActionPolicy(
-            [], provider.ToolRoots, new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync());
+            [], provider.ToolRoots, new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         var appData = Path.GetDirectoryName(_environment.LocalAppData)!;
 

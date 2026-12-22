@@ -30,7 +30,7 @@ public sealed class TenantClaimsTests
         var first = new Tenant("First", () => Task.FromResult(Survey(@"C:\Users\testuser\AppData\Local\Temp\first")));
         var second = new Tenant("Second", () => Task.FromResult(Survey(@"C:\Users\testuser\AppData\Local\Temp\second")));
 
-        var claims = await TenantClaims.ReadAsync([first, second], Folders, TestContext.Current.CancellationToken).WaitAsync(Deadline * 2);
+        var claims = await TenantClaims.ReadAsync([first, second], Folders, TestContext.Current.CancellationToken).WaitAsync(Deadline * 2, TestContext.Current.CancellationToken);
 
         Assert.Equal(["First", "Second"], claims.Rows);
     }
@@ -54,7 +54,7 @@ public sealed class TenantClaimsTests
             return Task.FromResult<IReadOnlyList<string>>([@"C:\Users\testuser\AppData\Local\Temp\second"]);
         });
 
-        var claims = await TenantClaims.ReadAsync([first, second], Folders, TestContext.Current.CancellationToken).WaitAsync(Deadline);
+        var claims = await TenantClaims.ReadAsync([first, second], Folders, TestContext.Current.CancellationToken).WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
         Assert.Equal(["First", "Second"], claims.Rows);
     }
@@ -81,7 +81,7 @@ public sealed class TenantClaimsTests
             return Task.FromResult<IReadOnlyList<string>>([@"C:\Users\testuser\AppData\Local\Temp\fast"]);
         });
 
-        var claims = await TenantClaims.ReadAsync([slow, none, fast], Folders, TestContext.Current.CancellationToken).WaitAsync(Deadline);
+        var claims = await TenantClaims.ReadAsync([slow, none, fast], Folders, TestContext.Current.CancellationToken).WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
         Assert.Equal(["Slow", "Fast"], claims.Rows);
         Assert.Equal(3, claims.Paths.Count);
@@ -108,11 +108,11 @@ public sealed class TenantClaimsTests
         });
 
         var reading = TenantClaims.ReadAsync([failing, slow], Folders, TestContext.Current.CancellationToken);
-        await Task.Delay(50);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
         Assert.False(reading.IsCompleted);
 
         release.SetResult();
-        await Assert.ThrowsAsync<IOException>(() => reading.WaitAsync(Deadline));
+        await Assert.ThrowsAsync<IOException>(() => reading.WaitAsync(Deadline, TestContext.Current.CancellationToken));
         Assert.True(answered);
     }
 

@@ -331,12 +331,12 @@ public sealed class UvLocationMemoryTests : IDisposable
         _runner.Responding(_uv, ToolDir, Path.GetDirectoryName(movedTools)!);
         var system = new FakeSystemDirectories(_temp.Path);
 
-        var first = await ExploreActionPolicy.ForAsync(system, _environment, new FakeVolumeInventory(), [CreateProvider()]);
-        await ExploreActionPolicy.ForAsync(system, _environment, new FakeVolumeInventory(), [CreateProvider()]);
+        var first = await ExploreActionPolicy.ForAsync(system, _environment, new FakeVolumeInventory(), [CreateProvider()], TestContext.Current.CancellationToken);
+        await ExploreActionPolicy.ForAsync(system, _environment, new FakeVolumeInventory(), [CreateProvider()], TestContext.Current.CancellationToken);
         Assert.True(_memory.Holds(Key(ToolDir)));
         Assert.Equal(2, Asked(ToolDir));
 
-        var policy = await ExploreActionPolicy.ForAsync(system, _environment, new FakeVolumeInventory(), [CreateProvider()]);
+        var policy = await ExploreActionPolicy.ForAsync(system, _environment, new FakeVolumeInventory(), [CreateProvider()], TestContext.Current.CancellationToken);
 
         Assert.Equal(2, Asked(CacheDir));
         Assert.Equal(2, Asked(ToolDir));
@@ -394,7 +394,7 @@ public sealed class UvLocationMemoryTests : IDisposable
         Assert.Contains(await DeclaredAsync(provider), place => place.Path.Equals(DefaultCache, StringComparison.OrdinalIgnoreCase));
         Assert.Equal(0, Asked(CacheDir));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Asked(CacheDir));
         Assert.Equal(1, Asked(ToolDir));
@@ -419,7 +419,7 @@ public sealed class UvLocationMemoryTests : IDisposable
         Write(UserConfig, "cache-dir = \"" + MovedCache.Replace('\\', '/') + "\"");
         Answering(MovedCache);
         provider.InvalidateCaches();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         var clean = Assert.Single(plan.Steps.OfType<RunCommandStep>());

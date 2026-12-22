@@ -32,7 +32,7 @@ public class ScannerRootReachTests
 
         using var denied = DeniedDirectory.WithUnreadableAttributes(cache);
 
-        var result = await Scanner(scanner).MeasureAsync(cache);
+        var result = await Scanner(scanner).MeasureAsync(cache, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(RootReach.NotDescribed, result.Root);
         Assert.False(result.WasReached);
@@ -49,7 +49,7 @@ public class ScannerRootReachTests
 
         using var denied = new DeniedDirectory(cache);
 
-        var result = await Scanner(scanner).MeasureAsync(cache);
+        var result = await Scanner(scanner).MeasureAsync(cache, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(RootReach.NotListed, result.Root);
         Assert.Equal(0, result.Size.Logical);
@@ -68,7 +68,7 @@ public class ScannerRootReachTests
 
         using var denied = DeniedDirectory.WithUnreadableFile(dump);
 
-        var result = await Scanner(scanner).MeasureAsync(dump);
+        var result = await Scanner(scanner).MeasureAsync(dump, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(RootReach.NotDescribed, result.Root);
         Assert.Equal(0, result.Size.Logical);
@@ -90,7 +90,7 @@ public class ScannerRootReachTests
 
         using var denied = new DeniedDirectory(Path.Combine(cache, "locked"));
 
-        var result = await Scanner(scanner).MeasureAsync(cache);
+        var result = await Scanner(scanner).MeasureAsync(cache, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(RootReach.Reached, result.Root);
         Assert.Equal(1000, result.Size.Logical);
@@ -103,7 +103,7 @@ public class ScannerRootReachTests
     {
         using var temp = new TempDirectory();
 
-        var result = await Scanner(scanner).MeasureAsync(Path.Combine(temp.Path, "never-created"));
+        var result = await Scanner(scanner).MeasureAsync(Path.Combine(temp.Path, "never-created"), ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.WasReached);
         Assert.Equal(0, result.Size.Logical);
@@ -121,16 +121,16 @@ public class ScannerRootReachTests
         temp.CreateFile(1000, "tools", "cache", "a.bin");
         var cache = Path.Combine(temp.Path, "tools", "cache");
 
-        await Reopen(environment).MeasureAsync(cache);
+        await Reopen(environment).MeasureAsync(cache, ct: TestContext.Current.CancellationToken);
 
         using (DeniedDirectory.WithUnreadableAttributes(cache))
         {
-            Assert.False((await Reopen(environment).MeasureAsync(cache)).WasReached);
-            Assert.False((await Reopen(environment).MeasureFromDiskAsync([new ScanRequest(cache)]))[0].WasReached);
+            Assert.False((await Reopen(environment).MeasureAsync(cache, ct: TestContext.Current.CancellationToken)).WasReached);
+            Assert.False((await Reopen(environment).MeasureFromDiskAsync([new ScanRequest(cache)], TestContext.Current.CancellationToken))[0].WasReached);
         }
 
         var progress = new ProgressRecorder<ScanSize>();
-        await Reopen(environment).MeasureAsync(cache, MinimumAge.Off, progress: progress);
+        await Reopen(environment).MeasureAsync(cache, MinimumAge.Off, progress: progress, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1000, progress.Reports[0].Logical);
     }

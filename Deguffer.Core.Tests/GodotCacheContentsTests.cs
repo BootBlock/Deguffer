@@ -24,7 +24,7 @@ public sealed class GodotCacheContentsTests : IDisposable
         File.WriteAllBytes(Path.Combine(cache, $"{GodotProjectFixture.ImportedBase}.s3tc.ctex"), [1]);
         File.WriteAllBytes(Path.Combine(cache, $"{GodotProjectFixture.ImportedBase}.ctex0.tmp"), [1]);
 
-        Assert.Equal(GodotCacheVerdict.Recognised, GodotCacheContents.ImportCache(cache, allowIgnoreFile: false));
+        Assert.Equal(GodotCacheVerdict.Recognised, GodotCacheContents.ImportCache(cache, allowIgnoreFile: false, ct: TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -44,7 +44,7 @@ public sealed class GodotCacheContentsTests : IDisposable
             File.WriteAllBytes(Path.Combine(cache, Path.ChangeExtension(stranger, ".md5")), [1]);
         }
 
-        Assert.Equal(GodotCacheVerdict.Unrecognised, GodotCacheContents.ImportCache(cache, allowIgnoreFile: false));
+        Assert.Equal(GodotCacheVerdict.Unrecognised, GodotCacheContents.ImportCache(cache, allowIgnoreFile: false, ct: TestContext.Current.CancellationToken));
     }
 
     /// <summary>The importer writes the record once an import finishes, so a product without one is not its output.</summary>
@@ -55,7 +55,7 @@ public sealed class GodotCacheContentsTests : IDisposable
         GodotProjectFixture.WriteImportedAsset(cache);
         File.Delete(Path.Combine(cache, $"{GodotProjectFixture.ImportedBase}.md5"));
 
-        Assert.Equal(GodotCacheVerdict.Unrecognised, GodotCacheContents.ImportCache(cache, allowIgnoreFile: false));
+        Assert.Equal(GodotCacheVerdict.Unrecognised, GodotCacheContents.ImportCache(cache, allowIgnoreFile: false, ct: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public sealed class GodotCacheContentsTests : IDisposable
         GodotProjectFixture.WriteImportedAsset(cache);
         Directory.CreateDirectory(Path.Combine(cache, "backup"));
 
-        Assert.Equal(GodotCacheVerdict.Unrecognised, GodotCacheContents.ImportCache(cache, allowIgnoreFile: false));
+        Assert.Equal(GodotCacheVerdict.Unrecognised, GodotCacheContents.ImportCache(cache, allowIgnoreFile: false, ct: TestContext.Current.CancellationToken));
     }
 
     /// <summary>Godot 3's editor wrote a <c>.gdignore</c> into its import folder, which was its whole data folder.</summary>
@@ -74,8 +74,8 @@ public sealed class GodotCacheContentsTests : IDisposable
     {
         var cache = GodotProjectFixture.CreateGodot3Project(_temp.CreateDirectory("Old"));
 
-        Assert.Equal(GodotCacheVerdict.Recognised, GodotCacheContents.ImportCache(cache, allowIgnoreFile: true));
-        Assert.Equal(GodotCacheVerdict.Unrecognised, GodotCacheContents.ImportCache(cache, allowIgnoreFile: false));
+        Assert.Equal(GodotCacheVerdict.Recognised, GodotCacheContents.ImportCache(cache, allowIgnoreFile: true, ct: TestContext.Current.CancellationToken));
+        Assert.Equal(GodotCacheVerdict.Unrecognised, GodotCacheContents.ImportCache(cache, allowIgnoreFile: false, ct: TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -88,7 +88,7 @@ public sealed class GodotCacheContentsTests : IDisposable
         var cache = _temp.CreateDirectory("shader_cache");
         GodotProjectFixture.WriteShaderVariant(cache, variant);
 
-        Assert.Equal(GodotCacheVerdict.Recognised, GodotCacheContents.ShaderCache(cache));
+        Assert.Equal(GodotCacheVerdict.Recognised, GodotCacheContents.ShaderCache(cache, TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -101,7 +101,7 @@ public sealed class GodotCacheContentsTests : IDisposable
         GodotProjectFixture.WriteShaderVariant(cache, $"{new string('b', 40)}.vulkan.cache");
         GodotProjectFixture.WriteShaderVariant(cache, stranger);
 
-        Assert.Equal(GodotCacheVerdict.Unrecognised, GodotCacheContents.ShaderCache(cache));
+        Assert.Equal(GodotCacheVerdict.Unrecognised, GodotCacheContents.ShaderCache(cache, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public sealed class GodotCacheContentsTests : IDisposable
         var cache = _temp.CreateDirectory("shader_cache");
         File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(Path.Combine(cache, "CanvasShaderRD", "group")).FullName, $"{new string('b', 40)}.cache"), [1]);
 
-        Assert.Equal(GodotCacheVerdict.Unrecognised, GodotCacheContents.ShaderCache(cache));
+        Assert.Equal(GodotCacheVerdict.Unrecognised, GodotCacheContents.ShaderCache(cache, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -120,6 +120,6 @@ public sealed class GodotCacheContentsTests : IDisposable
         GodotProjectFixture.WriteShaderVariant(cache, $"{new string('b', 40)}.cache");
         File.WriteAllBytes(Path.Combine(cache, "notes.txt"), [1]);
 
-        Assert.Equal(GodotCacheVerdict.Unrecognised, GodotCacheContents.ShaderCache(cache));
+        Assert.Equal(GodotCacheVerdict.Unrecognised, GodotCacheContents.ShaderCache(cache, TestContext.Current.CancellationToken));
     }
 }

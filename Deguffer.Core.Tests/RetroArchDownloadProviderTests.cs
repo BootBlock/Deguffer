@@ -66,8 +66,8 @@ public sealed class RetroArchDownloadProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     [Fact]
@@ -106,9 +106,9 @@ public sealed class RetroArchDownloadProviderTests : IDisposable
         var thumbnails = _retroArch.Pictures("Nintendo - Nintendo Entertainment System", "Named_Boxarts");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { slang, glsl, cg, nes, snes }.Order(StringComparer.OrdinalIgnoreCase),
@@ -117,7 +117,7 @@ public sealed class RetroArchDownloadProviderTests : IDisposable
             notADatabase, cursors, Path.Combine(_retroArch.Program, "system"), saves, playTime, cores, downloads,
             _retroArch.Settings);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(slang));
@@ -147,12 +147,12 @@ public sealed class RetroArchDownloadProviderTests : IDisposable
         _retroArch.ShaderSet("shaders_slang");
 
         var provider = CreateProvider();
-        Assert.Empty((await provider.PlanAsync()).Steps);
+        Assert.Empty((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
 
         _retroArch.Declare();
         provider.InvalidateCaches();
 
-        Assert.Single((await provider.PlanAsync()).Steps);
+        Assert.Single((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
     }
 
     /// <summary>A folder shaped like RetroArch's is not a copy of it without the program.</summary>
@@ -165,8 +165,8 @@ public sealed class RetroArchDownloadProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.Empty((await provider.PlanAsync()).Steps);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Empty((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
         Assert.True(Directory.Exists(slang));
     }
 
@@ -179,7 +179,7 @@ public sealed class RetroArchDownloadProviderTests : IDisposable
         var elsewhere = _retroArch.ShaderSet("shaders_slang", moved);
         var stale = _retroArch.ShaderSet("shaders_slang");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([elsewhere], plan.TargetedPaths);
         Assert.True(Directory.Exists(stale));
@@ -200,11 +200,11 @@ public sealed class RetroArchDownloadProviderTests : IDisposable
         var folder = RetroArchFixture.Folder(Path.Combine(chosen, "more.rdb"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([database], plan.TargetedPaths);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(game));
         Assert.True(Directory.Exists(folder));
@@ -220,7 +220,7 @@ public sealed class RetroArchDownloadProviderTests : IDisposable
         _retroArch.WriteApplicationDataSettings($"video_shader_dir = \"{moved}\"");
         var slang = _retroArch.ShaderSet("shaders_slang", moved);
 
-        Assert.Equal([slang], (await CreateProvider().PlanAsync()).TargetedPaths);
+        Assert.Equal([slang], (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>A settings file beside the program wins whenever it exists, empty or not.</summary>
@@ -231,7 +231,7 @@ public sealed class RetroArchDownloadProviderTests : IDisposable
         _retroArch.WriteApplicationDataSettings($"video_shader_dir = \"{Path.Combine(_temp.Path, "elsewhere")}\"");
         var slang = _retroArch.ShaderSet("shaders_slang");
 
-        Assert.Equal([slang], (await CreateProvider().PlanAsync()).TargetedPaths);
+        Assert.Equal([slang], (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>
@@ -248,7 +248,7 @@ public sealed class RetroArchDownloadProviderTests : IDisposable
         var slang = _retroArch.ShaderSet("shaders_slang", moved);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([slang], plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("Where Deguffer looks", StringComparison.Ordinal));
@@ -262,7 +262,7 @@ public sealed class RetroArchDownloadProviderTests : IDisposable
         var steamCopy = new RetroArchFixture(_environment, Path.Combine(steamRoot, "steamapps", "common", "RetroArch")).Install();
         var slang = steamCopy.ShaderSet("shaders_slang");
 
-        var plan = await CreateProvider(steam: new SteamDiscovery(_environment)).PlanAsync();
+        var plan = await CreateProvider(steam: new SteamDiscovery(_environment)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([slang], plan.TargetedPaths);
     }
@@ -275,7 +275,7 @@ public sealed class RetroArchDownloadProviderTests : IDisposable
         _retroArch.Install();
         var slang = _retroArch.ShaderSet("shaders_slang");
 
-        var plan = await CreateProvider(steam: new SteamDiscovery(_environment)).PlanAsync();
+        var plan = await CreateProvider(steam: new SteamDiscovery(_environment)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(Directory.Exists(slang));
@@ -294,7 +294,7 @@ public sealed class RetroArchDownloadProviderTests : IDisposable
         var link = Path.Combine(steamRoot, "steamapps", "common");
         SymbolicLink.ToDirectory(link, elsewhere);
 
-        var plan = await CreateProvider(steam: new SteamDiscovery(_environment)).PlanAsync();
+        var plan = await CreateProvider(steam: new SteamDiscovery(_environment)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -310,17 +310,17 @@ public sealed class RetroArchDownloadProviderTests : IDisposable
         var slang = _retroArch.ShaderSet("shaders_slang");
 
         var provider = CreateProvider(new FakeProcessInspector("retroarch"));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains("running", StringComparison.Ordinal));
 
-        var roots = await provider.DiscoverToolRootsAsync();
+        var roots = await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
         Assert.False(Assert.Single(roots, r => r.Path.Equals(_retroArch.Shaders, StringComparison.OrdinalIgnoreCase))
             .RecognisesFolder("shaders_slang"));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         Assert.True(Directory.Exists(slang));
     }
 
@@ -332,12 +332,12 @@ public sealed class RetroArchDownloadProviderTests : IDisposable
 
         var inspector = FakeProcessInspector.NothingRunning;
         var provider = CreateProvider(inspector);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([slang], plan.TargetedPaths);
 
         inspector.WithRunning("retroarch_angle").PassTheReadingLimit();
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(slang), "a shader set was removed under a RetroArch started after the preview");
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -355,7 +355,7 @@ public sealed class RetroArchDownloadProviderTests : IDisposable
         _retroArch.DatabaseFile("Atari - 2600");
         RetroArchFixture.WriteFile(Path.Combine(_retroArch.Shaders, "my-crt.slangp"));
 
-        var roots = await CreateProvider().DiscoverToolRootsAsync();
+        var roots = await CreateProvider().DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         var program = roots.Where(r => r.Path.Equals(_retroArch.Program, StringComparison.OrdinalIgnoreCase)).ToList();
         Assert.Contains(program, r => r.RecognisesFolder("shaders"));
@@ -381,12 +381,12 @@ public sealed class RetroArchDownloadProviderTests : IDisposable
         SymbolicLink.ToDirectory(link, elsewhere);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([real], plan.TargetedPaths);
         AssertProtected(plan, link);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(Path.Combine(elsewhere, "entry.bin")));
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -402,7 +402,7 @@ public sealed class RetroArchDownloadProviderTests : IDisposable
         var link = Path.Combine(_retroArch.Program, "database");
         SymbolicLink.ToDirectory(link, elsewhere);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -418,11 +418,11 @@ public sealed class RetroArchDownloadProviderTests : IDisposable
         var slang = _retroArch.ShaderSet("shaders_slang", _environment.UserProfile);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(Directory.Exists(slang));
-        Assert.DoesNotContain(await provider.DiscoverToolRootsAsync(), r => r.Path.Equals(_environment.UserProfile, StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken), r => r.Path.Equals(_environment.UserProfile, StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -433,11 +433,11 @@ public sealed class RetroArchDownloadProviderTests : IDisposable
         using var denied = new DeniedDirectory(_retroArch.Shaders);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.HasUnreadableRoot);
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>§5.6: the negative is real, so a preset that vanished fails verification loudly.</summary>
@@ -449,11 +449,11 @@ public sealed class RetroArchDownloadProviderTests : IDisposable
         var preset = RetroArchFixture.WriteFile(Path.Combine(_retroArch.Shaders, "my-crt.slangp"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         File.Delete(preset);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(preset, StringComparison.OrdinalIgnoreCase));
@@ -466,7 +466,7 @@ public sealed class RetroArchDownloadProviderTests : IDisposable
         _retroArch.ShaderSet("shaders_slang");
         _retroArch.DatabaseFile("Atari - 2600");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var kept in new[] { _retroArch.Program, _retroArch.Shaders, _retroArch.Database })
         {

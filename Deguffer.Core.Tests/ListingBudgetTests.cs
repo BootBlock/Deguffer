@@ -38,7 +38,7 @@ public sealed class ListingBudgetTests
         await Task.WhenAll(
                 Walk(budget, tree, @"Q:\first", Threads),
                 Walk(budget, tree, @"Q:\second", Threads))
-            .WaitAsync(Deadline);
+            .WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
         Assert.InRange(tree.Peak, 2, Threads);
     }
@@ -56,7 +56,7 @@ public sealed class ListingBudgetTests
         await Task.WhenAll(
                 Walk(budget, tree, @"Q:\first", threads: 1),
                 Walk(budget, tree, @"R:\second", threads: 1))
-            .WaitAsync(Deadline);
+            .WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
         Assert.Equal(2, tree.Peak);
     }
@@ -101,7 +101,7 @@ public sealed class ListingBudgetTests
                     TimeProvider.System,
                     TestContext.Current.CancellationToken),
                 TaskCreationOptions.LongRunning)
-            .WaitAsync(Deadline);
+            .WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
         Assert.True(innerFinished);
     }
@@ -116,8 +116,8 @@ public sealed class ListingBudgetTests
 
         Assert.Throws<IOException>(() => failing(@"\\?\Q:\gone", default, []));
 
-        var end = await Task.Run(() => listing(@"\\?\Q:\next", default, []))
-            .WaitAsync(Deadline);
+        var end = await Task.Run(() => listing(@"\\?\Q:\next", default, []), TestContext.Current.CancellationToken)
+            .WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
         Assert.Equal(PathPresence.Present, end.Presence);
         Assert.Equal(0, budget.InFlight(@"\\?\Q:\next"));
@@ -154,7 +154,7 @@ public sealed class ListingBudgetTests
         }
 
         holder.Release();
-        await Task.WhenAll([holding, .. waiters]).WaitAsync(Deadline);
+        await Task.WhenAll([holding, .. waiters]).WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
         Assert.Equal(waiters.Length, budget.Wakes(Listed));
         Assert.Equal(0, budget.Waiting(Listed));
@@ -180,7 +180,7 @@ public sealed class ListingBudgetTests
         }
 
         holder.Release();
-        await Task.WhenAll([holding, .. waiters]).WaitAsync(Deadline);
+        await Task.WhenAll([holding, .. waiters]).WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
         Assert.Equal(Enumerable.Range(0, waiters.Length).Select(i => $"{i}"), order);
     }
@@ -210,7 +210,7 @@ public sealed class ListingBudgetTests
         WaitUntil(() => budget.Waiting(Listed) == 1);
 
         holder.Release();
-        await Task.WhenAll(holding, waiter).WaitAsync(Deadline);
+        await Task.WhenAll(holding, waiter).WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
         Assert.Equal(["waited", "later"], order);
     }
@@ -241,19 +241,19 @@ public sealed class ListingBudgetTests
 
         first.Release();
         higher.WaitUntilStarted();
-        await firstTask.WaitAsync(Deadline);
+        await firstTask.WaitAsync(Deadline, TestContext.Current.CancellationToken);
         WaitUntil(() => budget.Waiting(Listed) == 1);
         Assert.False(lower.Started);
 
         second.Release();
-        await secondTask.WaitAsync(Deadline);
+        await secondTask.WaitAsync(Deadline, TestContext.Current.CancellationToken);
         WaitUntil(() => budget.Waiting(Listed) == 1);
         Assert.False(lower.Started);
 
         higher.Release();
         lower.WaitUntilStarted();
         lower.Release();
-        await Task.WhenAll(higherTask, lowerTask).WaitAsync(Deadline);
+        await Task.WhenAll(higherTask, lowerTask).WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
         Assert.Equal(2, budget.Wakes(Listed));
         Assert.Equal(0, budget.InFlight(Listed));

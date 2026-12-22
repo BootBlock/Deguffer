@@ -97,7 +97,7 @@ public sealed class DuplicateSearchRunTests : IDisposable
             FileInformation.ReadIdentity);
 
         var search = new DuplicateSearch(MatchCriteria.Content, [new SearchLocation(location)]);
-        await _tree.Finder(files: files).FindAsync(search, _tree.Policy());
+        await _tree.Finder(files: files).FindAsync(search, _tree.Policy(), ct: TestContext.Current.CancellationToken);
         var findingAlone = opened;
         opened = 0;
 
@@ -163,9 +163,9 @@ public sealed class DuplicateSearchRunTests : IDisposable
 
         Assert.NotNull(asked);
         Assert.NotNull(made);
-        Assert.Equal(FolderReach.Reached, (await asked.ReachAsync(location)).Reach);
-        Assert.Equal(expected, (await asked.ReachAsync(_tree.Environment.LocalAppData)).Reach);
-        Assert.Equal(FolderReach.Reached, (await made.Searched.ReachAsync(Path.Combine(location, "Other"))).Reach);
-        Assert.Equal(expected, (await made.Searched.ReachAsync(_tree.Environment.RoamingAppData)).Reach);
+        Assert.Equal(FolderReach.Reached, (await asked.ReachAsync(location, TestContext.Current.CancellationToken)).Reach);
+        Assert.Equal(expected, (await asked.ReachAsync(_tree.Environment.LocalAppData, TestContext.Current.CancellationToken)).Reach);
+        Assert.Equal(FolderReach.Reached, (await made.Searched.ReachAsync(Path.Combine(location, "Other"), TestContext.Current.CancellationToken)).Reach);
+        Assert.Equal(expected, (await made.Searched.ReachAsync(_tree.Environment.RoamingAppData, TestContext.Current.CancellationToken)).Reach);
     }
 }

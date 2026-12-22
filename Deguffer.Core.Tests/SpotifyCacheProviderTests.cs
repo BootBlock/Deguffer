@@ -77,7 +77,7 @@ public sealed class SpotifyCacheProviderTests : IDisposable
 
         using var denied = DeniedDirectory.WithUnreadableAttributes(StoreSettingsFolder);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(StoreCacheFolder));
         Assert.Contains(plan.ProtectedPaths, p =>
@@ -100,9 +100,9 @@ public sealed class SpotifyCacheProviderTests : IDisposable
         using var denied = DeniedDirectory.WithUnreadableFile(settings);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         AssertNothingIsOffered(provider, plan);
         Assert.True(plan.HasUnreadableRoot);
@@ -118,8 +118,8 @@ public sealed class SpotifyCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     [Fact]
@@ -131,9 +131,9 @@ public sealed class SpotifyCacheProviderTests : IDisposable
         WriteSettings(RoamingFolder, "app.autostart-mode=\"off\"", "storage.size=1024");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(cache, Assert.Single(plan.TargetedPaths));
         Assert.Equal(SafetyTier.RegenerableCache, plan.Tier);
@@ -148,9 +148,9 @@ public sealed class SpotifyCacheProviderTests : IDisposable
         Populate(Path.Combine(StoreSettingsFolder, "Storage"));
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        Assert.Equal(cache, Assert.Single((await provider.PlanAsync()).TargetedPaths));
+        Assert.Equal(cache, Assert.Single((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths));
     }
 
     /// <summary>
@@ -187,7 +187,7 @@ public sealed class SpotifyCacheProviderTests : IDisposable
         File.WriteAllBytes(files[1], new byte[128]);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(cache, Assert.Single(plan.TargetedPaths));
 
@@ -197,7 +197,7 @@ public sealed class SpotifyCacheProviderTests : IDisposable
                 p.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(cache), $"{cache} was not removed");
@@ -222,11 +222,11 @@ public sealed class SpotifyCacheProviderTests : IDisposable
         var neighbour = Populate(Path.Combine(LocalFolder, name));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(neighbour, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(Directory.Exists(neighbour), $"{neighbour} was removed");
     }
 
@@ -245,7 +245,7 @@ public sealed class SpotifyCacheProviderTests : IDisposable
 
         var scanner = new FakeDirectoryScanner();
         var provider = CreateProvider(scanner);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(cache, Assert.Single(plan.TargetedPaths));
 
@@ -260,7 +260,7 @@ public sealed class SpotifyCacheProviderTests : IDisposable
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(moved, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -282,9 +282,9 @@ public sealed class SpotifyCacheProviderTests : IDisposable
         WriteSettings(RoamingFolder, $"{key}={Quoted(location)}");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // The installer edition's root only. The Store edition's cache overlaps nothing here, so it is
         // still declared, and nothing of it is on disk to target.
@@ -326,7 +326,7 @@ public sealed class SpotifyCacheProviderTests : IDisposable
         var cache = Populate(Path.Combine(LocalFolder, "Data"));
         WriteSettings(RoamingFolder, $"{SpotifySettings.LocationKey}={Quoted(Path.Join(letter, named))}");
 
-        var plan = await CreateProvider(volumes: new FakeVolumeInventory().Substituting(letter, LocalFolder)).PlanAsync();
+        var plan = await CreateProvider(volumes: new FakeVolumeInventory().Substituting(letter, LocalFolder)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(offered, plan.TargetedPaths.Contains(cache, StringComparer.OrdinalIgnoreCase));
         Assert.Equal(!offered, plan.Notes.Any(n => n.Message.Contains("left the cache alone", StringComparison.Ordinal)));
@@ -347,9 +347,9 @@ public sealed class SpotifyCacheProviderTests : IDisposable
         using var denied = DeniedDirectory.WithUnreadableAttributes(cache);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.HasUnreadableRoot);
@@ -378,9 +378,9 @@ public sealed class SpotifyCacheProviderTests : IDisposable
         WriteSettings(RoamingFolder, $"storage.location={Quoted(location)}");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -402,8 +402,8 @@ public sealed class SpotifyCacheProviderTests : IDisposable
 
         using (new FileStream(settings, FileMode.Open, FileAccess.Read, FileShare.None))
         {
-            Assert.True(await provider.IsPresentAsync());
-            plan = await provider.PlanAsync();
+            Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+            plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         }
 
         AssertNothingIsOffered(provider, plan);
@@ -420,7 +420,7 @@ public sealed class SpotifyCacheProviderTests : IDisposable
         File.WriteAllBytes(Path.Combine(RoamingFolder, "prefs"), new byte[(1024 * 1024) + 1]);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         AssertNothingIsOffered(provider, plan);
         Assert.Contains(plan.Notes, n => n.Message.Contains("could not read Spotify's settings", StringComparison.Ordinal));
@@ -449,7 +449,7 @@ public sealed class SpotifyCacheProviderTests : IDisposable
             System.Text.Encoding.Latin1.GetBytes(line + "\n"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         AssertNothingIsOffered(provider, plan);
         Assert.Contains(plan.Notes, n => n.Message.Contains("could not make sense of", StringComparison.Ordinal));
@@ -466,7 +466,7 @@ public sealed class SpotifyCacheProviderTests : IDisposable
         WriteSettings(StoreSettingsFolder, "storage.location=\"relative\"");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         AssertNothingIsOffered(provider, plan);
     }
@@ -486,7 +486,7 @@ public sealed class SpotifyCacheProviderTests : IDisposable
             $"storage.last-location={Quoted(moved)}");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         AssertNothingIsOffered(provider, plan);
         Assert.Contains(plan.ProtectedPaths, p =>
@@ -500,7 +500,7 @@ public sealed class SpotifyCacheProviderTests : IDisposable
         var cache = Populate(Path.Combine(LocalFolder, "Data"));
         WriteSettings(RoamingFolder, $"storage.location={Quoted(Path.Combine(LocalFolder, "Storage"))}");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(cache, Assert.Single(plan.TargetedPaths));
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("storage", StringComparison.Ordinal));
@@ -518,11 +518,11 @@ public sealed class SpotifyCacheProviderTests : IDisposable
         WriteSettings(RoamingFolder, $"storage.location={Quoted(store)}");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(classic, Assert.Single(plan.TargetedPaths));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.False(Directory.Exists(classic), $"{classic} was not removed");
         Assert.True(File.Exists(Path.Combine(store, "data.bin")), "the withheld cache was emptied");
     }
@@ -539,9 +539,9 @@ public sealed class SpotifyCacheProviderTests : IDisposable
         WriteSettings(RoamingFolder, $"storage.location={Quoted(moved)}");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -561,7 +561,7 @@ public sealed class SpotifyCacheProviderTests : IDisposable
         DirectoryLink.Create(kind, Path.Combine(LocalFolder, "Data"), outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -578,15 +578,15 @@ public sealed class SpotifyCacheProviderTests : IDisposable
         var cache = Populate(Path.Combine(LocalFolder, "Data"));
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
         WriteSettings(RoamingFolder, $"storage.location={Quoted(cache)}");
 
-        Assert.Equal(cache, Assert.Single((await provider.PlanAsync()).TargetedPaths));
+        Assert.Equal(cache, Assert.Single((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths));
 
         provider.InvalidateCaches();
 
-        Assert.Empty((await provider.PlanAsync()).TargetedPaths);
+        Assert.Empty((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>

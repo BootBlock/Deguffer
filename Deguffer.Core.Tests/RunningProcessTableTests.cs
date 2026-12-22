@@ -24,7 +24,7 @@ public class RunningProcessTableTests
             .With(FakeProcessTableCalls.Own)
             .With(Shell(FakeProcessMemory.Wow64(Project + @"\", Stale, ShellLine)));
 
-        var findings = await new LiveTreeInspector(calls, new FakeVolumeInventory()).FindLiveAsync([Build]);
+        var findings = await new LiveTreeInspector(calls, new FakeVolumeInventory()).FindLiveAsync([Build], TestContext.Current.CancellationToken);
 
         Assert.True(findings.Complete);
         Assert.True(findings.IsLive(Build.Directory));
@@ -49,7 +49,7 @@ public class RunningProcessTableTests
                 Memory = FakeProcessMemory.Native(Other + @"\", "msbuild.exe"),
             });
 
-        var findings = await new LiveTreeInspector(calls, new FakeVolumeInventory()).FindOccupiedDirectoriesAsync();
+        var findings = await new LiveTreeInspector(calls, new FakeVolumeInventory()).FindOccupiedDirectoriesAsync(TestContext.Current.CancellationToken);
 
         Assert.False(findings.Complete);
         Assert.DoesNotContain(findings.Live, place => place.Holders.Any(h => h.StartsWith("cmd ", StringComparison.Ordinal)));
@@ -75,7 +75,7 @@ public class RunningProcessTableTests
                 Memory = FakeProcessMemory.Native(Project + @".\sub\", "cmd.exe"),
             });
 
-        var findings = await new LiveTreeInspector(calls, new FakeVolumeInventory()).FindLiveChildrenAsync([Path.GetDirectoryName(Project)!]);
+        var findings = await new LiveTreeInspector(calls, new FakeVolumeInventory()).FindLiveChildrenAsync([Path.GetDirectoryName(Project)!], TestContext.Current.CancellationToken);
 
         Assert.True(findings.IsLive(Project + "."));
         Assert.False(findings.IsLive(Project));
@@ -99,7 +99,7 @@ public class RunningProcessTableTests
                 Memory = FakeProcessMemory.Native(Other + @"\", $@"chrome.exe --user-data-dir={Project}.\profile"),
             });
 
-        var findings = await new LiveTreeInspector(calls, new FakeVolumeInventory()).FindLiveChildrenAsync([Path.GetDirectoryName(Project)!]);
+        var findings = await new LiveTreeInspector(calls, new FakeVolumeInventory()).FindLiveChildrenAsync([Path.GetDirectoryName(Project)!], TestContext.Current.CancellationToken);
 
         Assert.True(findings.Complete);
         Assert.True(findings.IsLive(Project));
@@ -116,7 +116,7 @@ public class RunningProcessTableTests
             .With(FakeProcessTableCalls.Own)
             .With(new FakeListedProcess { Id = 4323, Name = "elevated", CommandLine = "elevated.exe" });
 
-        var findings = await new LiveTreeInspector(calls, new FakeVolumeInventory()).FindOccupiedDirectoriesAsync();
+        var findings = await new LiveTreeInspector(calls, new FakeVolumeInventory()).FindOccupiedDirectoriesAsync(TestContext.Current.CancellationToken);
 
         Assert.True(findings.Complete);
         Assert.Empty(findings.Live);
@@ -147,7 +147,7 @@ public class RunningProcessTableTests
                 ImagePath = Path.Combine(Build.Directory, "app.exe"),
             });
 
-        var findings = await new LiveTreeInspector(calls, new FakeVolumeInventory()).FindLiveAsync([Build, otherBuild]);
+        var findings = await new LiveTreeInspector(calls, new FakeVolumeInventory()).FindLiveAsync([Build, otherBuild], TestContext.Current.CancellationToken);
 
         Assert.True(findings.Complete);
         Assert.True(findings.IsLive(Build.Directory));
@@ -171,7 +171,7 @@ public class RunningProcessTableTests
             })
             .With(Shell(FakeProcessMemory.Native(Project + @"\", ShellLine)));
 
-        var findings = await new LiveTreeInspector(calls, new FakeVolumeInventory()).FindLiveAsync([Build]);
+        var findings = await new LiveTreeInspector(calls, new FakeVolumeInventory()).FindLiveAsync([Build], TestContext.Current.CancellationToken);
 
         Assert.False(findings.Complete);
         Assert.False(findings.IsLive(Build.Directory));
@@ -203,7 +203,7 @@ public class RunningProcessTableTests
 
         using var denied = new DeniedDirectory(Path.Combine(scratch, "Locked"));
 
-        var findings = await new LiveTreeInspector(calls, new FakeVolumeInventory()).FindLiveChildrenAsync([scratch]);
+        var findings = await new LiveTreeInspector(calls, new FakeVolumeInventory()).FindLiveChildrenAsync([scratch], TestContext.Current.CancellationToken);
 
         Assert.False(findings.Complete);
     }
@@ -223,7 +223,7 @@ public class RunningProcessTableTests
 
         using var denied = new DeniedDirectory(Path.Combine(temp.Path, "Locked"));
 
-        var findings = await new LiveTreeInspector(calls, new FakeVolumeInventory()).FindOccupiedDirectoriesAsync();
+        var findings = await new LiveTreeInspector(calls, new FakeVolumeInventory()).FindOccupiedDirectoriesAsync(TestContext.Current.CancellationToken);
 
         Assert.False(findings.Complete);
         Assert.Empty(findings.Live);
@@ -246,8 +246,8 @@ public class RunningProcessTableTests
 
         var inspector = new LiveTreeInspector(calls, new FakeVolumeInventory());
 
-        Assert.False((await inspector.FindLiveAsync([new LiveTreeQuery(hidden, hidden)])).Complete);
-        Assert.False((await inspector.FindOccupiedDirectoriesAsync()).Complete);
+        Assert.False((await inspector.FindLiveAsync([new LiveTreeQuery(hidden, hidden)], TestContext.Current.CancellationToken)).Complete);
+        Assert.False((await inspector.FindOccupiedDirectoriesAsync(TestContext.Current.CancellationToken)).Complete);
     }
 
     /// <summary>
@@ -263,7 +263,7 @@ public class RunningProcessTableTests
 
         using var denied = new DeniedDirectory(Path.Combine(temp.Path, "Locked"));
 
-        var findings = await new LiveTreeInspector(calls, new FakeVolumeInventory()).FindLiveChildrenAsync([hidden]);
+        var findings = await new LiveTreeInspector(calls, new FakeVolumeInventory()).FindLiveChildrenAsync([hidden], TestContext.Current.CancellationToken);
 
         Assert.False(findings.Complete);
     }

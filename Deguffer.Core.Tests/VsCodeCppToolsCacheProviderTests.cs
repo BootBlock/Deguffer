@@ -49,7 +49,7 @@ public sealed class VsCodeCppToolsCacheProviderTests : IDisposable
         SymbolicLink.ToDirectory(link, outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(link, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n =>
@@ -58,7 +58,7 @@ public sealed class VsCodeCppToolsCacheProviderTests : IDisposable
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(link, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
         Assert.True(File.Exists(bystander), "a file outside the tool root was destroyed");
@@ -75,9 +75,9 @@ public sealed class VsCodeCppToolsCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Equal(0, plan.EstimatedBytes);
     }
@@ -88,7 +88,7 @@ public sealed class VsCodeCppToolsCacheProviderTests : IDisposable
         var root = CreateCacheRoot();
         CreateAt(root, "ipch", 8192);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(root, "ipch")], plan.TargetedPaths);
         Assert.True(plan.EstimatedBytes > 0);
@@ -101,7 +101,7 @@ public sealed class VsCodeCppToolsCacheProviderTests : IDisposable
         var provider = CreateProvider();
         CreateAt(provider.RootPath, "ipch", 1024);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(provider.RootPath, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.All(plan.TargetedPaths, path => Assert.NotEqual(
@@ -117,7 +117,7 @@ public sealed class VsCodeCppToolsCacheProviderTests : IDisposable
         CreateAt(root, "ipch", 1024);
         var workspace = CreateWorkspaceDatabase(root, "0123456789abcdef0123456789abcdef");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(workspace, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("Leaving", StringComparison.Ordinal)
@@ -140,7 +140,7 @@ public sealed class VsCodeCppToolsCacheProviderTests : IDisposable
         var directory = _temp.CreateDirectory("signature", Guid.NewGuid().ToString("N"));
         File.WriteAllBytes(Path.Combine(directory, fileName), new byte[64]);
 
-        Assert.True(VsCodeCppToolsCacheProvider.WorkspaceDatabase.Matches(directory));
+        Assert.True(VsCodeCppToolsCacheProvider.WorkspaceDatabase.Matches(directory, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -159,7 +159,7 @@ public sealed class VsCodeCppToolsCacheProviderTests : IDisposable
         File.WriteAllBytes(Path.Combine(directory, intruder), new byte[64]);
 
         Assert.False(
-            VsCodeCppToolsCacheProvider.WorkspaceDatabase.Matches(directory),
+            VsCodeCppToolsCacheProvider.WorkspaceDatabase.Matches(directory, TestContext.Current.CancellationToken),
             $"'{intruder}' beside the database should have disqualified the directory.");
     }
 
@@ -175,7 +175,7 @@ public sealed class VsCodeCppToolsCacheProviderTests : IDisposable
         File.WriteAllBytes(Path.Combine(directory, ".BROWSE.VC.DB"), new byte[64]);
         Directory.CreateDirectory(Path.Combine(directory, "nested.BROWSE.VC.DB"));
 
-        Assert.False(VsCodeCppToolsCacheProvider.WorkspaceDatabase.Matches(directory));
+        Assert.False(VsCodeCppToolsCacheProvider.WorkspaceDatabase.Matches(directory, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -183,7 +183,7 @@ public sealed class VsCodeCppToolsCacheProviderTests : IDisposable
     {
         var directory = _temp.CreateDirectory("signature", "empty");
 
-        Assert.False(VsCodeCppToolsCacheProvider.WorkspaceDatabase.Matches(directory));
+        Assert.False(VsCodeCppToolsCacheProvider.WorkspaceDatabase.Matches(directory, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -205,7 +205,7 @@ public sealed class VsCodeCppToolsCacheProviderTests : IDisposable
         // point being that the answer must not come from here.
         EntryTime.Set(workspace, DateTime.UtcNow.AddDays(-400));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
         var step = Assert.Single(plan.Steps.OfType<DeleteDirectoryStep>());
 
         Assert.NotNull(step.LastWritten);
@@ -223,7 +223,7 @@ public sealed class VsCodeCppToolsCacheProviderTests : IDisposable
         var root = CreateCacheRoot();
         CreateAt(root, "ipch", 1024);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
         var step = Assert.Single(plan.Steps.OfType<DeleteDirectoryStep>());
 
         Assert.Null(step.LastWritten);
@@ -242,7 +242,7 @@ public sealed class VsCodeCppToolsCacheProviderTests : IDisposable
         var deselected = CreateWorkspaceDatabase(root, "22223333444455556666777788889999");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var keep = plan.Steps.OfType<DeleteDirectoryStep>()
             .Where(s => s.Path.Equals(chosen, StringComparison.OrdinalIgnoreCase))
@@ -253,7 +253,7 @@ public sealed class VsCodeCppToolsCacheProviderTests : IDisposable
         Assert.Equal([chosen], narrowed.TargetedPaths);
         Assert.Contains(narrowed.ProtectedPaths, p => p.Path.Equals(deselected, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(narrowed);
+        var result = await provider.ExecuteAsync(narrowed, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(chosen));
@@ -273,7 +273,7 @@ public sealed class VsCodeCppToolsCacheProviderTests : IDisposable
         CreateWorkspaceDatabase(root, "aaaabbbbccccddddeeeeffff00001111");
         CreateAt(root, "ipch", 1024);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
         var narrowed = await plan.NarrowedToAsync(plan.Steps);
 
         Assert.Same(plan, narrowed);
@@ -293,7 +293,7 @@ public sealed class VsCodeCppToolsCacheProviderTests : IDisposable
         var unverifiable = CreateAt(root, "22223333444455556666777788889999", 4096);
         var unknown = CreateAt(root, "TelemetryProfile", 512);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(unverifiable, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(unknown, StringComparison.OrdinalIgnoreCase));
@@ -316,11 +316,11 @@ public sealed class VsCodeCppToolsCacheProviderTests : IDisposable
         var unverifiable = CreateAt(root, "22223333444455556666777788889999", 4096);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Directory.Delete(unverifiable, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(unverifiable, StringComparison.OrdinalIgnoreCase));
@@ -338,8 +338,8 @@ public sealed class VsCodeCppToolsCacheProviderTests : IDisposable
         File.WriteAllBytes(Path.Combine(unverifiable, "unexpected.log"), new byte[512]);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(recognised));
@@ -371,12 +371,12 @@ public sealed class VsCodeCppToolsCacheProviderTests : IDisposable
         Assert.True(target.Length > 260, $"Path was only {target.Length} characters.");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(workspace, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.True(plan.EstimatedBytes >= 4096, $"Deep content was not measured: {plan.EstimatedBytes} bytes.");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(LongPath.DirectoryExists(workspace));
@@ -400,7 +400,7 @@ public sealed class VsCodeCppToolsCacheProviderTests : IDisposable
             VsCodeCppToolsCacheProvider.DisposableChildren
                 .Classify("0123456789abcdef0123456789abcdef").Tier);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(workspace, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.All(plan.TargetedPaths, path =>
@@ -420,7 +420,7 @@ public sealed class VsCodeCppToolsCacheProviderTests : IDisposable
             SafetyTier.DoNotTouch,
             VsCodeCppToolsCacheProvider.DisposableChildren.Classify("TelemetryProfile").Tier);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(unknown, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n => n.Message.Contains("TelemetryProfile", StringComparison.Ordinal));
@@ -434,7 +434,7 @@ public sealed class VsCodeCppToolsCacheProviderTests : IDisposable
 
         var provider = new VsCodeCppToolsCacheProvider(
             _environment, new FakeProcessRunner(), new FakeProcessInspector("Code"));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning);
     }
@@ -446,11 +446,11 @@ public sealed class VsCodeCppToolsCacheProviderTests : IDisposable
         CreateAt(root, "ipch", 1024);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Directory.Delete(root, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(root, StringComparison.OrdinalIgnoreCase));
@@ -464,8 +464,8 @@ public sealed class VsCodeCppToolsCacheProviderTests : IDisposable
         var workspace = CreateAt(root, "fedcba9876543210fedcba9876543210", 4096);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(result.BytesReclaimed > 0);
@@ -502,12 +502,12 @@ public sealed class VsCodeCppToolsCacheProviderTests : IDisposable
         Assert.True(deep.Length > 260);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([ipch], plan.TargetedPaths);
         Assert.True(plan.EstimatedBytes >= 4096, $"Deep content was not measured: {plan.EstimatedBytes} bytes.");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(LongPath.DirectoryExists(deep));
@@ -530,9 +530,9 @@ public sealed class VsCodeCppToolsCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains(root));

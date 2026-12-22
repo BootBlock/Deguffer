@@ -66,8 +66,8 @@ public sealed class RecycleBinReachTests : IDisposable
         }
 
         Assert.True(File.Exists(LongPath.Extended(item)), "the fixture holds the name as spelled");
-        Assert.Contains("ends in a dot or a space", _reach.WhyNot([item]).Single());
-        Assert.Null(_reach.WhyNot([sibling]).Single());
+        Assert.Contains("ends in a dot or a space", _reach.WhyNot([item], TestContext.Current.CancellationToken).Single());
+        Assert.Null(_reach.WhyNot([sibling], TestContext.Current.CancellationToken).Single());
     }
 
     /// <summary>
@@ -81,7 +81,7 @@ public sealed class RecycleBinReachTests : IDisposable
         Directory.CreateDirectory(LongPath.Extended(Path.GetDirectoryName(item)!));
         File.WriteAllText(LongPath.Extended(item), "x");
 
-        Assert.Null(_reach.WhyNot([item]).Single());
+        Assert.Null(_reach.WhyNot([item], TestContext.Current.CancellationToken).Single());
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public sealed class RecycleBinReachTests : IDisposable
     {
         var file = FileOfLength(RecycleBinReach.LongestPath, "file");
 
-        Assert.Null(_reach.WhyNot([file]).Single());
+        Assert.Null(_reach.WhyNot([file], TestContext.Current.CancellationToken).Single());
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public sealed class RecycleBinReachTests : IDisposable
     {
         var file = FileOfLength(RecycleBinReach.LongestPath + 1, "file");
 
-        Assert.Contains("260 characters long", _reach.WhyNot([file]).Single());
+        Assert.Contains("260 characters long", _reach.WhyNot([file], TestContext.Current.CancellationToken).Single());
     }
 
     /// <summary>
@@ -111,7 +111,7 @@ public sealed class RecycleBinReachTests : IDisposable
         _temp.CreateFile(10, "folder", "short.txt");
         FileOfLength(RecycleBinReach.LongestPath + 1, Path.Combine("folder", "deep"));
 
-        Assert.Contains("whose path is 260 characters long", _reach.WhyNot([folder]).Single());
+        Assert.Contains("whose path is 260 characters long", _reach.WhyNot([folder], TestContext.Current.CancellationToken).Single());
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public sealed class RecycleBinReachTests : IDisposable
         FileOfLength(RecycleBinReach.LongestPath, Path.Combine("folder", "deep"));
         LongNamedFile(folder, RecycleBinReach.LongestPath);
 
-        Assert.Null(_reach.WhyNot([folder]).Single());
+        Assert.Null(_reach.WhyNot([folder], TestContext.Current.CancellationToken).Single());
     }
 
     /// <summary>
@@ -159,7 +159,7 @@ public sealed class RecycleBinReachTests : IDisposable
         Junction.ToDirectory(link, target);
         var fs = new RecordingFileSystem(WindowsFileSystem.Default);
 
-        Assert.Null(Reach(Limit(megabytes: 1024), fs: fs).WhyNot([folder]).Single());
+        Assert.Null(Reach(Limit(megabytes: 1024), fs: fs).WhyNot([folder], TestContext.Current.CancellationToken).Single());
         Assert.DoesNotContain(fs.Listed, listed => LongPath.Display(listed).StartsWith(link, StringComparison.OrdinalIgnoreCase));
     }
 
@@ -171,8 +171,8 @@ public sealed class RecycleBinReachTests : IDisposable
         var fits = _temp.CreateFile(1024 * 1024, "fits.bin");
         var over = _temp.CreateFile(1024 * 1024 + 1, "over.bin");
 
-        Assert.Null(reach.WhyNot([fits]).Single());
-        Assert.Contains("more than this drive's Recycle Bin can hold", reach.WhyNot([over]).Single());
+        Assert.Null(reach.WhyNot([fits], TestContext.Current.CancellationToken).Single());
+        Assert.Contains("more than this drive's Recycle Bin can hold", reach.WhyNot([over], TestContext.Current.CancellationToken).Single());
     }
 
     /// <summary>The shell deletes a folder outright, whole, where its files together are longer than the bin can hold.</summary>
@@ -184,7 +184,7 @@ public sealed class RecycleBinReachTests : IDisposable
         _temp.CreateFile(600 * 1024, "folder", "a.bin");
         _temp.CreateFile(600 * 1024, "folder", "inner", "b.bin");
 
-        Assert.Contains("more than this drive's Recycle Bin can hold", reach.WhyNot([folder]).Single());
+        Assert.Contains("more than this drive's Recycle Bin can hold", reach.WhyNot([folder], TestContext.Current.CancellationToken).Single());
     }
 
     /// <summary>A folder whose files together are exactly as long as its bin's limit is taken, in whatever folders they are.</summary>
@@ -196,7 +196,7 @@ public sealed class RecycleBinReachTests : IDisposable
         _temp.CreateFile(256 * 1024, "folder", "inner", "b.bin");
         _temp.CreateFile(256 * 1024, "folder", "other", "c.bin");
 
-        Assert.Null(Reach(Limit(megabytes: 1)).WhyNot([folder]).Single());
+        Assert.Null(Reach(Limit(megabytes: 1)).WhyNot([folder], TestContext.Current.CancellationToken).Single());
     }
 
     /// <summary>
@@ -210,12 +210,12 @@ public sealed class RecycleBinReachTests : IDisposable
         var file = _temp.CreateFile(10, "small.bin");
         var noSettings = new FakeUserEnvironment(Path.GetTempPath());
 
-        Assert.Contains("would not say how much", Reach(noSettings).WhyNot([file]).Single());
-        Assert.Contains("or the drive has none", Reach(Limit(megabytes: 1024), held: _ => null).WhyNot([file]).Single());
+        Assert.Contains("would not say how much", Reach(noSettings).WhyNot([file], TestContext.Current.CancellationToken).Single());
+        Assert.Contains("or the drive has none", Reach(Limit(megabytes: 1024), held: _ => null).WhyNot([file], TestContext.Current.CancellationToken).Single());
         Assert.Contains(
             "cannot tell which drive",
             new RecycleBinReach(new FakeVolumeInventory(), new RecycleBinRooms(_ => 0, Limit(1024)), WindowsFileSystem.Default, WalkTuning.Default)
-                .WhyNot([file]).Single());
+                .WhyNot([file], TestContext.Current.CancellationToken).Single());
     }
 
     /// <summary>
@@ -241,7 +241,7 @@ public sealed class RecycleBinReachTests : IDisposable
             _ => new RecycleBinReach(new FakeVolumeInventory(), new RecycleBinRooms(_ => 0, Limit(1024)), fs, WalkTuning.Default),
         };
 
-        Assert.NotNull(reach.WhyNot([folder]).Single());
+        Assert.NotNull(reach.WhyNot([folder], TestContext.Current.CancellationToken).Single());
         Assert.Empty(fs.Listed);
     }
 
@@ -264,7 +264,7 @@ public sealed class RecycleBinReachTests : IDisposable
 
         var fs = new RecordingFileSystem(WindowsFileSystem.Default);
 
-        Assert.Contains("more than this drive's Recycle Bin can hold", Reach(Limit(megabytes: 1), fs: fs).WhyNot([folder]).Single());
+        Assert.Contains("more than this drive's Recycle Bin can hold", Reach(Limit(megabytes: 1), fs: fs).WhyNot([folder], TestContext.Current.CancellationToken).Single());
         Assert.Single(fs.Listed);
     }
 
@@ -285,7 +285,7 @@ public sealed class RecycleBinReachTests : IDisposable
 
         var fs = new RecordingFileSystem(WindowsFileSystem.Default);
 
-        Assert.Contains("whose path is 260 characters long", Reach(Limit(megabytes: 1024), fs: fs, threads: 1).WhyNot([folder]).Single());
+        Assert.Contains("whose path is 260 characters long", Reach(Limit(megabytes: 1024), fs: fs, threads: 1).WhyNot([folder], TestContext.Current.CancellationToken).Single());
         Assert.Equal(2, fs.Listed.Count);
     }
 
@@ -301,7 +301,7 @@ public sealed class RecycleBinReachTests : IDisposable
         _temp.CreateFile(1024 * 1024 + 1, "folder", "a.bin");
         LongNamedFile(folder, RecycleBinReach.LongestPath + 1);
 
-        Assert.Contains("whose path is 260 characters long", Reach(Limit(megabytes: 1)).WhyNot([folder]).Single());
+        Assert.Contains("whose path is 260 characters long", Reach(Limit(megabytes: 1)).WhyNot([folder], TestContext.Current.CancellationToken).Single());
     }
 
     /// <summary>A folder, not only a file, whose path is too long for the bin refuses the folder holding it.</summary>
@@ -312,7 +312,7 @@ public sealed class RecycleBinReachTests : IDisposable
         var inner = Path.Combine(folder, new string('d', RecycleBinReach.LongestPath + 1 - folder.Length - 1));
         Directory.CreateDirectory(LongPath.Extended(inner));
 
-        Assert.Contains("whose path is 260 characters long", _reach.WhyNot([folder]).Single());
+        Assert.Contains("whose path is 260 characters long", _reach.WhyNot([folder], TestContext.Current.CancellationToken).Single());
     }
 
     /// <summary>
@@ -329,7 +329,7 @@ public sealed class RecycleBinReachTests : IDisposable
         _temp.CreateFile(10, "folder", "inner", "a.bin");
         var reach = Reach(Limit(megabytes: 1024), fs: new UnlistableFileSystem(WindowsFileSystem.Default, inner, partWay));
 
-        Assert.StartsWith($"Windows would not list '{inner}'", reach.WhyNot([folder]).Single(), StringComparison.Ordinal);
+        Assert.StartsWith($"Windows would not list '{inner}'", reach.WhyNot([folder], TestContext.Current.CancellationToken).Single(), StringComparison.Ordinal);
     }
 
     /// <summary>§6.3: every folder is listed in the extended form, so a path past MAX_PATH is not cut short.</summary>
@@ -340,7 +340,7 @@ public sealed class RecycleBinReachTests : IDisposable
         _temp.CreateFile(10, "folder", "inner", "a.bin");
         var fs = new RecordingFileSystem(WindowsFileSystem.Default);
 
-        Assert.Null(Reach(Limit(megabytes: 1024), fs: fs).WhyNot([folder]).Single());
+        Assert.Null(Reach(Limit(megabytes: 1024), fs: fs).WhyNot([folder], TestContext.Current.CancellationToken).Single());
         Assert.Equal(2, fs.Listed.Count);
         Assert.All(fs.Listed, listed => Assert.StartsWith(@"\\?\", listed, StringComparison.Ordinal));
     }
@@ -355,7 +355,7 @@ public sealed class RecycleBinReachTests : IDisposable
 
         using var denied = new DeniedDirectory(inner);
 
-        Assert.Contains("would not list", _reach.WhyNot([folder]).Single());
+        Assert.Contains("would not list", _reach.WhyNot([folder], TestContext.Current.CancellationToken).Single());
     }
 
     [Fact]
@@ -363,7 +363,7 @@ public sealed class RecycleBinReachTests : IDisposable
     {
         var file = _temp.CreateFile(10, "small.bin");
 
-        Assert.Contains("set to delete what it is sent", Reach(Limit(megabytes: 1024, keepsNothing: true)).WhyNot([file]).Single());
+        Assert.Contains("set to delete what it is sent", Reach(Limit(megabytes: 1024, keepsNothing: true)).WhyNot([file], TestContext.Current.CancellationToken).Single());
     }
 
     /// <summary>
@@ -388,7 +388,7 @@ public sealed class RecycleBinReachTests : IDisposable
             WindowsFileSystem.Default,
             WalkTuning.Default);
 
-        var answers = reach.WhyNot([fits, over, onOther, throughAlias, Path.Combine(_temp.Path, "gone.bin")]);
+        var answers = reach.WhyNot([fits, over, onOther, throughAlias, Path.Combine(_temp.Path, "gone.bin")], TestContext.Current.CancellationToken);
 
         Assert.Null(answers[0]);
         Assert.Contains("more than this drive's Recycle Bin can hold", answers[1], StringComparison.Ordinal);
@@ -418,7 +418,7 @@ public sealed class RecycleBinReachTests : IDisposable
             }),
             _reach);
 
-        var outcomes = bin.Recycle([file, beside]);
+        var outcomes = bin.Recycle([file, beside], TestContext.Current.CancellationToken);
 
         Assert.Equal([beside], handed);
         Assert.False(outcomes[0].Removed);
@@ -426,7 +426,7 @@ public sealed class RecycleBinReachTests : IDisposable
         Assert.True(outcomes[1].Removed);
 
         // The reason the bin gives, then what became of the item, so a refusal at the removal says both.
-        Assert.StartsWith(bin.WhyItCannotTake([file]).Single()!, outcomes[0].Message, StringComparison.Ordinal);
+        Assert.StartsWith(bin.WhyItCannotTake([file], TestContext.Current.CancellationToken).Single()!, outcomes[0].Message, StringComparison.Ordinal);
         Assert.EndsWith("it is still where it was.", outcomes[0].Message, StringComparison.Ordinal);
     }
 

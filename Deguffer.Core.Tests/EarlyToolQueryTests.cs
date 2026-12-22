@@ -50,7 +50,7 @@ public sealed class EarlyToolQueryTests : IDisposable
         var row = new NpmCacheProvider(_environment, runner, FakeProcessInspector.NothingRunning);
         var planner = new CleanupPlanner([.. Ahead(asked.Task), row]);
 
-        var findings = await planner.PlanAllAsync().WaitAsync(Deadline);
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken).WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
         Assert.Single(runner.Invocations, run => run.Arguments.Contains("config get cache", StringComparison.Ordinal));
         var step = Assert.IsType<RunCommandStep>(Assert.Single(Assert.Single(findings, finding => finding.Provider == row).Plan!.Steps));
@@ -110,7 +110,7 @@ public sealed class EarlyToolQueryTests : IDisposable
         var querying = Enumerable.Range(0, PassStart.ToolsAtOnce + 1)
             .Select(i => new FakeCleanupProvider($"tool-{i}") { EarlyQuery = Query });
 
-        await new CleanupPlanner([watcher, .. querying]).PlanAllAsync().WaitAsync(Deadline);
+        await new CleanupPlanner([watcher, .. querying]).PlanAllAsync(ct: TestContext.Current.CancellationToken).WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
         Assert.Equal(PassStart.ToolsAtOnce, heldAtOnce);
         Assert.Equal(0, Volatile.Read(ref running));
@@ -159,7 +159,7 @@ public sealed class EarlyToolQueryTests : IDisposable
             .Select(i => new FakeCleanupProvider($"tool-{i}") { EarlyQuery = Query });
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => new CleanupPlanner([canceller, .. querying]).PlanAllAsync(ct: cts.Token).WaitAsync(Deadline));
+            () => new CleanupPlanner([canceller, .. querying]).PlanAllAsync(ct: cts.Token).WaitAsync(Deadline, TestContext.Current.CancellationToken));
 
         Assert.Equal(0, Volatile.Read(ref running));
     }

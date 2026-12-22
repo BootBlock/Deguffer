@@ -44,7 +44,7 @@ public sealed class CushionShadersTests
         Assert.False(warming.IsCompleted);
 
         released.Set();
-        await warming.WaitAsync(Patience);
+        await warming.WaitAsync(Patience, TestContext.Current.CancellationToken);
 
         using var device = new CanvasDevice(forceSoftwareRenderer: true);
         using var first = CushionRenderer.For(device, shaders) ?? throw new InvalidOperationException("WARP cannot run the cushion shaders.");
@@ -71,12 +71,12 @@ public sealed class CushionShadersTests
         var warming = shaders.Warm();
         var asking = Task.Run(() => shaders.Value);
 
-        await Task.WhenAny(asking, Task.Delay(TimeSpan.FromMilliseconds(100)));
+        await Task.WhenAny(asking, Task.Delay(TimeSpan.FromMilliseconds(100), TestContext.Current.CancellationToken));
 
         Assert.False(asking.IsCompleted);
 
         released.Set();
-        var (vertices, pixels) = await asking.WaitAsync(Patience);
+        var (vertices, pixels) = await asking.WaitAsync(Patience, TestContext.Current.CancellationToken);
 
         Assert.Same(vertices, (await warming).Vertices);
         Assert.Same(pixels, (await warming).Pixels);
@@ -122,6 +122,6 @@ public sealed class CushionShadersTests
             return new MapGraphics(CompositionDevice.For(compositor), shaders);
         });
 
-        Assert.True(started.Wait(Patience));
+        Assert.True(started.Wait(Patience, TestContext.Current.CancellationToken));
     }
 }

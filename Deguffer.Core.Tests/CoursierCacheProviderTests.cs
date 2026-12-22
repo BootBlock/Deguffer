@@ -36,9 +36,9 @@ public sealed class CoursierCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Equal(0, plan.EstimatedBytes);
     }
@@ -51,9 +51,9 @@ public sealed class CoursierCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [Path.Combine(ArtefactCache, "http"), Path.Combine(ArtefactCache, "https")],
@@ -79,7 +79,7 @@ public sealed class CoursierCacheProviderTests : IDisposable
         CreateAt(ArtefactCache, "https", 4096);
         var kept = CreateAt(CacheHome, sibling, 8192);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.All(plan.TargetedPaths, path =>
             Assert.False(LongPath.Contains(path, kept) || LongPath.Contains(kept, path), $"{path} overlaps {kept}."));
@@ -100,8 +100,8 @@ public sealed class CoursierCacheProviderTests : IDisposable
         var installed = CreateAt(_environment.LocalAppData, @"Coursier\data\bin", 1024);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(result.BytesReclaimed > 0);
@@ -123,12 +123,12 @@ public sealed class CoursierCacheProviderTests : IDisposable
         var arc = Path.Combine(CacheHome, "arc");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // The over-broad rule §5.6 exists to catch: the whole Cache folder treated as the cache.
         Directory.Delete(arc, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(arc, StringComparison.OrdinalIgnoreCase));
@@ -142,7 +142,7 @@ public sealed class CoursierCacheProviderTests : IDisposable
 
         Assert.Equal(SafetyTier.DoNotTouch, CoursierCacheProvider.ArtefactChildren.Classify("something-a-later-coursier-added").Tier);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(unknown, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.ProtectedPaths, p =>
@@ -161,7 +161,7 @@ public sealed class CoursierCacheProviderTests : IDisposable
 
         Assert.Equal(moved, provider.ResolveArtefactCache());
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(moved, "https")], plan.TargetedPaths);
         Assert.DoesNotContain(stale, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -177,7 +177,7 @@ public sealed class CoursierCacheProviderTests : IDisposable
         InstallJdk(moved);
         _environment.WithEnvironmentVariable("COURSIER_ARCHIVE_CACHE", moved);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(moved, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
@@ -196,12 +196,12 @@ public sealed class CoursierCacheProviderTests : IDisposable
         _environment.WithEnvironmentVariable("COURSIER_ARCHIVE_CACHE", Path.Combine(https, "runtimes"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(ArtefactCache, "http")], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(https, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(java));
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -218,7 +218,7 @@ public sealed class CoursierCacheProviderTests : IDisposable
         var java = InstallJdk(arc);
         _environment.WithEnvironmentVariable(CoursierCacheProvider.CacheVariable, arc);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -237,7 +237,7 @@ public sealed class CoursierCacheProviderTests : IDisposable
         InstallJdk(Path.Combine(CacheHome, "arc"));
         _environment.WithEnvironmentVariable(CoursierCacheProvider.CacheVariable, CacheHome);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(CacheHome, "https")], plan.TargetedPaths);
         Assert.Single(plan.Notes, n => n.Message.Contains("'arc'", StringComparison.Ordinal));
@@ -254,9 +254,9 @@ public sealed class CoursierCacheProviderTests : IDisposable
         var provider = CreateProvider();
 
         Assert.Null(provider.ResolveArtefactCache());
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains("root of a drive", StringComparison.Ordinal));
@@ -268,7 +268,7 @@ public sealed class CoursierCacheProviderTests : IDisposable
         CreateAt(ArtefactCache, "https", 4096);
         _environment.WithEnvironmentVariable(CoursierCacheProvider.CacheVariable, @"cache\coursier");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains(ConfiguredFolder.NotAFullPath, StringComparison.Ordinal));
@@ -283,7 +283,7 @@ public sealed class CoursierCacheProviderTests : IDisposable
         Directory.CreateDirectory(CacheHome);
         DirectoryLink.Create(kind, ArtefactCache, outside);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(Directory.Exists(stranger));
@@ -295,7 +295,7 @@ public sealed class CoursierCacheProviderTests : IDisposable
     {
         CreateAt(ArtefactCache, "https", 1024);
 
-        var plan = await CreateProvider(new FakeProcessInspector("java")).PlanAsync();
+        var plan = await CreateProvider(new FakeProcessInspector("java")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning);
     }
@@ -393,7 +393,7 @@ public sealed class CoursierCacheProviderTests : IDisposable
         var policy = await WiredPolicyAsync(provider);
 
         Assert.False(policy.MayRemove(Path.Combine(shared, "https")).IsAllowed);
-        Assert.True((await provider.PlanAsync()).TargetedPaths.Count == 0);
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths.Count == 0);
         Assert.True(File.Exists(java));
     }
 
@@ -408,7 +408,7 @@ public sealed class CoursierCacheProviderTests : IDisposable
         InstallJdk(arc);
         _environment.WithEnvironmentVariable(CoursierCacheProvider.CacheVariable, arc);
 
-        var places = await CreateProvider().CleanedPlacesAsync();
+        var places = await CreateProvider().CleanedPlacesAsync(TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(places, place => LongPath.Contains(arc, place.Path));
         Assert.Contains(places, place => place.Path.Equals(Path.Combine(ArtefactCache, "https"), StringComparison.OrdinalIgnoreCase));
@@ -452,11 +452,11 @@ public sealed class CoursierCacheProviderTests : IDisposable
 
         var provider = new CoursierCacheProvider(
             _environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning, system: _system, volumes: volumes);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(ArtefactCache, "http")], plan.TargetedPaths);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(java));
         Assert.True(result.Verification!.Passed, result.Verification.Summary);

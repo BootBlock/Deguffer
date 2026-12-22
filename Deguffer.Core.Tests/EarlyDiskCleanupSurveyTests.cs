@@ -26,7 +26,7 @@ public sealed class EarlyDiskCleanupSurveyTests : IDisposable
         var handlers = FakeDiskCleanupHandlers.FindingNothing();
         var survey = new EarlyDiskCleanupSurvey(handlers, Handler, Volume, DiskCleanupQuestion.Measures, TestContext.Current.CancellationToken);
 
-        var answer = await survey.TakeAsync().WaitAsync(Hung);
+        var answer = await survey.TakeAsync().WaitAsync(Hung, TestContext.Current.CancellationToken);
 
         Assert.Equal(DiskCleanupAnswer.NothingToClear, answer.Answer);
         Assert.Equal([(Handler, DiskCleanupQuestion.Measures)], handlers.Surveyed);
@@ -38,9 +38,9 @@ public sealed class EarlyDiskCleanupSurveyTests : IDisposable
     {
         var handlers = FakeDiskCleanupHandlers.Measuring(_endless.Task);
         var survey = new EarlyDiskCleanupSurvey(handlers, Handler, Volume, DiskCleanupQuestion.Measures, TestContext.Current.CancellationToken);
-        await handlers.SurveyStarted.WaitAsync(Hung);
+        await handlers.SurveyStarted.WaitAsync(Hung, TestContext.Current.CancellationToken);
 
-        await survey.DiscardAsync().WaitAsync(Hung);
+        await survey.DiscardAsync().WaitAsync(Hung, TestContext.Current.CancellationToken);
 
         Assert.Equal([(Handler, true)], handlers.Returned);
     }
@@ -55,11 +55,11 @@ public sealed class EarlyDiskCleanupSurveyTests : IDisposable
         using var pass = new CancellationTokenSource();
         var handlers = FakeDiskCleanupHandlers.Measuring(_endless.Task, DiskCleanupAnswer.NothingToClear);
         var survey = new EarlyDiskCleanupSurvey(handlers, Handler, Volume, DiskCleanupQuestion.Measures, pass.Token);
-        await handlers.SurveyStarted.WaitAsync(Hung);
+        await handlers.SurveyStarted.WaitAsync(Hung, TestContext.Current.CancellationToken);
 
         await pass.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => survey.TakeAsync().WaitAsync(Hung));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => survey.TakeAsync().WaitAsync(Hung, TestContext.Current.CancellationToken));
         Assert.Equal([(Handler, true)], handlers.Returned);
     }
 
@@ -68,9 +68,9 @@ public sealed class EarlyDiskCleanupSurveyTests : IDisposable
     {
         var handlers = FakeDiskCleanupHandlers.FailingOnceStopped(new InvalidCastException("Not an IEmptyVolumeCache."));
         var survey = new EarlyDiskCleanupSurvey(handlers, Handler, Volume, DiskCleanupQuestion.Measures, TestContext.Current.CancellationToken);
-        await handlers.SurveyStarted.WaitAsync(Hung);
+        await handlers.SurveyStarted.WaitAsync(Hung, TestContext.Current.CancellationToken);
 
-        await survey.DiscardAsync().WaitAsync(Hung);
+        await survey.DiscardAsync().WaitAsync(Hung, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -79,11 +79,11 @@ public sealed class EarlyDiskCleanupSurveyTests : IDisposable
         var handlers = FakeDiskCleanupHandlers.FailingOnceStopped(new InvalidCastException("Not an IEmptyVolumeCache."));
         using var pass = new CancellationTokenSource();
         var survey = new EarlyDiskCleanupSurvey(handlers, Handler, Volume, DiskCleanupQuestion.Measures, pass.Token);
-        await handlers.SurveyStarted.WaitAsync(Hung);
+        await handlers.SurveyStarted.WaitAsync(Hung, TestContext.Current.CancellationToken);
 
         await pass.CancelAsync();
 
-        await Assert.ThrowsAsync<InvalidCastException>(() => survey.TakeAsync().WaitAsync(Hung));
+        await Assert.ThrowsAsync<InvalidCastException>(() => survey.TakeAsync().WaitAsync(Hung, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -91,9 +91,9 @@ public sealed class EarlyDiskCleanupSurveyTests : IDisposable
     {
         var handlers = FakeDiskCleanupHandlers.FindingNothing();
         var survey = new EarlyDiskCleanupSurvey(handlers, Handler, Volume, DiskCleanupQuestion.Measures, TestContext.Current.CancellationToken);
-        await survey.TakeAsync().WaitAsync(Hung);
+        await survey.TakeAsync().WaitAsync(Hung, TestContext.Current.CancellationToken);
 
-        await survey.DiscardAsync().WaitAsync(Hung);
+        await survey.DiscardAsync().WaitAsync(Hung, TestContext.Current.CancellationToken);
 
         Assert.Equal([(Handler, false)], handlers.Returned);
     }
@@ -104,7 +104,7 @@ public sealed class EarlyDiskCleanupSurveyTests : IDisposable
         var handlers = FakeDiskCleanupHandlers.Measuring(_endless.Task);
         var survey = new EarlyDiskCleanupSurvey(handlers, Handler, Volume, DiskCleanupQuestion.Measures, TestContext.Current.CancellationToken);
 
-        await survey.DiscardAsync().WaitAsync(Hung);
+        await survey.DiscardAsync().WaitAsync(Hung, TestContext.Current.CancellationToken);
 
         await Assert.ThrowsAsync<InvalidOperationException>(survey.TakeAsync);
     }
@@ -114,11 +114,11 @@ public sealed class EarlyDiskCleanupSurveyTests : IDisposable
     {
         var handlers = FakeDiskCleanupHandlers.Measuring(_endless.Task);
         var survey = new EarlyDiskCleanupSurvey(handlers, Handler, Volume, DiskCleanupQuestion.Measures, TestContext.Current.CancellationToken);
-        await handlers.SurveyStarted.WaitAsync(Hung);
+        await handlers.SurveyStarted.WaitAsync(Hung, TestContext.Current.CancellationToken);
 
         survey.Abandon();
 
-        await handlers.SurveyReturned.WaitAsync(Hung);
+        await handlers.SurveyReturned.WaitAsync(Hung, TestContext.Current.CancellationToken);
         Assert.Equal([(Handler, true)], handlers.Returned);
     }
 }

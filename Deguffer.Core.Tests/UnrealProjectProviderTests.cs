@@ -36,8 +36,8 @@ public sealed class UnrealProjectProviderTests : IDisposable
         var intermediate = BuildDirectoryFixture.CreateUnrealProject(project);
         var derived = BuildDirectoryFixture.CreateUnrealProject(project, directoryName: "DerivedDataCache");
 
-        var intermediatePlan = await Intermediate().PlanAsync();
-        var derivedPlan = await DerivedData().PlanAsync();
+        var intermediatePlan = await Intermediate().PlanAsync(ct: TestContext.Current.CancellationToken);
+        var derivedPlan = await DerivedData().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([intermediate], intermediatePlan.TargetedPaths);
         Assert.Equal([derived], derivedPlan.TargetedPaths);
@@ -69,7 +69,7 @@ public sealed class UnrealProjectProviderTests : IDisposable
 
         foreach (var provider in new BuildDirectoryProvider[] { Intermediate(), DerivedData() })
         {
-            var plan = await provider.PlanAsync();
+            var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
             foreach (var survivor in survivors)
             {
@@ -77,8 +77,8 @@ public sealed class UnrealProjectProviderTests : IDisposable
                     p.Path.Equals(survivor, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
             }
 
-            Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
-            Assert.True((await provider.VerifyAsync(plan)).Passed);
+            Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
+            Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
         }
 
         Assert.False(Directory.Exists(intermediate));
@@ -105,7 +105,7 @@ public sealed class UnrealProjectProviderTests : IDisposable
             Path.Combine(project, "Plugins", "Weather"), descriptor: "Weather.uplugin");
         var engine = BuildDirectoryFixture.CreateUnrealProject(Path.Combine(root, "UE5", "Engine"), descriptor: null);
 
-        var plan = await Intermediate().PlanAsync();
+        var plan = await Intermediate().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([intermediate], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(plugin, StringComparison.OrdinalIgnoreCase));
@@ -125,7 +125,7 @@ public sealed class UnrealProjectProviderTests : IDisposable
         var project = Path.Combine(ApproveRoot(), "Shooter");
         var intermediate = BuildDirectoryFixture.CreateUnrealProject(project, descriptor: lookalike);
 
-        var plan = await Intermediate().PlanAsync();
+        var plan = await Intermediate().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(Directory.Exists(intermediate));
@@ -137,7 +137,7 @@ public sealed class UnrealProjectProviderTests : IDisposable
         var project = Path.Combine(ApproveRoot(), "Shooter");
         var intermediate = BuildDirectoryFixture.CreateUnrealProject(project, descriptor: "Anything At All.UPROJECT");
 
-        Assert.Equal([intermediate], (await Intermediate().PlanAsync()).TargetedPaths);
+        Assert.Equal([intermediate], (await Intermediate().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>
@@ -150,7 +150,7 @@ public sealed class UnrealProjectProviderTests : IDisposable
     {
         BuildDirectoryFixture.CreateUnrealProject(Path.Combine(ApproveRoot(), "Shooter"));
 
-        var plan = await Intermediate(new FakeProcessInspector("UnrealEditor")).PlanAsync();
+        var plan = await Intermediate(new FakeProcessInspector("UnrealEditor")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n =>
@@ -162,7 +162,7 @@ public sealed class UnrealProjectProviderTests : IDisposable
     {
         ApproveRoot();
 
-        var plan = await Intermediate(new FakeProcessInspector("UnrealEditor")).PlanAsync();
+        var plan = await Intermediate(new FakeProcessInspector("UnrealEditor")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("UnrealEditor", StringComparison.Ordinal));
     }
@@ -188,7 +188,7 @@ public sealed class UnrealProjectProviderTests : IDisposable
         using (File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Read))
         {
             var provider = Intermediate(live: new LiveTreeInspector());
-            var plan = await provider.PlanAsync();
+            var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
             Assert.Empty(plan.TargetedPaths);
             Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(intermediate, StringComparison.OrdinalIgnoreCase));
@@ -197,7 +197,7 @@ public sealed class UnrealProjectProviderTests : IDisposable
         }
 
         // The same log, closed: the editor has exited, and the project is offered.
-        Assert.Equal([intermediate], (await Intermediate(live: new LiveTreeInspector()).PlanAsync()).TargetedPaths);
+        Assert.Equal([intermediate], (await Intermediate(live: new LiveTreeInspector()).PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>
@@ -216,7 +216,7 @@ public sealed class UnrealProjectProviderTests : IDisposable
         File.WriteAllText(Path.Combine(logs, "notes.txt"), string.Empty);
 
         var inspector = new FakeLiveTreeInspector();
-        await Intermediate(live: inspector).PlanAsync();
+        await Intermediate(live: inspector).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { Path.Combine(logs, "Shooter.log"), Path.Combine(logs, "Shooter_2.log") }.Order(StringComparer.OrdinalIgnoreCase),

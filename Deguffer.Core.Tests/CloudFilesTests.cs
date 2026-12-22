@@ -221,7 +221,7 @@ public sealed class CloudFilesTests : IDisposable
 
         while (_root.FetchRequests == 0 && clock.Elapsed < TimeSpan.FromSeconds(10))
         {
-            await Task.Delay(50);
+            await Task.Delay(50, TestContext.Current.CancellationToken);
         }
 
         Assert.True(_root.FetchRequests > 0, "Reading the file's data asked the sync app for nothing.");

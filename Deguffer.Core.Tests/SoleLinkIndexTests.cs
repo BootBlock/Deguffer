@@ -66,10 +66,10 @@ public class SoleLinkIndexTests
         using var pass = scanner.Hold();
 
         // The rows beside the store build the index, as an elevated pass's do.
-        await scanner.MeasureAsync(path);
+        await scanner.MeasureAsync(path, ct: TestContext.Current.CancellationToken);
 
-        var walked = await HardLinkAwareScanner.Default.MeasureAsync(store);
-        var indexed = await scanner.HardLinks.MeasureAsync(store);
+        var walked = await HardLinkAwareScanner.Default.MeasureAsync(store, ct: TestContext.Current.CancellationToken);
+        var indexed = await scanner.HardLinks.MeasureAsync(store, ct: TestContext.Current.CancellationToken);
 
         // Two routes, or this compares a number with itself.
         Assert.Equal(ScanStrategy.ParallelEnumeration, walked.Strategy);
@@ -99,7 +99,7 @@ public class SoleLinkIndexTests
         var sources = FakeMftSourceFactory.Serving(path[0], fixture);
         var scanner = Scanner(sources, RouteTuners.Table);
 
-        var walked = await scanner.HardLinks.MeasureAsync(Path.Combine(path, "store"));
+        var walked = await scanner.HardLinks.MeasureAsync(Path.Combine(path, "store"), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, sources.OpenCount);
         Assert.Equal(ScanStrategy.ParallelEnumeration, walked.Strategy);
@@ -122,10 +122,10 @@ public class SoleLinkIndexTests
 
         using var pass = scanner.Hold();
 
-        await scanner.MeasureAsync(path);
+        await scanner.MeasureAsync(path, ct: TestContext.Current.CancellationToken);
 
-        var measured = await scanner.HardLinks.MeasureAsync(store);
-        var inner = await scanner.HardLinks.MeasureAsync(Path.Combine(store, "inner"));
+        var measured = await scanner.HardLinks.MeasureAsync(store, ct: TestContext.Current.CancellationToken);
+        var inner = await scanner.HardLinks.MeasureAsync(Path.Combine(store, "inner"), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.ParallelEnumeration, measured.Strategy);
         Assert.Equal(FallbackReason.None, measured.Fallback);
@@ -153,9 +153,9 @@ public class SoleLinkIndexTests
         try
         {
             // The row beside the store starts the build, and its walk answers while the table is held.
-            await scanner.MeasureAsync(path).AsTask().WaitAsync(TimeSpan.FromSeconds(30));
+            await scanner.MeasureAsync(path, ct: TestContext.Current.CancellationToken).AsTask().WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
-            var walked = await scanner.HardLinks.MeasureAsync(Path.Combine(path, "store")).AsTask().WaitAsync(TimeSpan.FromSeconds(30));
+            var walked = await scanner.HardLinks.MeasureAsync(Path.Combine(path, "store"), ct: TestContext.Current.CancellationToken).AsTask().WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
             Assert.Equal(1, sources.OpenCount);
             Assert.Equal(ScanStrategy.ParallelEnumeration, walked.Strategy);
@@ -187,13 +187,13 @@ public class SoleLinkIndexTests
 
         // The row beside the store starts the build, which reads nothing until it is released.
         var building = volumes.Get(path[0]);
-        var measuring = store.MeasureAsync(Path.Combine(path, "store")).AsTask();
+        var measuring = store.MeasureAsync(Path.Combine(path, "store"), ct: TestContext.Current.CancellationToken).AsTask();
 
         Assert.False(building.IsCompleted);
         Assert.False(measuring.IsCompleted);
 
         sources.Release();
-        var indexed = await measuring.WaitAsync(TimeSpan.FromSeconds(30));
+        var indexed = await measuring.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
         Assert.Equal(1, sources.OpenCount);
         Assert.Equal(ScanStrategy.MasterFileTable, indexed.Strategy);
@@ -219,7 +219,7 @@ public class SoleLinkIndexTests
             .AddHardLinkedFile(23, [(Store, "aliased-name.bin")], allocated: 2048, logical: 2048, alias: "ALIASE~1.BIN")
             .Build();
 
-        Assert.True(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out var index));
+        Assert.True(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out var index, TestContext.Current.CancellationToken));
 
         var sole = index.TryMeasure(StorePath, [MinimumAge.Off], keepRoot: false, MftVolumeIndex.NothingLeftOut, TestContext.Current.CancellationToken, LinkCounting.SoleName)!;
         var each = index.TryMeasure(StorePath, [MinimumAge.Off], keepRoot: false, MftVolumeIndex.NothingLeftOut, TestContext.Current.CancellationToken, LinkCounting.EachName)!;

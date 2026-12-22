@@ -57,8 +57,8 @@ public sealed class RowDeclarationReadingTests
 
         try
         {
-            Assert.True(await declarations.OfferedByARowAsync(Path.Combine(Gradle, "caches")).WaitAsync(Patience));
-            Assert.False(await declarations.OfferedByARowAsync(Path.Combine(Gradle, "gradle.properties")).WaitAsync(Patience));
+            Assert.True(await declarations.OfferedByARowAsync(Path.Combine(Gradle, "caches"), TestContext.Current.CancellationToken).WaitAsync(Patience, TestContext.Current.CancellationToken));
+            Assert.False(await declarations.OfferedByARowAsync(Path.Combine(Gradle, "gradle.properties"), TestContext.Current.CancellationToken).WaitAsync(Patience, TestContext.Current.CancellationToken));
             Assert.False(entered.IsSet, "a question about Gradle's home read the row scoped to Claude Code's folder.");
         }
         finally
@@ -67,7 +67,7 @@ public sealed class RowDeclarationReadingTests
         }
 
         // The slow row still answers for its own folder.
-        Assert.True(await declarations.OfferedByARowAsync(Path.Combine(Claude, "cache")).WaitAsync(Patience));
+        Assert.True(await declarations.OfferedByARowAsync(Path.Combine(Claude, "cache"), TestContext.Current.CancellationToken).WaitAsync(Patience, TestContext.Current.CancellationToken));
         Assert.True(entered.IsSet);
     }
 
@@ -81,7 +81,7 @@ public sealed class RowDeclarationReadingTests
         var profile = Path.Combine(Tools, "Vendor", "Browser", "User Data", "Default");
         var declarations = Admitted(new DeclaringRow(() => [Offering(profile, "Cache")], scope: ToolRootScope.Under(Tools)));
 
-        Assert.True(await declarations.OfferedByARowAsync(Path.Combine(profile, "Cache")));
+        Assert.True(await declarations.OfferedByARowAsync(Path.Combine(profile, "Cache"), TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -102,11 +102,11 @@ public sealed class RowDeclarationReadingTests
             },
             scope: ToolRootScope.Under(@"\\?\" + Gradle + @"\")));
 
-        Assert.False(await declarations.OfferedByARowAsync(Path.Combine(toolbox, "caches")));
+        Assert.False(await declarations.OfferedByARowAsync(Path.Combine(toolbox, "caches"), TestContext.Current.CancellationToken));
         Assert.Equal(0, reads);
 
-        Assert.True(await declarations.OfferedByARowAsync(Path.Combine(Gradle, "caches")));
-        Assert.True(await declarations.OfferedByARowAsync(@"\\?\" + Path.Combine(Gradle, "caches")));
+        Assert.True(await declarations.OfferedByARowAsync(Path.Combine(Gradle, "caches"), TestContext.Current.CancellationToken));
+        Assert.True(await declarations.OfferedByARowAsync(@"\\?\" + Path.Combine(Gradle, "caches"), TestContext.Current.CancellationToken));
         Assert.Equal(1, reads);
     }
 
@@ -118,7 +118,7 @@ public sealed class RowDeclarationReadingTests
             () => throw new InvalidOperationException("A row that declares no root was read."),
             scope: ToolRootScope.None));
 
-        Assert.False(await declarations.OfferedByARowAsync(Path.Combine(Gradle, "caches")));
+        Assert.False(await declarations.OfferedByARowAsync(Path.Combine(Gradle, "caches"), TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -135,13 +135,13 @@ public sealed class RowDeclarationReadingTests
             return [Offering(Gradle, "caches"), Offering(Claude, "cache")];
         }));
 
-        Assert.True(await declarations.OfferedByARowAsync(Path.Combine(Gradle, "caches")));
-        Assert.True(await declarations.OfferedByARowAsync(Path.Combine(Claude, "cache")));
+        Assert.True(await declarations.OfferedByARowAsync(Path.Combine(Gradle, "caches"), TestContext.Current.CancellationToken));
+        Assert.True(await declarations.OfferedByARowAsync(Path.Combine(Claude, "cache"), TestContext.Current.CancellationToken));
         Assert.Equal(1, reads);
 
         declarations.Invalidate();
 
-        Assert.True(await declarations.OfferedByARowAsync(Path.Combine(Gradle, "caches")));
+        Assert.True(await declarations.OfferedByARowAsync(Path.Combine(Gradle, "caches"), TestContext.Current.CancellationToken));
         Assert.Equal(2, reads);
     }
 
@@ -165,7 +165,7 @@ public sealed class RowDeclarationReadingTests
                     return [];
                 })),
             ])
-            .OfferedByARowAsync(Path.Combine(Gradle, "caches"));
+            .OfferedByARowAsync(Path.Combine(Gradle, "caches"), TestContext.Current.CancellationToken);
 
         Assert.Equal(rows, metTheOthers.Count);
         Assert.All(metTheOthers, Assert.True);
@@ -212,7 +212,7 @@ public sealed class RowDeclarationReadingTests
                     return [];
                 })),
             ])
-            .OfferedByARowAsync(Path.Combine(Gradle, "caches"));
+            .OfferedByARowAsync(Path.Combine(Gradle, "caches"), TestContext.Current.CancellationToken);
 
         Assert.Equal(atOnce, most);
     }
@@ -234,7 +234,7 @@ public sealed class RowDeclarationReadingTests
                     return [];
                 })),
             ])
-            .OfferedByARowAsync(Path.Combine(Gradle, "caches"));
+            .OfferedByARowAsync(Path.Combine(Gradle, "caches"), TestContext.Current.CancellationToken);
 
         Assert.Equal(3, seen.Count);
         Assert.All(seen, read => Assert.Equal((false, true), read));

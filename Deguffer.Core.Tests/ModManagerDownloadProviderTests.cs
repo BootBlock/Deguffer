@@ -93,10 +93,10 @@ public sealed class ModManagerDownloadProviderTests : IDisposable
         var staged = Write(Path.Combine(_environment.RoamingAppData, "Vortex", "skyrimse", "mods", "SkyUI", "SkyUI_SE.esp"));
 
         var provider = Provider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var text = Messages(plan);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(plan.Steps);
         Assert.True(plan.ReportsOnly);
         Assert.Equal(SafetyTier.UserData, plan.Tier);
@@ -108,7 +108,7 @@ public sealed class ModManagerDownloadProviderTests : IDisposable
         Assert.Contains(ModManagerRoutes.WhyNothingIsOffered, text, StringComparison.Ordinal);
         Assert.DoesNotContain(ModManagerRoutes.ModOrganizerRoute, text, StringComparison.Ordinal);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(skyrim));
         Assert.True(File.Exists(fallout));
@@ -122,7 +122,7 @@ public sealed class ModManagerDownloadProviderTests : IDisposable
         var shared = Path.Combine(_system.ProgramData, "vortex", "downloads");
         Write(Path.Combine(shared, "skyrimse", "SkyUI.7z"));
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains($"Vortex's shared downloads, '{shared}', take", Messages(plan), StringComparison.Ordinal);
     }
@@ -147,7 +147,7 @@ public sealed class ModManagerDownloadProviderTests : IDisposable
         Write(installed + ModOrganizerArchives.MetaExtension + ModOrganizerArchives.MetaExtension, text: "[General]\r\ninstalled=true\r\n");
 
         var provider = Provider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var text = Messages(plan);
 
         Assert.Empty(plan.Steps);
@@ -161,7 +161,7 @@ public sealed class ModManagerDownloadProviderTests : IDisposable
         Assert.Contains(ModManagerRoutes.ModOrganizerRoute, text, StringComparison.Ordinal);
         Assert.DoesNotContain(ModManagerRoutes.VortexRoute, text, StringComparison.Ordinal);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(installed));
         Assert.True(File.Exists(uninstalled + ModOrganizerArchives.MetaExtension));
@@ -193,7 +193,7 @@ public sealed class ModManagerDownloadProviderTests : IDisposable
 
         try
         {
-            plan = await provider.PlanAsync().WaitAsync(TimeSpan.FromSeconds(30));
+            plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         }
         finally
         {
@@ -241,7 +241,7 @@ public sealed class ModManagerDownloadProviderTests : IDisposable
         Archive(downloads, "Folder.7z", 11000, meta: null);
         Directory.CreateDirectory(Path.Combine(downloads, "Folder.7z" + ModOrganizerArchives.MetaExtension));
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(
             $"Of that, {FreeSpace.Format(installed)} is archives Mod Organizer 2 lists as installed, and "
@@ -263,7 +263,7 @@ public sealed class ModManagerDownloadProviderTests : IDisposable
 
         var provider = Provider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(ModOrganizerInstances.Read(_environment, _system, new FakeVolumeInventory()).Instances);
     }
 
@@ -303,7 +303,7 @@ public sealed class ModManagerDownloadProviderTests : IDisposable
                 + $"2\\executable={Path.Combine(installed, "ModOrganizer.exe").Replace('\\', '/')}\r\n");
 
         var instance = Assert.Single(ModOrganizerInstances.Read(_environment, _system, new FakeVolumeInventory()).Instances);
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(instance.Portable);
         Assert.Equal(portable, instance.Folder);
@@ -325,15 +325,15 @@ public sealed class ModManagerDownloadProviderTests : IDisposable
         Instance("Skyrim", $"download_directory={QtEscaped(own)}");
 
         var provider = Provider();
-        var plan = await provider.PlanAsync();
-        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider]);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         Assert.Contains(
             $"The Mod Organizer 2 instance 'Skyrim': its settings name '{own}' for its downloads, which Deguffer does not "
             + "measure as the instance's:",
             Messages(plan),
             StringComparison.Ordinal);
-        Assert.DoesNotContain(await provider.DiscoverToolRootsAsync(), root => root.Path.Equals(own, StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken), root => root.Path.Equals(own, StringComparison.OrdinalIgnoreCase));
         Assert.True(policy.MayRemove(mine).IsAllowed);
     }
 
@@ -343,7 +343,7 @@ public sealed class ModManagerDownloadProviderTests : IDisposable
     {
         Instance("Skyrim", "base_directory=Modding\r\ndownload_directory=archives");
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(
             $"its settings name a download folder, which Deguffer does not measure as the instance's: {ConfiguredFolder.NotAFullPath}",
@@ -360,7 +360,7 @@ public sealed class ModManagerDownloadProviderTests : IDisposable
         Instance("Skyrim", $"download_directory={QtEscaped(shared)}");
         Instance("Skyrim VR", $"download_directory={QtEscaped(shared)}");
 
-        var text = Messages(await Provider().PlanAsync());
+        var text = Messages(await Provider().PlanAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.Contains("in 1 folder.", text, StringComparison.Ordinal);
         Assert.Contains($"keeps its downloads in '{shared}' too, which is counted once.", text, StringComparison.Ordinal);
@@ -377,7 +377,7 @@ public sealed class ModManagerDownloadProviderTests : IDisposable
         Write(Path.Combine(skyrim, "SkyUI.7z"), 4096);
         Instance("Skyrim", $"download_directory={QtEscaped(skyrim)}");
 
-        var text = Messages(await Provider().PlanAsync());
+        var text = Messages(await Provider().PlanAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.Contains($"Mod managers keep {FreeSpace.Format(4096L)} of downloaded mod archives in 1 folder.", text, StringComparison.Ordinal);
     }
@@ -395,7 +395,7 @@ public sealed class ModManagerDownloadProviderTests : IDisposable
         var beside = Write(Path.Combine(instance, "notes.txt"), text: "mine");
 
         var provider = Provider();
-        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider]);
+        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         var refusedVortex = policy.MayRemove(vortex);
         Assert.False(refusedVortex.IsAllowed);
@@ -442,9 +442,9 @@ public sealed class ModManagerDownloadProviderTests : IDisposable
         using var denied = DeniedDirectory.WithUnreadableFile(settings);
 
         var provider = Provider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Contains(plan.Notes, note => note.Severity == PlanNoteSeverity.Warning
             && note.Message.Contains($"a Mod Organizer 2 instance's settings is at '{settings}'", StringComparison.Ordinal));
     }
@@ -457,9 +457,9 @@ public sealed class ModManagerDownloadProviderTests : IDisposable
         using var denied = DeniedDirectory.WithUnreadableAttributes(VortexDownloads);
 
         var provider = Provider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Contains(plan.Notes, note => note.Severity == PlanNoteSeverity.Warning
             && note.Message.Contains($"Windows would not say what is at '{VortexDownloads}'", StringComparison.Ordinal));
     }
@@ -468,7 +468,7 @@ public sealed class ModManagerDownloadProviderTests : IDisposable
     [Fact]
     public async Task NoManagerMeansNoRow()
     {
-        Assert.False(await Provider().IsPresentAsync());
+        Assert.False(await Provider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>The row cleans nothing, so it names no cleaned place, and it is shipped.</summary>
@@ -477,7 +477,7 @@ public sealed class ModManagerDownloadProviderTests : IDisposable
     {
         using var shipped = new ShippedProviders();
 
-        Assert.Empty(await Provider().CleanedPlacesAsync());
+        Assert.Empty(await Provider().CleanedPlacesAsync(TestContext.Current.CancellationToken));
         Assert.Contains(shipped.Providers, provider => provider is ModManagerDownloadProvider);
     }
 

@@ -165,7 +165,7 @@ public sealed class ExploreActionPolicyShareTests : IDisposable
             ExploreRemovalMode.Permanent,
             policy,
             bin,
-            recording);
+            recording, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(report.Removed);
         Assert.Equal(item, Assert.Single(report.Refused).Path);

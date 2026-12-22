@@ -23,7 +23,7 @@ public sealed class ThrottleTests
         Poke(throttle, times: 50);
 
         await Eventually.HoldsAsync(() => Volatile.Read(ref runs) == 1, "the burst ran");
-        await Task.Delay(Quiet);
+        await Task.Delay(Quiet, TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Volatile.Read(ref runs));
         GC.KeepAlive(throttle);
@@ -61,7 +61,7 @@ public sealed class ThrottleTests
         while (Volatile.Read(ref runs) < 2 && DateTime.UtcNow < end)
         {
             Poke(throttle, times: 1);
-            await Task.Delay(5);
+            await Task.Delay(5, TestContext.Current.CancellationToken);
         }
 
         Assert.True(Volatile.Read(ref runs) >= 2, $"Ran {runs} times during the stream.");
@@ -81,7 +81,7 @@ public sealed class ThrottleTests
             throttle.Stop();
             return true;
         });
-        await Task.Delay(Quiet);
+        await Task.Delay(Quiet, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, Volatile.Read(ref runs));
         GC.KeepAlive(throttle);

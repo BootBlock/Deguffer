@@ -62,14 +62,14 @@ public sealed class TempMarkerCleanRecheckTests : IDisposable
         var firefox = Folder(1024, "mozilla-temp-files", "mozilla-temp-41");
 
         var provider = CacheRow();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(flutter, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(firefox, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
         _inspector.WithRunning("dart").PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(flutter), "a Flutter folder was removed under a Dart VM started after the preview");
         Assert.False(Directory.Exists(firefox), "a folder no program started for was kept");
@@ -88,14 +88,14 @@ public sealed class TempMarkerCleanRecheckTests : IDisposable
         var docker = Folder(2048, "DockerDesktopUpdates", "Docker Desktop Installer (223695).exe");
 
         var provider = InstallerRow();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(vsCode, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(docker, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
         _inspector.WithRunning("Code").PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(vsCode), "VS Code's update was removed under a VS Code opened after the preview");
         Assert.False(Directory.Exists(docker), "an update whose application stayed closed was kept");
@@ -116,14 +116,14 @@ public sealed class TempMarkerCleanRecheckTests : IDisposable
         var ended = Folder(2048, "Roslyn", "AnalyzerAssemblyLoader", OtherSession, "1", "Analyzer.dll");
 
         var provider = CacheRow();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(Path.Combine(loader, Session), plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(Path.Combine(loader, OtherSession), plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
         _mutexes.WithExisting(Session);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(taken), "a session's analyzer copies were removed under its mutex");
         Assert.False(Directory.Exists(ended), "a session whose mutex stayed gone was kept");
@@ -146,13 +146,13 @@ public sealed class TempMarkerCleanRecheckTests : IDisposable
         var flutter = Folder(2048, "flutter_tools.1a2b3c", "app.dill");
 
         var provider = CacheRow();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(cache, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
         _liveTrees.WithProgram("node", executable: Path.Combine(cache, "node.exe")).PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(cache), "a folder a program started from after the preview was removed");
         Assert.False(Directory.Exists(flutter), "a folder no program is in was kept");
@@ -173,14 +173,14 @@ public sealed class TempMarkerCleanRecheckTests : IDisposable
         var updaterLog = Entry(512, "vscode-inno-updater-1756000000.log");
 
         var provider = LogRow();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(traces, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(updaterLog, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
         _liveTrees.CannotTellFromNow().PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(trace), "a log folder was emptied on a process table nobody could read");
         Assert.False(File.Exists(updaterLog), "a log file no working directory speaks for was kept");

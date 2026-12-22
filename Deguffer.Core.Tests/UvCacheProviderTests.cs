@@ -44,9 +44,9 @@ public sealed class UvCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Equal(0, plan.EstimatedBytes);
     }
@@ -82,7 +82,7 @@ public sealed class UvCacheProviderTests : IDisposable
         File.WriteAllBytes(Path.Combine(elsewhere, "payload.bin"), new byte[2048]);
 
         var runner = new FakeProcessRunner().Responding(Uv, "cache dir", elsewhere);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(runner.Invocations, i => i.Arguments.Contains("cache dir", StringComparison.Ordinal));
         Assert.Contains(plan.Steps.OfType<RunCommandStep>(), s => s.MeasuredPaths.Contains(elsewhere));
@@ -95,7 +95,7 @@ public sealed class UvCacheProviderTests : IDisposable
         CreateCache();
 
         var runner = UvAnsweringNothing();
-        await CreateProvider(runner).PlanAsync();
+        await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // Without this, uv emits ANSI escapes around the path and they land inside it.
         Assert.Contains(runner.Invocations, i =>
@@ -116,7 +116,7 @@ public sealed class UvCacheProviderTests : IDisposable
         _temp.CreateFile(2048, "printed-cache", "payload.bin");
 
         var runner = new FakeProcessRunner().Responding(Uv, "cache dir", printed, exitCode: 1);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([cache], Assert.Single(plan.Steps.OfType<RunCommandStep>()).MeasuredPaths);
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("uv reports", StringComparison.Ordinal));
@@ -133,7 +133,7 @@ public sealed class UvCacheProviderTests : IDisposable
         _temp.CreateFile(2048, "relocated-cache", "payload.bin");
 
         var runner = new FakeProcessRunner().Responding(Uv, "cache dir", elsewhere);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Message == $"uv reports its cache directory as {elsewhere}.");
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("did not say", StringComparison.Ordinal));
@@ -146,7 +146,7 @@ public sealed class UvCacheProviderTests : IDisposable
         _environment.WithExecutable("uv");
 
         var runner = new FakeProcessRunner().Responding(Uv, "cache dir", string.Empty, exitCode: 1);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.StartsWith(
@@ -162,7 +162,7 @@ public sealed class UvCacheProviderTests : IDisposable
         var cache = CreateCache();
 
         var runner = new FakeProcessRunner().Responding(Uv, "cache dir", string.Empty, exitCode: 1);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Steps.OfType<RunCommandStep>(), s => s.MeasuredPaths.Contains(cache));
     }
@@ -173,7 +173,7 @@ public sealed class UvCacheProviderTests : IDisposable
         _environment.WithExecutable("uv");
         CreateCache();
 
-        var plan = await CreateProvider(UvAnsweringNothing()).PlanAsync();
+        var plan = await CreateProvider(UvAnsweringNothing()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // §5.1: nothing is targeted for deletion; the tool is asked to evict.
         Assert.Empty(plan.TargetedPaths);
@@ -188,7 +188,7 @@ public sealed class UvCacheProviderTests : IDisposable
         _environment.WithExecutable("uv");
         CreateCache();
 
-        var plan = await CreateProvider(UvAnsweringNothing()).PlanAsync();
+        var plan = await CreateProvider(UvAnsweringNothing()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<RunCommandStep>());
         Assert.Equal(Uv, step.FileName);
@@ -211,7 +211,7 @@ public sealed class UvCacheProviderTests : IDisposable
         var credentials = _temp.CreateFile(64, "profile", "AppData", "Roaming", "uv", "credentials", "credentials.toml");
         var configuration = _temp.CreateFile(64, "profile", "AppData", "Roaming", "uv", "uv.toml");
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.All(
@@ -237,7 +237,7 @@ public sealed class UvCacheProviderTests : IDisposable
         CreateCache();
         var provider = CreateProvider(UvAnsweringNothing());
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(plan.ProtectedPaths, p =>
             p.Path.Equals(Path.Combine(provider.LocalRoot, "tools"), StringComparison.OrdinalIgnoreCase)
@@ -253,7 +253,7 @@ public sealed class UvCacheProviderTests : IDisposable
         var python = _temp.CreateDirectory("elsewhere", "uv-python");
         var runner = UvAnsweringNothing().Responding(Uv, "tool dir", tools).Responding(Uv, "python dir", python);
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(runner.Invocations, i => i.Arguments == "tool dir --color never");
         Assert.Contains(runner.Invocations, i => i.Arguments == "python dir --color never");
@@ -279,7 +279,7 @@ public sealed class UvCacheProviderTests : IDisposable
             Directory.CreateDirectory(Path.Combine(provider.RoamingRoot, "data"));
         }
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var used = legacy ? Path.Combine(provider.RoamingRoot, "data") : provider.RoamingRoot;
         var unused = legacy ? provider.RoamingRoot : Path.Combine(provider.RoamingRoot, "data");
@@ -302,7 +302,7 @@ public sealed class UvCacheProviderTests : IDisposable
 
         using var denied = DeniedDirectory.WithUnreadableAttributes(legacy);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var root in new[] { legacy, provider.RoamingRoot })
         {
@@ -350,12 +350,12 @@ public sealed class UvCacheProviderTests : IDisposable
         var runner = new FakeProcessRunner().Responding(Uv, "cache dir", printed).Responding(Uv, "tool dir", tools);
         provider = CreateProvider(runner);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Empty(plan.Steps);
         Assert.Contains($"set to {cache}, {says} ", Assert.Single(plan.Notes).Message, StringComparison.Ordinal);
-        Assert.Equal([provider.DefaultCacheDirectory], (await provider.CleanedPlacesAsync()).Select(place => place.Path));
+        Assert.Equal([provider.DefaultCacheDirectory], (await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken)).Select(place => place.Path));
     }
 
     [Fact]
@@ -366,10 +366,10 @@ public sealed class UvCacheProviderTests : IDisposable
         var provider = CreateProvider(UvAnsweringNothing());
         var tools = _temp.CreateDirectory("profile", "AppData", "Roaming", "uv", "tools");
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Directory.Delete(tools, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(tools, StringComparison.OrdinalIgnoreCase));
@@ -401,7 +401,7 @@ public sealed class UvCacheProviderTests : IDisposable
         var python = _temp.CreateDirectory("elsewhere", "uv-python");
         var runner = UvAnsweringNothing().Responding(Uv, "tool dir", tools).Responding(Uv, "python dir", python);
 
-        var discovered = await CreateProvider(runner).DiscoverToolRootsAsync();
+        var discovered = await CreateProvider(runner).DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal([tools, python], discovered.Select(root => root.Path));
         Assert.All(discovered, root => Assert.False(root.Recognises(new ToolRootChild("ruff", ChildKind.Folder))));
@@ -413,7 +413,7 @@ public sealed class UvCacheProviderTests : IDisposable
         _environment.WithExecutable("uv");
         var cache = CreateCache();
 
-        var plan = await CreateProvider(UvAnsweringNothing()).PlanAsync();
+        var plan = await CreateProvider(UvAnsweringNothing()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // 'uv cache clean' deletes the cache root rather than emptying it, and recreates it on next
         // use. Protecting it would fail verification on a successful run.
@@ -428,12 +428,12 @@ public sealed class UvCacheProviderTests : IDisposable
         CreateCache();
 
         var provider = CreateProvider(UvAnsweringNothing());
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // Simulate the over-broad rule §5.6 exists to catch: clearing the cache took uv with it.
         Directory.Delete(provider.LocalRoot, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c =>
@@ -453,14 +453,14 @@ public sealed class UvCacheProviderTests : IDisposable
         var runner = new FakeProcessRunner().Responding(Uv, "cache dir", first);
         var provider = CreateProvider(runner);
 
-        var before = await provider.PlanAsync();
+        var before = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Contains(before.Steps.OfType<RunCommandStep>(), s => s.MeasuredPaths.Contains(first));
 
         // UV_CACHE_DIR moved between scans; the planner invalidates before replanning.
         runner.Responding(Uv, "cache dir", moved);
         provider.InvalidateCaches();
 
-        var after = await provider.PlanAsync();
+        var after = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(after.Steps.OfType<RunCommandStep>(), s => s.MeasuredPaths.Contains(moved));
         Assert.DoesNotContain(after.Steps.OfType<RunCommandStep>(), s => s.MeasuredPaths.Contains(first));
@@ -474,7 +474,7 @@ public sealed class UvCacheProviderTests : IDisposable
 
         var provider = new UvCacheProvider(
             _environment, UvAnsweringNothing(), new FakeProcessInspector("uv"));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning);
     }
@@ -486,7 +486,7 @@ public sealed class UvCacheProviderTests : IDisposable
 
         var reported = Path.Combine(_environment.LocalAppData, "uv", "cache");
         var runner = new FakeProcessRunner().Responding(Uv, "cache dir", reported);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains("does not exist yet", StringComparison.Ordinal));

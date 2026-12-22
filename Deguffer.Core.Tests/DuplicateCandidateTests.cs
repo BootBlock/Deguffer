@@ -104,7 +104,7 @@ public sealed class DuplicateCandidateTests : IDisposable
                 MatchCriteria.Size,
                 [Searched(), new SearchLocation(photos, LocationRole.Reference)],
                 searchPassedOverPlaces: searchPassedOverPlaces),
-            _tree.Policy());
+            _tree.Policy(), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(photos, Assert.Single(found.Unsearched).Given.Path);
         Assert.Contains("reference", Assert.Single(found.PassedOver, place => place.Path == photos).Reason, StringComparison.Ordinal);
@@ -134,7 +134,7 @@ public sealed class DuplicateCandidateTests : IDisposable
                 MatchCriteria.Size,
                 [new SearchLocation(photos), new SearchLocation(shouted, LocationRole.Reference)],
                 searchPassedOverPlaces: searchPassedOverPlaces),
-            _tree.Policy());
+            _tree.Policy(), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(shouted, Assert.Single(found.Unsearched).Given.Path);
         Assert.Contains("reference", Assert.Single(found.PassedOver, place => place.Path == photos).Reason, StringComparison.Ordinal);
@@ -166,7 +166,7 @@ public sealed class DuplicateCandidateTests : IDisposable
                     new SearchLocation(passedOver, LocationRole.Reference),
                     new SearchLocation(unopened),
                 ]),
-            _tree.Policy());
+            _tree.Policy(), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(new[] { passedOver, refused }.Order(), found.UnsearchedReferences.Select(location => location.Given.Path).Order());
         Assert.Single(found.Groups);
@@ -192,7 +192,7 @@ public sealed class DuplicateCandidateTests : IDisposable
 
         var found = await _tree.Finder(files: Refusing(photos)).FindAsync(
             new DuplicateSearch(MatchCriteria.Size, [Searched(), new SearchLocation(photos)]),
-            _tree.Policy());
+            _tree.Policy(), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(photos, Assert.Single(found.Unsearched).Given.Path);
         Assert.DoesNotContain(found.PassedOver, place => place.Path == photos);
@@ -222,7 +222,7 @@ public sealed class DuplicateCandidateTests : IDisposable
             LocationRole.Reference, DriveX);
 
         var walk = new CandidateWalk(new DuplicateSearch(MatchCriteria.Size, [root.Given]));
-        walk.Read(Scanned(tree, tree.RootNode), root, [reference], new PassedOverBelow(new UnresolvedReferences([]), below: null), IdentityRoute.FileId, default);
+        walk.Read(Scanned(tree, tree.RootNode), root, [reference], new PassedOverBelow(new UnresolvedReferences([]), below: null), IdentityRoute.FileId, TestContext.Current.CancellationToken);
 
         var group = Assert.Single(CandidateGrouping.ByTheTree(walk.Found, MatchCriteria.Size, CandidateGrouping.TreeMinuteOf));
         Assert.Equal(LocationRole.Reference, group.Single(file => tree.NameOf(file.Node) == "a.jpg").Role);
@@ -422,7 +422,7 @@ public sealed class DuplicateCandidateTests : IDisposable
             .AddFileWithDataInAnExtensionRecord(
                 unsized, directory, "unsized.bin", allocated: 4096, logical: 4096, extension: directory + 3, ListMismatch.ItsOwnSequence);
 
-        var tree = MftExploreReader.Read(fixture.Build(), @"X:\", [], TableTuning.Default, progress: null, default).Tree!;
+        var tree = MftExploreReader.Read(fixture.Build(), @"X:\", [], TableTuning.Default, progress: null, TestContext.Current.CancellationToken).Tree!;
         var data = MftExploreRooting.Locate(tree, ["Data"]).Node!.Value;
         var file = TreeNodes.At(tree, @"X:\Data\unsized.bin");
 
@@ -468,7 +468,7 @@ public sealed class DuplicateCandidateTests : IDisposable
                 directory + 4, directory, "deduplicated.bin", 4096, FileAttributes.Archive | FileAttributes.ReparsePoint, DeduplicationTag)
             .AddFileLink(directory + 5, directory, "link.bin", logical: 4096);
 
-        var tree = MftExploreReader.Read(fixture.Build(), @"X:\", [], TableTuning.Default, progress: null, default).Tree!;
+        var tree = MftExploreReader.Read(fixture.Build(), @"X:\", [], TableTuning.Default, progress: null, TestContext.Current.CancellationToken).Tree!;
         var data = MftExploreRooting.Locate(tree, ["Data"]).Node!.Value;
 
         Assert.Equal(
@@ -489,7 +489,7 @@ public sealed class DuplicateCandidateTests : IDisposable
             .AddFileWithAttributes(MftRecord.ReservedRecordCount + 1, MftRecord.RootRecordNumber, "system.bin", 10, FileAttributes.System)
             .AddFileWithAttributes(MftRecord.ReservedRecordCount + 2, MftRecord.RootRecordNumber, "plain.bin", 10, FileAttributes.Archive);
 
-        var tree = MftExploreReader.Read(fixture.Build(), @"X:\", [], TableTuning.Default, progress: null, default).Tree!;
+        var tree = MftExploreReader.Read(fixture.Build(), @"X:\", [], TableTuning.Default, progress: null, TestContext.Current.CancellationToken).Tree!;
 
         FileVisibility Of(string name) =>
             tree.VisibilityOf(tree.ChildrenOf(tree.RootNode).ToArray().Single(node => tree.NameOf(node) == name));

@@ -304,13 +304,13 @@ public sealed class BuildDirectoryProviderTests : IDisposable
         var source = Path.Combine(project, "Assets", "Player.cs");
 
         var provider = Unity();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p => p.Path == project && p.PresenceBefore is PathPresence.Present);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == Path.Combine(project, "Assets"));
         Assert.Contains(plan.ProtectedPaths, p => p.Path == Path.Combine(project, "ProjectSettings"));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(LongPath.DirectoryExists(library));
@@ -318,7 +318,7 @@ public sealed class BuildDirectoryProviderTests : IDisposable
         // The negative, checked against the disk rather than only against the report.
         Assert.True(LongPath.DirectoryExists(project));
         Assert.True(LongPath.FileExists(source));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>
@@ -333,7 +333,7 @@ public sealed class BuildDirectoryProviderTests : IDisposable
         var target = BuildDirectoryFixture.CreateCargoProject(project);
 
         var provider = Cargo();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // Named as survivors in the plan, not merely left standing by luck. Neither identifies the
         // directory being removed, so neither would be here if §5.6's question were "what did
@@ -341,7 +341,7 @@ public sealed class BuildDirectoryProviderTests : IDisposable
         Assert.Contains(plan.ProtectedPaths, p => p.Path == Path.Combine(project, "src") && p.PresenceBefore is PathPresence.Present);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == Path.Combine(project, "Cargo.lock") && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(LongPath.DirectoryExists(Path.Combine(target, "debug")));
@@ -349,7 +349,7 @@ public sealed class BuildDirectoryProviderTests : IDisposable
         Assert.True(LongPath.FileExists(Path.Combine(project, "Cargo.toml")));
         Assert.True(LongPath.FileExists(Path.Combine(project, "Cargo.lock")));
         Assert.True(LongPath.FileExists(Path.Combine(project, "src", "main.rs")));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>
@@ -463,9 +463,9 @@ public sealed class BuildDirectoryProviderTests : IDisposable
     {
         var provider = Unity();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains("Settings", StringComparison.Ordinal));
@@ -525,7 +525,7 @@ public sealed class BuildDirectoryProviderTests : IDisposable
         var idle = BuildDirectoryFixture.CreateUnityProject(Path.Combine(root, "Dormant"));
 
         var provider = Unity(live: new FakeLiveTreeInspector(busy));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([idle], plan.TargetedPaths);
         Assert.DoesNotContain(busy, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -541,10 +541,10 @@ public sealed class BuildDirectoryProviderTests : IDisposable
         // §5.6's negative, on the case it exists for: two directories of the same name in the same
         // tree, separated only by evidence. Asserting the target went proves nothing about the one
         // beside it, and an over-broad rule takes both.
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.False(LongPath.DirectoryExists(idle));
         Assert.True(LongPath.DirectoryExists(busy));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>
@@ -584,14 +584,14 @@ public sealed class BuildDirectoryProviderTests : IDisposable
             Path.Combine(root, "photos"), writePackages: false);
 
         var provider = Unity();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([target], plan.TargetedPaths);
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
 
         Assert.False(LongPath.DirectoryExists(target));
         Assert.True(LongPath.DirectoryExists(declined));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>
@@ -687,7 +687,7 @@ public sealed class BuildDirectoryProviderTests : IDisposable
             toolchain,
             new FakeLiveTreeInspector().WithProgram("editor", Path.Combine(_temp.Path, "tools", "editor.exe"), notes));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var policy = await ExplorePolicy(provider);
 
         // The premise: this is the directory the plan holds back, and the other is one it offers.
@@ -724,10 +724,10 @@ public sealed class BuildDirectoryProviderTests : IDisposable
         FakeLiveTreeInspector Machine() =>
             new FakeLiveTreeInspector().WithProgram("helper", Path.Combine(tools, "helper.exe"), _temp.Path);
 
-        Assert.Empty(await Unity(live: Machine()).DiscoverToolRootsAsync());
+        Assert.Empty(await Unity(live: Machine()).DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         var provider = Unity(live: Machine().WithUnanswered(library));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == library && p.Reason == LiveTreeVeto.UncheckedReason);
@@ -755,12 +755,12 @@ public sealed class BuildDirectoryProviderTests : IDisposable
         var live = new FakeLiveTreeInspector()
             .WithProgram("editor", Path.Combine(_temp.Path, "tools", "editor.exe"), notes);
 
-        Assert.Equal([busy], [.. (await Unity(live: live).DiscoverToolRootsAsync()).Select(declared => declared.Path)]);
+        Assert.Equal([busy], [.. (await Unity(live: live).DiscoverToolRootsAsync(TestContext.Current.CancellationToken)).Select(declared => declared.Path)]);
 
         using var denied = DeniedDirectory.WithUnreadableAttributes(busy);
 
         var provider = Unity(live: live);
-        var declared = Assert.Single(await provider.DiscoverToolRootsAsync());
+        var declared = Assert.Single(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal(busy, declared.Path);
         Assert.StartsWith("Windows would not say what is here", declared.Reason, StringComparison.Ordinal);
@@ -819,7 +819,7 @@ public sealed class BuildDirectoryProviderTests : IDisposable
         var helper = Path.Combine(Directory.CreateDirectory(Path.Combine(project, "tools")).FullName, "helper.exe");
 
         var provider = ProviderFor(toolchain, new FakeLiveTreeInspector().WithProgram("helper", helper, _temp.Path));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var policy = await ExplorePolicy(provider);
 
         Assert.Equal([Offered(toolchain, build)], plan.TargetedPaths);
@@ -869,7 +869,7 @@ public sealed class BuildDirectoryProviderTests : IDisposable
         var lookalike = CreateUnrecognised(toolchain, project);
 
         var provider = ProviderFor(toolchain, new FakeLiveTreeInspector().WithProgram("editor", workingDirectory: project));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True((await ExplorePolicy(provider)).MayRemove(lookalike).IsAllowed);
@@ -898,12 +898,12 @@ public sealed class BuildDirectoryProviderTests : IDisposable
         Assert.True(target.Length > 260, "the fixture is not long enough to test anything");
 
         var provider = Cargo();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(target, "debug")], plan.TargetedPaths);
         Assert.True(plan.EstimatedBytes > 0);
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.False(LongPath.DirectoryExists(Path.Combine(target, "debug")));
         Assert.True(LongPath.FileExists(Path.Combine(deep, "src", "main.rs")));
     }
@@ -1016,7 +1016,7 @@ public sealed class BuildDirectoryProviderTests : IDisposable
                 RequiredSiblings = ["Cargo.toml"],
                 RequiredContents = ["CACHEDIR.TAG"],
             },
-            link));
+            link, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -1059,7 +1059,7 @@ public sealed class BuildDirectoryProviderTests : IDisposable
         var root = ApproveRoot();
         var library = BuildDirectoryFixture.CreateUnityProject(Path.Combine(root, "Game"));
 
-        var plan = await Unity(volumes: CloudMountHolding(root)).PlanAsync();
+        var plan = await Unity(volumes: CloudMountHolding(root)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -1084,7 +1084,7 @@ public sealed class BuildDirectoryProviderTests : IDisposable
 
         var library = BuildDirectoryFixture.CreateUnityProject(Path.Combine(root, "Game"));
 
-        var plan = await Unity(volumes: CloudMountHolding(root)).PlanAsync();
+        var plan = await Unity(volumes: CloudMountHolding(root)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([library], plan.TargetedPaths);
         Assert.False(plan.WasNotExamined);
@@ -1113,11 +1113,11 @@ public sealed class BuildDirectoryProviderTests : IDisposable
         // The premise: this program and this project do produce a declaration when the folder is on
         // an ordinary disk, so the empty answer below is the refusal rather than a fixture that
         // declares nothing either way.
-        var declared = await Unity(live: live).DiscoverToolRootsAsync();
+        var declared = await Unity(live: live).DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal([busy], [.. declared.Select(root => root.Path)]);
 
-        Assert.Empty(await Unity(live: live, volumes: CloudMountHolding(root)).DiscoverToolRootsAsync());
+        Assert.Empty(await Unity(live: live, volumes: CloudMountHolding(root)).DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
     }
 
     // ---- §7.4: what the clean can reach --------------------------------------------------------

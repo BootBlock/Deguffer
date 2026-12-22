@@ -83,7 +83,7 @@ public sealed class ToolOutputEncodingTests : IDisposable
         var repository = _temp.CreateDirectory("repo");
         var file = Path.Combine(repository, "Übung", "obj", "committed.props");
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        await File.WriteAllTextAsync(file, "<Project />");
+        await File.WriteAllTextAsync(file, "<Project />", TestContext.Current.CancellationToken);
 
         // An empty template, so the machine's own hooks are not installed into the scratch repository.
         await GitAsync(repository, "init --quiet --template=");
@@ -93,7 +93,7 @@ public sealed class ToolOutputEncodingTests : IDisposable
         var candidate = Path.GetDirectoryName(file)!;
 
         var findings = await new TrackedFileCheck(new FakeUserEnvironment(_temp.Path).WithExecutable("git", Git), _runner)
-            .FindTrackedAsync([candidate]);
+            .FindTrackedAsync([candidate], TestContext.Current.CancellationToken);
 
         Assert.Equal([candidate], findings.Tracked);
         Assert.Empty(findings.Unanswered);

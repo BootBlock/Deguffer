@@ -300,7 +300,7 @@ public sealed class DriveHealthReaderTests : IDisposable
 
         while (collected.Reports.IsEmpty && waited.Elapsed < TimeSpan.FromSeconds(10))
         {
-            await Task.Delay(10);
+            await Task.Delay(10, TestContext.Current.CancellationToken);
         }
 
         var arrived = !collected.Reports.IsEmpty;
@@ -461,7 +461,7 @@ public sealed class DriveHealthReaderTests : IDisposable
 
         while (Volatile.Read(ref asked) == 0 && waited.Elapsed < TimeSpan.FromSeconds(10))
         {
-            await Task.Delay(5);
+            await Task.Delay(5, TestContext.Current.CancellationToken);
         }
 
         // Every drive reached is held here, so nothing can move on to the next until after the cancel.

@@ -62,7 +62,7 @@ public sealed class TempToolCacheProviderTests : IDisposable
             EntryTime.Set(Path.GetDirectoryName(file)!, longAgo);
         }
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
         var steps = plan.Steps.OfType<DeleteDirectoryStep>().ToDictionary(s => s.Path, StringComparer.OrdinalIgnoreCase);
 
         Assert.Equal(longAgo.AddDays(10), steps[Path.GetDirectoryName(flutter)!].LastWritten);
@@ -80,9 +80,9 @@ public sealed class TempToolCacheProviderTests : IDisposable
         var loose = Entry(256, "node-compile-cache.txt");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[]
@@ -95,7 +95,7 @@ public sealed class TempToolCacheProviderTests : IDisposable
         Assert.Equal(4096 + 2048 + 1024, plan.EstimatedBytes);
         Assert.Contains(plan.Steps.OfType<DeleteStep>(), s => s.Group == "Node.js compile cache");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(Directory.Exists(UserTemp), "the temporary folder itself was removed");
@@ -123,7 +123,7 @@ public sealed class TempToolCacheProviderTests : IDisposable
         Entry(1024, "Roslyn", "AnalyzerPathResolver", "v1", "shadow", Session.Replace('0', 'a'), "Analyzer.dll");
 
         var provider = CreateProvider(mutexes: new FakeNamedMutexes(live));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[]
@@ -138,7 +138,7 @@ public sealed class TempToolCacheProviderTests : IDisposable
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(Path.Combine(loader, "notes"), StringComparison.OrdinalIgnoreCase) && p.HeldContentBefore);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(Path.Combine(loader, live)), "a session Roslyn still holds was removed");
         Assert.True(File.Exists(unrecognised), "something Roslyn's folder holds besides sessions was removed");
@@ -155,7 +155,7 @@ public sealed class TempToolCacheProviderTests : IDisposable
     {
         var run = Path.GetDirectoryName(Entry(2048, "flutter_tools.ff", "app.dill"))!;
 
-        var plan = await CreateProvider(new FakeProcessInspector("dart")).PlanAsync();
+        var plan = await CreateProvider(new FakeProcessInspector("dart")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined, "a row holding something back read as already clear");
@@ -174,11 +174,11 @@ public sealed class TempToolCacheProviderTests : IDisposable
         var file = Entry(4096, "flutter_tools.ab");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(file), "a file named like a tool's folder was removed");
     }
@@ -189,7 +189,7 @@ public sealed class TempToolCacheProviderTests : IDisposable
     {
         var cache = Path.GetDirectoryName(Path.GetDirectoryName(Entry(4096, "node-compile-cache", "v1", "x")))!;
 
-        var plan = await CreateProvider(liveTrees: new FakeLiveTreeInspector(cache)).PlanAsync();
+        var plan = await CreateProvider(liveTrees: new FakeLiveTreeInspector(cache)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(cache, StringComparison.OrdinalIgnoreCase));
@@ -205,12 +205,12 @@ public sealed class TempToolCacheProviderTests : IDisposable
         SymbolicLink.ToDirectory(link, outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(link, StringComparison.OrdinalIgnoreCase));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(kept));
     }
@@ -229,13 +229,13 @@ public sealed class TempToolCacheProviderTests : IDisposable
         _environment.WithEnvironmentVariable(TempToolCacheProvider.NodeCompileCacheVariable, configured);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<DeleteDirectoryStep>());
         Assert.Equal(Path.Combine(configured, "v24.15.0-x64-1a2b3c4d"), step.Path);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(configured, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(mine), "a folder in a configured cache Node did not make was removed");
         Assert.True(File.Exists(loose), "a file in a configured cache was removed");
@@ -285,7 +285,7 @@ public sealed class TempToolCacheProviderTests : IDisposable
         var configured = Path.Combine(mirror.Path, "temp", name);
         _environment.WithEnvironmentVariable(TempToolCacheProvider.NodeCompileCacheVariable, configured);
 
-        var plan = await CreateProvider(volumes: volumes).PlanAsync();
+        var plan = await CreateProvider(volumes: volumes).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(cache, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Equal(examined, plan.ProtectedPaths.Any(p => p.Path.Equals(configured, StringComparison.OrdinalIgnoreCase)));
@@ -309,7 +309,7 @@ public sealed class TempToolCacheProviderTests : IDisposable
         _environment.WithEnvironmentVariable(
             TempToolCacheProvider.NodeCompileCacheVariable, Path.Combine(mirror.Path, "temp", "node-cache"));
 
-        var claimed = await CreateProvider(volumes: volumes).ClaimedEntriesAsync([UserTemp]);
+        var claimed = await CreateProvider(volumes: volumes).ClaimedEntriesAsync([UserTemp], TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(UserTemp, "node-cache")], claimed);
     }
@@ -329,7 +329,7 @@ public sealed class TempToolCacheProviderTests : IDisposable
         _environment.WithEnvironmentVariable(TempToolCacheProvider.NodeCompileCacheVariable, setting);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([flutter], plan.Steps.OfType<DeleteDirectoryStep>().Select(s => s.Path));
         Assert.DoesNotContain(plan.ProtectedPaths, p => p.Path.Equals(flutter, StringComparison.OrdinalIgnoreCase));
@@ -340,11 +340,11 @@ public sealed class TempToolCacheProviderTests : IDisposable
             && n.Message.Contains(TempToolCacheProvider.NodeCompileCacheVariable, StringComparison.Ordinal)
             && (!driveRoot || n.Message.Contains("root of a drive", StringComparison.Ordinal)));
         Assert.DoesNotContain(
-            await provider.DiscoverToolRootsAsync(),
+            await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken),
             r => r.Path.Equals(Path.TrimEndingDirectorySeparator(setting), StringComparison.OrdinalIgnoreCase)
                 || r.Path.Equals(setting, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
     }
@@ -364,16 +364,16 @@ public sealed class TempToolCacheProviderTests : IDisposable
         DirectoryLink.Create(kind, link, outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(link, StringComparison.OrdinalIgnoreCase));
         Assert.Single(plan.Notes, n => n.Message.Contains(link, StringComparison.OrdinalIgnoreCase));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(kept), "a session behind a link was removed");
-        Assert.Equal([link], await provider.ClaimedEntriesAsync([UserTemp]));
+        Assert.Equal([link], await provider.ClaimedEntriesAsync([UserTemp], TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -385,7 +385,7 @@ public sealed class TempToolCacheProviderTests : IDisposable
     {
         var cache = Path.GetDirectoryName(Path.GetDirectoryName(Entry(4096, "node-compile-cache", "v1", "x")))!;
 
-        var plan = await CreateProvider(liveTrees: FakeLiveTreeInspector.CannotTell).PlanAsync();
+        var plan = await CreateProvider(liveTrees: FakeLiveTreeInspector.CannotTell).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined, "a row holding everything back read as already clear");
@@ -404,7 +404,7 @@ public sealed class TempToolCacheProviderTests : IDisposable
         Entry(1, "Roslyn", "AnalyzerAssemblyLoader", Session, "a.dll");
         Entry(1, "unrelated", "x");
 
-        var claimed = await CreateProvider(mutexes: new FakeNamedMutexes(Session)).ClaimedEntriesAsync([UserTemp]);
+        var claimed = await CreateProvider(mutexes: new FakeNamedMutexes(Session)).ClaimedEntriesAsync([UserTemp], TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { Path.Combine(UserTemp, "node-compile-cache"), Path.Combine(UserTemp, "Roslyn") }.Order(StringComparer.Ordinal),
@@ -418,7 +418,7 @@ public sealed class TempToolCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.Empty(await provider.ClaimedEntriesAsync([UserTemp]));
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Empty(await provider.ClaimedEntriesAsync([UserTemp], TestContext.Current.CancellationToken));
     }
 }

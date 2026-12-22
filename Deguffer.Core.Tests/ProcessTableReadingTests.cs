@@ -110,20 +110,20 @@ public sealed class ProcessTableReadingTests : IDisposable
     {
         var (calls, inspector) = HeldRead();
         var asking = Task.Run(() => inspector.FindOccupiedDirectoriesAsync());
-        Assert.True(_opening.Wait(Patience));
+        Assert.True(_opening.Wait(Patience, TestContext.Current.CancellationToken));
 
         var others = Task.Run(() =>
         {
             inspector.Reach(Project);
             inspector.DiscardOlderThan(TimeSpan.Zero);
             inspector.Invalidate();
-        });
+        }, TestContext.Current.CancellationToken);
 
-        await others.WaitAsync(Patience);
+        await others.WaitAsync(Patience, TestContext.Current.CancellationToken);
         Assert.False(asking.IsCompleted);
 
         _release.Set();
-        await asking.WaitAsync(Patience);
+        await asking.WaitAsync(Patience, TestContext.Current.CancellationToken);
         Assert.Equal(1, calls.ListCount);
     }
 
@@ -135,15 +135,15 @@ public sealed class ProcessTableReadingTests : IDisposable
     public async Task EveryAskerDuringTheReadAwaitsTheSameReading()
     {
         var (calls, inspector) = HeldRead();
-        var first = inspector.ReadingAsync();
-        Assert.True(_opening.Wait(Patience));
+        var first = inspector.ReadingAsync(TestContext.Current.CancellationToken);
+        Assert.True(_opening.Wait(Patience, TestContext.Current.CancellationToken));
 
-        var second = inspector.ReadingAsync();
+        var second = inspector.ReadingAsync(TestContext.Current.CancellationToken);
         Assert.False(second.IsCompleted);
 
         _release.Set();
 
-        Assert.Equal(await first.WaitAsync(Patience), await second.WaitAsync(Patience));
+        Assert.Equal(await first.WaitAsync(Patience, TestContext.Current.CancellationToken), await second.WaitAsync(Patience, TestContext.Current.CancellationToken));
         Assert.Equal(1, calls.ListCount);
     }
 
@@ -157,14 +157,14 @@ public sealed class ProcessTableReadingTests : IDisposable
         var (calls, inspector) = HeldRead();
         using var stop = new CancellationTokenSource();
         var starter = inspector.ReadingAsync(stop.Token);
-        Assert.True(_opening.Wait(Patience));
+        Assert.True(_opening.Wait(Patience, TestContext.Current.CancellationToken));
 
-        var other = inspector.ReadingAsync();
+        var other = inspector.ReadingAsync(TestContext.Current.CancellationToken);
         await stop.CancelAsync();
         _release.Set();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => starter.WaitAsync(Patience));
-        await other.WaitAsync(Patience);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => starter.WaitAsync(Patience, TestContext.Current.CancellationToken));
+        await other.WaitAsync(Patience, TestContext.Current.CancellationToken);
         Assert.Equal(2, calls.ListCount);
     }
 
@@ -176,9 +176,9 @@ public sealed class ProcessTableReadingTests : IDisposable
         calls.ListFailure = new InvalidOperationException("The list could not be read.");
         var inspector = new LiveTreeInspector(calls, new FakeVolumeInventory());
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => inspector.FindOccupiedDirectoriesAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => inspector.FindOccupiedDirectoriesAsync(TestContext.Current.CancellationToken));
 
-        Assert.True((await inspector.FindOccupiedDirectoriesAsync()).Complete);
+        Assert.True((await inspector.FindOccupiedDirectoriesAsync(TestContext.Current.CancellationToken)).Complete);
         Assert.Equal(1, calls.ListCount);
     }
 

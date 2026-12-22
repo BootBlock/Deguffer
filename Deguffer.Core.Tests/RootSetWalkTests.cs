@@ -49,7 +49,7 @@ public sealed class RootSetWalkTests
         var reached = tree.WaitForFullCount(HangGuard);
         var peak = tree.Peak;
         tree.Release();
-        await walk.WaitAsync(HangGuard);
+        await walk.WaitAsync(HangGuard, TestContext.Current.CancellationToken);
 
         Assert.True(reached, $"{peak} of {Threads} folders were being listed at once.");
         Assert.Equal(leaves.Length, tree.Listed);

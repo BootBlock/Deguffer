@@ -161,9 +161,9 @@ public sealed class DriverStoreProviderTests : IDisposable
         var newest = Staged("oem3.inf", "2024-01-01");
         var provider = CreateProvider(new FakeDriverStore(oldest, older, newest));
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.IsType<DiskCleanupStep>(Assert.Single(plan.Steps));
         Assert.Equal(DriverStoreProvider.Handler, step.Handler);
@@ -188,8 +188,8 @@ public sealed class DriverStoreProviderTests : IDisposable
         var handlers = Removing(older.Folder!);
         var provider = CreateProvider(new FakeDriverStore(older, newest), handlers);
 
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         var (handler, volume) = Assert.Single(handlers.Calls);
         Assert.Equal(DriverStoreProvider.Handler, handler);
@@ -212,7 +212,7 @@ public sealed class DriverStoreProviderTests : IDisposable
         var newest = Staged("oem2.inf", "2024-01-01");
         var provider = CreateProvider(new FakeDriverStore(older, newest), Removing(older.Folder!, newest.Folder!));
 
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.Verification!.Passed);
         Assert.Contains(result.Verification.Failures, c => c.Subject.Equals(newest.Folder, StringComparison.OrdinalIgnoreCase));
@@ -227,10 +227,10 @@ public sealed class DriverStoreProviderTests : IDisposable
         var windows = PartOfWindows();
         var provider = CreateProvider(new FakeDriverStore(older, newest), Removing(older.Folder!, windows));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.DoesNotContain(plan.TargetedPaths, p => p.Equals(windows, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.Verification!.Passed);
         Assert.Contains(result.Verification.Failures, c => c.Subject.Equals(windows, StringComparison.OrdinalIgnoreCase));
@@ -248,10 +248,10 @@ public sealed class DriverStoreProviderTests : IDisposable
         var used = Staged("oem3.inf", "2023-01-01", original: "bt.inf", inUse: true);
         var provider = CreateProvider(new FakeDriverStore(older, newest, used), Removing(older.Folder!, used.Folder!));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(used.Folder, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.Verification!.Passed);
         Assert.Contains(result.Verification.Failures, c => c.Subject.Equals(used.Folder, StringComparison.OrdinalIgnoreCase));
@@ -272,13 +272,13 @@ public sealed class DriverStoreProviderTests : IDisposable
             new FakeDriverStore(older, newest, unmatched with { Folder = null }),
             Removing(older.Folder!, unmatched.Folder!));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(plan.ProtectedPaths, p => p.Path.Equals(unmatched.Folder, StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(plan.TargetedPaths, p => p.Equals(unmatched.Folder, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.Notes, n => n.Message.Contains("could not match every driver package", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
         Assert.True(Survived(result, newest.Folder!));
@@ -292,7 +292,7 @@ public sealed class DriverStoreProviderTests : IDisposable
         var handlers = StillMeasuring();
         var provider = CreateProvider(ListedWhileMeasuring(handlers, new DriverStoreListing([older, newest])), handlers);
 
-        var plan = await provider.PlanAsync().WaitAsync(Hung);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken).WaitAsync(Hung, TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(older.Folder, StringComparison.OrdinalIgnoreCase));
@@ -312,13 +312,13 @@ public sealed class DriverStoreProviderTests : IDisposable
                 new DriverStoreListing([Staged("oem1.inf", "2022-01-01"), Staged("oem2.inf", "2024-01-01", original: "bt.inf")])),
             handlers);
 
-        Assert.False(await provider.IsPresentAsync().WaitAsync(Hung));
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken).WaitAsync(Hung, TestContext.Current.CancellationToken));
 
         // The planner plans no row that is absent, so presence stops the survey it started, and waits
         // for Windows' cleanup to return rather than leaving it running past the pass.
         Assert.Equal([(DriverStoreProvider.Handler, true)], handlers.Returned);
 
-        var plan = await provider.PlanAsync().WaitAsync(Hung);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken).WaitAsync(Hung, TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.False(plan.WasNotExamined);
     }
@@ -330,9 +330,9 @@ public sealed class DriverStoreProviderTests : IDisposable
         var handlers = StillMeasuring();
         var provider = CreateProvider(ListedWhileMeasuring(handlers, DriverStoreListing.Failed("pnputil would not start.")), handlers);
 
-        Assert.True(await provider.IsPresentAsync().WaitAsync(Hung));
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken).WaitAsync(Hung, TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync().WaitAsync(Hung);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken).WaitAsync(Hung, TestContext.Current.CancellationToken);
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("pnputil would not start.", StringComparison.Ordinal));
@@ -359,8 +359,8 @@ public sealed class DriverStoreProviderTests : IDisposable
         });
         var provider = CreateProvider(store, handlers);
 
-        Assert.True(await provider.IsPresentAsync().WaitAsync(Hung));
-        var plan = await provider.PlanAsync().WaitAsync(Hung);
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken).WaitAsync(Hung, TestContext.Current.CancellationToken));
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken).WaitAsync(Hung, TestContext.Current.CancellationToken);
 
         var step = Assert.IsType<DiskCleanupStep>(Assert.Single(plan.Steps));
         Assert.Equal(DriverStoreProvider.Handler, step.Handler);
@@ -384,7 +384,7 @@ public sealed class DriverStoreProviderTests : IDisposable
         Assert.Equal(1, store.Listings);
         Assert.Single(handlers.Surveyed);
 
-        var plan = await provider.PlanAsync().WaitAsync(Hung);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken).WaitAsync(Hung, TestContext.Current.CancellationToken);
 
         Assert.Equal(1, store.Listings);
         Assert.Single(handlers.Surveyed);
@@ -419,7 +419,7 @@ public sealed class DriverStoreProviderTests : IDisposable
 
         Assert.Equal(1, store.Listings);
         Assert.Empty(handlers.Surveyed);
-        Assert.True((await provider.PlanAsync().WaitAsync(Hung)).WaitsForAnUpdate);
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken).WaitAsync(Hung, TestContext.Current.CancellationToken)).WaitsForAnUpdate);
         Assert.Empty(handlers.Surveyed);
     }
 
@@ -439,13 +439,13 @@ public sealed class DriverStoreProviderTests : IDisposable
         provider.InvalidateCaches();
 
         var started = provider.BeginPass(start);
-        await handlers.SurveyStarted.WaitAsync(Hung);
+        await handlers.SurveyStarted.WaitAsync(Hung, TestContext.Current.CancellationToken);
 
         // The listing answers as soon as the survey has started, so only the survey can hold this open.
-        Assert.NotSame(started, await Task.WhenAny(started, Task.Delay(TimeSpan.FromMilliseconds(200))));
+        Assert.NotSame(started, await Task.WhenAny(started, Task.Delay(TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken)));
 
         await pass.CancelAsync();
-        await started.WaitAsync(Hung);
+        await started.WaitAsync(Hung, TestContext.Current.CancellationToken);
 
         Assert.Equal([(DriverStoreProvider.Handler, true)], handlers.Returned);
     }
@@ -462,11 +462,11 @@ public sealed class DriverStoreProviderTests : IDisposable
         var provider = CreateProvider(
             ListedWhileMeasuring(handlers, new DriverStoreListing([Staged("oem1.inf", "2022-01-01"), Staged("oem2.inf", "2024-01-01")])),
             handlers);
-        Assert.True(await provider.IsPresentAsync().WaitAsync(Hung));
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken).WaitAsync(Hung, TestContext.Current.CancellationToken));
 
         provider.InvalidateCaches();
 
-        await handlers.SurveyReturned.WaitAsync(Hung);
+        await handlers.SurveyReturned.WaitAsync(Hung, TestContext.Current.CancellationToken);
         Assert.Equal([(DriverStoreProvider.Handler, true)], handlers.Returned);
     }
 
@@ -482,7 +482,7 @@ public sealed class DriverStoreProviderTests : IDisposable
         var handlers = FakeDiskCleanupHandlers.FailingOnceStopped(new InvalidCastException("Not an IEmptyVolumeCache."));
         var provider = CreateProvider(ListedWhileMeasuring(handlers, new DriverStoreListing([older, Staged("oem2.inf", "2024-01-01")])), handlers);
 
-        var plan = await provider.PlanAsync().WaitAsync(Hung);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken).WaitAsync(Hung, TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(older.Folder, StringComparison.OrdinalIgnoreCase));
@@ -508,11 +508,11 @@ public sealed class DriverStoreProviderTests : IDisposable
         });
         var provider = CreateProvider(store, handlers, servicing: servicing);
 
-        var plan = await provider.PlanAsync().WaitAsync(Hung);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken).WaitAsync(Hung, TestContext.Current.CancellationToken);
         Assert.NotEmpty(plan.Steps);
         Assert.All(plan.Steps, step => Assert.True(step.HeldWhileUpdating));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(handlers.Calls);
         Assert.True(Directory.Exists(older.Folder));
@@ -539,7 +539,7 @@ public sealed class DriverStoreProviderTests : IDisposable
         });
         var provider = CreateProvider(store, handlers, servicing: servicing);
 
-        var held = await provider.PlanAsync().WaitAsync(Hung);
+        var held = await provider.PlanAsync(ct: TestContext.Current.CancellationToken).WaitAsync(Hung, TestContext.Current.CancellationToken);
 
         Assert.Empty(held.Steps);
         Assert.True(held.WaitsForAnUpdate);
@@ -548,7 +548,7 @@ public sealed class DriverStoreProviderTests : IDisposable
         Assert.Empty(handlers.Returned);
 
         provider.InvalidateCaches();
-        var next = await provider.PlanAsync().WaitAsync(Hung);
+        var next = await provider.PlanAsync(ct: TestContext.Current.CancellationToken).WaitAsync(Hung, TestContext.Current.CancellationToken);
 
         Assert.False(next.WaitsForAnUpdate);
         Assert.Contains(next.Notes, n => n.Message.Contains("finds nothing of its own to clear", StringComparison.Ordinal));
@@ -566,7 +566,7 @@ public sealed class DriverStoreProviderTests : IDisposable
             new FakeDriverStore(Staged("oem1.inf", "2022-01-01"), Staged("oem2.inf", "2024-01-01")),
             FakeDiskCleanupHandlers.Unasked());
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(Assert.IsType<DiskCleanupStep>(Assert.Single(plan.Steps)).RequiresElevation);
     }
@@ -580,7 +580,7 @@ public sealed class DriverStoreProviderTests : IDisposable
             new FakeDriverStore(older, Staged("oem2.inf", "2024-01-01")),
             FakeDiskCleanupHandlers.FindingNothing());
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -612,7 +612,7 @@ public sealed class DriverStoreProviderTests : IDisposable
         var runner = PnpUtil([oldest, older]);
         var provider = CreateProvider(new FakeDriverStore(oldest, older, newest, alone), FakeDiskCleanupHandlers.NoneRegistered(), runner);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var steps = plan.Steps.Cast<RunCommandStep>().ToList();
         Assert.Equal(2, steps.Count);
@@ -627,7 +627,7 @@ public sealed class DriverStoreProviderTests : IDisposable
         Assert.Equal(["/delete-driver oem1.inf", "/delete-driver oem2.inf"], steps.Select(s => s.Arguments));
         Assert.Equal([oldest.Folder, older.Folder], steps.Select(s => s.Removes));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
         Assert.True(Survived(result, _store));
@@ -649,11 +649,11 @@ public sealed class DriverStoreProviderTests : IDisposable
         var runner = PnpUtil([older]);
         var provider = CreateProvider(store, FakeDiskCleanupHandlers.NoneRegistered(), runner);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var arrived = Staged("oem9.inf", "2025-01-01", original: "gpu.inf");
         store.Rename("oem1.inf", arrived.Folder);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(runner.Invocations, i => i.Arguments.Contains("/delete-driver", StringComparison.Ordinal));
         Assert.True(Directory.Exists(arrived.Folder));
@@ -670,10 +670,10 @@ public sealed class DriverStoreProviderTests : IDisposable
         var runner = PnpUtil([older]);
         var provider = CreateProvider(store, FakeDiskCleanupHandlers.NoneRegistered(), runner);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         store.Rename("oem1.inf", null);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(runner.Invocations, i => i.Arguments.Contains("/delete-driver", StringComparison.Ordinal));
         Assert.Contains(result.Steps, s => !s.Succeeded && s.Message!.Contains("no longer has", StringComparison.Ordinal));
@@ -695,11 +695,11 @@ public sealed class DriverStoreProviderTests : IDisposable
             FakeDiskCleanupHandlers.NoneRegistered(),
             PnpUtil([older], windows));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(windows, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(unmatched.Folder, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.Verification!.Passed);
         Assert.Contains(result.Verification.Failures, c => c.Subject.Equals(windows, StringComparison.OrdinalIgnoreCase));
@@ -717,7 +717,7 @@ public sealed class DriverStoreProviderTests : IDisposable
             FakeDiskCleanupHandlers.NoneRegistered(),
             PnpUtil([older], alone.Folder!));
 
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.Verification!.Passed);
         Assert.Contains(result.Verification.Failures, c => c.Subject.Equals(alone.Folder, StringComparison.OrdinalIgnoreCase));
@@ -737,11 +737,11 @@ public sealed class DriverStoreProviderTests : IDisposable
         var provider = CreateProvider(
             new FakeDriverStore(older, newest), FakeDiskCleanupHandlers.NoneRegistered(), runner, servicing);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Single(plan.Steps);
 
         servicing.IsRestartPending = true;
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(runner.Invocations, i => i.Arguments.Contains("/delete-driver", StringComparison.OrdinalIgnoreCase));
         Assert.True(Directory.Exists(older.Folder));
@@ -762,11 +762,11 @@ public sealed class DriverStoreProviderTests : IDisposable
         var provider = CreateProvider(
             new FakeDriverStore(older, newest), FakeDiskCleanupHandlers.NoneRegistered(), runner, servicing);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Single(plan.Steps);
 
         servicing.PendingFileOperations = [Path.Combine(older.Folder!, "wifi.sys")];
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(runner.Invocations, i => i.Arguments.Contains("/delete-driver", StringComparison.OrdinalIgnoreCase));
         Assert.True(Directory.Exists(older.Folder));
@@ -784,7 +784,7 @@ public sealed class DriverStoreProviderTests : IDisposable
             handlers,
             servicing: new FakeWindowsServicing { IsRestartPending = true });
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p =>
@@ -802,7 +802,7 @@ public sealed class DriverStoreProviderTests : IDisposable
         var older = Staged("oem1.inf", "2022-01-01");
         var provider = CreateProvider(new FakeDriverStore(older, Staged("oem2.inf", "2024-01-01")));
 
-        var plan = await provider.PlanAsync(MinimumAge.Within(TimeSpan.FromDays(7), DateTime.UtcNow));
+        var plan = await provider.PlanAsync(MinimumAge.Within(TimeSpan.FromDays(7), DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p =>
@@ -817,13 +817,13 @@ public sealed class DriverStoreProviderTests : IDisposable
         var handlers = new FakeDiskCleanupHandlers((_, _) => new DiskCleanupOutcome(Ran: true));
         var provider = CreateProvider(store, handlers);
 
-        await provider.IsPresentAsync();
-        await provider.PlanAsync();
+        await provider.IsPresentAsync(TestContext.Current.CancellationToken);
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Equal(1, store.Listings);
         Assert.Equal([(DriverStoreProvider.Handler, DiskCleanupQuestion.Measures)], handlers.Surveyed);
 
         provider.InvalidateCaches();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Equal(2, store.Listings);
         Assert.Equal(2, handlers.Surveyed.Count);
     }
@@ -845,8 +845,8 @@ public sealed class DriverStoreProviderTests : IDisposable
         var reached = Path.Combine(_system.WindowsDirectory, folder);
         var provider = CreateProvider(new FakeDriverStore(older, newest), Removing(older.Folder!, reached));
 
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.All(
             [Path.Combine(_system.WindowsDirectory, "WinSxS"), Path.Combine(_system.WindowsDirectory, "Installer")],
@@ -875,14 +875,14 @@ public sealed class DriverStoreProviderTests : IDisposable
             PnpUtil([older]),
             scanner: FakeDirectoryScanner.RemovingOnFirstMeasure(alone.Folder!));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(alone.Folder));
         Assert.Equal(
             PathPresence.Present,
             Assert.Single(plan.ProtectedPaths, p => p.Path.Equals(alone.Folder, StringComparison.OrdinalIgnoreCase)).PresenceBefore);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             VerificationOutcome.RemovedFromOutside,

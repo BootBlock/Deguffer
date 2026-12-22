@@ -74,8 +74,8 @@ public sealed class TopazModelsProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     [Fact]
@@ -85,8 +85,8 @@ public sealed class TopazModelsProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.Empty((await provider.PlanAsync()).TargetedPaths);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Empty((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>
@@ -100,9 +100,9 @@ public sealed class TopazModelsProviderTests : IDisposable
         var models = CreateProduct("Topaz DeNoise AI", withSignIn: true);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([models], plan.TargetedPaths);
         Assert.Equal(SafetyTier.RegenerableWithCost, plan.Tier);
@@ -124,8 +124,8 @@ public sealed class TopazModelsProviderTests : IDisposable
         var loose = Write(Path.Combine(Root, "readme.txt"), 64);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(models));
@@ -152,7 +152,7 @@ public sealed class TopazModelsProviderTests : IDisposable
         var stranger = Path.Combine(Root, "Shared", "models");
         Write(Path.Combine(stranger, "model.tz"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -165,7 +165,7 @@ public sealed class TopazModelsProviderTests : IDisposable
         var models = CreateProduct("Topaz Gigapixel AI");
         Install("Topaz Gigapixel AI");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<DeleteStep>());
         Assert.Equal(models, step.Path);
@@ -186,7 +186,7 @@ public sealed class TopazModelsProviderTests : IDisposable
         var file = Write(Path.Combine(models, kept), 64);
         Install("Topaz Video AI");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == file);
@@ -204,7 +204,7 @@ public sealed class TopazModelsProviderTests : IDisposable
         Write(Path.Combine(models, "models", "prob-v4-fp16-ov.tz"));
         Install("Topaz Video");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == auth);
@@ -224,7 +224,7 @@ public sealed class TopazModelsProviderTests : IDisposable
         DirectoryLink.Create(kind, Path.Combine(models, "models"), outside);
         Install("Topaz Video");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(File.Exists(auth));
@@ -242,9 +242,9 @@ public sealed class TopazModelsProviderTests : IDisposable
         Install("Topaz Video AI");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -268,11 +268,11 @@ public sealed class TopazModelsProviderTests : IDisposable
         Install("Topaz Video");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([inner], plan.TargetedPaths);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(inner));
         Assert.True(File.Exists(auth), "The sign-in record was removed.");
@@ -288,7 +288,7 @@ public sealed class TopazModelsProviderTests : IDisposable
         Write(Path.Combine(Models("Topaz Video"), "models", "prob-v4-fp16-ov.tz"));
         Install("Topaz Video");
 
-        Assert.Empty((await CreateProvider().PlanAsync()).TargetedPaths);
+        Assert.Empty((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     public static TheoryData<string, string> InstalledEntries => new()
@@ -306,7 +306,7 @@ public sealed class TopazModelsProviderTests : IDisposable
         CreateProduct("Topaz Photo AI");
         _registry.With(UninstallScope.Machine64, "{5B1C9E2A}_is1", (value, data));
 
-        var step = Assert.Single((await CreateProvider().PlanAsync()).Steps.OfType<DeleteStep>());
+        var step = Assert.Single((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps.OfType<DeleteStep>());
 
         Assert.Equal("Installed", step.Group);
     }
@@ -320,7 +320,7 @@ public sealed class TopazModelsProviderTests : IDisposable
         CreateProduct(product);
         _registry.With(UninstallScope.Machine64, "{5B1C9E2A}_is1", ("DisplayName", entry));
 
-        var step = Assert.Single((await CreateProvider().PlanAsync()).Steps.OfType<DeleteStep>());
+        var step = Assert.Single((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps.OfType<DeleteStep>());
 
         Assert.Equal("No longer installed", step.Group);
     }
@@ -345,7 +345,7 @@ public sealed class TopazModelsProviderTests : IDisposable
             _registry.WithUnreadable(UninstallScope.CurrentUser, "Something");
         }
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == Path.Combine(models, "auth.tz"));
@@ -360,7 +360,7 @@ public sealed class TopazModelsProviderTests : IDisposable
 
         using var denied = DeniedDirectory.WithUnreadableAttributes(Path.Combine(programs, "Topaz Photo AI"));
 
-        var step = Assert.Single((await CreateProvider().PlanAsync()).Steps.OfType<DeleteStep>());
+        var step = Assert.Single((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps.OfType<DeleteStep>());
 
         Assert.Equal("Installed", step.Group);
     }
@@ -390,7 +390,7 @@ public sealed class TopazModelsProviderTests : IDisposable
         };
         _environment.WithEnvironmentVariable(variable, value);
 
-        Assert.Empty((await CreateProvider().PlanAsync()).TargetedPaths);
+        Assert.Empty((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>
@@ -405,13 +405,13 @@ public sealed class TopazModelsProviderTests : IDisposable
         Install("Topaz Gigapixel AI");
 
         var provider = CreateProvider(new FakeProcessInspector("Topaz Gigapixel AI"));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([gone], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == installed);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning);
 
-        var policy = new ExploreActionPolicy([], [.. provider.ToolRoots, .. await provider.DiscoverToolRootsAsync()], new FakeVolumeInventory());
+        var policy = new ExploreActionPolicy([], [.. provider.ToolRoots, .. await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken)], new FakeVolumeInventory());
 
         Assert.False(policy.MayRemove(installed).IsAllowed);
         Assert.True(policy.MayRemove(gone).IsAllowed);
@@ -432,7 +432,7 @@ public sealed class TopazModelsProviderTests : IDisposable
         var liveTrees = new FakeLiveTreeInspector().WithProgram(
             "ffmpeg", executable: Path.Combine(ProgramFolder, "Topaz Video AI", "ffmpeg.exe"));
 
-        var plan = await CreateProvider(liveTrees: liveTrees).PlanAsync();
+        var plan = await CreateProvider(liveTrees: liveTrees).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([gone], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == installed);
@@ -448,12 +448,12 @@ public sealed class TopazModelsProviderTests : IDisposable
 
         var liveTrees = new FakeLiveTreeInspector();
         var provider = CreateProvider(liveTrees: liveTrees);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Equal([installed], plan.TargetedPaths);
 
         liveTrees.WithProgram("ffmpeg", executable: Path.Combine(ProgramFolder, "Topaz Video AI", "ffmpeg.exe")).PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(installed), "The models were removed while a render was running.");
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -471,12 +471,12 @@ public sealed class TopazModelsProviderTests : IDisposable
 
         var inspector = FakeProcessInspector.NothingRunning;
         var provider = CreateProvider(inspector);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Equal([installed], plan.TargetedPaths);
 
         inspector.WithRunning("Topaz Video AI").PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(installed), "The models were removed while the application was open.");
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -488,7 +488,7 @@ public sealed class TopazModelsProviderTests : IDisposable
         CreateProduct("Topaz Video AI");
         Install("Topaz Video AI");
 
-        var plan = await CreateProvider(liveTrees: FakeLiveTreeInspector.CannotTell).PlanAsync();
+        var plan = await CreateProvider(liveTrees: FakeLiveTreeInspector.CannotTell).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -501,7 +501,7 @@ public sealed class TopazModelsProviderTests : IDisposable
         var gone = CreateProduct("Topaz Mask AI");
         Install("Topaz Gigapixel AI");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([gone, installed], plan.Steps.OfType<DeleteStep>().Select(s => s.Path));
     }
@@ -516,9 +516,9 @@ public sealed class TopazModelsProviderTests : IDisposable
         DirectoryLink.Create(kind, Models("Topaz DeNoise AI"), outside);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(File.Exists(model));
@@ -539,9 +539,9 @@ public sealed class TopazModelsProviderTests : IDisposable
         DirectoryLink.Create(kind, Product("Topaz DeNoise AI"), outside);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(File.Exists(model));
@@ -558,9 +558,9 @@ public sealed class TopazModelsProviderTests : IDisposable
         DirectoryLink.Create(kind, Root, outside);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(File.Exists(model));
@@ -575,9 +575,9 @@ public sealed class TopazModelsProviderTests : IDisposable
         using var denied = new DeniedDirectory(Product("Topaz DeNoise AI"));
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.HasUnreadableRoot);

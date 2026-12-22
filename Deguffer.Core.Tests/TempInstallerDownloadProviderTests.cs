@@ -58,11 +58,11 @@ public sealed class TempInstallerDownloadProviderTests : IDisposable
         var zip = Entry(512, "vscode-zip-merge-1", "x");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(4096 + 2048, plan.EstimatedBytes);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(Path.Combine(UserTemp, "vscode-stable-user-x64")));
         Assert.True(File.Exists(typescript), "the TypeScript server's working folder was removed");
@@ -90,7 +90,7 @@ public sealed class TempInstallerDownloadProviderTests : IDisposable
     {
         var update = Path.GetDirectoryName(Entry(4096, "vscode-stable-user-x64", "CodeSetup-stable-1.105.0.exe"))!;
 
-        var plan = await CreateProvider(new FakeProcessInspector("Code")).PlanAsync();
+        var plan = await CreateProvider(new FakeProcessInspector("Code")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(update, StringComparison.OrdinalIgnoreCase));
@@ -110,18 +110,18 @@ public sealed class TempInstallerDownloadProviderTests : IDisposable
         VisualStudioStagesIn(staging);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<DeleteDirectoryStep>());
         Assert.Equal(Path.Combine(staging, "Win11SDK_10.0.26100.E9BB0EB40C39C3B4B64C"), step.Path);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(staging, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(other), "something in the staging folder the installer did not stage was removed");
         Assert.True(File.Exists(lookalike), "a random folder that only looks like staging was removed");
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
-        Assert.Equal([staging], await provider.ClaimedEntriesAsync([UserTemp]));
+        Assert.Equal([staging], await provider.ClaimedEntriesAsync([UserTemp], TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -141,13 +141,13 @@ public sealed class TempInstallerDownloadProviderTests : IDisposable
         VisualStudioStagesIn(recorded);
 
         var provider = CreateProvider(volumes: new FakeVolumeInventory().Substituting(@"S:\", UserTemp));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             followed ? [Path.Combine(staging, "Win11SDK_10.0.26100.E9BB0EB40C39C3B4B64C")] : [],
             plan.Steps.OfType<DeleteDirectoryStep>().Select(step => step.Path));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(other), "something in the staging folder the installer did not stage was removed");
         Assert.True(Directory.Exists(staging), "the staging folder itself was removed");
@@ -162,7 +162,7 @@ public sealed class TempInstallerDownloadProviderTests : IDisposable
         _temp.CreateFile(4096, "profile", "Documents", "Win11SDK_10.0.26100.E9BB0EB40C39C3B4B64C", "a.msi");
         VisualStudioStagesIn(elsewhere);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
     }
@@ -180,17 +180,17 @@ public sealed class TempInstallerDownloadProviderTests : IDisposable
         var autosave = Entry(1024, "scene_4242_autosave.blend");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(Path.Combine(UserTemp, "blender_a12345"), Assert.IsType<DeleteDirectoryStep>(Assert.Single(plan.Steps)).Path);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(quit));
         Assert.True(File.Exists(autosave));
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
 
-        var claimed = await provider.ClaimedEntriesAsync([UserTemp]);
+        var claimed = await provider.ClaimedEntriesAsync([UserTemp], TestContext.Current.CancellationToken);
         Assert.DoesNotContain(quit, claimed, StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain(autosave, claimed, StringComparer.OrdinalIgnoreCase);
     }
@@ -200,7 +200,7 @@ public sealed class TempInstallerDownloadProviderTests : IDisposable
     {
         Entry(4096, "blender_a12345", "cache", "bake.bphys");
 
-        var plan = await CreateProvider(new FakeProcessInspector("blender")).PlanAsync();
+        var plan = await CreateProvider(new FakeProcessInspector("blender")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);

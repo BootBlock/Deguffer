@@ -39,7 +39,7 @@ public sealed class SourceDirectoryDiscoveryConcurrencyTests : IDisposable
                     return discovery.FindAsync(roots);
                 },
                 TaskCreationOptions.LongRunning).Unwrap()))
-            .WaitAsync(TimeSpan.FromSeconds(60));
+            .WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
 
         Assert.Equal(1, scanner.FindCalls);
         Assert.All(found, discovered => Assert.Same(found[0], discovered));

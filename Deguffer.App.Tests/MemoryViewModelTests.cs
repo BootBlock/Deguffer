@@ -400,7 +400,7 @@ public sealed class MemoryViewModelTests : IDisposable
         await _clock.WhenWaitingAsync(Patience);
         _clock.Advance(MemoryFeed.Cadence);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => watching.WaitAsync(Patience));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => watching.WaitAsync(Patience, TestContext.Current.CancellationToken));
         Assert.Equal("The readings have stopped. What is on screen is the last one taken.", page.Failure);
         Assert.NotNull(page.Tree);
     });

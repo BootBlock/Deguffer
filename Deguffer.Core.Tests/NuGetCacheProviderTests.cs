@@ -33,8 +33,8 @@ public sealed class NuGetCacheProviderTests : IDisposable
     {
         var provider = new NuGetCacheProvider(_environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning, volumes: new FakeVolumeInventory(), systemDirectories: _system);
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>#450: NuGet is asked where its caches are as the pass begins, and the plan awaits that answer.</summary>
@@ -185,7 +185,7 @@ public sealed class NuGetCacheProviderTests : IDisposable
             Dotnet, "locals all --list", $"global-packages: {before_[0]}\nhttp-cache: {before_[1]}");
         var provider = new NuGetCacheProvider(_environment, runner, FakeProcessInspector.NothingRunning, volumes: new FakeVolumeInventory(), systemDirectories: _system);
 
-        var planned = await provider.PlanAsync();
+        var planned = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var step = Assert.IsType<RunCommandStep>(Assert.Single(planned.Steps));
         Assert.All(before_, p => Assert.Contains(p, step.MeasuredPaths));
 
@@ -194,7 +194,7 @@ public sealed class NuGetCacheProviderTests : IDisposable
         runner.Responding(Dotnet, "locals all --list", $"global-packages: {after_[0]}\nhttp-cache: {after_[1]}");
         provider.InvalidateCaches();
 
-        var replanned = await provider.PlanAsync();
+        var replanned = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var replannedStep = Assert.IsType<RunCommandStep>(Assert.Single(replanned.Steps));
 
         Assert.All(after_, p => Assert.Contains(p, replannedStep.MeasuredPaths));
@@ -294,8 +294,8 @@ public sealed class NuGetCacheProviderTests : IDisposable
 
         var provider = new NuGetCacheProvider(_environment, runner, FakeProcessInspector.NothingRunning, volumes: new FakeVolumeInventory(), systemDirectories: _system);
 
-        Assert.Equal([scratch], await provider.ClaimedEntriesAsync([temporary]));
-        Assert.Empty(await provider.ClaimedEntriesAsync([_temp.CreateDirectory("elsewhere")]));
+        Assert.Equal([scratch], await provider.ClaimedEntriesAsync([temporary], TestContext.Current.CancellationToken));
+        Assert.Empty(await provider.ClaimedEntriesAsync([_temp.CreateDirectory("elsewhere")], TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -312,7 +312,7 @@ public sealed class NuGetCacheProviderTests : IDisposable
 
         var provider = new NuGetCacheProvider(_environment, runner, FakeProcessInspector.NothingRunning, volumes: new FakeVolumeInventory(), systemDirectories: _system);
 
-        Assert.Empty(await provider.ClaimedEntriesAsync([temporary]));
+        Assert.Empty(await provider.ClaimedEntriesAsync([temporary], TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -337,7 +337,7 @@ public sealed class NuGetCacheProviderTests : IDisposable
 
         var provider = new NuGetCacheProvider(_environment, runner, FakeProcessInspector.NothingRunning, volumes: new FakeVolumeInventory(), systemDirectories: _system);
 
-        Assert.Equal([scratch], await provider.ClaimedEntriesAsync([temporary]));
+        Assert.Equal([scratch], await provider.ClaimedEntriesAsync([temporary], TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -360,7 +360,7 @@ public sealed class NuGetCacheProviderTests : IDisposable
             _environment, runner, FakeProcessInspector.NothingRunning,
             volumes: new FakeVolumeInventory().Substituting(@"S:\", temporary), systemDirectories: _system);
 
-        Assert.Equal(claimed ? [scratch] : [], await provider.ClaimedEntriesAsync([temporary]));
+        Assert.Equal(claimed ? [scratch] : [], await provider.ClaimedEntriesAsync([temporary], TestContext.Current.CancellationToken));
     }
 
     /// <summary>Without the SDK nothing offers the scratch folder here, so the temporary-folder row keeps it.</summary>
@@ -370,7 +370,7 @@ public sealed class NuGetCacheProviderTests : IDisposable
         var scratch = _temp.CreateDirectory("temp", "NuGetScratch");
         var provider = new NuGetCacheProvider(_environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning, volumes: new FakeVolumeInventory(), systemDirectories: _system);
 
-        Assert.Empty(await provider.ClaimedEntriesAsync([Path.GetDirectoryName(scratch)!]));
+        Assert.Empty(await provider.ClaimedEntriesAsync([Path.GetDirectoryName(scratch)!], TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -432,7 +432,7 @@ public sealed class NuGetCacheProviderTests : IDisposable
         _environment.WithExecutable("dotnet");
         var runner = new FakeProcessRunner().Responding(Dotnet, "locals all --list", $"global-packages: {printed}\\", exitCode: 1);
         var plan = await new NuGetCacheProvider(
-            _environment, runner, FakeProcessInspector.NothingRunning, volumes: new FakeVolumeInventory(), systemDirectories: _system).PlanAsync();
+            _environment, runner, FakeProcessInspector.NothingRunning, volumes: new FakeVolumeInventory(), systemDirectories: _system).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([packages], Assert.Single(plan.Steps.OfType<RunCommandStep>()).MeasuredPaths);
         Assert.DoesNotContain(plan.Notes, n => n.Message.StartsWith("Cleared by NuGet itself", StringComparison.Ordinal));
@@ -459,7 +459,7 @@ public sealed class NuGetCacheProviderTests : IDisposable
         _environment.WithExecutable("dotnet");
         var runner = new FakeProcessRunner().Responding(Dotnet, "locals all --list", string.Empty, exitCode: 1);
         var plan = await new NuGetCacheProvider(
-            _environment, runner, FakeProcessInspector.NothingRunning, volumes: new FakeVolumeInventory(), systemDirectories: _system).PlanAsync();
+            _environment, runner, FakeProcessInspector.NothingRunning, volumes: new FakeVolumeInventory(), systemDirectories: _system).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Equal(

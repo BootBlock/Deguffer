@@ -90,15 +90,15 @@ public sealed class YarnBerryCacheProviderMemoryTests : IDisposable
     {
         var provider = Provider();
 
-        await provider.CleanedPlacesAsync();
+        await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken);
         Assert.False(_yarn.Memory.Holds(_yarn.BerryKey));
         provider.InvalidateCaches();
-        await provider.CleanedPlacesAsync();
+        await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken);
         Assert.True(_yarn.Memory.Holds(_yarn.VersionKey));
         Assert.True(_yarn.Memory.Holds(_yarn.BerryKey));
         provider.InvalidateCaches();
-        var places = await provider.CleanedPlacesAsync();
-        var roots = await provider.DiscoverToolRootsAsync();
+        var places = await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken);
+        var roots = await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(2, Asked);
         Assert.Equal(2, _yarn.Asked("-v"));
@@ -139,7 +139,7 @@ public sealed class YarnBerryCacheProviderMemoryTests : IDisposable
         var held = new HeldRuns(together: 2);
         _yarn.Runner.Holding(_yarn.Yarn, "globalFolder", held).Holding(_yarn.Yarn, "enableCacheClean", held);
 
-        await Provider().PlanAsync();
+        await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(held.StartedTogether);
     }
@@ -155,11 +155,11 @@ public sealed class YarnBerryCacheProviderMemoryTests : IDisposable
         _yarn.Version = "1.22.22";
         var provider = Provider();
         await TrustYarn1Async(provider);
-        Assert.Empty(await provider.DiscoverToolRootsAsync());
+        Assert.Empty(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         _yarn.ReplaceScript("4.18.1");
         provider.InvalidateCaches();
-        var roots = await provider.DiscoverToolRootsAsync();
+        var roots = await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _yarn.Asked("-v"));
         Assert.Equal(1, Asked);
@@ -178,7 +178,7 @@ public sealed class YarnBerryCacheProviderMemoryTests : IDisposable
         await TrustYarn1Async(provider);
 
         _yarn.Version = "4.18.1";
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _yarn.Asked("-v"));
         Assert.Equal([Path.Combine(_first, "cache")], plan.Steps.OfType<DeleteDirectoryStep>().Select(s => s.Path));
@@ -197,13 +197,13 @@ public sealed class YarnBerryCacheProviderMemoryTests : IDisposable
         YarnToolFixture.WriteAt(global, "store", "v1", "index.js");
         _yarn.BerryGlobalFolder = global;
 
-        var first = await ExploreActionPolicy.ForAsync(_yarn.System, Environment, new FakeVolumeInventory(), [Provider()]);
-        await ExploreActionPolicy.ForAsync(_yarn.System, Environment, new FakeVolumeInventory(), [Provider()]);
+        var first = await ExploreActionPolicy.ForAsync(_yarn.System, Environment, new FakeVolumeInventory(), [Provider()], TestContext.Current.CancellationToken);
+        await ExploreActionPolicy.ForAsync(_yarn.System, Environment, new FakeVolumeInventory(), [Provider()], TestContext.Current.CancellationToken);
         Assert.True(_yarn.Memory.Holds(_yarn.VersionKey));
         Assert.True(_yarn.Memory.Holds(_yarn.BerryKey));
         Assert.Equal(2, Asked);
 
-        var third = await ExploreActionPolicy.ForAsync(_yarn.System, Environment, new FakeVolumeInventory(), [Provider()]);
+        var third = await ExploreActionPolicy.ForAsync(_yarn.System, Environment, new FakeVolumeInventory(), [Provider()], TestContext.Current.CancellationToken);
 
         Assert.Equal(2, Asked);
         Assert.Equal(2, _yarn.Asked("-v"));
@@ -222,7 +222,7 @@ public sealed class YarnBerryCacheProviderMemoryTests : IDisposable
         await TrustAsync(provider);
         provider.InvalidateCaches();
         _yarn.Change(input);
-        await provider.CleanedPlacesAsync();
+        await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Asked);
     }
@@ -238,7 +238,7 @@ public sealed class YarnBerryCacheProviderMemoryTests : IDisposable
         await TrustAsync(provider);
         provider.InvalidateCaches();
         File.Delete(Path.Combine(Environment.UserProfile, input));
-        await provider.CleanedPlacesAsync();
+        await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Asked);
     }
@@ -256,7 +256,7 @@ public sealed class YarnBerryCacheProviderMemoryTests : IDisposable
 
         provider.InvalidateCaches();
         _yarn.Change(input);
-        await provider.CleanedPlacesAsync();
+        await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Asked);
     }
@@ -269,7 +269,7 @@ public sealed class YarnBerryCacheProviderMemoryTests : IDisposable
         await TrustAsync(provider);
         provider.InvalidateCaches();
         Environment.WithToolEnvironmentVariable("YARN_GLOBAL_FOLDER", Path.Combine(_yarn.Temp, "elsewhere"));
-        await provider.CleanedPlacesAsync();
+        await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Asked);
     }
@@ -282,7 +282,7 @@ public sealed class YarnBerryCacheProviderMemoryTests : IDisposable
         await TrustAsync(provider);
         provider.InvalidateCaches();
         _yarn.ReplaceYarn();
-        await provider.CleanedPlacesAsync();
+        await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Asked);
         Assert.Equal(1, _yarn.Asked("-v"));
@@ -298,8 +298,8 @@ public sealed class YarnBerryCacheProviderMemoryTests : IDisposable
     {
         await TrustAsync(Provider());
         var second = Provider();
-        var roots = await second.DiscoverToolRootsAsync();
-        var places = await second.CleanedPlacesAsync();
+        var roots = await second.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
+        var places = await second.CleanedPlacesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(0, Asked);
         Assert.Equal(0, _yarn.Asked("-v"));
@@ -321,14 +321,14 @@ public sealed class YarnBerryCacheProviderMemoryTests : IDisposable
             Environment, _yarn.Runner, FakeProcessInspector.NothingRunning, system: _yarn.System, memory: _yarn.Memory);
         var berry = Provider();
 
-        await classic.PlanAsync();
+        await classic.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.False(_yarn.Memory.Holds(_yarn.VersionKey));
-        await berry.CleanedPlacesAsync();
+        await berry.CleanedPlacesAsync(TestContext.Current.CancellationToken);
         Assert.True(_yarn.Memory.Holds(_yarn.VersionKey));
         classic.InvalidateCaches();
         berry.InvalidateCaches();
-        await berry.DiscoverToolRootsAsync();
-        await classic.PlanAsync();
+        await berry.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
+        await classic.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, _yarn.Asked("-v"));
     }
@@ -342,7 +342,7 @@ public sealed class YarnBerryCacheProviderMemoryTests : IDisposable
     public async Task APlanAfterTheGlobalFolderMovedTargetsAndProtectsTheNewFolderAndNotTheOld()
     {
         var provider = Provider();
-        Assert.Contains(Path.Combine(_first, "cache"), (await provider.PlanAsync()).Steps.OfType<DeleteDirectoryStep>().Select(s => s.Path));
+        Assert.Contains(Path.Combine(_first, "cache"), (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).Steps.OfType<DeleteDirectoryStep>().Select(s => s.Path));
 
         var moved = Path.Combine(_yarn.Temp, "caches", "berry-moved");
         YarnToolFixture.WriteAt(moved, "cache", Archive);
@@ -352,7 +352,7 @@ public sealed class YarnBerryCacheProviderMemoryTests : IDisposable
         _yarn.BerryGlobalFolder = moved;
         provider.InvalidateCaches();
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(moved, "cache")], plan.Steps.OfType<DeleteDirectoryStep>().Select(s => s.Path));
         Assert.Contains(plan.ProtectedPaths, p => p.Path == moved);
@@ -360,7 +360,7 @@ public sealed class YarnBerryCacheProviderMemoryTests : IDisposable
         Assert.Contains(plan.ProtectedPaths, p => p.Path == Path.Combine(moved, "unrecognised.bin"));
         Assert.DoesNotContain(plan.ProtectedPaths, p => p.Path.StartsWith(_first, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
         Assert.False(Directory.Exists(Path.Combine(moved, "cache")));
@@ -382,10 +382,10 @@ public sealed class YarnBerryCacheProviderMemoryTests : IDisposable
         _yarn.ReplaceYarn();
         _yarn.LocationFails = true;
         provider.InvalidateCaches();
-        await provider.CleanedPlacesAsync();
+        await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken);
         Assert.False(_yarn.Memory.Holds(_yarn.BerryKey));
         provider.InvalidateCaches();
-        await provider.CleanedPlacesAsync();
+        await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(2, Asked);
     }
@@ -405,13 +405,13 @@ public sealed class YarnBerryCacheProviderMemoryTests : IDisposable
         _yarn.ReplaceYarn();
         _yarn.ScriptFails = true;
         provider.InvalidateCaches();
-        var failed = await provider.CleanedPlacesAsync();
+        var failed = await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken);
         provider.InvalidateCaches();
-        await provider.CleanedPlacesAsync();
+        await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken);
         Assert.False(_yarn.Memory.Holds(_yarn.VersionKey));
         Assert.False(_yarn.Memory.Holds(_yarn.BerryKey));
         provider.InvalidateCaches();
-        await provider.CleanedPlacesAsync();
+        await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken);
 
         Assert.Contains(failed, p => p.Path == Path.Combine(_first, "cache"));
         Assert.Equal(3, Asked);
@@ -433,7 +433,7 @@ public sealed class YarnBerryCacheProviderMemoryTests : IDisposable
         YarnToolFixture.WriteAt(moved, "cache", Archive);
         _yarn.BerryGlobalFolder = moved;
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, Asked);
         Assert.Equal([Path.Combine(moved, "cache")], plan.Steps.OfType<DeleteDirectoryStep>().Select(s => s.Path));

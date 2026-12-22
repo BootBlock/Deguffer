@@ -54,9 +54,9 @@ public sealed class ChromiumCacheProviderTests : IDisposable
         var provider = CreateProvider();
 
         // The premise: the by-name probe still reaches the web cache through the refused container.
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains(container));
@@ -82,9 +82,9 @@ public sealed class ChromiumCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Contains(
@@ -107,7 +107,7 @@ public sealed class ChromiumCacheProviderTests : IDisposable
 
         using var denied = new DeniedDirectory(_environment.RoamingAppData);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Contains(
@@ -132,9 +132,9 @@ public sealed class ChromiumCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Equal(0, plan.EstimatedBytes);
     }
@@ -152,10 +152,10 @@ public sealed class ChromiumCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.Empty(provider.Applications());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Empty(provider.Applications(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(Directory.Exists(cache));
@@ -172,7 +172,7 @@ public sealed class ChromiumCacheProviderTests : IDisposable
         var app = CreateApplication("Notes");
         CreateDirectory(Path.Combine(app, "Local Storage"));
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -191,9 +191,9 @@ public sealed class ChromiumCacheProviderTests : IDisposable
         var httpCache = CreateDirectory(Path.Combine(app, "Cache", "Cache_Data"));
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { codeCache, skiaShaders, angleShaders, graphite, webGpu, graphiteDawn, dawn, gpuCache, httpCache }
@@ -215,7 +215,7 @@ public sealed class ChromiumCacheProviderTests : IDisposable
         var local = CreateDirectory(
             Path.Combine(CreateApplication("Localiser", _environment.LocalAppData), "GPUCache"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { local, roaming }.Order(StringComparer.OrdinalIgnoreCase),
@@ -235,7 +235,7 @@ public sealed class ChromiumCacheProviderTests : IDisposable
         CreateDirectory(Path.Combine(app, "Cache", "Cache_Data"));
         CreateDirectory(Path.Combine(app, "Service Worker", "CacheStorage"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var root in new[] { app, Path.Combine(app, "Cache"), Path.Combine(app, "Service Worker") })
         {
@@ -274,7 +274,7 @@ public sealed class ChromiumCacheProviderTests : IDisposable
         Assert.Equal(SafetyTier.DoNotTouch, profileLevel.Children.Classify(name).Tier);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(sibling, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
@@ -282,7 +282,7 @@ public sealed class ChromiumCacheProviderTests : IDisposable
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(sibling, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(Directory.Exists(sibling), $"{name} was removed alongside the caches.");
@@ -304,13 +304,13 @@ public sealed class ChromiumCacheProviderTests : IDisposable
         var unexpected = CreateDirectory(Path.Combine(app, "Cache", "Something_New"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(unexpected, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(unexpected, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(Directory.Exists(unexpected));
@@ -332,13 +332,13 @@ public sealed class ChromiumCacheProviderTests : IDisposable
         var serviceWorker = Path.Combine(app, "Default", "Service Worker");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([gpuCache], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(serviceWorker, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(File.Exists(Path.Combine(offline, "entry.bin")), "offline storage was removed by the Tier 1 row.");
@@ -366,7 +366,7 @@ public sealed class ChromiumCacheProviderTests : IDisposable
         File.WriteAllText(cards, "<REDACTED>");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var file in new[] { cookies, logins, cards, localState })
         {
@@ -374,7 +374,7 @@ public sealed class ChromiumCacheProviderTests : IDisposable
                 p.Path.Equals(file, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.All(new[] { cookies, logins, cards, localState }, file => Assert.True(File.Exists(file)));
@@ -397,14 +397,14 @@ public sealed class ChromiumCacheProviderTests : IDisposable
         File.WriteAllText(cookies, "<REDACTED>");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(cookies, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(Path.Combine(app, "Cookies"), StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Absent);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(cookies));
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -424,7 +424,7 @@ public sealed class ChromiumCacheProviderTests : IDisposable
         var personal = CreateDirectory(Path.Combine(app, "Profile 1", "Code Cache"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { shared, work, personal }.Order(StringComparer.OrdinalIgnoreCase),
@@ -433,7 +433,7 @@ public sealed class ChromiumCacheProviderTests : IDisposable
         var narrowed = await plan.NarrowedToAsync(
             [.. plan.Steps.Where(s => s is DeleteDirectoryStep d && d.Path.Equals(work, StringComparison.OrdinalIgnoreCase))]);
 
-        var result = await provider.ExecuteAsync(narrowed);
+        var result = await provider.ExecuteAsync(narrowed, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(work));
@@ -454,7 +454,7 @@ public sealed class ChromiumCacheProviderTests : IDisposable
         var work = CreateDirectory(Path.Combine(app, "Default", "Code Cache"));
         var personal = CreateDirectory(Path.Combine(app, "Profile 1", "Code Cache"));
 
-        var steps = (await CreateProvider().PlanAsync()).Steps
+        var steps = (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps
             .OfType<DeleteStep>()
             .ToDictionary(step => step.Path, StringComparer.OrdinalIgnoreCase);
 
@@ -476,7 +476,7 @@ public sealed class ChromiumCacheProviderTests : IDisposable
         var backup = CreateDirectory(Path.Combine(app, "Profile backup", "Code Cache"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(backup, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
@@ -486,7 +486,7 @@ public sealed class ChromiumCacheProviderTests : IDisposable
             p.Path.Equals(Path.Combine(app, "Profile backup"), StringComparison.OrdinalIgnoreCase) &&
             p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(Directory.Exists(backup), "a hand-made profile copy was cleared.");
@@ -505,7 +505,7 @@ public sealed class ChromiumCacheProviderTests : IDisposable
         CreateDirectory(Path.Combine(app, "GPUCache"));
         CreateDirectory(Path.Combine(app, "Cache", "Cache_Data"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(plan.Steps);
         Assert.All(plan.Steps, step => Assert.Null(step.LastWritten));
@@ -529,7 +529,7 @@ public sealed class ChromiumCacheProviderTests : IDisposable
         DirectoryLink.Create(kind, Path.Combine(app, "Cache"), outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(
             Path.Combine(outside, "Cache_Data"), plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -539,7 +539,7 @@ public sealed class ChromiumCacheProviderTests : IDisposable
             n.Message.Contains("Cache", StringComparison.Ordinal) &&
             n.Message.Contains("link", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(
             File.Exists(Path.Combine(bystander, "entry.bin")),
@@ -561,7 +561,7 @@ public sealed class ChromiumCacheProviderTests : IDisposable
         CreateDirectory(Path.Combine(app, "GPUCache"));
         DirectoryLink.Create(kind, Path.Combine(app, "Cache"), outside);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(plan.Notes, n => n.Message.Contains("link", StringComparison.Ordinal));
     }
@@ -584,14 +584,14 @@ public sealed class ChromiumCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.Empty(provider.Applications());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Empty(provider.Applications(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(
             File.Exists(Path.Combine(bystander, "entry.bin")),
@@ -620,12 +620,12 @@ public sealed class ChromiumCacheProviderTests : IDisposable
         DirectoryLink.Create(kind, Path.Combine(app, "Default"), outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(
             Path.Combine(app, "Default", "Code Cache"), plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(
             File.Exists(Path.Combine(bystander, "entry.bin")),
@@ -644,7 +644,7 @@ public sealed class ChromiumCacheProviderTests : IDisposable
         CreateDirectory(Path.Combine(flat, "GPUCache"));
         CreateDirectory(Path.Combine(flat, "Local Storage"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("'Cache_Data'", StringComparison.Ordinal));
 
@@ -652,7 +652,7 @@ public sealed class ChromiumCacheProviderTests : IDisposable
         CreateDirectory(Path.Combine(nested, "Cache", "Cache_Data"));
 
         var provider = CreateProvider();
-        var second = await provider.PlanAsync();
+        var second = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(second.Notes, n =>
             n.Message.Contains("'Nested'", StringComparison.Ordinal) &&
@@ -675,9 +675,9 @@ public sealed class ChromiumCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n =>
@@ -689,7 +689,7 @@ public sealed class ChromiumCacheProviderTests : IDisposable
         Assert.True(plan.WasNotExamined);
         Assert.False(plan.HasUnreadableRoot);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(
             File.Exists(Path.Combine(outside, "entry.bin")), "a linked cache was deleted through.");
@@ -741,8 +741,8 @@ public sealed class ChromiumCacheProviderTests : IDisposable
         var localStorage = CreateDirectory(Path.Combine(app, "Local Storage"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(result.BytesReclaimed > 0);
@@ -762,12 +762,12 @@ public sealed class ChromiumCacheProviderTests : IDisposable
         CreateDirectory(Path.Combine(app, "GPUCache"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // Simulate the over-broad rule §5.6 exists to catch.
         Directory.Delete(app, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(app, StringComparison.OrdinalIgnoreCase));
@@ -800,12 +800,12 @@ public sealed class ChromiumCacheProviderTests : IDisposable
         File.WriteAllBytes(LongPath.Extended(entry), new byte[4096]);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(cache, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.True(plan.EstimatedBytes > 0, "A Chromium cache past MAX_PATH was measured as empty.");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(LongPath.FileExists(entry), "An entry past MAX_PATH survived the removal.");

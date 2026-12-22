@@ -70,8 +70,8 @@ public sealed class DenoCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>A folder holding only what Deno programs saved has nothing to offer, so the row is not shown.</summary>
@@ -81,7 +81,7 @@ public sealed class DenoCacheProviderTests : IDisposable
         CreateFile(Path.Combine(Root, "location_data", "0123abcd", "local_storage"));
         CreateFile(Path.Combine(Root, "deno_history.txt"));
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -95,9 +95,9 @@ public sealed class DenoCacheProviderTests : IDisposable
         var (disposable, kept) = CreateLayout(Root);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             disposable.Order(StringComparer.OrdinalIgnoreCase),
@@ -109,7 +109,7 @@ public sealed class DenoCacheProviderTests : IDisposable
                 p.Path.Equals(survivor, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -126,7 +126,7 @@ public sealed class DenoCacheProviderTests : IDisposable
     {
         CreateFolder(Path.Combine(Root, "remote"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(Path.Combine(Root, "location_data"), StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(Path.Combine(Root, "deno_history.txt"), StringComparison.OrdinalIgnoreCase));
@@ -140,7 +140,7 @@ public sealed class DenoCacheProviderTests : IDisposable
         CreateFolder(Path.Combine(Root, "remote"));
         _environment.WithEnvironmentVariable(DenoCacheProvider.DirectoryVariable, moved);
 
-        Assert.Equal([remote], (await CreateProvider().PlanAsync()).TargetedPaths);
+        Assert.Equal([remote], (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>Deno honours the cache home on Windows too, and keeps its folder inside it rather than being it.</summary>
@@ -153,7 +153,7 @@ public sealed class DenoCacheProviderTests : IDisposable
         _environment.WithEnvironmentVariable(DenoCacheProvider.XdgCacheVariable, home);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([remote], plan.TargetedPaths);
         Assert.Equal(Path.Combine(home, "deno"), Assert.Single(provider.ToolRoots).Path);
@@ -169,7 +169,7 @@ public sealed class DenoCacheProviderTests : IDisposable
         _environment.WithEnvironmentVariable(DenoCacheProvider.DirectoryVariable, moved);
         _environment.WithEnvironmentVariable(DenoCacheProvider.XdgCacheVariable, Path.Combine(_temp.Path, "xdg"));
 
-        Assert.Equal([remote], (await CreateProvider().PlanAsync()).TargetedPaths);
+        Assert.Equal([remote], (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>Deno joins a relative value to its own working directory, which Deguffer is not.</summary>
@@ -183,10 +183,10 @@ public sealed class DenoCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(provider.ToolRoots);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains("not a full path", StringComparison.Ordinal)
             && n.Message.StartsWith($@"{variable} is set to '..\cache'", StringComparison.Ordinal));
@@ -221,9 +221,9 @@ public sealed class DenoCacheProviderTests : IDisposable
         var provider = CreateProvider();
 
         Assert.Empty(provider.ToolRoots);
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
 
-        var root = Assert.Single(await provider.DiscoverToolRootsAsync());
+        var root = Assert.Single(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
         Assert.Equal(declined, root.Path, StringComparer.OrdinalIgnoreCase);
         Assert.Equal(ToolRootClaim.NamedEntries, root.Claim);
         Assert.False(root.Recognises(new ToolRootChild("location_data", ChildKind.Folder)));
@@ -242,10 +242,10 @@ public sealed class DenoCacheProviderTests : IDisposable
         var inspector = new FakeProcessInspector();
 
         var provider = CreateProvider(inspector);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         inspector.WithRunning("deno").PassTheReadingLimit();
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.All(disposable, path => Assert.True(Path.Exists(path), $"{path} was removed while Deno ran."));
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -256,7 +256,7 @@ public sealed class DenoCacheProviderTests : IDisposable
     {
         CreateFolder(Path.Combine(Root, "remote"));
 
-        var plan = await CreateProvider(new FakeProcessInspector("deno")).PlanAsync();
+        var plan = await CreateProvider(new FakeProcessInspector("deno")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning
             && n.Message.Contains("deno", StringComparison.OrdinalIgnoreCase));
@@ -290,7 +290,7 @@ public sealed class DenoCacheProviderTests : IDisposable
     {
         CreateLayout(Root);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(plan.TargetedPaths);
         Assert.All(plan.TargetedPaths, path => Assert.False(path.StartsWith(@"\\?\", StringComparison.Ordinal), path));

@@ -26,7 +26,7 @@ public class DirectoryScannerTests
     {
         var scanner = new DirectoryScanner(FakeMftSourceFactory.Serving('C', Volume()), tuning: RouteTuners.Table);
 
-        var result = await scanner.MeasureAsync(@"C:\Users\testuser\.npm-cache");
+        var result = await scanner.MeasureAsync(@"C:\Users\testuser\.npm-cache", ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.MasterFileTable, result.Strategy);
         Assert.Equal(FallbackReason.None, result.Fallback);
@@ -62,7 +62,7 @@ public class DirectoryScannerTests
                 new ScanRequest(@"C:\Users\testuser\pip"),
                 new ScanRequest(@"C:\Users\testuser\uv"),
             ],
-            progress: progress);
+            progress: progress, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([12000L], progress.Reports.Select(size => size.Logical));
     }
@@ -80,7 +80,7 @@ public class DirectoryScannerTests
 
         var scanner = new DirectoryScanner(FakeMftSourceFactory.Unavailable(FallbackReason.NotElevated));
 
-        var result = await scanner.MeasureAsync(Path.Combine(temp.Path, "cache"));
+        var result = await scanner.MeasureAsync(Path.Combine(temp.Path, "cache"), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.ParallelEnumeration, result.Strategy);
         Assert.Equal(FallbackReason.NotElevated, result.Fallback);
@@ -96,7 +96,7 @@ public class DirectoryScannerTests
 
         var scanner = new DirectoryScanner(FakeMftSourceFactory.Unavailable(FallbackReason.NotNtfsVolume));
 
-        var result = await scanner.MeasureAsync(Path.Combine(temp.Path, "cache"));
+        var result = await scanner.MeasureAsync(Path.Combine(temp.Path, "cache"), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(FallbackReason.NotNtfsVolume, result.Fallback);
         Assert.Contains("not NTFS", result.FallbackNote!, StringComparison.OrdinalIgnoreCase);
@@ -117,7 +117,7 @@ public class DirectoryScannerTests
         var drive = Path.GetFullPath(temp.Path)[0];
         var scanner = new DirectoryScanner(FakeMftSourceFactory.Serving(drive, Volume()), tuning: RouteTuners.Table);
 
-        var result = await scanner.MeasureAsync(cache);
+        var result = await scanner.MeasureAsync(cache, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.ParallelEnumeration, result.Strategy);
         Assert.Equal(FallbackReason.MasterFileTableIncomplete, result.Fallback);
@@ -134,9 +134,9 @@ public class DirectoryScannerTests
         var factory = FakeMftSourceFactory.Serving('C', Volume());
         var scanner = new DirectoryScanner(factory);
 
-        await scanner.MeasureAsync(@"C:\Users\testuser\.npm-cache");
-        await scanner.MeasureAsync(@"C:\Users\testuser");
-        await scanner.MeasureAsync(@"C:\Users");
+        await scanner.MeasureAsync(@"C:\Users\testuser\.npm-cache", ct: TestContext.Current.CancellationToken);
+        await scanner.MeasureAsync(@"C:\Users\testuser", ct: TestContext.Current.CancellationToken);
+        await scanner.MeasureAsync(@"C:\Users", ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, factory.OpenCount);
     }
@@ -147,9 +147,9 @@ public class DirectoryScannerTests
         var factory = FakeMftSourceFactory.Serving('C', Volume());
         var scanner = new DirectoryScanner(factory);
 
-        await scanner.MeasureAsync(@"C:\Users\testuser\.npm-cache");
+        await scanner.MeasureAsync(@"C:\Users\testuser\.npm-cache", ct: TestContext.Current.CancellationToken);
         scanner.Invalidate();
-        await scanner.MeasureAsync(@"C:\Users\testuser\.npm-cache");
+        await scanner.MeasureAsync(@"C:\Users\testuser\.npm-cache", ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, factory.OpenCount);
     }
@@ -168,8 +168,8 @@ public class DirectoryScannerTests
         var factory = FakeMftSourceFactory.Unavailable(FallbackReason.NotElevated);
         var scanner = new DirectoryScanner(factory);
 
-        await scanner.MeasureAsync(Path.Combine(temp.Path, "cache"));
-        await scanner.MeasureAsync(Path.Combine(temp.Path, "other"));
+        await scanner.MeasureAsync(Path.Combine(temp.Path, "cache"), ct: TestContext.Current.CancellationToken);
+        await scanner.MeasureAsync(Path.Combine(temp.Path, "other"), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, factory.OpenCount);
     }
@@ -188,7 +188,7 @@ public class DirectoryScannerTests
         var drive = Path.GetFullPath(temp.Path)[0];
         var scanner = new DirectoryScanner(FakeMftSourceFactory.Serving(drive, Volume().UnreadableFrom(9)), tuning: RouteTuners.Table);
 
-        var result = await scanner.MeasureAsync(cache);
+        var result = await scanner.MeasureAsync(cache, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.ParallelEnumeration, result.Strategy);
         Assert.Equal(FallbackReason.MasterFileTableIncomplete, result.Fallback);
@@ -216,7 +216,7 @@ public class DirectoryScannerTests
             next, folder, "fragmented.tgz", allocated: 4096, logical: 4096, extension: next + 1, ListMismatch.ItsOwnSequence);
         var scanner = new DirectoryScanner(FakeMftSourceFactory.Serving(path.DriveLetter, volume), tuning: RouteTuners.Table);
 
-        var result = await scanner.MeasureAsync(cache);
+        var result = await scanner.MeasureAsync(cache, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.ParallelEnumeration, result.Strategy);
         Assert.Equal(FallbackReason.MasterFileTableIncomplete, result.Fallback);
@@ -236,7 +236,7 @@ public class DirectoryScannerTests
             21, Cache, "fragmented.tgz", allocated: 8_388_608, logical: 8_000_000, extension: 22);
         var scanner = new DirectoryScanner(FakeMftSourceFactory.Serving('C', volume), tuning: RouteTuners.Table);
 
-        var result = await scanner.MeasureAsync(@"C:\Users\testuser\.npm-cache");
+        var result = await scanner.MeasureAsync(@"C:\Users\testuser\.npm-cache", ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.MasterFileTable, result.Strategy);
         Assert.Equal(FallbackReason.None, result.Fallback);
@@ -248,7 +248,7 @@ public class DirectoryScannerTests
     {
         var scanner = new DirectoryScanner(FakeMftSourceFactory.Serving('C', Volume()), tuning: RouteTuners.Table);
 
-        var result = await scanner.MeasureAsync(@"\\?\C:\Users\testuser\.npm-cache");
+        var result = await scanner.MeasureAsync(@"\\?\C:\Users\testuser\.npm-cache", ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.MasterFileTable, result.Strategy);
         Assert.Equal(8192, result.Size.Allocated);
@@ -271,7 +271,7 @@ public class DirectoryScannerTests
         var scanner = new DirectoryScanner(FakeMftSourceFactory.Serving(drive, Volume()), tuning: RouteTuners.Table);
 
         var results = await scanner.MeasureManyAsync(
-            [new ScanRequest(first), new ScanRequest($@"{drive}:\Users\testuser\.npm-cache"), new ScanRequest(second)]);
+            [new ScanRequest(first), new ScanRequest($@"{drive}:\Users\testuser\.npm-cache"), new ScanRequest(second)], ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [

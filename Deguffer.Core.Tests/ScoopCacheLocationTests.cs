@@ -21,7 +21,7 @@ public sealed class ScoopCacheLocationTests : IDisposable
         _scoop.Install();
         _scoop.File(_scoop.DefaultCache, ScoopFixture.Download);
 
-        Assert.Equal([_scoop.DefaultCache], ScoopFixture.Step(await _scoop.Provider().PlanAsync()).MeasuredPaths);
+        Assert.Equal([_scoop.DefaultCache], ScoopFixture.Step(await _scoop.Provider().PlanAsync(ct: TestContext.Current.CancellationToken)).MeasuredPaths);
     }
 
     /// <summary>
@@ -37,7 +37,7 @@ public sealed class ScoopCacheLocationTests : IDisposable
         _scoop.File(cache, ScoopFixture.Download);
         _scoop.File(_scoop.DefaultCache, "someone else's notes.txt");
 
-        Assert.Equal([cache], ScoopFixture.Step(await _scoop.Provider().PlanAsync()).MeasuredPaths);
+        Assert.Equal([cache], ScoopFixture.Step(await _scoop.Provider().PlanAsync(ct: TestContext.Current.CancellationToken)).MeasuredPaths);
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public sealed class ScoopCacheLocationTests : IDisposable
         _scoop.WriteText(_scoop.UserConfig, $$"""{ "root_path": {{Json(_scoop.Elsewhere("ignored"))}} }""");
         _scoop.File(Path.Combine(root, "cache"), ScoopFixture.Download);
 
-        Assert.Equal([Path.Combine(root, "cache")], ScoopFixture.Step(await _scoop.Provider().PlanAsync()).MeasuredPaths);
+        Assert.Equal([Path.Combine(root, "cache")], ScoopFixture.Step(await _scoop.Provider().PlanAsync(ct: TestContext.Current.CancellationToken)).MeasuredPaths);
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public sealed class ScoopCacheLocationTests : IDisposable
         _scoop.WriteText(_scoop.UserConfig, $$"""{ "root_path": {{Json(root)}} }""");
         _scoop.File(Path.Combine(root, "cache"), ScoopFixture.Download);
 
-        Assert.Equal([Path.Combine(root, "cache")], ScoopFixture.Step(await _scoop.Provider().PlanAsync()).MeasuredPaths);
+        Assert.Equal([Path.Combine(root, "cache")], ScoopFixture.Step(await _scoop.Provider().PlanAsync(ct: TestContext.Current.CancellationToken)).MeasuredPaths);
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class ScoopCacheLocationTests : IDisposable
         _scoop.WriteText(_scoop.UserConfig, $$"""{ "cache_path": {{Json(_scoop.Elsewhere("setting-cache"))}} }""");
         _scoop.File(cache, ScoopFixture.Download);
 
-        Assert.Equal([cache], ScoopFixture.Step(await _scoop.Provider().PlanAsync()).MeasuredPaths);
+        Assert.Equal([cache], ScoopFixture.Step(await _scoop.Provider().PlanAsync(ct: TestContext.Current.CancellationToken)).MeasuredPaths);
     }
 
     /// <summary>PowerShell's member access ignores case, so <c>get_config</c>'s lower-cased name finds any spelling.</summary>
@@ -87,7 +87,7 @@ public sealed class ScoopCacheLocationTests : IDisposable
         _scoop.WriteText(_scoop.UserConfig, $$"""{ "{{key}}": {{Json(cache)}}, "gh_token": "<YOUR_API_KEY>" }""");
         _scoop.File(cache, ScoopFixture.Download);
 
-        Assert.Equal([cache], ScoopFixture.Step(await _scoop.Provider().PlanAsync()).MeasuredPaths);
+        Assert.Equal([cache], ScoopFixture.Step(await _scoop.Provider().PlanAsync(ct: TestContext.Current.CancellationToken)).MeasuredPaths);
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public sealed class ScoopCacheLocationTests : IDisposable
         _scoop.WriteText(_scoop.UserConfig, $$"""{ "cache_path": {{Json(_scoop.Elsewhere("user-cache"))}} }""");
         _scoop.File(portable, ScoopFixture.Download);
 
-        Assert.Equal([portable], ScoopFixture.Step(await _scoop.Provider().PlanAsync()).MeasuredPaths);
+        Assert.Equal([portable], ScoopFixture.Step(await _scoop.Provider().PlanAsync(ct: TestContext.Current.CancellationToken)).MeasuredPaths);
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public sealed class ScoopCacheLocationTests : IDisposable
         _scoop.WriteText(_scoop.UserConfig, $$"""{ "cache_path": {{Json(_scoop.Elsewhere("user-cache"))}} }""");
         _scoop.File(cache, ScoopFixture.Download);
 
-        Assert.Equal([cache], ScoopFixture.Step(await _scoop.Provider().PlanAsync()).MeasuredPaths);
+        Assert.Equal([cache], ScoopFixture.Step(await _scoop.Provider().PlanAsync(ct: TestContext.Current.CancellationToken)).MeasuredPaths);
     }
 
     /// <summary>
@@ -176,7 +176,7 @@ public sealed class ScoopCacheLocationTests : IDisposable
         _scoop.File(_scoop.DefaultCache, ScoopFixture.Download);
         _scoop.WriteText(_scoop.UserConfig, json);
 
-        Assert.Equal([_scoop.DefaultCache], ScoopFixture.Step(await _scoop.Provider().PlanAsync()).MeasuredPaths);
+        Assert.Equal([_scoop.DefaultCache], ScoopFixture.Step(await _scoop.Provider().PlanAsync(ct: TestContext.Current.CancellationToken)).MeasuredPaths);
     }
 
     /// <summary>
@@ -218,7 +218,7 @@ public sealed class ScoopCacheLocationTests : IDisposable
         var profile = _scoop.Environment.UserProfile;
         _scoop.Environment.WithEnvironmentVariable("SCOOP", profile);
 
-        var roots = await _scoop.Provider().DiscoverToolRootsAsync();
+        var roots = await _scoop.Provider().DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
         var atProfile = Assert.Single(roots, root => root.Path.Equals(profile, StringComparison.OrdinalIgnoreCase));
 
         Assert.Equal(ToolRootClaim.NamedEntries, atProfile.Claim);
@@ -239,7 +239,7 @@ public sealed class ScoopCacheLocationTests : IDisposable
         var documents = Path.Combine(_scoop.Environment.UserProfile, "Documents");
         _scoop.Environment.WithEnvironmentVariable("SCOOP_CACHE", documents);
 
-        var roots = await _scoop.Provider().DiscoverToolRootsAsync();
+        var roots = await _scoop.Provider().DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(roots, root => root.Path.Equals(documents, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(roots, root => root.Path.Equals(_scoop.DefaultRoot, StringComparison.OrdinalIgnoreCase)
@@ -271,7 +271,7 @@ public sealed class ScoopCacheLocationTests : IDisposable
         var shim = _scoop.Install(found: Path.Combine(_scoop.DefaultRoot, "shims", "scoop.ps1"));
         _scoop.File(_scoop.DefaultCache, ScoopFixture.Download);
 
-        Assert.Equal(shim, ScoopFixture.Step(await _scoop.Provider().PlanAsync()).FileName);
+        Assert.Equal(shim, ScoopFixture.Step(await _scoop.Provider().PlanAsync(ct: TestContext.Current.CancellationToken)).FileName);
     }
 
     [Fact]
@@ -304,12 +304,12 @@ public sealed class ScoopCacheLocationTests : IDisposable
         _scoop.File(moved, ScoopFixture.Download);
         var provider = _scoop.Provider();
 
-        Assert.Equal([_scoop.DefaultCache], ScoopFixture.Step(await provider.PlanAsync()).MeasuredPaths);
+        Assert.Equal([_scoop.DefaultCache], ScoopFixture.Step(await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).MeasuredPaths);
 
         _scoop.Environment.WithEnvironmentVariable("SCOOP_CACHE", moved);
         provider.InvalidateCaches();
 
-        Assert.Equal([moved], ScoopFixture.Step(await provider.PlanAsync()).MeasuredPaths);
+        Assert.Equal([moved], ScoopFixture.Step(await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).MeasuredPaths);
     }
 
     private async Task<CleanupPlan> AssertOffersNothing()

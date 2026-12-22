@@ -66,7 +66,7 @@ public sealed class DuplicateMarkingTests : DuplicateMarkingScene
             _ => new MarkingRule.MarkInFolder(Path.GetDirectoryName(keptOnly.Path)!),
         };
 
-        marks.Run(rule);
+        marks.Run(rule, TestContext.Current.CancellationToken);
 
         Assert.Null(marks.Keeping.WhyNotKept(keptOnly));
         Assert.False(Only(marks).IsMarked(keptOnly));
@@ -82,7 +82,7 @@ public sealed class DuplicateMarkingTests : DuplicateMarkingScene
         DuplicateCandidate[] files = [Copy(Path.Combine(Documents, "a.jpg")), Copy(Path.Combine(Downloads, "a.jpg"))];
         var marks = Marks(files);
 
-        var outcome = marks.Run(new MarkingRule.KeepInFolder(Path.Combine(Documents, "Camera")));
+        var outcome = marks.Run(new MarkingRule.KeepInFolder(Path.Combine(Documents, "Camera")), TestContext.Current.CancellationToken);
 
         Assert.Equal(0, outcome.Marked);
         Assert.All(files, file => Assert.False(Only(marks).IsMarked(file)));
@@ -99,7 +99,7 @@ public sealed class DuplicateMarkingTests : DuplicateMarkingScene
         DuplicateCandidate[] files = [Copy(Path.Combine(camera, "a.jpg")), Copy(Path.Combine(camera, "Old", "a.jpg")), OnUsb("a.jpg")];
         var marks = Marks(files);
 
-        var outcome = marks.Run(new MarkingRule.MarkInFolder(camera));
+        var outcome = marks.Run(new MarkingRule.MarkInFolder(camera), TestContext.Current.CancellationToken);
 
         Assert.Equal(0, outcome.Marked);
         Assert.All(files, file => Assert.False(Only(marks).IsMarked(file)));
@@ -174,9 +174,9 @@ public sealed class DuplicateMarkingTests : DuplicateMarkingScene
         var shortest = Copy(Path.Combine(Downloads, "a.jpg"), Newer);
 
         var byAge = Marks([oldest, shortest]);
-        byAge.Run(new MarkingRule.KeepOldest());
+        byAge.Run(new MarkingRule.KeepOldest(), TestContext.Current.CancellationToken);
         var byPath = Marks([oldest, shortest]);
-        byPath.Run(new MarkingRule.KeepShortestPath());
+        byPath.Run(new MarkingRule.KeepShortestPath(), TestContext.Current.CancellationToken);
 
         Assert.False(Only(byAge).IsMarked(oldest));
         Assert.True(Only(byAge).IsMarked(shortest));
@@ -195,7 +195,7 @@ public sealed class DuplicateMarkingTests : DuplicateMarkingScene
         Assert.All(files, file => Assert.Equal(group.WhyNothingCanBeKept(marks.Keeping), group.Mark(file, marks.Keeping)));
         Assert.All(files, file => Assert.NotNull(marks.Keeping.WhyNotKept(file)));
 
-        var outcome = marks.Run(new MarkingRule.KeepNewest());
+        var outcome = marks.Run(new MarkingRule.KeepNewest(), TestContext.Current.CancellationToken);
 
         Assert.Equal(0, outcome.Marked);
         Assert.Equal(group.WhyNothingCanBeKept(marks.Keeping), Assert.Single(outcome.Untouched).Reason);
@@ -209,7 +209,7 @@ public sealed class DuplicateMarkingTests : DuplicateMarkingScene
         var newest = OnUsb("a.jpg", Newest);
         var marks = Marks([older, newer, newest]);
 
-        var outcome = marks.Run(new MarkingRule.KeepNewest());
+        var outcome = marks.Run(new MarkingRule.KeepNewest(), TestContext.Current.CancellationToken);
         var group = Only(marks);
 
         Assert.Equal(2, outcome.Marked);
@@ -232,7 +232,7 @@ public sealed class DuplicateMarkingTests : DuplicateMarkingScene
         Assert.Null(marks.Keeping.WhyNotKept(reference));
         Assert.Null(marks.Keeping.WhyNotKept(linked));
 
-        marks.Run(new MarkingRule.KeepNewest());
+        marks.Run(new MarkingRule.KeepNewest(), TestContext.Current.CancellationToken);
 
         Assert.False(group.IsMarked(reference));
         Assert.False(group.IsMarked(linked));
@@ -276,7 +276,7 @@ public sealed class DuplicateMarkingTests : DuplicateMarkingScene
         DuplicateCandidate[] files = [Copy(Path.Combine(Documents, "a.jpg"), Older), Copy(Path.Combine(Downloads, "a.jpg"), Newer)];
         var marks = Marks(files);
 
-        var outcome = marks.Run(new MarkingRule.KeepNewest());
+        var outcome = marks.Run(new MarkingRule.KeepNewest(), TestContext.Current.CancellationToken);
 
         Assert.Equal(0, outcome.Marked);
         Assert.NotNull(outcome.Refused);

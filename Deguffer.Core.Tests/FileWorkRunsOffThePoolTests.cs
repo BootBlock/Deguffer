@@ -44,7 +44,7 @@ public sealed class FileWorkRunsOffThePoolTests : IDisposable
         var sibling = _temp.CreateFile(16, "profile", "kept.txt");
         var fs = new PoolWatchingFileSystem(WindowsFileSystem.Default, Hold);
 
-        var outcome = await DirectoryRemover.RemoveAsync(folder, fileSystem: fs);
+        var outcome = await DirectoryRemover.RemoveAsync(folder, fileSystem: fs, ct: TestContext.Current.CancellationToken);
 
         Assert.True(outcome.RootRemoved);
         // Every file, every folder inside, and the folder itself.
@@ -69,7 +69,7 @@ public sealed class FileWorkRunsOffThePoolTests : IDisposable
 
         var finding = await WorkerThreads.Shared.RunAsync(
             () => RefusalCheck.Of(new ClearDirectoryStep(step, "Scratch"), [place], MinimumAge.Off, fs, default),
-            default);
+            TestContext.Current.CancellationToken);
 
         Assert.True(finding.Refused.IsEmpty);
         Assert.Equal(2 * Folders, fs.Calls);

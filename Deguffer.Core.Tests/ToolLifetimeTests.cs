@@ -63,7 +63,7 @@ public sealed class ToolLifetimeTests : IDisposable
 
         // Bounded, because a child left running holds the shim, and the call would otherwise return,
         // late, once the child finished on its own.
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(ExitWait));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(ExitWait, TestContext.Current.CancellationToken));
 
         // Exited rather than exiting: the next scan starts as soon as this returns, and a child still
         // at work would run beside the one that scan starts.
@@ -118,7 +118,7 @@ public sealed class ToolLifetimeTests : IDisposable
         lifetime.Dispose();
 
         Assert.True(child.WaitForExit(ExitWait), "A tool outlived the job that stands for Deguffer's life.");
-        await run.WaitAsync(ExitWait);
+        await run.WaitAsync(ExitWait, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -203,7 +203,7 @@ public sealed class ToolLifetimeTests : IDisposable
         process.OutputDataReceived += (_, e) => { if (e.Data is not null) expected.AppendLine(e.Data); };
         process.Start();
         process.BeginOutputReadLine();
-        await process.WaitForExitAsync();
+        await process.WaitForExitAsync(TestContext.Current.CancellationToken);
 
         Assert.True(outcome.Succeeded, outcome.Message);
         Assert.Equal(expected.ToString(), outcome.StandardOutput);

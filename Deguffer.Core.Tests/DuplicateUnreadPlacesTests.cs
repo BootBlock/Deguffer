@@ -128,14 +128,14 @@ public sealed class DuplicateUnreadPlacesTests : IDisposable
         };
 
         var scan = Assert.Single(await new ExploreScanner(FakeMftSourceFactory.Serving('X', fixture), tuning: RouteTuners.Table)
-            .ScanFoldersAsync([@"X:\Data"]));
+            .ScanFoldersAsync([@"X:\Data"], ct: TestContext.Current.CancellationToken));
         Assert.Equal(ScanStrategy.MasterFileTable, scan.Strategy);
 
         var location = new ResolvedLocation(
             new(@"X:\Data"), @"X:\Data", ReachedFolder.At(@"X:\Data", new FakeVolumeInventory()), LocationRole.Search,
             new LocalVolume(@"X:\", DriveType.Fixed, VolumeReadiness.Ready));
         var walk = new CandidateWalk(new DuplicateSearch(MatchCriteria.Size, [location.Given]));
-        walk.Read(scan, location, [], new PassedOverBelow(new UnresolvedReferences([]), below: null), IdentityRoute.FileId, default);
+        walk.Read(scan, location, [], new PassedOverBelow(new UnresolvedReferences([]), below: null), IdentityRoute.FileId, TestContext.Current.CancellationToken);
 
         Assert.Equal(damage == Damage.None ? 3 : 2, Assert.Single(CandidateGrouping.ByTheTree(walk.Found, MatchCriteria.Size, CandidateGrouping.TreeMinuteOf)).Count);
 

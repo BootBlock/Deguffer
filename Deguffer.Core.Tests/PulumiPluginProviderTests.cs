@@ -119,12 +119,12 @@ public sealed class PulumiPluginProviderTests : IDisposable
     [Fact]
     public async Task IsPresentWithACacheWhetherOrNotPulumiIsInstalled()
     {
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
 
         Install(Aws);
 
-        Assert.True(await CreateProvider().IsPresentAsync());
-        Assert.True(await CreateProvider(new FakeUserEnvironment(_temp.Path)).IsPresentAsync());
+        Assert.True(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True(await CreateProvider(new FakeUserEnvironment(_temp.Path)).IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -132,7 +132,7 @@ public sealed class PulumiPluginProviderTests : IDisposable
     {
         Install(Aws, AwsNext, Kubernetes);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(SafetyTier.RegenerableCache, plan.Tier);
         Assert.Empty(plan.TargetedPaths);
@@ -162,7 +162,7 @@ public sealed class PulumiPluginProviderTests : IDisposable
     {
         Install(Aws);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.Cast<RunCommandStep>());
         Assert.DoesNotContain(@"\\?\", step.Removes!, StringComparison.Ordinal);
@@ -190,7 +190,7 @@ public sealed class PulumiPluginProviderTests : IDisposable
         InstallPlugin(Kubernetes);
         File.WriteAllText(Folder(Kubernetes) + ".partial", string.Empty);
 
-        var plan = await CreateProvider(new FakeUserEnvironment(_temp.Path)).PlanAsync();
+        var plan = await CreateProvider(new FakeUserEnvironment(_temp.Path)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var survivor in unrecognised.Select(Folder).Concat(
                  [
@@ -216,8 +216,8 @@ public sealed class PulumiPluginProviderTests : IDisposable
         Install(Aws, AwsNext);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(await plan.NarrowedToAsync([plan.Steps.Single(step => step.Identity!.Key == Aws)]));
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(await plan.NarrowedToAsync([plan.Steps.Single(step => step.Identity!.Key == Aws)]), ct: TestContext.Current.CancellationToken);
 
         var outcome = Assert.Single(result.Steps);
         Assert.True(outcome.Succeeded);
@@ -251,8 +251,8 @@ public sealed class PulumiPluginProviderTests : IDisposable
         };
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(await plan.NarrowedToAsync([plan.Steps.Single(step => step.Identity!.Key == Aws)]));
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(await plan.NarrowedToAsync([plan.Steps.Single(step => step.Identity!.Key == Aws)]), ct: TestContext.Current.CancellationToken);
 
         Assert.NotNull(result.Verification);
         Assert.False(result.Verification.Passed);
@@ -270,14 +270,14 @@ public sealed class PulumiPluginProviderTests : IDisposable
         _processes.WithRunning("pulumi");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, note => note.Severity == PlanNoteSeverity.Warning && note.Message.Contains("Pulumi is running", StringComparison.Ordinal));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(Folder(Aws), StringComparison.OrdinalIgnoreCase));
 
-        var refused = Assert.Single(await provider.DiscoverToolRootsAsync(), root => root.Path.Equals(Cache, StringComparison.OrdinalIgnoreCase));
+        var refused = Assert.Single(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken), root => root.Path.Equals(Cache, StringComparison.OrdinalIgnoreCase));
         Assert.False(refused.Recognises(new ToolRootChild(Aws, ChildKind.Folder)));
     }
 
@@ -288,10 +288,10 @@ public sealed class PulumiPluginProviderTests : IDisposable
         Install(Aws);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         _processes.WithRunning("pulumi").PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         var outcome = Assert.Single(result.Steps);
         Assert.False(outcome.Succeeded);
@@ -311,15 +311,15 @@ public sealed class PulumiPluginProviderTests : IDisposable
         _liveTrees.WithProgram("pulumi-resource-aws.exe", executable: Path.Combine(Folder(Aws), "pulumi-resource-aws.exe"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(AwsNext, Assert.Single(plan.Steps).Identity!.Key);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(Folder(Aws), StringComparison.OrdinalIgnoreCase) && p.Reason == PulumiPluginUse.InUseReason);
-        Assert.Contains(await provider.DiscoverToolRootsAsync(), root => root.Path.Equals(Folder(Aws), StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken), root => root.Path.Equals(Folder(Aws), StringComparison.OrdinalIgnoreCase));
 
         _liveTrees.WithProgram("pulumi-resource-aws.exe", executable: Path.Combine(Folder(AwsNext), "pulumi-resource-aws.exe")).PassTheReadingLimit();
 
-        var outcome = Assert.Single((await provider.ExecuteAsync(plan)).Steps);
+        var outcome = Assert.Single((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Steps);
         Assert.False(outcome.Succeeded);
         Assert.Empty(_runner.Invocations);
         Assert.True(Directory.Exists(Folder(AwsNext)));
@@ -331,7 +331,7 @@ public sealed class PulumiPluginProviderTests : IDisposable
     {
         Install(Aws);
 
-        var plan = await new PulumiPluginProvider(_environment, _runner, _processes, liveTrees: FakeLiveTreeInspector.CannotTell).PlanAsync();
+        var plan = await new PulumiPluginProvider(_environment, _runner, _processes, liveTrees: FakeLiveTreeInspector.CannotTell).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -349,14 +349,14 @@ public sealed class PulumiPluginProviderTests : IDisposable
         Directory.CreateDirectory(Folder("resource-aws-v6.0.0+build.7"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(Kubernetes, Assert.Single(plan.Steps).Identity!.Key);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(Folder(Aws), StringComparison.OrdinalIgnoreCase));
 
         Directory.CreateDirectory(Folder("resource-kubernetes-v4.18"));
 
-        var outcome = Assert.Single((await provider.ExecuteAsync(plan)).Steps);
+        var outcome = Assert.Single((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Steps);
         Assert.False(outcome.Succeeded);
         Assert.Contains("resource-kubernetes-v4.18", outcome.Message, StringComparison.Ordinal);
         Assert.Empty(_runner.Invocations);
@@ -373,11 +373,11 @@ public sealed class PulumiPluginProviderTests : IDisposable
         File.WriteAllText(Path.Combine(elsewhere, "keep.txt"), "mine");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Directory.Delete(Folder(Aws), recursive: true);
         DirectoryLink.Create(kind, Folder(Aws), elsewhere);
 
-        var outcome = Assert.Single((await provider.ExecuteAsync(plan)).Steps);
+        var outcome = Assert.Single((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Steps);
         Assert.False(outcome.Succeeded);
         Assert.Empty(_runner.Invocations);
         Assert.True(File.Exists(Path.Combine(elsewhere, "keep.txt")));
@@ -394,12 +394,12 @@ public sealed class PulumiPluginProviderTests : IDisposable
         Install(Aws);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var moved = Path.Combine(_temp.Path, "elsewhere");
         Directory.Move(Cache, moved);
         DirectoryLink.Create(kind, Cache, moved);
 
-        var outcome = Assert.Single((await provider.ExecuteAsync(plan)).Steps);
+        var outcome = Assert.Single((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Steps);
         Assert.False(outcome.Succeeded);
         Assert.Contains("link", outcome.Message, StringComparison.Ordinal);
         Assert.Empty(_runner.Invocations);
@@ -416,7 +416,7 @@ public sealed class PulumiPluginProviderTests : IDisposable
         Directory.CreateDirectory(elsewhere);
         DirectoryLink.Create(kind, Folder(Aws), elsewhere);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(Folder(Aws), StringComparison.OrdinalIgnoreCase));
@@ -426,7 +426,7 @@ public sealed class PulumiPluginProviderTests : IDisposable
         Directory.CreateDirectory(Path.Combine(elsewhere, Aws));
         DirectoryLink.Create(kind, Cache, elsewhere);
 
-        var linked = await CreateProvider().PlanAsync();
+        var linked = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(linked.Steps);
         Assert.True(linked.WasNotExamined);
@@ -443,7 +443,7 @@ public sealed class PulumiPluginProviderTests : IDisposable
         Directory.CreateDirectory(Path.Combine(moved, "plugins", Aws));
         Age(Path.Combine(moved, "plugins", Aws));
 
-        var plan = await CreateProvider(_environment.WithEnvironmentVariable(PulumiPluginProvider.HomeVariable, moved)).PlanAsync();
+        var plan = await CreateProvider(_environment.WithEnvironmentVariable(PulumiPluginProvider.HomeVariable, moved)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(Path.Combine(moved, "plugins", Aws), Assert.Single(plan.Steps).Subjects.Single());
 
@@ -452,11 +452,11 @@ public sealed class PulumiPluginProviderTests : IDisposable
             .WithEnvironmentVariable(PulumiPluginProvider.HomeVariable, _environment.UserProfile);
         Directory.CreateDirectory(Path.Combine(_environment.UserProfile, "plugins", Aws));
 
-        var refused = await CreateProvider(declined).PlanAsync();
+        var refused = await CreateProvider(declined).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(refused.Steps);
         Assert.True(refused.WasNotExamined);
-        Assert.Contains(await CreateProvider(declined).DiscoverToolRootsAsync(), root =>
+        Assert.Contains(await CreateProvider(declined).DiscoverToolRootsAsync(TestContext.Current.CancellationToken), root =>
             root.Path.Equals(_environment.UserProfile, StringComparison.OrdinalIgnoreCase)
             && !root.Recognises(new ToolRootChild("credentials.json", ChildKind.File))
             && root.Recognises(new ToolRootChild("Documents", ChildKind.Folder)));
@@ -515,12 +515,12 @@ public sealed class PulumiPluginProviderTests : IDisposable
         Install(Aws);
 
         var roots = await new PulumiPluginProvider(_environment, _runner, _processes, liveTrees: FakeLiveTreeInspector.CannotTell)
-            .DiscoverToolRootsAsync();
+            .DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         var refused = Assert.Single(roots, root => root.Path.Equals(Cache, StringComparison.OrdinalIgnoreCase));
         Assert.Equal(LiveTreeVeto.UncheckedReason, refused.Reason);
         Assert.False(refused.Recognises(new ToolRootChild(Aws, ChildKind.Folder)));
-        Assert.DoesNotContain(await CreateProvider().DiscoverToolRootsAsync(), root => root.Path.Equals(Cache, StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(await CreateProvider().DiscoverToolRootsAsync(TestContext.Current.CancellationToken), root => root.Path.Equals(Cache, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>
@@ -533,7 +533,7 @@ public sealed class PulumiPluginProviderTests : IDisposable
         Install(Aws, AwsNext);
         var provider = CreateProvider(new FakeUserEnvironment(_temp.Path));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var aws = plan.Steps.Where(step => step.Identity!.Key == Aws).ToList();
         Assert.Equal([Folder(Aws), Folder(Aws) + ".lock", Folder(Aws) + ".lastused"], aws.SelectMany(step => step.Subjects));
@@ -541,7 +541,7 @@ public sealed class PulumiPluginProviderTests : IDisposable
         Assert.All(aws.Skip(1), step => Assert.True(Assert.IsType<DeleteFileStep>(step).IsLeftover));
         Assert.Contains(plan.Notes, note => note.Message.Contains("Pulumi is not installed", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(await plan.NarrowedToAsync(aws));
+        var result = await provider.ExecuteAsync(await plan.NarrowedToAsync(aws), ct: TestContext.Current.CancellationToken);
 
         Assert.NotNull(result.Verification);
         Assert.True(result.Verification.Passed);
@@ -563,7 +563,7 @@ public sealed class PulumiPluginProviderTests : IDisposable
         Install(Aws, AwsNext);
         File.SetLastWriteTimeUtc(Folder(Aws) + touched, DateTime.UtcNow);
 
-        var plan = await CreateProvider(new FakeUserEnvironment(_temp.Path)).PlanAsync(MinimumAge.Within(TimeSpan.FromDays(7), DateTime.UtcNow));
+        var plan = await CreateProvider(new FakeUserEnvironment(_temp.Path)).PlanAsync(MinimumAge.Within(TimeSpan.FromDays(7), DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(plan.Steps, step => step.Identity!.Key == Aws);
         Assert.Contains(plan.Steps, step => step.Identity!.Key == AwsNext);

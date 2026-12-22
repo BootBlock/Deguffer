@@ -38,7 +38,7 @@ public sealed class RemovalAllowanceTests : IDisposable
 
         // Once the place is given back, the same removal takes the tree.
         allowance.Return();
-        var after = await DirectoryRemover.RemoveAsync(tree, deletions: allowance);
+        var after = await DirectoryRemover.RemoveAsync(tree, deletions: allowance, ct: TestContext.Current.CancellationToken);
 
         Assert.True(after.RootRemoved);
         Assert.True(allowance.TryTake(), "The removal kept a place after it ended.");
@@ -109,7 +109,7 @@ public sealed class RemovalAllowanceTests : IDisposable
         Assert.True(Directory.Exists(link), "The link was removed without a place.");
 
         allowance.Return();
-        var after = await DirectoryRemover.RemoveAsync(link, deletions: allowance);
+        var after = await DirectoryRemover.RemoveAsync(link, deletions: allowance, ct: TestContext.Current.CancellationToken);
 
         Assert.True(after.RootRemoved);
         Assert.False(Directory.Exists(link));
@@ -129,7 +129,7 @@ public sealed class RemovalAllowanceTests : IDisposable
         Assert.True(File.Exists(file), "The file was deleted without a place.");
 
         allowance.Return();
-        var after = await FileRemover.RemoveAsync(file, deletions: allowance);
+        var after = await FileRemover.RemoveAsync(file, deletions: allowance, ct: TestContext.Current.CancellationToken);
 
         Assert.True(after.Removed);
         Assert.True(allowance.TryTake(), "The removal kept a place after it ended.");

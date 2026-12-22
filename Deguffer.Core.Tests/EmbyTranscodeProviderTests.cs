@@ -58,8 +58,8 @@ public sealed class EmbyTranscodeProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>§5.2 and §5.6, proved by running a plan.</summary>
@@ -70,9 +70,9 @@ public sealed class EmbyTranscodeProviderTests : IDisposable
         var segment = Write(Path.Combine(TranscodingTemp, "a1b2c3.ts"), Old);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(SafetyTier.RegenerableCache, plan.Tier);
         Assert.Equal([TranscodingTemp], plan.TargetedPaths);
@@ -84,7 +84,7 @@ public sealed class EmbyTranscodeProviderTests : IDisposable
                 p.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(File.Exists(segment));
@@ -102,7 +102,7 @@ public sealed class EmbyTranscodeProviderTests : IDisposable
         var live = Write(Path.Combine(TranscodingTemp, "d4e5f6.ts"), TimeSpan.FromMinutes(2));
 
         var provider = CreateProvider();
-        await provider.ExecuteAsync(await provider.PlanAsync());
+        await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(dead));
         Assert.True(File.Exists(live), "a segment a film was playing from was deleted.");
@@ -125,11 +125,11 @@ public sealed class EmbyTranscodeProviderTests : IDisposable
         MoveTranscoder(moved);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([TranscodingTemp, movedTemp], plan.TargetedPaths);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(segment));
         Assert.True(File.Exists(beside), "a file in the folder Emby's settings name was deleted.");
@@ -153,7 +153,7 @@ public sealed class EmbyTranscodeProviderTests : IDisposable
         MoveTranscoder(Path.Join(letter, named));
 
         var provider = CreateProvider(volumes: new FakeVolumeInventory().Substituting(letter, Data));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([TranscodingTemp], plan.TargetedPaths);
         Assert.Equal(moved, provider.ToolRoots.Any(root => root.Path.StartsWith(letter, StringComparison.OrdinalIgnoreCase)));
@@ -169,11 +169,11 @@ public sealed class EmbyTranscodeProviderTests : IDisposable
         MoveTranscoder(moved);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(beside));
     }
@@ -185,7 +185,7 @@ public sealed class EmbyTranscodeProviderTests : IDisposable
         Write(Path.Combine(TranscodingTemp, "a1b2c3.ts"), Old);
         MoveTranscoder(@"relative\folder");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([TranscodingTemp], plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("encoding.xml", StringComparison.Ordinal));
@@ -198,7 +198,7 @@ public sealed class EmbyTranscodeProviderTests : IDisposable
         CreateData();
         Write(Path.Combine(TranscodingTemp, "a1b2c3.ts"), Old);
 
-        var plan = await CreateProvider(new FakeProcessInspector("EmbyServer")).PlanAsync();
+        var plan = await CreateProvider(new FakeProcessInspector("EmbyServer")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n =>
             n.Severity == PlanNoteSeverity.Warning && n.Message.Contains("EmbyServer", StringComparison.Ordinal));
@@ -252,6 +252,6 @@ public sealed class EmbyTranscodeProviderTests : IDisposable
         var provider = CreateProvider();
 
         Assert.Empty(await CleanedPlaceCoverage.UncoveredAsync(provider));
-        Assert.DoesNotContain(await provider.CleanedPlacesAsync(), place => place.Holds(beside));
+        Assert.DoesNotContain(await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken), place => place.Holds(beside));
     }
 }

@@ -189,7 +189,7 @@ public sealed class ExploreActionsTests : IDisposable
 
         actions.Prepare();
 
-        var removing = actions.RemoveAsync([Item(file)], ExploreRemovalMode.RecycleBin);
+        var removing = actions.RemoveAsync([Item(file)], ExploreRemovalMode.RecycleBin, ct: TestContext.Current.CancellationToken);
 
         Assert.False(removing.IsCompleted);
         Assert.Empty(prompt.Asked);
@@ -215,7 +215,7 @@ public sealed class ExploreActionsTests : IDisposable
         var prompt = new FakeExploreConfirmation(answer: true);
         var actions = Actions(_ => Task.FromException<ExploreActionPolicy>(new IOException("a probe failed")), prompt);
 
-        var report = await actions.RemoveAsync([Item(file)], ExploreRemovalMode.Permanent);
+        var report = await actions.RemoveAsync([Item(file)], ExploreRemovalMode.Permanent, ct: TestContext.Current.CancellationToken);
 
         var refused = Assert.Single(report!.Refused);
         Assert.Contains("could not work out what it has to protect", refused.Message);
@@ -235,7 +235,7 @@ public sealed class ExploreActionsTests : IDisposable
         var prompt = new FakeExploreConfirmation(answer: true);
         var actions = Actions(_ => Task.FromResult(Policy(refusing: Path.GetDirectoryName(kept)!)), prompt);
 
-        var report = await actions.RemoveAsync([Item(kept)], ExploreRemovalMode.RecycleBin);
+        var report = await actions.RemoveAsync([Item(kept)], ExploreRemovalMode.RecycleBin, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(Reason, Assert.Single(report!.Refused).Message);
         Assert.Empty(prompt.Asked);
@@ -254,7 +254,7 @@ public sealed class ExploreActionsTests : IDisposable
         var prompt = new FakeExploreConfirmation(answer: true);
         var actions = Actions(_ => Task.FromResult(Policy(refusing: Path.GetDirectoryName(kept.Path)!)), prompt);
 
-        var report = await actions.RemoveAsync([kept, loose], ExploreRemovalMode.RecycleBin);
+        var report = await actions.RemoveAsync([kept, loose], ExploreRemovalMode.RecycleBin, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ExploreRemovalPrompt.For(ExploreRemovalMode.RecycleBin, [loose]), Assert.Single(prompt.Asked));
         Assert.Equal(loose.Path, Assert.Single(report!.Removed).Path);
@@ -280,7 +280,7 @@ public sealed class ExploreActionsTests : IDisposable
         {
             told = allowed;
             askedFirst = prompt.Asked.Count;
-        });
+        }, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([loose], told);
         Assert.Equal(0, askedFirst);
@@ -300,7 +300,7 @@ public sealed class ExploreActionsTests : IDisposable
         var prompt = new FakeExploreConfirmation(answer: true);
         var actions = Actions(_ => Task.FromResult(Policy()), prompt);
 
-        var report = await actions.RemoveAsync([Item(file)], ExploreRemovalMode.RecycleBin);
+        var report = await actions.RemoveAsync([Item(file)], ExploreRemovalMode.RecycleBin, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(prompt.Asked);
         Assert.Empty(_recycleBin.Paths);
@@ -326,7 +326,7 @@ public sealed class ExploreActionsTests : IDisposable
         var actions = Actions(_ => Task.FromResult(Policy()), prompt);
         IReadOnlyList<ExploreItem>? told = null;
 
-        var report = await actions.RemoveAsync([stays, goes], ExploreRemovalMode.RecycleBin, allowed => told = allowed);
+        var report = await actions.RemoveAsync([stays, goes], ExploreRemovalMode.RecycleBin, allowed => told = allowed, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([goes], told);
         Assert.Equal(ExploreRemovalPrompt.For(ExploreRemovalMode.RecycleBin, [goes]), Assert.Single(prompt.Asked));
@@ -353,7 +353,7 @@ public sealed class ExploreActionsTests : IDisposable
         _recycleBin.CannotTake = path => path == stays.Path && askedAboutStays++ == 0 ? "Too long for the bin." : null;
         var actions = Actions(_ => Task.FromResult(Policy()), new FakeExploreConfirmation(answer: true));
 
-        var report = await actions.RemoveAsync([stays, goes], ExploreRemovalMode.RecycleBin);
+        var report = await actions.RemoveAsync([stays, goes], ExploreRemovalMode.RecycleBin, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([goes.Path], _recycleBin.Paths);
         Assert.Equal(stays.Path, Assert.Single(report!.Refused).Path);
@@ -377,7 +377,7 @@ public sealed class ExploreActionsTests : IDisposable
         };
         var actions = Actions(_ => Task.FromResult(Policy()), new FakeExploreConfirmation(answer: false));
 
-        await actions.RemoveAsync([file], ExploreRemovalMode.RecycleBin);
+        await actions.RemoveAsync([file], ExploreRemovalMode.RecycleBin, ct: TestContext.Current.CancellationToken);
 
         Assert.NotNull(askedOn);
         Assert.NotEqual(caller, askedOn);
@@ -432,7 +432,7 @@ public sealed class ExploreActionsTests : IDisposable
         };
         var actions = Actions(_ => Task.FromResult(Policy()), new FakeExploreConfirmation(answer: true));
 
-        var report = await actions.RemoveAsync([stays, goes], ExploreRemovalMode.RecycleBin);
+        var report = await actions.RemoveAsync([stays, goes], ExploreRemovalMode.RecycleBin, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(stays.Path, Assert.Single(report!.Refused).Path);
         Assert.False(report.Verification.Passed);
@@ -448,7 +448,7 @@ public sealed class ExploreActionsTests : IDisposable
         var prompt = new FakeExploreConfirmation(answer: false);
         var actions = Actions(_ => Task.FromResult(Policy()), prompt);
 
-        await actions.RemoveAsync([file], ExploreRemovalMode.Permanent);
+        await actions.RemoveAsync([file], ExploreRemovalMode.Permanent, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(_recycleBin.Asked);
         Assert.Equal(ExploreRemovalPrompt.For(ExploreRemovalMode.Permanent, [file]), Assert.Single(prompt.Asked));
@@ -460,7 +460,7 @@ public sealed class ExploreActionsTests : IDisposable
         var file = _temp.CreateFile(8, "a.bin");
         var actions = Actions(_ => Task.FromResult(Policy()), new FakeExploreConfirmation(answer: false));
 
-        Assert.Null(await actions.RemoveAsync([Item(file)], ExploreRemovalMode.Permanent));
+        Assert.Null(await actions.RemoveAsync([Item(file)], ExploreRemovalMode.Permanent, ct: TestContext.Current.CancellationToken));
         Assert.True(LongPath.FileExists(file));
     }
 
@@ -483,7 +483,7 @@ public sealed class ExploreActionsTests : IDisposable
         });
         var actions = Actions(_ => Task.FromResult(Policy()), new FakeExploreConfirmation(answer.Task));
 
-        var removing = actions.RemoveAsync([Item(file)], ExploreRemovalMode.RecycleBin);
+        var removing = actions.RemoveAsync([Item(file)], ExploreRemovalMode.RecycleBin, ct: TestContext.Current.CancellationToken);
 
         Assert.True(_running.MayEndProcess);
 
@@ -545,7 +545,7 @@ public sealed class ExploreActionsTests : IDisposable
 
         Assert.True(actions.Verdict(folder).IsAllowed);
 
-        var report = await actions.RemoveAsync([new ExploreItem(folder, IsDirectory: true, Bytes: 0, LowerBound: false)], ExploreRemovalMode.Permanent);
+        var report = await actions.RemoveAsync([new ExploreItem(folder, IsDirectory: true, Bytes: 0, LowerBound: false)], ExploreRemovalMode.Permanent, ct: TestContext.Current.CancellationToken);
 
         Assert.Contains("whole drive", Assert.Single(report!.Refused).Message);
         Assert.Empty(prompt.Asked);
@@ -576,7 +576,7 @@ public sealed class ExploreActionsTests : IDisposable
         actions.Ready += (_, _) => ready.TrySetResult();
 
         building.SetResult(Policy(refusing: Path.GetDirectoryName(kept)!, volumes: volumes));
-        await ready.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        await ready.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
         // The policy follows its own rules to where they are mounted as it is built.
         var built = volumes.MountPointQueries.Count;
@@ -650,7 +650,7 @@ public sealed class ExploreActionsTests : IDisposable
 
         try
         {
-            removing = actions.RemoveAsync(items, ExploreRemovalMode.Permanent, acting: going => acting = going);
+            removing = actions.RemoveAsync(items, ExploreRemovalMode.Permanent, acting: going => acting = going, ct: TestContext.Current.CancellationToken);
             page.RunUntil(() => removing.IsCompleted, "the removal");
         }
         finally
@@ -722,7 +722,7 @@ public sealed class ExploreActionsTests : IDisposable
             {
                 askedAfter = prompt.Asked.Count;
                 return Path.GetFileName(item.Path) == "back.lnk" ? "Its target is back." : null;
-            });
+            }, ct: TestContext.Current.CancellationToken);
 
         Assert.NotNull(report);
         Assert.Equal(1, askedAfter);
