@@ -132,6 +132,9 @@ public sealed class TempDirectoryProvider : CleanupProviderBase
         _tenants = tenants ?? [];
     }
 
+    /// <summary>Looks in each folder for unsaved work. A property so a test can hold the search until a claim has begun.</summary>
+    internal Func<IReadOnlyList<string>, IReadOnlyDictionary<string, UserWorkScan>> FindUserWork { get; init; } = TemporaryUserWork.InEach;
+
     /// <summary>The rows this one leaves their entries to, so the planner's wiring can be held to all of them.</summary>
     internal IReadOnlyList<ITemporaryFolderTenant> Tenants => _tenants;
 
@@ -270,7 +273,7 @@ public sealed class TempDirectoryProvider : CleanupProviderBase
     {
         var folders = ReachedDirectories.Of(DeclaredPaths());
         var live = await _liveTrees.FindLiveChildrenAsync(folders.Present, ct).ConfigureAwait(false);
-        var work = folders.Present.ToDictionary(folder => folder, TemporaryUserWork.In, StringComparer.OrdinalIgnoreCase);
+        var work = FindUserWork(folders.Present);
 
         return
         [
@@ -353,11 +356,8 @@ public sealed class TempDirectoryProvider : CleanupProviderBase
 
         IReadOnlyList<string> folders = [.. scan.Targets.Select(t => t.Path)];
         var liveNow = _liveTrees.FindLiveChildrenAsync(folders, ct);
-
         // Listed beside the claims, which it needs nothing from: a claim may wait on a tool.
-        var workNow = WorkerThreads.Shared.RunAsync(
-            () => folders.ToDictionary(folder => folder, TemporaryUserWork.In, StringComparer.OrdinalIgnoreCase),
-            ct);
+        var workNow = WorkerThreads.Shared.RunAsync(() => FindUserWork(folders), ct);
         var owned = await TenantClaims.ReadAsync(_tenants, folders, ct).ConfigureAwait(false);
         var live = await liveNow.ConfigureAwait(false);
         var work = await workNow.ConfigureAwait(false);
