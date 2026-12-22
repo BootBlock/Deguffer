@@ -18,8 +18,8 @@ namespace Deguffer.Core.Safety;
 /// minutes after a call reuses the process the call woke, so it cannot be told apart from it. Windows'
 /// servicing runs one session at a time, and DISM refuses to clean while a restart is owed, which the
 /// hold asks separately, so that case is left to them. That covers a DISM command alone, which the
-/// hold then lets run. Anything else waits for the stack a call woke to stop, and is held by any other
-/// (see <see cref="Execution.UnfinishedUpdate.OnlyOwnServicing"/>).</para>
+/// hold then lets run. Anything else waits for the stack a call woke to stop (see
+/// <see cref="Execution.UnfinishedUpdate.MayStopByItself"/>).</para>
 ///
 /// <para><b>The restart key, by when it was written.</b> For the length of a DISM session the servicing
 /// stack also creates <see cref="RestartKey.ServicingRebootPending"/>, which is one of the keys that

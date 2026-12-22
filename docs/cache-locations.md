@@ -8707,7 +8707,8 @@ A folder is offered only when all of these are true:
   that is true the row reads *Update in progress*. Windows also starts the servicing stack for
   Deguffer's own component store analysis, and keeps it running for minutes afterwards. That stack
   does not hold the row back: the clean waits for it to stop, for up to ten minutes, before Windows
-  is asked, and holds the row if anything else is running by then.
+  is asked. It waits in the same way for a stack that started while an earlier row of the same clean ran
+  Disk Cleanup, `pnputil` or System Restore, and holds the row if anything else is running by then.
 - **Windows' own cleanup says it has something to clear there.** Deguffer asks it first, the way
   Disk Cleanup does, and a folder it does not count as its own is left standing. Windows answers
   that question only for a program running as administrator, so until Deguffer is elevated the row
@@ -8883,8 +8884,8 @@ Nothing is offered:
 
 - **while an update is unfinished**: while a restart is owed for an update, or the servicing stack
   or Windows Setup is running, because Windows Update installs drivers too. The servicing stack
-  Deguffer's own component store analysis started is waited out instead, as for the previous
-  installation above. A restart due to move a file inside a package's folder also stops its removal
+  Deguffer's own component store analysis started, or one that started while an earlier step of the
+  clean ran, is waited out instead, as for the previous installation above. A restart due to move a file inside a package's folder also stops its removal
   when the clean reaches it, on either route.
 - **for a package a device is using**, whatever its age.
 - **where your recent-files setting would keep any of it**, when Windows' cleanup does the work,
@@ -8966,7 +8967,8 @@ Nothing is offered:
   or Windows Setup is running. It is asked when the scan plans the row and again when the clean
   reaches it. Windows starts the servicing stack for Deguffer's own analysis too, and keeps it
   running for minutes, so a servicing stack started during one of Deguffer's own DISM calls does not
-  count. The previous installation's test for a restart due to move a file inside its folder
+  count. A stack that started while an earlier row of the same clean ran Disk Cleanup, `pnputil` or
+  System Restore may be an update's, so the clean waits for it to stop, for up to ten minutes. The previous installation's test for a restart due to move a file inside its folder
   does not apply, because this row removes nothing by path.
 - **where Windows reports that the store does not need cleaning**, which is DISM's own verdict.
 - **where the cleanup has nothing left to do.** DISM can go on recommending a cleanup that keeps every

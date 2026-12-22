@@ -120,5 +120,5 @@ public sealed class CleanupPlannerRunOrderTests : IDisposable
     };
 
     private static ProtectedPath Protected(string path) =>
-        new(path, "Kept.", PathPresence.Present, HeldContentBefore: false);
+        new(path, "On the keep list.", PathPresence.Present, Withheld: Withholding.OnKeepList);
 }

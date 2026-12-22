@@ -42,45 +42,32 @@ internal sealed class UpdateHoldAtClean(IWindowsServicing servicing, IProcessIns
     private static readonly TimeSpan OwnServicingPoll = TimeSpan.FromSeconds(2);
 
     /// <summary>
-    /// When the wait for each machine's own servicing session began, shared by every executor built on
-    /// it: each provider runs its plan through an executor of its own, and a session that outlasted
-    /// the wait for one row is not waited out again for the next.
+    /// When each clean's wait for the servicing session began, shared by every executor the clean runs
+    /// through: each provider runs its plan through an executor of its own, and a session that outlasted
+    /// the wait for one row is not waited out again for the next. Never shared by two cleans, because a
+    /// wait that was cancelled or ran out in one says nothing about the session the next one meets.
     /// </summary>
-    private static readonly ConditionalWeakTable<OwnServicingCalls, WaitStart> Waits = new();
+    private static readonly ConditionalWeakTable<RunActivity, WaitStart> Waits = new();
 
     /// <summary>The record every provider built on <paramref name="servicing"/> shares.</summary>
     private readonly OwnServicingCalls _ownServicing = OwnServicingCalls.For(servicing);
-
-    private readonly WaitStart _waitStart = Waits.GetOrCreateValue(OwnServicingCalls.For(servicing));
 
     /// <summary>
     /// Why <paramref name="step"/> must not run because Windows is now in the middle of an update, or
     /// null where nothing says it is.
     /// </summary>
-    public async Task<string?> WhyHeldAsync(CleanupStep step, CancellationToken ct)
+    /// <param name="run">
+    /// The run the step belongs to: its clean's one wait, and what is told while the step waits.
+    /// </param>
+    /// <param name="ct">Ends the wait at once.</param>
+    public async Task<string?> WhyHeldAsync(CleanupStep step, PlanRun run, CancellationToken ct)
     {
         var ownCalls = step.ServicingRecord;
-        var state = Read();
+        var state = await WaitForTheStackAsync(ownCalls, run, ct).ConfigureAwait(false);
 
-        // Only where the step is held at all: a DISM command is not held by the stack another DISM
-        // command woke.
-        while (UnfinishedUpdate.HoldsEverything(state, ownCalls) is not null
-               && UnfinishedUpdate.MayStopByItself(state, _ownServicing))
+        if (state is null)
         {
-            if (time.GetElapsedTime(_waitStart.Since(time.GetTimestamp())) >= OwnServicingWait)
-            {
-                return UnfinishedUpdate.OwnServicingOutlasted(OwnServicingWait);
-            }
-
-            await Task.Delay(OwnServicingPoll, time, ct).ConfigureAwait(false);
-            state = Read();
-        }
-
-        // The session stopped, or something else holds now, so a later session of Deguffer's own is
-        // given a wait of its own. A DISM command that ran beside the session leaves its wait counting.
-        if (!UnfinishedUpdate.MayStopByItself(state, _ownServicing))
-        {
-            _waitStart.End();
+            return UnfinishedUpdate.OwnServicingOutlasted(OwnServicingWait);
         }
 
         if (UnfinishedUpdate.HoldsEverything(state, ownCalls) is { } everything)
@@ -93,6 +80,57 @@ internal sealed class UpdateHoldAtClean(IWindowsServicing servicing, IProcessIns
         return step.Subjects.FirstOrDefault(servicing.HasPendingOperationsIn) is { } pending
             ? UnfinishedUpdate.PendingNow(pending)
             : null;
+    }
+
+    /// <summary>
+    /// The machine's servicing once no session a clean waits out holds the step any longer, or null where
+    /// one outlasted the wait.
+    /// </summary>
+    private async Task<ServicingState?> WaitForTheStackAsync(
+        OwnServicingCalls? ownCalls, PlanRun run, CancellationToken ct)
+    {
+        var waitStart = Waits.GetOrCreateValue(run.Activity);
+        var state = Read();
+        var told = false;
+
+        // Only where the step is held at all: a DISM command is not held by the stack another DISM
+        // command woke.
+        try
+        {
+            while (UnfinishedUpdate.HoldsEverything(state, ownCalls) is not null
+                   && UnfinishedUpdate.MayStopByItself(state, _ownServicing))
+            {
+                if (time.GetElapsedTime(waitStart.Since(time.GetTimestamp())) >= OwnServicingWait)
+                {
+                    return null;
+                }
+
+                if (!told)
+                {
+                    told = true;
+                    run.Underway?.Report(ServicingStackWait.Instance);
+                }
+
+                await Task.Delay(OwnServicingPoll, time, ct).ConfigureAwait(false);
+                state = Read();
+            }
+        }
+        finally
+        {
+            if (told)
+            {
+                run.Underway?.Report(null);
+            }
+        }
+
+        // The session stopped, or something else holds now, so a later session of Deguffer's own is
+        // given a wait of its own. A DISM command that ran beside the session leaves its wait counting.
+        if (!UnfinishedUpdate.MayStopByItself(state, _ownServicing))
+        {
+            waitStart.End();
+        }
+
+        return state;
     }
 
     /// <summary>
@@ -110,7 +148,7 @@ internal sealed class UpdateHoldAtClean(IWindowsServicing servicing, IProcessIns
         return ServicingState.Read(servicing, inspector);
     }
 
-    /// <summary>When the wait for one machine's own servicing session began, as a timestamp, or none.</summary>
+    /// <summary>When one clean's wait for the servicing session began, as a timestamp, or none.</summary>
     private sealed class WaitStart
     {
         private const long None = 0;

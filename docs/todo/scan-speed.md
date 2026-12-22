@@ -667,7 +667,7 @@ step's folder twice, one step at a time, before its first deletion.
 | #1108 | `StepOverlap.Of` follows every step in series, twice each. Measured: 1.12-1.43 s for 2,001 steps. `safety`. |
 | #1104 | Remember git's answer while the repository's index has not changed. The check measured 7.2-10.1 s a row. `safety`. |
 | #444 | Already open, now measured: ask the repositories at once and share one check. |
-| #1109 | A held row waits out Deguffer's own servicing session with other rows behind it. Check on a real machine first. `safety`. |
+| #1109 | A held row waits out Deguffer's own servicing session with other rows behind it. `safety`. Done: rows that need not wait run first, then the held rows, then the DISM rows, and the status line says when a row waits. Whether a Disk Cleanup handler or `pnputil` starts the stack itself is still unknown, so a stack that starts while one works is waited out. The time saved is unmeasured: it needs an elevated clean. |
 | #1107 | Transcript placements are kept only while the app runs. Split the cold time first: warm, reading 7,683 heads takes about 0.25 s. |
 | #1106 | Hugging Face, Conan, Composer, Arduino, Go, ccache and Bun never joined `ToolAnswerMemory`. `safety`. |
 

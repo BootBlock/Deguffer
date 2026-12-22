@@ -41,7 +41,7 @@ public sealed record RemoveRestorePointsStep(
 
     public override string Description => What;
 
-    /// <summary>System Restore opens servicing sessions of its own, and does not say for which of its work.</summary>
+    /// <summary>System Restore may start the servicing stack, and Windows does not document whether it does.</summary>
     public override bool MayWakeServicing => true;
 
     /// <summary>

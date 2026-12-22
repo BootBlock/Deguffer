@@ -653,9 +653,7 @@ public sealed class CleanupPlanner
                 continue;
             }
 
-            reporters.Status?.Report(plan.IsEmpty
-                ? $"Checking what {finding.Provider.Name} left alone…"
-                : $"Cleaning {finding.Provider.Name}…");
+            var waits = RunWaitReport.Begin(reporters, finding.Provider.Name, plan);
             reporters.Started?.Report(PlanUnderway.Of(finding.Provider, plan, done / total, weights[i] / total));
 
             var result = await finding.Provider
@@ -665,7 +663,7 @@ public sealed class CleanupPlanner
                     residue,
                     activity,
                     ScaledProgress.Within(reporters.Progress, done / total, weights[i] / total),
-                    reporters.Underway,
+                    waits,
                     plan.IsEmpty ? CancellationToken.None : ct)
                 .ConfigureAwait(false);
 

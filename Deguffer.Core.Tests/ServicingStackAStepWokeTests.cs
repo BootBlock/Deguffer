@@ -22,7 +22,7 @@ public sealed class ServicingStackAStepWokeTests : IDisposable
     private readonly FakeWindowsServicing _servicing = FakeWindowsServicing.Settled;
     private readonly FakeProcessInspector _inspector = FakeProcessInspector.NothingRunning;
     private readonly ManualTimeProvider _time = new();
-    private readonly FakeProcessRunner _runner = new();
+    private readonly FakeProcessRunner _runner = new FakeProcessRunner().Responding("dism.exe", "/StartComponentCleanup", "The operation completed successfully.");
 
     public void Dispose() => _temp.Dispose();
 
@@ -45,7 +45,7 @@ public sealed class ServicingStackAStepWokeTests : IDisposable
         Assert.Single(_runner.Invocations);
     }
 
-    /// <summary>The next handler waits for the first one's stack, where it was refused at once before.</summary>
+    /// <summary>The next handler waits for the first one's stack.</summary>
     [Fact]
     public async Task ASecondHandlerWaitsForAStackTheFirstStarted()
     {
@@ -162,12 +162,96 @@ public sealed class ServicingStackAStepWokeTests : IDisposable
     {
         await RunHandlerAsync(StartTheStack);
 
+        _inspector.DiscardOlderThan(IUseCheck.ReadingLimit);
         var state = ServicingState.Read(_servicing, _inspector);
         var calls = OwnServicingCalls.For(_servicing);
 
         Assert.False(UnfinishedUpdate.OnlyOwnServicing(state, calls));
         Assert.NotNull(UnfinishedUpdate.HoldsEverything(state, calls));
         Assert.True(UnfinishedUpdate.MayStopByItself(state, calls));
+    }
+
+    /// <summary>The run says what it waits for, and says when the wait is over.</summary>
+    [Fact]
+    public async Task TheWaitIsReportedWhileItLastsAndClearedAfterIt()
+    {
+        await RunHandlerAsync(StartTheStack);
+        var waits = new ProgressRecorder<RunWait?>();
+
+        var run = ExecuteAsync(Handler(), waits: waits);
+        await _time.WhenWaitingAsync(Patience);
+        Assert.Equal([ServicingStackWait.Instance], waits.Reports);
+
+        StopTheStack();
+        _time.Advance(Poll);
+        await run.WaitAsync(Patience);
+
+        Assert.Equal([ServicingStackWait.Instance, null], waits.Reports);
+    }
+
+    /// <summary>Cancel ends the wait with no further poll, clears the report and starts nothing.</summary>
+    [Fact]
+    public async Task CancelEndsTheWaitWithoutTheClockMoving()
+    {
+        await RunHandlerAsync(StartTheStack);
+        using var cancel = new CancellationTokenSource();
+        var waits = new ProgressRecorder<RunWait?>();
+
+        var run = ExecuteAsync(Dism(), waits: waits, ct: cancel.Token);
+        await _time.WhenWaitingAsync(Patience);
+        await cancel.CancelAsync();
+
+        Assert.True((await run.WaitAsync(Patience)).Interrupted);
+        Assert.Empty(_runner.Invocations);
+        Assert.Equal([ServicingStackWait.Instance, null], waits.Reports);
+    }
+
+    /// <summary>
+    /// The ten minutes are one clean's. A clean cancelled while it waited leaves the next one a whole wait
+    /// of its own, however long ago the first began.
+    /// </summary>
+    [Fact]
+    public async Task ACleanAfterACancelledWaitWaitsAfresh()
+    {
+        await RunHandlerAsync(StartTheStack);
+        using var cancel = new CancellationTokenSource();
+
+        var cancelled = ExecuteAsync(Dism(), clean: new RunActivity(), ct: cancel.Token);
+        await _time.WhenWaitingAsync(Patience);
+        await cancel.CancelAsync();
+        await cancelled.WaitAsync(Patience);
+        _time.Advance(UpdateHoldAtClean.OwnServicingWait);
+
+        var next = ExecuteAsync(Dism(), clean: new RunActivity());
+        await _time.WhenWaitingAsync(Patience);
+        Assert.False(next.IsCompleted);
+
+        StopTheStack();
+        _time.Advance(Poll);
+        await next.WaitAsync(Patience);
+
+        Assert.Single(_runner.Invocations);
+    }
+
+    /// <summary>The status line names the row and the wait, and returns to the row's own sentence.</summary>
+    [Fact]
+    public void TheStatusLineSaysWhatTheRowWaitsForAndThenCarriesOn()
+    {
+        var status = new ProgressRecorder<string>();
+        var underway = new ProgressRecorder<CommandUnderway?>();
+        var plan = PlanOf(Handler());
+        var report = RunWaitReport.Begin(new CleanReporters { Status = status, Underway = underway }, "Windows.old", plan);
+        var tool = new CommandUnderway("Dism.exe", CancelledCommand.Finishes);
+
+        report.Report(ServicingStackWait.Instance);
+        report.Report(null);
+        report.Report(tool);
+        report.Report(null);
+
+        Assert.Equal(
+            ["Cleaning Windows.old…", "Windows.old is waiting for Windows' servicing stack to stop. This usually takes a few minutes…", "Cleaning Windows.old…"],
+            status.Reports);
+        Assert.Equal([tool, null], underway.Reports);
     }
 
     private void StartTheStack() =>
@@ -186,19 +270,18 @@ public sealed class ServicingStackAStepWokeTests : IDisposable
 
         await ExecuteAsync(Handler(), handlers).WaitAsync(Patience);
         Assert.Single(handlers.Calls);
+
+        // The step's own hold read the process table before the handler ran.
+        _inspector.PassTheReadingLimit();
     }
 
-    private Task<CleanupResult> ExecuteAsync(CleanupStep step, FakeDiskCleanupHandlers? handlers = null)
+    private Task<CleanupResult> ExecuteAsync(
+        CleanupStep step,
+        FakeDiskCleanupHandlers? handlers = null,
+        IProgress<RunWait?>? waits = null,
+        RunActivity? clean = null,
+        CancellationToken ct = default)
     {
-        var plan = new CleanupPlan
-        {
-            ProviderId = "test",
-            ProviderName = "Test",
-            Tier = SafetyTier.RegenerableWithCost,
-            WhatHappensOnNextUse = "Nothing.",
-            Steps = [step],
-        };
-
         return new PlanExecutor(
                 _runner,
                 ParallelEnumerationScanner.Default,
@@ -207,8 +290,17 @@ public sealed class ServicingStackAStepWokeTests : IDisposable
                 servicing: _servicing,
                 inspector: _inspector,
                 time: _time)
-            .ExecuteAsync(plan, runReach: null, residue: null, activity: null, progress: null, underway: null, CancellationToken.None);
+            .ExecuteAsync(PlanOf(step), runReach: null, residue: null, activity: clean, progress: null, underway: waits, ct);
     }
+
+    private static CleanupPlan PlanOf(CleanupStep step) => new()
+    {
+        ProviderId = "test",
+        ProviderName = "Test",
+        Tier = SafetyTier.RegenerableWithCost,
+        WhatHappensOnNextUse = "Nothing.",
+        Steps = [step],
+    };
 
     private DiskCleanupStep Handler()
     {
