@@ -347,21 +347,45 @@ public sealed class TrackedFileCheckTests : IDisposable
 
     /// <summary>
     /// A <c>.git</c> file that does not read as git writes one leads nowhere Deguffer can name, so nothing
-    /// says that the repository git reads is this one.
+    /// says that the repository git reads is this one. Git says here that it reads the very folder a looser
+    /// reading of the file would name.
     /// </summary>
     [Theory]
-    [InlineData("nonsense")]
-    [InlineData("gitdir: ")]
-    [InlineData("")]
-    public async Task DeclinesEveryCandidateWhereTheGitFileNamesNoFolder(string content)
+    [InlineData("nonsense../elsewhere", "../elsewhere")]
+    [InlineData("gitdir: ", ".")]
+    [InlineData("", ".")]
+    public async Task DeclinesEveryCandidateWhereTheGitFileNamesNoFolder(string content, string read)
     {
-        var worktree = _temp.CreateDirectory("worktree");
-        File.WriteAllText(Path.Combine(worktree, ".git"), content);
-        var candidate = Path.Combine(worktree, "src", "obj");
-
-        var findings = await Create(GitListingNothing()).FindTrackedAsync([candidate], TestContext.Current.CancellationToken);
+        var (candidate, findings) = await CheckUnderAGitFileAsync(content, read);
 
         Assert.Equal([candidate], findings.Unanswered);
+    }
+
+    /// <summary>The folder a <c>.git</c> file names is the one git has to read, and no other.</summary>
+    [Theory]
+    [InlineData("../elsewhere", true)]
+    [InlineData("../another", false)]
+    public async Task AnswersOnlyFromTheFolderTheGitFileNames(string read, bool answered)
+    {
+        var (candidate, findings) = await CheckUnderAGitFileAsync("gitdir: ../elsewhere\n", read);
+
+        string[] declined = answered ? [] : [candidate];
+        Assert.Equal(declined, findings.Unanswered);
+    }
+
+    /// <summary>Check one candidate under a <c>.git</c> file holding <paramref name="content"/>, where git says it reads <paramref name="read"/>.</summary>
+    private async Task<(string Candidate, TrackedFileFindings Findings)> CheckUnderAGitFileAsync(string content, string read)
+    {
+        var worktree = _temp.CreateDirectory("worktree");
+        _temp.CreateDirectory("elsewhere");
+        _temp.CreateDirectory("another");
+        File.WriteAllText(Path.Combine(worktree, ".git"), content);
+        var candidate = Path.Combine(worktree, "src", "obj");
+        var runner = new FakeProcessRunner()
+            .Responding(Git, "rev-parse", $"true\n\n{read}\n")
+            .Responding(Git, "ls-files", string.Empty);
+
+        return (candidate, await Create(runner).FindTrackedAsync([candidate], TestContext.Current.CancellationToken));
     }
 
     /// <summary>The listing and the question of which repository git reads start together, so neither waits for the other.</summary>

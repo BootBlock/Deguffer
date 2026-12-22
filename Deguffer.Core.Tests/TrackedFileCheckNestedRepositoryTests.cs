@@ -142,7 +142,7 @@ public sealed class TrackedFileCheckNestedRepositoryTests : IDisposable
     /// <summary>
     /// A submodule as git lays one out: a <c>.git</c> file with a relative path to a folder in the outer
     /// repository, whose own settings name the work tree back. Reached through a junction too, where git
-    /// spells that folder as it is and Deguffer spells it through the junction.
+    /// spells that folder as it is, and where the relative path leads nowhere from the junction's own place.
     /// </summary>
     [Fact]
     public async Task ASubmoduleIsAnsweredForByItsOwnIndexWhateverPathLeadsToIt()
@@ -156,10 +156,12 @@ public sealed class TrackedFileCheckNestedRepositoryTests : IDisposable
 
         await AssertTrackedAsync(inner);
 
-        var link = Path.Combine(_temp.CreateDirectory("links"), "outer");
-        Junction.ToDirectory(link, outer);
+        var links = _temp.CreateDirectory("links");
+        Junction.ToDirectory(Path.Combine(links, "outer"), outer);
+        Junction.ToDirectory(Path.Combine(links, "inner"), inner);
 
-        await AssertTrackedAsync(Path.Combine(link, "inner"));
+        await AssertTrackedAsync(Path.Combine(links, "outer", "inner"));
+        await AssertTrackedAsync(Path.Combine(links, "inner"));
     }
 
     /// <summary>

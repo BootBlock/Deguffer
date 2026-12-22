@@ -44,13 +44,29 @@ internal static class GitDirectory
             var text = BoundedFile.StrictUtf8.GetString(content.Span).TrimEnd('\r', '\n');
 
             return text.StartsWith(LinkPrefix, StringComparison.Ordinal) && text.Length > LinkPrefix.Length
-                ? LongPath.Configured(Path.Combine(root, text[LinkPrefix.Length..]))
+                ? Resolved(text[LinkPrefix.Length..], root)
                 : null;
         }
         catch (DecoderFallbackException)
         {
-            // Not text, so not a path git could follow either.
+            // Git may still make a path of these bytes, and Deguffer cannot say which.
             return null;
         }
+    }
+
+    /// <summary>
+    /// A relative path is taken from where <paramref name="root"/> leads, as git takes it. From the spelling
+    /// of a junction or a substituted drive, its <c>..</c> would name the folder around the link instead.
+    /// </summary>
+    private static string? Resolved(string named, string root)
+    {
+        if (Path.IsPathFullyQualified(named))
+        {
+            return LongPath.Configured(named);
+        }
+
+        return FileInformation.Default.FinalPath(root) is { } place
+            ? LongPath.Configured(Path.Combine(place, named))
+            : null;
     }
 }

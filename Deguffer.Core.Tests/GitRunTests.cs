@@ -1,5 +1,6 @@
 using Deguffer.Core.Providers;
 using Deguffer.Core.Safety;
+using Deguffer.Testing;
 
 namespace Deguffer.Core.Tests;
 
@@ -40,4 +41,14 @@ public sealed class GitRunTests
     [InlineData(@"C:\Source\repo", @"-C ""C:\Source\repo""")]
     public void NamesTheFolderSoThatADriveRootEndsAtItsQuote(string folder, string argument) =>
         Assert.Equal(argument, GitRun.In(folder));
+
+    [Fact]
+    public async Task AsksWhichRepositoryIsReadAtADriveRootWithoutLosingTheRestOfTheCommand()
+    {
+        var runner = new FakeProcessRunner().ReadingTheRepositoryAsked(Git);
+
+        await GitRepositoryBound.HoldsAsync(runner, Git, @"S:\", GitRun.Query, TestContext.Current.CancellationToken);
+
+        Assert.StartsWith(@"-C ""S:\."" rev-parse ", Assert.Single(runner.Invocations).Arguments, StringComparison.Ordinal);
+    }
 }
