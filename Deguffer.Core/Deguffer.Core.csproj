@@ -2,10 +2,10 @@
 
   <PropertyGroup>
     <!--
-      §6.1: Core carries no UI dependency but still targets net10.0-windows — the scanner
+      §6.1: Core carries no UI dependency but still targets net11.0-windows — the scanner
       P/Invokes Win32, so there is no meaningful portable subset to preserve.
     -->
-    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetFramework>net11.0-windows10.0.19041.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -40,7 +40,7 @@
       cryptographic providers do not offer. Microsoft's, MIT-licensed, and with no dependencies on
       net8.0 and later. The only package Core references: keep it so.
     -->
-    <PackageReference Include="System.IO.Hashing" Version="10.0.12" />
+    <PackageReference Include="System.IO.Hashing" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>

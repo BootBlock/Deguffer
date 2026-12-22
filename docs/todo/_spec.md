@@ -7,7 +7,7 @@
 > document describes the intended design in full, not the current state of the code — where they
 > differ, the spec is the target.
 
-**Deguffer** is a small Windows utility — **C# 14 / .NET 10 / WinUI 3** — that finds and reclaims
+**Deguffer** is a small Windows utility — **C# 15 / .NET 11 / WinUI 3** — that finds and reclaims
 wasted disk space, with a safety model good enough to trust unattended. It recognises what specific
 locations on a disk actually are, reports what each one costs to lose, and leaves the decision with
 the user. It also shows where the machine's memory goes, and its one action there is to ask a program
@@ -362,18 +362,18 @@ than the hundredth.
 
 | Choice | Value |
 | --- | --- |
-| Language | **C# 14** |
-| Runtime | **.NET 10** (LTS) |
+| Language | **C# 15** |
+| Runtime | **.NET 11** (STS) |
 | UI framework | **WinUI 3**, via the Windows App SDK |
-| Target framework | `net10.0-windows10.0.19041.0` (both projects) |
+| Target framework | `net11.0-windows10.0.19041.0` (both projects) |
 | Deployment | **Unpackaged** — see the note below |
 | Minimum OS | Windows 10 1809 / Windows 11 |
 
-`LangVersion` needs no explicit setting: the .NET 10 SDK defaults to C# 14. Pin it only if a
+`LangVersion` needs no explicit setting: the .NET 11 SDK defaults to C# 15. Pin it only if a
 future SDK bump must not silently change language semantics.
 
-`Deguffer.Core` stays free of any UI dependency, but still targets `net10.0-windows` rather than
-plain `net10.0` — the scanner P/Invokes Win32 for MFT access, so there is no meaningful portable
+`Deguffer.Core` stays free of any UI dependency, but still targets `net11.0-windows` rather than
+plain `net11.0` — the scanner P/Invokes Win32 for MFT access, so there is no meaningful portable
 subset to preserve. It is testable as an ordinary class library.
 
 ### 6.2 Project layout
@@ -423,7 +423,7 @@ brand (`Deguffer.Core.Providers`); types describe what they do.
   virtualised against `%LOCALAPPDATA%` in ways that complicate reading other apps' caches.
 - Ship **self-contained** rather than framework-dependent. A disk-cleanup tool is exactly the thing
   someone reaches for on a machine that is too full to install a runtime, so requiring a separate
-  .NET 10 install would defeat it at the moment of need. **NativeAOT** *is* supported by WinUI 3
+  .NET 11 install would defeat it at the moment of need. **NativeAOT** *is* supported by WinUI 3
   (Windows App SDK 1.6 and later) and would roughly halve the footprint, but it implies trimming
   and a trimmed build dies at startup inside the XAML runtime — see
   [the evaluation](aot-and-single-file-evaluation.md) for what was measured and tried.

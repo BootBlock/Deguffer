@@ -42,7 +42,7 @@ Build it in Release, then run one route at a time:
 
 ```
 dotnet build Deguffer.Benchmark -c Release
-cd Deguffer.Benchmark\bin\Release\net10.0-windows10.0.19041.0
+cd Deguffer.Benchmark\bin\Release\net11.0-windows10.0.19041.0
 
 Deguffer.Benchmark walk C:\Users\<user>\source --runs 5
 Deguffer.Benchmark measure C:\Users\<user>\source --threads 16
