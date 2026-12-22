@@ -92,6 +92,12 @@ public sealed record ToolRun
     public IReadOnlySet<string> Unset { get; private init; } = FrozenSet<string>.Empty;
 
     /// <summary>
+    /// Variables set for this run over whichever environment it is otherwise given, after
+    /// <see cref="Unset"/> took its own out. Empty for every tool that needs none of its own.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Set { get; private init; } = FrozenDictionary<string, string>.Empty;
+
+    /// <summary>
     /// How long the tool may run before it is ended and the run fails, or null for no limit. Only a
     /// tool that is <see cref="CancelledCommand.Ended"/> has one: a limit on one that
     /// <see cref="CancelledCommand.Finishes"/> could not be enforced without the harm it exists to avoid.
@@ -120,6 +126,21 @@ public sealed record ToolRun
     {
         ArgumentNullException.ThrowIfNull(environment);
         return this with { Environment = environment };
+    }
+
+    /// <summary>
+    /// This run, with <paramref name="name"/> set to <paramref name="value"/> for the tool alone, over
+    /// whatever it was to start with: for an instruction a tool takes only from its environment.
+    /// </summary>
+    public ToolRun Setting(string name, string value)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        ArgumentNullException.ThrowIfNull(value);
+
+        return this with
+        {
+            Set = new Dictionary<string, string>(Set, StringComparer.OrdinalIgnoreCase) { [name] = value },
+        };
     }
 
     /// <summary>This run, with the tool's output read as <paramref name="output"/>.</summary>
