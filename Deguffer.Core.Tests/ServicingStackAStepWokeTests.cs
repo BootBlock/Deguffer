@@ -32,7 +32,7 @@ public sealed class ServicingStackAStepWokeTests : IDisposable
     {
         await RunHandlerAsync(StartTheStack);
 
-        var run = ExecuteAsync(Dism());
+        var run = ExecuteAsync(Dism(), ct: TestContext.Current.CancellationToken);
         await _time.WhenWaitingAsync(Patience);
 
         Assert.False(run.IsCompleted);
@@ -40,7 +40,7 @@ public sealed class ServicingStackAStepWokeTests : IDisposable
 
         StopTheStack();
         _time.Advance(Poll);
-        await run.WaitAsync(Patience);
+        await run.WaitAsync(Patience, TestContext.Current.CancellationToken);
 
         Assert.Single(_runner.Invocations);
     }
@@ -52,13 +52,13 @@ public sealed class ServicingStackAStepWokeTests : IDisposable
         await RunHandlerAsync(StartTheStack);
         var second = FakeDiskCleanupHandlers.DoingNothing();
 
-        var run = ExecuteAsync(Handler(), second);
+        var run = ExecuteAsync(Handler(), second, ct: TestContext.Current.CancellationToken);
         await _time.WhenWaitingAsync(Patience);
         Assert.Empty(second.Calls);
 
         StopTheStack();
         _time.Advance(Poll);
-        await run.WaitAsync(Patience);
+        await run.WaitAsync(Patience, TestContext.Current.CancellationToken);
 
         Assert.Single(second.Calls);
     }
@@ -76,13 +76,13 @@ public sealed class ServicingStackAStepWokeTests : IDisposable
             _servicing.ServicingSessionWritten = DateTimeOffset.UtcNow;
         });
 
-        var run = ExecuteAsync(Dism());
+        var run = ExecuteAsync(Dism(), ct: TestContext.Current.CancellationToken);
         await _time.WhenWaitingAsync(Patience);
 
         StopTheStack();
         _time.Advance(Poll);
 
-        var outcome = Assert.Single((await run.WaitAsync(Patience)).Steps);
+        var outcome = Assert.Single((await run.WaitAsync(Patience, TestContext.Current.CancellationToken)).Steps);
 
         Assert.False(outcome.Succeeded);
         Assert.Contains("waiting for a restart", outcome.Message, StringComparison.Ordinal);
@@ -99,13 +99,13 @@ public sealed class ServicingStackAStepWokeTests : IDisposable
             _servicing.ServicingSessionWritten = DateTimeOffset.UtcNow;
         });
 
-        var run = ExecuteAsync(Dism());
+        var run = ExecuteAsync(Dism(), ct: TestContext.Current.CancellationToken);
         await _time.WhenWaitingAsync(Patience);
 
         StopTheStack();
         _servicing.ServicingSessionWritten = null;
         _time.Advance(Poll);
-        await run.WaitAsync(Patience);
+        await run.WaitAsync(Patience, TestContext.Current.CancellationToken);
 
         Assert.Single(_runner.Invocations);
     }
@@ -117,7 +117,7 @@ public sealed class ServicingStackAStepWokeTests : IDisposable
         await RunHandlerAsync(() => { });
         _inspector.WithRunning("TiWorker", DateTimeOffset.UtcNow + TimeSpan.FromSeconds(5));
 
-        var outcome = Assert.Single((await ExecuteAsync(Dism()).WaitAsync(Patience)).Steps);
+        var outcome = Assert.Single((await ExecuteAsync(Dism(), ct: TestContext.Current.CancellationToken).WaitAsync(Patience, TestContext.Current.CancellationToken)).Steps);
 
         Assert.Contains("installing an update now", outcome.Message, StringComparison.Ordinal);
         Assert.Equal(0, _time.Waiting);
@@ -130,7 +130,7 @@ public sealed class ServicingStackAStepWokeTests : IDisposable
     {
         await RunHandlerAsync(() => _inspector.WithRunning("SetupHost", DateTimeOffset.UtcNow));
 
-        var outcome = Assert.Single((await ExecuteAsync(Dism()).WaitAsync(Patience)).Steps);
+        var outcome = Assert.Single((await ExecuteAsync(Dism(), ct: TestContext.Current.CancellationToken).WaitAsync(Patience, TestContext.Current.CancellationToken)).Steps);
 
         Assert.Contains("SetupHost", outcome.Message, StringComparison.Ordinal);
         Assert.Equal(0, _time.Waiting);
@@ -147,7 +147,7 @@ public sealed class ServicingStackAStepWokeTests : IDisposable
             return Task.FromResult(0);
         });
 
-        await ExecuteAsync(Dism()).WaitAsync(Patience);
+        await ExecuteAsync(Dism(), ct: TestContext.Current.CancellationToken).WaitAsync(Patience, TestContext.Current.CancellationToken);
 
         Assert.Single(_runner.Invocations);
         Assert.Equal(0, _time.Waiting);
@@ -178,13 +178,13 @@ public sealed class ServicingStackAStepWokeTests : IDisposable
         await RunHandlerAsync(StartTheStack);
         var waits = new ProgressRecorder<RunWait?>();
 
-        var run = ExecuteAsync(Handler(), waits: waits);
+        var run = ExecuteAsync(Handler(), waits: waits, ct: TestContext.Current.CancellationToken);
         await _time.WhenWaitingAsync(Patience);
         Assert.Equal([ServicingStackWait.Instance], waits.Reports);
 
         StopTheStack();
         _time.Advance(Poll);
-        await run.WaitAsync(Patience);
+        await run.WaitAsync(Patience, TestContext.Current.CancellationToken);
 
         Assert.Equal([ServicingStackWait.Instance, null], waits.Reports);
     }
@@ -201,7 +201,7 @@ public sealed class ServicingStackAStepWokeTests : IDisposable
         await _time.WhenWaitingAsync(Patience);
         await cancel.CancelAsync();
 
-        Assert.True((await run.WaitAsync(Patience)).Interrupted);
+        Assert.True((await run.WaitAsync(Patience, TestContext.Current.CancellationToken)).Interrupted);
         Assert.Empty(_runner.Invocations);
         Assert.Equal([ServicingStackWait.Instance, null], waits.Reports);
     }
@@ -219,16 +219,16 @@ public sealed class ServicingStackAStepWokeTests : IDisposable
         var cancelled = ExecuteAsync(Dism(), clean: new RunActivity(), ct: cancel.Token);
         await _time.WhenWaitingAsync(Patience);
         await cancel.CancelAsync();
-        await cancelled.WaitAsync(Patience);
+        await cancelled.WaitAsync(Patience, TestContext.Current.CancellationToken);
         _time.Advance(UpdateHoldAtClean.OwnServicingWait);
 
-        var next = ExecuteAsync(Dism(), clean: new RunActivity());
+        var next = ExecuteAsync(Dism(), clean: new RunActivity(), ct: TestContext.Current.CancellationToken);
         await _time.WhenWaitingAsync(Patience);
         Assert.False(next.IsCompleted);
 
         StopTheStack();
         _time.Advance(Poll);
-        await next.WaitAsync(Patience);
+        await next.WaitAsync(Patience, TestContext.Current.CancellationToken);
 
         Assert.Single(_runner.Invocations);
     }
