@@ -55,7 +55,7 @@ public abstract class RowLocationMemoryTests : IDisposable
     protected string WorkingDirectory => ToolInputs.WorkingDirectory(Environment);
 
     /// <summary>The folder the tool reports, which the row then leaves to it.</summary>
-    protected string? Reported { get; set; }
+    protected virtual string? Reported { get; set; }
 
     /// <summary>Whether the tool fails every location query.</summary>
     protected bool Failing { get; set; }
@@ -135,7 +135,7 @@ public abstract class RowLocationMemoryTests : IDisposable
 
         if (change is Change.Create)
         {
-            File.Delete(path);
+            Assert.False(File.Exists(path), $"{path} is there already, so nothing would be created.");
         }
         else
         {
@@ -201,27 +201,21 @@ public abstract class RowLocationMemoryTests : IDisposable
     public async Task AVariableSetInTheToolEnvironmentAsksAgain()
     {
         Environment.WithToolEnvironmentVariable("DEGUFFER_TEST", "before");
-        var provider = CreateProvider();
-        await DeclaredAsync(provider);
-        await DeclaredAsync(provider);
-        var trusted = Starts;
-        await DeclaredAsync(provider);
-        Assert.Equal(trusted, Starts);
+        var provider = await TrustAsync();
 
         Environment.WithToolEnvironmentVariable("DEGUFFER_TEST", "after");
-        Reported = Moved;
-        var places = await DeclaredAsync(provider);
+        await DeclaredAsync(provider);
 
-        Assert.True(Starts > trusted);
-        Assert.True(Names(places, Moved));
+        Assert.Equal(StartsPerAsk, Starts);
     }
 
     [Fact]
     public Task AnUpgradeOfTheProgramAsksAgain() => AssertUpgradingAsksAgainAsync(Executable);
 
     /// <summary>
-    /// The failure comes after a trusted answer, from an ask an input change forced, so a failure kept as an
-    /// answer would read the same inputs before and after and be served to the passes that follow.
+    /// The failure comes after a trusted answer, from an ask an input change forced, and nothing changes
+    /// before the tool recovers. Two passes fail alike, so a failure kept as an answer would be trusted by
+    /// then and served to the pass that follows.
     /// </summary>
     [Fact]
     public async Task AFailedQueryIsNotKept()
@@ -233,10 +227,10 @@ public abstract class RowLocationMemoryTests : IDisposable
         await DeclaredAsync(provider);
         await DeclaredAsync(provider);
         Failing = false;
-        Reported = Moved;
-        var places = await DeclaredAsync(provider);
+        var failed = Starts;
+        await DeclaredAsync(provider);
 
-        Assert.True(Names(places, Moved));
+        Assert.Equal(StartsPerAsk, Starts - failed);
     }
 
     protected async Task AssertUpgradingAsksAgainAsync(string program)

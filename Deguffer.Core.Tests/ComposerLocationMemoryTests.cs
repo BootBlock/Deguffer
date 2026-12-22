@@ -13,6 +13,9 @@ public sealed class ComposerLocationMemoryTests() : RowLocationMemoryTests("comp
 
     private string Home => Path.Combine(Environment.RoamingAppData, "Composer");
 
+    /// <summary>The home as Composer prints it, where that is not <see cref="Home"/>.</summary>
+    private string? PrintedHome { get; set; }
+
     private string DefaultCache => Path.Combine(Environment.LocalAppData, "Composer");
 
     protected override ICleanupProvider Create() =>
@@ -26,7 +29,8 @@ public sealed class ComposerLocationMemoryTests() : RowLocationMemoryTests("comp
 
         return Printed(arguments[(arguments.LastIndexOf(' ') + 1)..] switch
         {
-            "home" or "data-dir" => Home,
+            "home" => PrintedHome ?? Home,
+            "data-dir" => Home,
             "cache-dir" => cache,
             "cache-files-dir" => Path.Combine(cache, "files"),
             "cache-repo-dir" => Path.Combine(cache, "repo"),
@@ -59,12 +63,30 @@ public sealed class ComposerLocationMemoryTests() : RowLocationMemoryTests("comp
     [Theory]
     [InlineData("PHPRC", @"named\php.ini", @"named\php.ini")]
     [InlineData("PHPRC", "named", @"named\php.ini")]
+    [InlineData("PHPRC", "named", @"named\php-cli.ini")]
     [InlineData("PHP_INI_SCAN_DIR", "named", @"named\extra.ini")]
     public Task ChangingPhpConfigurationAVariableNamesAsksAgain(string variable, string value, string input)
     {
         Environment.WithToolEnvironmentVariable(variable, Path.Combine(Root, value));
 
         return AssertChangingAsksAgainAsync(input, Change.Write);
+    }
+
+    [Fact]
+    public Task AnUpgradeBehindAScoopShimAsksAgain() => AssertUpgradingBehindAScoopShimAsksAgainAsync();
+
+    /// <summary>Where a home that is no full path keeps its configuration is unknown, so nothing could watch it.</summary>
+    [Fact]
+    public async Task AnAnswerWhoseHomeIsNoFullPathIsNotKept()
+    {
+        PrintedHome = "composer-home";
+        var provider = CreateProvider();
+
+        await DeclaredAsync(provider);
+        await DeclaredAsync(provider);
+        await DeclaredAsync(provider);
+
+        Assert.Equal(3 * StartsPerAsk, Starts);
     }
 
     /// <summary>
@@ -107,7 +129,7 @@ public sealed class ComposerLocationMemoryTests() : RowLocationMemoryTests("comp
 
         Assert.NotEmpty(plan.Steps);
         Assert.All(
-            plan.Steps.SelectMany(step => step.MeasuredPaths),
+            plan.Steps.SelectMany(step => step.Reaches),
             path => Assert.StartsWith(Moved, path, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.ProtectedPaths, path => path.Path.Equals(Home, StringComparison.OrdinalIgnoreCase));
     }

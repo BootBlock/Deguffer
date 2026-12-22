@@ -30,6 +30,12 @@ public sealed class BunLocationMemoryTests() : RowLocationMemoryTests("bun")
     [InlineData(@"profile\AppData\Local\Deguffer\tool-working-directory\bunfig.toml", Change.Create)]
     [InlineData(@"profile\AppData\Local\Deguffer\tool-working-directory\.env", Change.Create)]
     [InlineData(@"profile\AppData\Local\Deguffer\tool-working-directory\.env.local", Change.Write)]
+    [InlineData(@"profile\AppData\Local\Deguffer\tool-working-directory\.env.development", Change.Create)]
+    [InlineData(@"profile\AppData\Local\Deguffer\tool-working-directory\.env.development.local", Change.Create)]
+    [InlineData(@"profile\AppData\Local\Deguffer\tool-working-directory\.env.production", Change.Create)]
+    [InlineData(@"profile\AppData\Local\Deguffer\tool-working-directory\.env.production.local", Change.Create)]
+    [InlineData(@"profile\AppData\Local\Deguffer\tool-working-directory\.env.test", Change.Create)]
+    [InlineData(@"profile\AppData\Local\Deguffer\tool-working-directory\.env.test.local", Change.Create)]
     [InlineData(@"profile\package.json", Change.Create)]
     [InlineData("bunfig.toml", Change.Delete)]
     [InlineData(@"tools\bin\node_modules\bun\package.json", Change.Write)]
@@ -37,14 +43,17 @@ public sealed class BunLocationMemoryTests() : RowLocationMemoryTests("bun")
     public Task ChangingADeclaredInputAsksAgain(string input, Change change) => AssertChangingAsksAgainAsync(input, change);
 
     [Theory]
-    [InlineData("XDG_CONFIG_HOME")]
-    [InlineData("HOME")]
-    [InlineData("USERPROFILE")]
-    public Task ChangingTheConfigurationInAFolderAVariableNamesAsksAgain(string variable)
+    [InlineData("XDG_CONFIG_HOME", ".bunfig.toml")]
+    [InlineData("XDG_CONFIG_HOME", ".npmrc")]
+    [InlineData("HOME", ".bunfig.toml")]
+    [InlineData("HOME", ".npmrc")]
+    [InlineData("USERPROFILE", ".bunfig.toml")]
+    [InlineData("USERPROFILE", ".npmrc")]
+    public Task ChangingTheConfigurationInAFolderAVariableNamesAsksAgain(string variable, string file)
     {
         Environment.WithToolEnvironmentVariable(variable, Path.Combine(Root, "named"));
 
-        return AssertChangingAsksAgainAsync(@"named\.bunfig.toml", Change.Write);
+        return AssertChangingAsksAgainAsync(Path.Combine("named", file), Change.Write);
     }
 
     [Fact]

@@ -1111,8 +1111,8 @@ Explore and the duplicate search use what Deguffer remembers ccache said, until 
 the `ccache.exe` it runs, whether `%USERPROFILE%\.ccache` exists, any environment variable, or a
 `ccache.conf` that ccache can read. Those are the ones in the cache folder, in
 `%ALLUSERSPROFILE%\ccache`, `%LOCALAPPDATA%\ccache`, `%APPDATA%\ccache` and `%USERPROFILE%\.ccache`, in
-the folders `CCACHE_DIR` and `CCACHE_CONFIGPATH` name, and in the folder Deguffer runs tools in or any
-folder above it ([ccache's configuration](https://ccache.dev/manual/latest.html#_configuration)). The
+the folder `CCACHE_DIR` names, and in the folder Deguffer runs tools in or any folder above it, and the
+file `CCACHE_CONFIGPATH` names ([ccache's configuration](https://ccache.dev/manual/latest.html#_configuration)). The
 plan asks ccache again on every scan, because its check of the folder decides whether the clear runs.
 
 ### What is protected
@@ -1658,8 +1658,8 @@ Deguffer measured. A cache Deguffer would not accept as a tool's own folder, suc
 drive root, is left alone, and so is a cache that is a link.
 
 Deguffer remembers Bun's version and cache folder until one of these changes, and then asks again: the
-`bun.exe` it runs, `.bunfig.toml` or `.npmrc` in your profile or in `%XDG_CONFIG_HOME%`, any environment
-variable, or a `package.json`, `bunfig.toml`, `.npmrc` or `.env` file in the folder Deguffer runs tools
+`bun.exe` it runs, the Bun that npm installed beside it, `.bunfig.toml` or `.npmrc` in your profile, in
+`%HOME%` or in `%XDG_CONFIG_HOME%`, any environment variable, or a `package.json`, `bunfig.toml`, `.npmrc` or `.env` file in the folder Deguffer runs tools
 in or any folder above it ([bunfig.toml](https://bun.com/docs/runtime/bunfig)).
 
 Bun's prune decides by a folder's name, so a cache a setting points at could hold a folder of yours

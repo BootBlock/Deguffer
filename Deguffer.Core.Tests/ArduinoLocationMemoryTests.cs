@@ -47,6 +47,30 @@ public sealed class ArduinoLocationMemoryTests() : RowLocationMemoryTests("ardui
     [Fact]
     public Task AnUpgradeBehindAScoopShimAsksAgain() => AssertUpgradingBehindAScoopShimAsksAgainAsync();
 
+    [Theory]
+    [InlineData("ARDUINO_CONFIG_FILE", @"named\settings.yaml", @"named\settings.yaml")]
+    [InlineData("ARDUINO_DIRECTORIES_DATA", "named", @"named\arduino-cli.yaml")]
+    public Task ChangingAConfigurationAVariableNamesAsksAgain(string variable, string value, string input)
+    {
+        Environment.WithToolEnvironmentVariable(variable, Path.Combine(Root, value));
+
+        return AssertChangingAsksAgainAsync(input, Change.Write);
+    }
+
+    /// <summary>Which file a relative setting names is unknown, so nothing could watch it.</summary>
+    [Fact]
+    public async Task AnAnswerFromAConfigurationNamedByNoFullPathIsNotKept()
+    {
+        Environment.WithToolEnvironmentVariable("ARDUINO_CONFIG_FILE", "settings.yaml");
+        var provider = CreateProvider();
+
+        await DeclaredAsync(provider);
+        await DeclaredAsync(provider);
+        await DeclaredAsync(provider);
+
+        Assert.Equal(3 * StartsPerAsk, Starts);
+    }
+
     /// <summary>
     /// The CLI's default folders follow two Windows known folders, which only the registry records.
     /// </summary>
@@ -110,7 +134,7 @@ public sealed class ArduinoLocationMemoryTests() : RowLocationMemoryTests("ardui
         var plan = await provider.PlanAsync();
 
         Assert.Equal(StartsPerAsk, Starts);
-        var measured = plan.Steps.SelectMany(step => step.MeasuredPaths).ToList();
+        var measured = plan.Steps.SelectMany(step => step.Reaches).ToList();
         Assert.NotEmpty(measured);
         Assert.DoesNotContain(measured, path => path.StartsWith(DefaultBuildCache + @"\", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(measured, path => path.StartsWith(DefaultDownloads, StringComparison.OrdinalIgnoreCase));

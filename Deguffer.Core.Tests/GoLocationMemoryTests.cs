@@ -18,7 +18,9 @@ public sealed class GoLocationMemoryTests() : RowLocationMemoryTests("go")
 
     private string GoRoot { get; set; } = "";
 
-    private string SettingsFile => Path.Combine(Environment.RoamingAppData, "go", "env");
+    private string DefaultSettingsFile => Path.Combine(Environment.RoamingAppData, "go", "env");
+
+    private string? SettingsFile { get; set; }
 
     private string WorkFile => Path.Combine(Root, "named", "go.work");
 
@@ -33,7 +35,7 @@ public sealed class GoLocationMemoryTests() : RowLocationMemoryTests("go")
         Path.Combine(Workspace, "pkg", "mod"),
         Workspace,
         GoRoot.Length > 0 ? GoRoot : Path.Combine(Root, "answering-root"),
-        SettingsFile,
+        SettingsFile ?? DefaultSettingsFile,
         WorkFile) + "\r\n");
 
     [Theory]
@@ -52,6 +54,15 @@ public sealed class GoLocationMemoryTests() : RowLocationMemoryTests("go")
 
     [Fact]
     public Task AnUpgradeBehindAScoopShimAsksAgain() => AssertUpgradingBehindAScoopShimAsksAgainAsync();
+
+    /// <summary>Go opens a relative <c>GOENV</c> from the folder it runs in.</summary>
+    [Fact]
+    public Task ChangingASettingsFileNamedByARelativePathAsksAgain()
+    {
+        SettingsFile = "go.settings";
+
+        return AssertChangingAsksAgainAsync(Path.Combine(WorkingDirectory, "go.settings"), Change.Write);
+    }
 
     /// <summary>
     /// A Go that does not say where its root is read settings nobody can name, so its answer is used for
@@ -82,7 +93,7 @@ public sealed class GoLocationMemoryTests() : RowLocationMemoryTests("go")
         var source = Write(Path.Combine(Workspace, "src", "mine.go"), "package mine");
         var provider = await TrustAsync();
 
-        Write(SettingsFile, $"GOCACHE={Moved}");
+        Write(DefaultSettingsFile, $"GOCACHE={Moved}");
         Reported = Moved;
         provider.InvalidateCaches();
         var plan = await provider.PlanAsync();

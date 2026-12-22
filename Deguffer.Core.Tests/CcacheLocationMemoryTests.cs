@@ -22,14 +22,26 @@ public sealed class CcacheLocationMemoryTests() : RowLocationMemoryTests("ccache
     protected override CommandOutcome Reply(string arguments) => Printed((Reported ?? DefaultCache) + "\n");
 
     [Theory]
-    [InlineData(@"profile\AppData\Local\ccache\ccache.conf", Change.Create)]
-    [InlineData(@"profile\AppData\Local\ccache\ccache.conf", Change.Write)]
-    [InlineData(@"profile\AppData\Local\ccache\ccache.conf", Change.Delete)]
     [InlineData(@"profile\AppData\Roaming\ccache\ccache.conf", Change.Write)]
-    [InlineData(@"profile\.ccache\ccache.conf", Change.Create)]
+    [InlineData(@"profile\.ccache\ccache.conf", Change.Write)]
     [InlineData(@"profile\AppData\Local\Deguffer\tool-working-directory\ccache.conf", Change.Create)]
     [InlineData("ccache.conf", Change.Write)]
     public Task ChangingADeclaredInputAsksAgain(string input, Change change) => AssertChangingAsksAgainAsync(input, change);
+
+    /// <summary>
+    /// The account's own configuration, with the cache somewhere else, because the folder holding it is also
+    /// the default cache and a cache's configuration is declared of itself.
+    /// </summary>
+    [Theory]
+    [InlineData(Change.Create)]
+    [InlineData(Change.Write)]
+    [InlineData(Change.Delete)]
+    public Task ChangingTheAccountsConfigurationAsksAgain(Change change)
+    {
+        Reported = Moved;
+
+        return AssertChangingAsksAgainAsync(@"profile\AppData\Local\ccache\ccache.conf", change);
+    }
 
     /// <summary>The configuration ccache keeps beside the cache it named.</summary>
     [Fact]
