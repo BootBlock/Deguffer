@@ -35,44 +35,69 @@ public class CompositionThreadTests
     }
 
     /// <summary>
-    /// The compositor reports a commit once its thread runs out of work, so a commit asked for while other
-    /// tests hand that thread one piece after another is heard only if their work waits for it.
+    /// The compositor reports a commit once its thread runs out of work, so work that other tests hand that
+    /// thread while a commit is awaited must wait until the commit has been heard.
+    ///
+    /// <para>The compositor's thread is held until the commit has been asked for and the work has been
+    /// handed over, so the order between them is settled whatever the machine is doing. The work then
+    /// waits for the commit on the compositor's own thread, where a commit not yet reported cannot be.</para>
     /// </summary>
     [Fact]
-    public async Task ACommitIsHeardWhileOtherTestsKeepTheThreadAtWork()
+    public async Task WorkHandedOverWhileACommitIsAwaitedRunsOnceTheCommitIsHeard()
     {
-        var ct = TestContext.Current.CancellationToken;
-        var heard = false;
-        using var started = new CountdownEvent(4);
+        using var release = new ManualResetEventSlim();
+        using var heard = new ManualResetEventSlim();
+        var heardFirst = false;
 
-        var others = Enumerable.Range(0, started.InitialCount).Select(_ => Task.Run(
-            () =>
-            {
-                CompositionThread.Run(started.Signal);
+        async Task HearAsync()
+        {
+            await CompositionThread.CommitAsync();
+            heard.Set();
+        }
 
-                while (!Volatile.Read(ref heard))
-                {
-                    CompositionThread.Run(() =>
-                    {
-                        Thread.SpinWait(20_000);
+        Assert.True(CompositionThread.Queue.TryEnqueue(() => release.Wait()));
 
-                        return 0;
-                    });
-                }
-            },
-            ct)).ToArray();
-
-        started.Wait(ct);
+        Task? hearing = null;
+        Task asking;
+        Task handing;
 
         try
         {
-            await CompositionThread.CommitAsync();
+            asking = await BlockedAsync(() => hearing = HearAsync());
+            handing = await BlockedAsync(
+                () => heardFirst = CompositionThread.Run(() => heard.Wait(TimeSpan.FromSeconds(5))));
         }
         finally
         {
-            Volatile.Write(ref heard, true);
-            await Task.WhenAll(others);
+            release.Set();
         }
+
+        await asking;
+        await handing;
+        await hearing!;
+
+        Assert.True(heardFirst, "The work ran while the commit was still awaited.");
+    }
+
+    /// <summary>Start <paramref name="work"/> on a thread of its own, and answer with it once that thread waits for something.</summary>
+    private static async Task<Task> BlockedAsync(Action work)
+    {
+        Thread? thread = null;
+        var started = Task.Factory.StartNew(
+            () =>
+            {
+                Volatile.Write(ref thread, Thread.CurrentThread);
+                work();
+            },
+            CancellationToken.None,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default);
+
+        await Eventually.HoldsAsync(
+            () => Volatile.Read(ref thread)?.ThreadState.HasFlag(ThreadState.WaitSleepJoin) ?? false,
+            "the thread waits for the compositor's thread");
+
+        return started;
     }
 
     /// <summary>
