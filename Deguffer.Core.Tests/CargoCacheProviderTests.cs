@@ -98,9 +98,9 @@ public sealed class CargoCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Equal(0, plan.EstimatedBytes);
     }
@@ -115,7 +115,7 @@ public sealed class CargoCacheProviderTests : IDisposable
     {
         Populate(Path.Combine(Home, "bin"));
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -124,9 +124,9 @@ public sealed class CargoCacheProviderTests : IDisposable
         CreateFullHome();
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [
@@ -148,7 +148,7 @@ public sealed class CargoCacheProviderTests : IDisposable
     {
         CreateFullHome();
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var directory in (string[])[Home, Path.Combine(Home, "registry"), Path.Combine(Home, "git")])
         {
@@ -169,7 +169,7 @@ public sealed class CargoCacheProviderTests : IDisposable
     {
         CreateFullHome();
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var name in RootFiles)
         {
@@ -202,7 +202,7 @@ public sealed class CargoCacheProviderTests : IDisposable
         var level = CargoCacheProvider.Levels.Single(l => l.ContainerName == container);
         Assert.Equal(SafetyTier.DoNotTouch, level.Children.Classify(name).Tier);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(unknown, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n => n.Message.Contains(name, StringComparison.Ordinal));
@@ -228,7 +228,7 @@ public sealed class CargoCacheProviderTests : IDisposable
         Assert.Equal(SafetyTier.DoNotTouch, classification.Tier);
         Assert.DoesNotContain("Not a recognised", classification.Reason, StringComparison.Ordinal);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(kept, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n => n.Message.Contains(classification.Reason, StringComparison.Ordinal));
@@ -261,7 +261,7 @@ public sealed class CargoCacheProviderTests : IDisposable
         var link = Path.Combine(Home, "registry", "linked");
         SymbolicLink.ToDirectory(link, outside);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(link, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n => n.Message.Contains("linked", StringComparison.Ordinal));
@@ -287,7 +287,7 @@ public sealed class CargoCacheProviderTests : IDisposable
         var stranger = Populate(Path.Combine(outside, "checkouts"));
         DirectoryLink.Create(kind, Path.Combine(Home, "git"), outside);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(stranger, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Equal([Path.Combine(Home, "registry", "cache")], plan.TargetedPaths);
@@ -315,9 +315,9 @@ public sealed class CargoCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -370,7 +370,7 @@ public sealed class CargoCacheProviderTests : IDisposable
 
             // The whole of the defect. Without this the shell never draws the row, and no sentence
             // the plan carries can be read.
-            Assert.True(await CreateProvider().IsPresentAsync());
+            Assert.True(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
         }
         finally
         {
@@ -395,7 +395,7 @@ public sealed class CargoCacheProviderTests : IDisposable
 
         using var denied = DeniedDirectory.WithUnreadableAttributes(Home);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Empty(plan.TargetedPaths);
@@ -424,9 +424,9 @@ public sealed class CargoCacheProviderTests : IDisposable
 
         // The probe follows the link, so the row is present with nothing to reclaim — and without
         // the flag below the shell renders that as "Already clear", about a home nobody looked in.
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(Directory.Exists(stranger));
@@ -455,7 +455,7 @@ public sealed class CargoCacheProviderTests : IDisposable
             CargoCacheProvider.HomeVariable,
             moved.Replace(Path.DirectorySeparatorChar, '/') + "/");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(moved, "registry", "cache")], plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.StartsWith("Leaving 'bin' alone", StringComparison.Ordinal));
@@ -470,9 +470,9 @@ public sealed class CargoCacheProviderTests : IDisposable
         _environment.WithEnvironmentVariable(CargoCacheProvider.HomeVariable, moved);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(moved, "registry", "cache")], plan.TargetedPaths);
     }
@@ -509,9 +509,9 @@ public sealed class CargoCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains("not a full path", StringComparison.Ordinal));
     }
@@ -530,9 +530,9 @@ public sealed class CargoCacheProviderTests : IDisposable
         var provider = CreateProvider();
 
         Assert.Null(provider.ResolveHome());
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.DoesNotContain(theirs, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -544,7 +544,7 @@ public sealed class CargoCacheProviderTests : IDisposable
     {
         _environment.WithEnvironmentVariable(CargoCacheProvider.HomeVariable, @"Q:\");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains("root of a drive", StringComparison.Ordinal));
@@ -574,7 +574,7 @@ public sealed class CargoCacheProviderTests : IDisposable
         var provider = new CargoCacheProvider(
             _environment, new FakeProcessRunner(), new FakeProcessInspector("cargo"));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning);
     }
@@ -605,11 +605,11 @@ public sealed class CargoCacheProviderTests : IDisposable
         File.WriteAllBytes(LongPath.Extended(Path.Combine(deep, "lib.rs")), new byte[8192]);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(8192, plan.EstimatedBytes);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.Equal(8192, result.BytesReclaimed);
@@ -627,8 +627,8 @@ public sealed class CargoCacheProviderTests : IDisposable
         CreateFullHome();
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(result.BytesReclaimed > 0);
@@ -654,13 +654,13 @@ public sealed class CargoCacheProviderTests : IDisposable
         CreateFullHome();
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // Simulate the over-broad rule §5.6 exists to catch.
         var credentials = Path.Combine(Home, "credentials.toml");
         File.Delete(credentials);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(credentials, StringComparison.OrdinalIgnoreCase));
@@ -684,9 +684,9 @@ public sealed class CargoCacheProviderTests : IDisposable
         var provider = CreateProvider();
 
         // The premise: the by-name probe still reaches the archives through the refused container.
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains(registry));

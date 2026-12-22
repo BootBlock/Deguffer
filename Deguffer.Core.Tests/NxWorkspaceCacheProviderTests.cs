@@ -32,7 +32,7 @@ public sealed class NxWorkspaceCacheProviderTests : IDisposable
     {
         var workspace = CreateWorkspace(Path.Combine(ApproveRoot(), "shop"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(SafetyTier.RegenerableCache, plan.Tier);
         Assert.Equal([workspace.Nx.Cache], plan.TargetedPaths);
@@ -49,7 +49,7 @@ public sealed class NxWorkspaceCacheProviderTests : IDisposable
     {
         var workspace = CreateWorkspace(Path.Combine(ApproveRoot(), "shop"));
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // Each sibling of the cache is named, and asserting it survived covers what is inside it.
         foreach (var sibling in workspace.Kept.Where(kept => Path.GetDirectoryName(kept) == workspace.Nx.Folder))
@@ -61,12 +61,12 @@ public sealed class NxWorkspaceCacheProviderTests : IDisposable
         Assert.Contains(plan.ProtectedPaths, p => p.Path == workspace.Folder);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == workspace.Nx.Folder);
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
 
         Assert.False(Directory.Exists(workspace.Nx.Cache));
         Assert.All(workspace.Kept, kept => Assert.True(LongPath.EntryExists(kept), $"{kept} was removed"));
         Assert.All(workspace.Nx.Databases, database => Assert.True(File.Exists(database)));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>
@@ -80,13 +80,13 @@ public sealed class NxWorkspaceCacheProviderTests : IDisposable
         File.Delete(Path.Combine(workspace.Folder, "nx.json"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == workspace.Nx.Folder);
         Assert.Contains(plan.Notes, n => n.Message.Contains("could not be confirmed as an Nx workspace's .nx folder", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(workspace.Nx.Entry));
     }
@@ -115,7 +115,7 @@ public sealed class NxWorkspaceCacheProviderTests : IDisposable
         }
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == workspace.Nx.Cache);
@@ -127,7 +127,7 @@ public sealed class NxWorkspaceCacheProviderTests : IDisposable
             Assert.Contains(plan.Notes, n => n.Message.Contains("Run 'nx reset' in the workspace", StringComparison.Ordinal));
         }
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(workspace.Nx.Entry));
     }
@@ -152,7 +152,7 @@ public sealed class NxWorkspaceCacheProviderTests : IDisposable
             Directory.Delete(workspace.Nx.Index, recursive: true);
         }
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         if (indexFolder)
         {
@@ -184,7 +184,7 @@ public sealed class NxWorkspaceCacheProviderTests : IDisposable
         _environment.WithEnvironmentVariable(variable, form == "absolute" ? moved : Path.Combine("..", "..", "nx-data"));
         var inspector = FakeLiveTreeInspector.NothingLive;
 
-        var plan = await CreateProvider(live: inspector).PlanAsync();
+        var plan = await CreateProvider(live: inspector).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(offered ? [workspace.Nx.Cache] : [], plan.TargetedPaths);
         if (offered)
@@ -207,13 +207,13 @@ public sealed class NxWorkspaceCacheProviderTests : IDisposable
     {
         var workspace = CreateWorkspace(Path.Combine(ApproveRoot(), "shop"));
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([workspace.Nx.Cache], plan.TargetedPaths);
 
         NxCacheFixture.Write(Path.Combine(workspace.Nx.Index, "4d1c7e0b-machine-v3.db"), "SQLite format 3\0");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(workspace.Nx.Entry), "the cache was removed under an older Nx's index");
         Assert.Contains(result.Steps, step => step.Message is { } message && message.Contains("an older Nx reads", StringComparison.Ordinal));
@@ -229,7 +229,7 @@ public sealed class NxWorkspaceCacheProviderTests : IDisposable
         var workspace = CreateWorkspace(Path.Combine(ApproveRoot(), "shop"));
         var inspector = FakeLiveTreeInspector.NothingLive;
 
-        await CreateProvider(live: inspector).PlanAsync();
+        await CreateProvider(live: inspector).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var asked = Assert.Single(inspector.Asked);
         Assert.Equal(workspace.Nx.Folder, asked.Directory);
@@ -247,13 +247,13 @@ public sealed class NxWorkspaceCacheProviderTests : IDisposable
         var live = FakeLiveTreeInspector.NothingLive;
 
         var provider = CreateProvider(live: live);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, plan.TargetedPaths.Count);
 
         live.WithProgram("node", workingDirectory: busy.Folder).PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(busy.Nx.Entry), "the cache was removed under a running Nx");
         Assert.False(Directory.Exists(idle.Nx.Cache));
@@ -275,7 +275,7 @@ public sealed class NxWorkspaceCacheProviderTests : IDisposable
         _environment.WithExecutable("git");
         var runner = new FakeProcessRunner().Responding(Git, "ls-files", "fixtures/committed/.nx/cache/terminalOutputs/1\0app/.nx/nxw.js\0");
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([ignored.Nx.Cache], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(committed.Nx.Cache, StringComparison.OrdinalIgnoreCase));
@@ -287,9 +287,9 @@ public sealed class NxWorkspaceCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.True(provider.IsAwaitingSourceFolders);
-        Assert.Empty((await provider.PlanAsync()).TargetedPaths);
+        Assert.Empty((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>Explore refuses a <c>.nx</c> folder the plan holds back as in use (§7.1).</summary>
@@ -302,7 +302,7 @@ public sealed class NxWorkspaceCacheProviderTests : IDisposable
 
         var provider = CreateProvider(live: FakeLiveTreeInspector.NothingLive.WithProgram("node", workingDirectory: busy.Folder));
 
-        var declared = Assert.Single(await provider.DiscoverToolRootsAsync());
+        var declared = Assert.Single(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
         Assert.Equal(busy.Nx.Folder, declared.Path);
     }
 

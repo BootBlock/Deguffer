@@ -31,7 +31,7 @@ public sealed class ShortcutFolderReportTests : IDisposable
         _temp.CreateFile(10, "Desktop", "notes.txt");
         _probe.File(@"C:\Games\Kept\game.exe");
 
-        var report = ShortcutFolderReport.Read([startMenu, desktop], Inspection());
+        var report = ShortcutFolderReport.Read([startMenu, desktop], Inspection(), TestContext.Current.CancellationToken);
 
         Assert.Equal([alsoGone, gone], report.Links.Select(link => link.Path));
         Assert.All(report.Links, link => Assert.True(link.IsOffered));
@@ -57,7 +57,7 @@ public sealed class ShortcutFolderReportTests : IDisposable
         DirectoryLink.Create(kind, link, elsewhere);
         _links.With(link, kind is DirectoryLinkKind.Junction ? LinkKind.Junction : LinkKind.SymbolicLink, @"C:\Moved\away");
 
-        var report = ShortcutFolderReport.Read([startMenu], Inspection());
+        var report = ShortcutFolderReport.Read([startMenu], Inspection(), TestContext.Current.CancellationToken);
 
         var reported = Assert.Single(report.Links);
         Assert.Equal(link, reported.Path);
@@ -69,7 +69,7 @@ public sealed class ShortcutFolderReportTests : IDisposable
     [Fact]
     public void AFolderThatIsNotThereIsNeitherReportedNorUnread()
     {
-        var report = ShortcutFolderReport.Read([Path.Combine(_temp.Path, "never-made")], Inspection());
+        var report = ShortcutFolderReport.Read([Path.Combine(_temp.Path, "never-made")], Inspection(), TestContext.Current.CancellationToken);
 
         Assert.Empty(report.Links);
         Assert.Empty(report.Unread);
@@ -84,7 +84,7 @@ public sealed class ShortcutFolderReportTests : IDisposable
 
         using (new DeniedDirectory(locked))
         {
-            var report = ShortcutFolderReport.Read([desktop], Inspection());
+            var report = ShortcutFolderReport.Read([desktop], Inspection(), TestContext.Current.CancellationToken);
 
             Assert.Equal([locked], report.Unread);
         }

@@ -49,7 +49,7 @@ public class MftVolumeIndexTests
             .UnreadableFrom(21)
             .Build();
 
-        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _));
+        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -80,7 +80,7 @@ public class MftVolumeIndexTests
             .Build();
 
         Assert.True(
-            MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out var index),
+            MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out var index, TestContext.Current.CancellationToken),
             "The reserved records NTFS writes on every volume took the whole index with them.");
 
         Assert.Equal(4096, index.TryMeasure(["Users", "testuser", ".npm-cache"])!.Value.Allocated);
@@ -108,7 +108,7 @@ public class MftVolumeIndexTests
             .AddRecordWithNoIdentityAtAll(record)
             .Build();
 
-        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _));
+        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -236,7 +236,7 @@ public class MftVolumeIndexTests
             .AddFileWithASparseAttributeList(21, Cache, "fragmented.tgz", allocated: 8_388_608, logical: 8_000_000, extension: 22)
             .Build();
 
-        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _));
+        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -306,7 +306,7 @@ public class MftVolumeIndexTests
                 ListMismatch.ListNamesItsOwnRecordAsItWas, alias: "FRAGME~1.TGZ")
             .Build();
 
-        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _));
+        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -322,7 +322,7 @@ public class MftVolumeIndexTests
             .AddFileWithAMalformedAttributeList(21, Cache, "fragmented.tgz")
             .Build();
 
-        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _));
+        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -439,7 +439,7 @@ public class MftVolumeIndexTests
             .AddFileWithItsNameInAnExtensionRecord(21, Cache, "linked.dll", allocated: 8192, logical: 8000, extension: 22, mismatch)
             .Build();
 
-        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _));
+        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -457,7 +457,7 @@ public class MftVolumeIndexTests
                 21, aliasParent: Sibling, "LINKED~1.DLL", parent: Cache, "linked.dll", logical: 5000, extension: 22, mismatch)
             .Build();
 
-        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _));
+        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -528,7 +528,7 @@ public class MftVolumeIndexTests
                 21, Cache, "linked.dll", otherParent: Sibling, "linked.dll", logical: 5000, extension: 22, mismatch)
             .Build();
 
-        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _));
+        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -544,7 +544,7 @@ public class MftVolumeIndexTests
                 21, Cache, "fragmented.tgz", allocated: 4096, logical: 4096, extension: 22, ListMismatch.ListNamesItsOwnRecordAsItWas)
             .Build();
 
-        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _));
+        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -695,7 +695,7 @@ public class MftVolumeIndexTests
             .AddRecordWithNoIdentityAtAll(21)
             .Build();
 
-        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _));
+        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -884,7 +884,7 @@ public class MftVolumeIndexTests
             .CorruptSectorStamp(21)
             .Build();
 
-        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _));
+        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -901,7 +901,7 @@ public class MftVolumeIndexTests
             .CorruptAttributeLength(21)
             .Build();
 
-        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _));
+        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _, TestContext.Current.CancellationToken));
     }
 
     /// <summary>The same corruption one level down, in the length of the name's value.</summary>
@@ -914,7 +914,7 @@ public class MftVolumeIndexTests
             .CorruptFileNameValueLength(21)
             .Build();
 
-        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _));
+        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -1006,7 +1006,7 @@ public class MftVolumeIndexTests
             .AddFileWithUnaddressableParent(21, "stray.tgz", allocated: 1_000_000)
             .Build();
 
-        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _));
+        Assert.False(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -1167,7 +1167,7 @@ public class MftVolumeIndexTests
             .AddFile(20, Cache, "archive.pst", allocated: 4096, logical: 4096));
 
         Assert.Null(index.TryMeasure(["Users", "testuser", ".npm-cache", "archive.pst"]));
-        Assert.Empty(index.TryFindDirectories([], DirectorySearches.For("archive.pst"))!);
+        Assert.Empty(index.TryFindDirectories([], DirectorySearches.For("archive.pst"), TestContext.Current.CancellationToken)!);
     }
 
     /// <summary>

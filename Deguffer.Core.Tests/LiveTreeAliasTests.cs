@@ -32,7 +32,7 @@ public sealed class LiveTreeAliasTests
     {
         _volumes.Substituting(@"W:\", Project);
 
-        var findings = await Inspector(Working("cmd", working)).FindLiveAsync([Build]);
+        var findings = await Inspector(Working("cmd", working)).FindLiveAsync([Build], TestContext.Current.CancellationToken);
 
         Assert.True(findings.Complete);
         Assert.Equal(live, findings.IsLive(Build.Directory));
@@ -49,7 +49,7 @@ public sealed class LiveTreeAliasTests
     {
         _volumes.With(@"C:\", alsoMountedAt: [@"Q:\SysMount\"]);
 
-        var findings = await Inspector(new FakeListedProcess { Id = 4399, Name = "app", ImagePath = image }).FindLiveAsync([Build]);
+        var findings = await Inspector(new FakeListedProcess { Id = 4399, Name = "app", ImagePath = image }).FindLiveAsync([Build], TestContext.Current.CancellationToken);
 
         Assert.Equal(live, findings.IsLive(Build.Directory));
     }
@@ -65,7 +65,7 @@ public sealed class LiveTreeAliasTests
     {
         var query = new LiveTreeQuery(Project + @"\obj", Project) { Workspaces = [Source] };
 
-        var findings = await Inspector(Working("devenv", working)).FindLiveAsync([query]);
+        var findings = await Inspector(Working("devenv", working)).FindLiveAsync([query], TestContext.Current.CancellationToken);
 
         Assert.Equal(live, findings.IsLive(query.Directory));
     }
@@ -85,7 +85,7 @@ public sealed class LiveTreeAliasTests
                 Working("build", @"T:\run-1\obj\"),
                 Working("shell", @"T:\"),
                 new FakeListedProcess { Id = 4399, Name = "runner", CommandLine = @"runner.exe --log=T:\run-2\out.log" })
-            .FindLiveChildrenAsync([scratch]);
+            .FindLiveChildrenAsync([scratch], TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [Path.Combine(scratch, "run-1"), Path.Combine(scratch, "run-2")],

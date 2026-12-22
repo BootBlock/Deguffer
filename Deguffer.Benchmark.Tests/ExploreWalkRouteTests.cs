@@ -27,7 +27,7 @@ public sealed class ExploreWalkRouteTests : IDisposable
         _temp.CreateDirectory("root", "b");
 
         var tally = ExploreWalkRoute.Run(
-            root, WalkTuning.Default, snapshots ? new TimedSnapshots(TimeProvider.System) : null, CancellationToken.None);
+            root, WalkTuning.Default, snapshots ? new TimedSnapshots(TimeProvider.System) : null, TestContext.Current.CancellationToken);
 
         // a and b at the top, and the two files in a.
         Assert.Equal(4, tally.Items);
@@ -46,7 +46,7 @@ public sealed class ExploreWalkRouteTests : IDisposable
 
         using var denied = new DeniedDirectory(refused);
 
-        var tally = ExploreWalkRoute.Run(root, WalkTuning.Default, new TimedSnapshots(TimeProvider.System), CancellationToken.None);
+        var tally = ExploreWalkRoute.Run(root, WalkTuning.Default, new TimedSnapshots(TimeProvider.System), TestContext.Current.CancellationToken);
 
         // open, refused and the file in open. Nothing inside the refused folder.
         Assert.Equal(3, tally.Items);

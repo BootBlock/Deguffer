@@ -53,7 +53,7 @@ public sealed class ScansReadTheirTuningTests : IDisposable
     public async Task TheFallbackWalkAsksAboutItsDrive()
     {
         await new DirectoryScanner(FakeMftSourceFactory.Unavailable(FallbackReason.NotElevated), tuning: _tuner)
-            .MeasureAsync(Folder());
+            .MeasureAsync(Folder(), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _queries.ExtentsAsked);
     }
@@ -61,7 +61,7 @@ public sealed class ScansReadTheirTuningTests : IDisposable
     [Fact]
     public async Task TheHardLinkWalkAsksAboutItsDrive()
     {
-        await new HardLinkAwareScanner(_tuner).MeasureAsync(Folder());
+        await new HardLinkAwareScanner(_tuner).MeasureAsync(Folder(), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _queries.ExtentsAsked);
     }
@@ -70,7 +70,7 @@ public sealed class ScansReadTheirTuningTests : IDisposable
     public async Task ExplorersWalkAsksAboutItsDrive()
     {
         await new ExploreScanner(FakeMftSourceFactory.Unavailable(FallbackReason.NotElevated), tuning: _tuner)
-            .ScanAsync(Folder());
+            .ScanAsync(Folder(), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _queries.ExtentsAsked);
     }
@@ -82,7 +82,7 @@ public sealed class ScansReadTheirTuningTests : IDisposable
         Directory.CreateDirectory(environment.RoamingAppData);
         Directory.CreateDirectory(environment.LocalAppData);
 
-        new ChromiumUserDataDiscovery(environment, _tuner).Discover();
+        new ChromiumUserDataDiscovery(environment, _tuner).Discover(TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _queries.ExtentsAsked);
     }
@@ -93,7 +93,7 @@ public sealed class ScansReadTheirTuningTests : IDisposable
         var discovery = new SourceDirectoryDiscovery(new FakeDirectoryScanner(), new FakeVolumeInventory(), _tuner);
         discovery.Include(["obj"]);
 
-        await discovery.FindAsync([new SourceRoot(Folder())]);
+        await discovery.FindAsync([new SourceRoot(Folder())], TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _queries.ExtentsAsked);
     }
@@ -158,7 +158,7 @@ public sealed class ScansReadTheirTuningTests : IDisposable
             },
             static () => { },
             TimeProvider.System,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         return listing.Count;
     }
@@ -169,7 +169,7 @@ public sealed class ScansReadTheirTuningTests : IDisposable
         var volume = Path.GetPathRoot(_temp.Path)![0];
         var sources = new RecordingSources(volume);
 
-        await new DirectoryScanner(sources, tuning: _tuner).MeasureAsync($@"{volume}:\Users");
+        await new DirectoryScanner(sources, tuning: _tuner).MeasureAsync($@"{volume}:\Users", ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ReadKiB * 1024, sources.LargestRead);
         Assert.Equal(ReadsInFlight, sources.MostInFlight);
@@ -181,7 +181,7 @@ public sealed class ScansReadTheirTuningTests : IDisposable
         var volume = Path.GetPathRoot(_temp.Path)![0];
         var sources = new RecordingSources(volume);
 
-        await new ExploreScanner(sources, tuning: _tuner).ScanAsync($@"{volume}:\");
+        await new ExploreScanner(sources, tuning: _tuner).ScanAsync($@"{volume}:\", ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ReadKiB * 1024, sources.LargestRead);
         Assert.Equal(ReadsInFlight, sources.MostInFlight);

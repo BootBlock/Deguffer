@@ -48,7 +48,7 @@ public sealed class ScanSettingsViewModelTests : IDisposable
     {
         var (section, _, _) = Section();
 
-        await section.RefreshDrivesAsync(CancellationToken.None);
+        await section.RefreshDrivesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _volumes.RefreshCount);
         Assert.Equal(0, _volumes.InvalidateCount);
@@ -229,7 +229,7 @@ public sealed class ScanSettingsViewModelTests : IDisposable
     {
         var (section, _, queries) = Section();
 
-        await section.RefreshDrivesAsync(CancellationToken.None);
+        await section.RefreshDrivesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(["C:", "D:"], section.Drives.Select(line => line.Drive));
         Assert.StartsWith("C: (NVMe SSD): ", section.Drives[0].Text, StringComparison.Ordinal);
@@ -281,7 +281,7 @@ public sealed class ScanSettingsViewModelTests : IDisposable
         var (section, preferences, _) = Section();
         section.RouteIndex = (int)ScanRoute.WalkOnly;
         section.WalkThreads = 3;
-        await section.RefreshDrivesAsync(CancellationToken.None);
+        await section.RefreshDrivesAsync(TestContext.Current.CancellationToken);
         var raised = new List<string?>();
         section.PropertyChanged += (_, changed) => raised.Add(changed.PropertyName);
 

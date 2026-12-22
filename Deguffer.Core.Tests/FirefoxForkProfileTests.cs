@@ -107,13 +107,13 @@ public sealed class FirefoxForkProfileTests : IDisposable
         var cache = CreateDirectory(Path.Combine(fixture.Local, "cache2"));
 
         var provider = CreateProvider();
-        var profile = Assert.Single(provider.Profiles());
+        var profile = Assert.Single(provider.Profiles(TestContext.Current.CancellationToken));
 
         Assert.Equal(installation, profile.Installation);
         Assert.Equal(fixture.Local, profile.LocalPath, ignoreCase: true);
         Assert.Equal(fixture.Roaming, profile.RoamingPath, ignoreCase: true);
-        Assert.True(await provider.IsPresentAsync());
-        Assert.Equal([cache], (await provider.PlanAsync()).TargetedPaths);
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Equal([cache], (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>
@@ -130,7 +130,7 @@ public sealed class FirefoxForkProfileTests : IDisposable
         var register = Path.Combine(RoamingRoot(Zen), MozillaProfileDiscovery.ProfilesFile);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([cache], plan.TargetedPaths);
 
@@ -139,7 +139,7 @@ public sealed class FirefoxForkProfileTests : IDisposable
             Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(path, StringComparison.OrdinalIgnoreCase));
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -168,7 +168,7 @@ public sealed class FirefoxForkProfileTests : IDisposable
 
         var provider = CreateProvider();
         var policy = new ExploreActionPolicy([], provider.ToolRoots, new FakeVolumeInventory());
-        var profile = Assert.Single(provider.Profiles());
+        var profile = Assert.Single(provider.Profiles(TestContext.Current.CancellationToken));
         var root = local ? profile.LocalPath : profile.RoamingPath;
 
         Assert.Equal(
@@ -195,9 +195,9 @@ public sealed class FirefoxForkProfileTests : IDisposable
 
         Assert.Equal(
             [(Firefox, firefox.Local), (Zen, zen.Local)],
-            provider.Profiles().Select(profile => (profile.Installation, profile.LocalPath)));
+            provider.Profiles(TestContext.Current.CancellationToken).Select(profile => (profile.Installation, profile.LocalPath)));
 
-        var steps = (await provider.PlanAsync()).Steps
+        var steps = (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).Steps
             .OfType<DeleteStep>()
             .ToDictionary(step => step.Path, StringComparer.OrdinalIgnoreCase);
 
@@ -217,10 +217,10 @@ public sealed class FirefoxForkProfileTests : IDisposable
         Directory.CreateDirectory(Path.Combine(RoamingRoot(Zen), "Profiles", "default-release"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.Empty(provider.Profiles());
-        Assert.False(await provider.IsPresentAsync());
+        Assert.Empty(provider.Profiles(TestContext.Current.CancellationToken));
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(plan.TargetedPaths);
         Assert.True(Directory.Exists(unregistered));
     }
@@ -240,7 +240,7 @@ public sealed class FirefoxForkProfileTests : IDisposable
 
         using var held = new FileStream(register, FileMode.Open, FileAccess.Read, FileShare.None);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([cache], plan.TargetedPaths);
         Assert.True(plan.HasUnreadableRoot);
@@ -257,7 +257,7 @@ public sealed class FirefoxForkProfileTests : IDisposable
         var fixture = AddProfile(installation);
         CreateDirectory(Path.Combine(fixture.Local, "cache2"));
 
-        var plan = await CreateProvider(new FakeProcessInspector().WithRunning(installation.ProcessName)).PlanAsync();
+        var plan = await CreateProvider(new FakeProcessInspector().WithRunning(installation.ProcessName)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, note => note.Severity == PlanNoteSeverity.Warning
             && note.Message.Contains(installation.ProcessName, StringComparison.OrdinalIgnoreCase));

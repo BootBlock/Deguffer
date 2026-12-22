@@ -74,9 +74,9 @@ public sealed class RelocatedCrashDumpTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.IsType<DeleteFileStep>(Assert.Single(plan.Steps));
         Assert.Equal(memoryDump, step.Path);
@@ -87,7 +87,7 @@ public sealed class RelocatedCrashDumpTests : IDisposable
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(Elsewhere, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(memoryDump));
         Assert.True(File.Exists(neighbour), "a file beside the moved dump was removed");
@@ -112,7 +112,7 @@ public sealed class RelocatedCrashDumpTests : IDisposable
         Set(CrashControl, "MinidumpDir", folder);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { application, kernel }.Order(StringComparer.OrdinalIgnoreCase),
@@ -121,7 +121,7 @@ public sealed class RelocatedCrashDumpTests : IDisposable
         Assert.All(plan.Steps.OfType<DeleteStep>(), s => Assert.True(s.RequiresElevation));
         Assert.Empty(await CleanedPlaceCoverage.UncoveredAsync(provider));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(kernel));
         Assert.False(File.Exists(application));
@@ -157,9 +157,9 @@ public sealed class RelocatedCrashDumpTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { full, minidump, usb }.Order(StringComparer.OrdinalIgnoreCase),
@@ -171,7 +171,7 @@ public sealed class RelocatedCrashDumpTests : IDisposable
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(watchdog, StringComparison.OrdinalIgnoreCase));
         Assert.Empty(await CleanedPlaceCoverage.UncoveredAsync(provider));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(full));
         Assert.False(File.Exists(minidump));
@@ -205,13 +205,13 @@ public sealed class RelocatedCrashDumpTests : IDisposable
         Set($@"{CrashControl}\LiveKernelReports", "LiveKernelReportsPath", @"\??\" + folder);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([full], plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("is a link", StringComparison.Ordinal)
             && n.Message.Contains(link, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(full));
         Assert.True(File.Exists(beyond), "a dump was removed through a linked component folder");
@@ -230,7 +230,7 @@ public sealed class RelocatedCrashDumpTests : IDisposable
         var named = Dump(Path.Combine(folder, "WATCHDOG", "WATCHDOG-20261030-1201.dmp"));
         Set(CrashControl, "MinidumpDir", folder);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([kernel], plan.TargetedPaths);
         Assert.True(File.Exists(named));
@@ -247,7 +247,7 @@ public sealed class RelocatedCrashDumpTests : IDisposable
         Dump(Path.Combine(live, "WATCHDOG", "WATCHDOG-20261030-1201.dmp"));
         Set($@"{CrashControl}\LiveKernelReports", "LiveKernelReportsPath", @"\??\" + live);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([live], plan.TargetedPaths);
     }
@@ -264,7 +264,7 @@ public sealed class RelocatedCrashDumpTests : IDisposable
         Set(LocalDumps, "DumpFolder", Path.GetDirectoryName(shared)!);
         Set($@"{LocalDumps}\editor.exe", "DumpFolder", Path.GetDirectoryName(own)!);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { shared, own }.Order(StringComparer.OrdinalIgnoreCase),
@@ -287,9 +287,9 @@ public sealed class RelocatedCrashDumpTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -297,7 +297,7 @@ public sealed class RelocatedCrashDumpTests : IDisposable
             n.Message.Contains(documents, StringComparison.OrdinalIgnoreCase)
             && n.Message.Contains("does not look there", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(saved));
     }
@@ -317,7 +317,7 @@ public sealed class RelocatedCrashDumpTests : IDisposable
         Set(CrashControl, "DumpFile", memoryDump);
         Set(CrashControl, "MinidumpDir", minidumps + Path.DirectorySeparatorChar);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { memoryDump, minidumps }.Order(StringComparer.OrdinalIgnoreCase),
@@ -340,7 +340,7 @@ public sealed class RelocatedCrashDumpTests : IDisposable
 
         using (DeniedDirectory.WithUnreadableContent(memoryDump))
         {
-            plan = await CreateProvider().PlanAsync();
+            plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
         }
 
         Assert.Empty(plan.TargetedPaths);
@@ -359,12 +359,12 @@ public sealed class RelocatedCrashDumpTests : IDisposable
         Set(CrashControl, "DumpFile", notADump);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("not a crash dump", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(notADump));
     }
@@ -385,13 +385,13 @@ public sealed class RelocatedCrashDumpTests : IDisposable
         Set(CrashControl, "MinidumpDir", Path.Combine(link, "Minidumps"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("link", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(bystander), "a dump was removed through a link");
     }
@@ -409,7 +409,7 @@ public sealed class RelocatedCrashDumpTests : IDisposable
         Set(CrashControl, "MinidumpDir", folder);
         Set(CrashControl, "DumpFile", absent);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.False(plan.WasNotExamined);
@@ -427,7 +427,7 @@ public sealed class RelocatedCrashDumpTests : IDisposable
     {
         Set(LocalDumps, "DumpFolder", "dumps");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.Contains("not a full path", StringComparison.Ordinal));

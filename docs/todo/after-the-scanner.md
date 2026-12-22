@@ -373,7 +373,7 @@ process, which Deguffer is not, so there is no correct interpretation available.
   giving them the same treatment needs the seam threaded through measurement as well as deletion.
 
   Open behind all of this: whether `LongPath.Extended` is still load-bearing for MAX_PATH on
-  .NET 10 at all, or is now defence-in-depth against a case the framework already covers. Note it
+  .NET 11 at all, or is now defence-in-depth against a case the framework already covers. Note it
   routes through `Path.GetFullPath`, so it does not help with trailing-dot or trailing-space names.
 
 ---

@@ -47,7 +47,7 @@ public sealed class UnlistedRemovalTests : IDisposable
         var inside = _temp.CreateFile(2048, "cache", "locked", "unseen.bin");
 
         var outcome = await DirectoryRemover.RemoveAsync(
-            root, fileSystem: new UnlistableFileSystem(WindowsFileSystem.Default, locked));
+            root, fileSystem: new UnlistableFileSystem(WindowsFileSystem.Default, locked), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([locked], outcome.Unlisted);
         Assert.Contains(locked, outcome.LeftStanding);
@@ -73,7 +73,7 @@ public sealed class UnlistedRemovalTests : IDisposable
             new UnlistableFileSystem(WindowsFileSystem.Default, locked),
             new Dictionary<string, RefusalReason> { [locked] = RefusalReason.Denied });
 
-        var outcome = await DirectoryRemover.RemoveAsync(root, fileSystem: fs);
+        var outcome = await DirectoryRemover.RemoveAsync(root, fileSystem: fs, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([locked], outcome.Unlisted);
         Assert.True(outcome.RefusedFolders.IsEmpty);
@@ -90,7 +90,7 @@ public sealed class UnlistedRemovalTests : IDisposable
         var empty = _temp.CreateDirectory("cache", "empty");
 
         var outcome = await DirectoryRemover.RemoveAsync(
-            root, fileSystem: new UnlistableFileSystem(WindowsFileSystem.Default, empty));
+            root, fileSystem: new UnlistableFileSystem(WindowsFileSystem.Default, empty), ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(outcome.Unlisted);
         Assert.True(outcome.RootRemoved);
@@ -220,7 +220,7 @@ public sealed class UnlistedRemovalTests : IDisposable
             report = await ExploreRemover.RemoveAsync(
                 [new ExploreItem(folder, IsDirectory: true, Bytes: 32, LowerBound: false)],
                 ExploreRemovalMode.Permanent,
-                policy);
+                policy, ct: TestContext.Current.CancellationToken);
         }
 
         Assert.Equal(

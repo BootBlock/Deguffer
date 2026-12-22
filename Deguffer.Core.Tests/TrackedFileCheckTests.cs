@@ -58,7 +58,7 @@ public sealed class TrackedFileCheckTests : IDisposable
     {
         var runner = GitListingNothing();
 
-        await Create(runner).FindTrackedAsync(Candidates(1));
+        await Create(runner).FindTrackedAsync(Candidates(1), TestContext.Current.CancellationToken);
 
         Assert.Equal(ToolOutputEncoding.Utf8, Assert.Single(runner.Invocations).Run.Output);
     }
@@ -87,7 +87,7 @@ public sealed class TrackedFileCheckTests : IDisposable
             return new CommandOutcome(0, string.Concat(listed), string.Empty);
         });
 
-        var findings = await Create(runner).FindTrackedAsync(candidates);
+        var findings = await Create(runner).FindTrackedAsync(candidates, TestContext.Current.CancellationToken);
 
         Assert.True(runner.Invocations.Count > 1, $"Expected a split, got {runner.Invocations.Count} invocation(s).");
         Assert.Equal([first, last], findings.Tracked.Order(StringComparer.OrdinalIgnoreCase));
@@ -104,7 +104,7 @@ public sealed class TrackedFileCheckTests : IDisposable
         var candidates = Candidates(900);
         var runner = GitListingNothing();
 
-        await Create(runner).FindTrackedAsync(candidates);
+        await Create(runner).FindTrackedAsync(candidates, TestContext.Current.CancellationToken);
 
         var asked = runner.Invocations
             .SelectMany(i => i.Arguments.Split('"', StringSplitOptions.RemoveEmptyEntries))
@@ -130,7 +130,7 @@ public sealed class TrackedFileCheckTests : IDisposable
         var candidates = Candidates(3);
         var runner = GitListingNothing();
 
-        await Create(runner).FindTrackedAsync(candidates);
+        await Create(runner).FindTrackedAsync(candidates, TestContext.Current.CancellationToken);
 
         var asked = Assert.Single(runner.Invocations);
         Assert.Equal(
@@ -147,7 +147,7 @@ public sealed class TrackedFileCheckTests : IDisposable
     {
         var runner = GitListingNothing();
 
-        await Create(runner).FindTrackedAsync(Candidates(2000));
+        await Create(runner).FindTrackedAsync(Candidates(2000), TestContext.Current.CancellationToken);
 
         // The executable path counts towards the limit too, so it is measured with the arguments
         // rather than the budget being checked against the arguments alone.
@@ -174,7 +174,7 @@ public sealed class TrackedFileCheckTests : IDisposable
                 ? new CommandOutcome(128, string.Empty, "fatal: index file corrupt")
                 : null);
 
-        var findings = await Create(runner).FindTrackedAsync(candidates);
+        var findings = await Create(runner).FindTrackedAsync(candidates, TestContext.Current.CancellationToken);
 
         Assert.Contains(refused, findings.Unanswered);
         Assert.Empty(findings.Tracked);
@@ -199,7 +199,7 @@ public sealed class TrackedFileCheckTests : IDisposable
         var candidates = Candidates(900);
 
         var findings = await new TrackedFileCheck(new FakeUserEnvironment(_temp.Path), runner)
-            .FindTrackedAsync(candidates);
+            .FindTrackedAsync(candidates, TestContext.Current.CancellationToken);
 
         Assert.Empty(runner.Invocations);
         Assert.Empty(findings.Tracked);
@@ -220,7 +220,7 @@ public sealed class TrackedFileCheckTests : IDisposable
         var inside = Candidates(1)[0];
 
         var findings = await new TrackedFileCheck(new FakeUserEnvironment(_temp.Path), new FakeProcessRunner())
-            .FindTrackedAsync([outside, inside]);
+            .FindTrackedAsync([outside, inside], TestContext.Current.CancellationToken);
 
         Assert.Equal([inside], findings.Unasked);
     }
@@ -243,7 +243,7 @@ public sealed class TrackedFileCheckTests : IDisposable
         var innerSecond = Path.Combine(inner, "src", "C", "obj");
         var runner = GitListingNothing();
 
-        await Create(runner).FindTrackedAsync([innerFirst, outer, innerSecond]);
+        await Create(runner).FindTrackedAsync([innerFirst, outer, innerSecond], TestContext.Current.CancellationToken);
 
         Assert.Equal(2, runner.Invocations.Count);
         Assert.Contains(runner.Invocations, i =>
@@ -273,7 +273,7 @@ public sealed class TrackedFileCheckTests : IDisposable
 
         using var denied = DeniedDirectory.WithUnreadableAttributes(innerGit);
 
-        var findings = await Create(runner).FindTrackedAsync([underInner, outer]);
+        var findings = await Create(runner).FindTrackedAsync([underInner, outer], TestContext.Current.CancellationToken);
 
         Assert.Equal([underInner], findings.Unanswered);
         var asked = Assert.Single(runner.Invocations);
@@ -286,7 +286,7 @@ public sealed class TrackedFileCheckTests : IDisposable
     [Fact]
     public async Task ReportsNothingUnaskedWhenGitIsInstalled()
     {
-        var findings = await Create(GitListingNothing()).FindTrackedAsync(Candidates(50));
+        var findings = await Create(GitListingNothing()).FindTrackedAsync(Candidates(50), TestContext.Current.CancellationToken);
 
         Assert.Empty(findings.Unasked);
     }
@@ -300,7 +300,7 @@ public sealed class TrackedFileCheckTests : IDisposable
     {
         var runner = GitListingNothing();
 
-        await Create(runner).FindTrackedAsync(Candidates(50));
+        await Create(runner).FindTrackedAsync(Candidates(50), TestContext.Current.CancellationToken);
 
         Assert.Single(runner.Invocations);
     }

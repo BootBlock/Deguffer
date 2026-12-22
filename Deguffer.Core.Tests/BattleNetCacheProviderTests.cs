@@ -33,8 +33,8 @@ public sealed class BattleNetCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -47,7 +47,7 @@ public sealed class BattleNetCacheProviderTests : IDisposable
         BattleNetFixture.Populate(_battleNet.Account, "account.db");
         BattleNetFixture.Populate(_battleNet.Logs, "battle.net.log");
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -60,9 +60,9 @@ public sealed class BattleNetCacheProviderTests : IDisposable
         _battleNet.CreateMeasuredLayout();
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(_battleNet.Cache, Assert.Single(plan.TargetedPaths));
         Assert.Equal(SafetyTier.RegenerableCache, plan.Tier);
@@ -88,7 +88,7 @@ public sealed class BattleNetCacheProviderTests : IDisposable
         var browserMarker = Path.Combine(_battleNet.BrowserCaches, BattleNetFixture.Marker);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         string[] asserted =
         [
@@ -102,7 +102,7 @@ public sealed class BattleNetCacheProviderTests : IDisposable
                 p.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(_battleNet.Cache));
@@ -122,11 +122,11 @@ public sealed class BattleNetCacheProviderTests : IDisposable
         _battleNet.CreateMeasuredLayout();
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Directory.Delete(_battleNet.Account, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(_battleNet.Account, StringComparison.OrdinalIgnoreCase));
@@ -146,13 +146,13 @@ public sealed class BattleNetCacheProviderTests : IDisposable
         DirectoryLink.Create(kind, _battleNet.Cache, outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("link", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(Path.Combine(outside, "irreplaceable.bin")), "a linked cache was deleted through.");
     }
@@ -168,12 +168,12 @@ public sealed class BattleNetCacheProviderTests : IDisposable
         DirectoryLink.Create(kind, _battleNet.Launcher, outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(cache), "planning looked through a linked launcher folder.");
     }
@@ -184,7 +184,7 @@ public sealed class BattleNetCacheProviderTests : IDisposable
     {
         _battleNet.CreateMeasuredLayout();
 
-        var plan = await CreateProvider(new FakeProcessInspector("Battle.net")).PlanAsync();
+        var plan = await CreateProvider(new FakeProcessInspector("Battle.net")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n =>
             n.Severity == PlanNoteSeverity.Warning && n.Message.Contains("Battle.net", StringComparison.Ordinal));
@@ -220,7 +220,7 @@ public sealed class BattleNetCacheProviderTests : IDisposable
     {
         _battleNet.CreateMeasuredLayout();
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Null(Assert.Single(plan.Steps).LastWritten);
     }

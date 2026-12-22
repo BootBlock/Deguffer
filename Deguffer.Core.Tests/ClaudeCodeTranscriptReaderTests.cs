@@ -25,8 +25,8 @@ public sealed class ClaudeCodeTranscriptReaderTests : IDisposable
     {
         var reader = ClaudeCodeTranscriptReader.Default;
 
-        return reader.Place(path, CancellationToken.None) is { } placement
-            ? reader.Describe(path, placement, CancellationToken.None)
+        return reader.Place(path, TestContext.Current.CancellationToken) is { } placement
+            ? reader.Describe(path, placement, TestContext.Current.CancellationToken)
             : null;
     }
 
@@ -38,7 +38,7 @@ public sealed class ClaudeCodeTranscriptReaderTests : IDisposable
         var started = new DateTimeOffset(2026, 7, 1, 12, 0, 0, TimeSpan.Zero);
         var path = _claude.Conversation(SessionA, started: started, lateTitle: "Later", padding: 300 * 1024);
 
-        var placement = reads.Reader.Place(path, CancellationToken.None);
+        var placement = reads.Reader.Place(path, TestContext.Current.CancellationToken);
 
         Assert.Equal(new ClaudeCodePlacement(ProjectPath, started), placement);
         Assert.InRange(reads.Furthest, 1, 4 * 1024);
@@ -55,7 +55,7 @@ public sealed class ClaudeCodeTranscriptReaderTests : IDisposable
             "{\"type\":\"attachment\",\"timestamp\":\"2026-07-01T12:00:00Z\",\"content\":\"" + new string('x', before) + "\"}\n"
             + "{\"type\":\"user\",\"cwd\":\"C:\\\\p\"}\n");
 
-        Assert.Equal(@"C:\p", ClaudeCodeTranscriptReader.Default.Place(path, CancellationToken.None)!.Project);
+        Assert.Equal(@"C:\p", ClaudeCodeTranscriptReader.Default.Place(path, TestContext.Current.CancellationToken)!.Project);
     }
 
     /// <summary>A title is read from the tail, so describing one reaches the end of the file.</summary>
@@ -64,9 +64,9 @@ public sealed class ClaudeCodeTranscriptReaderTests : IDisposable
     {
         var reads = new RecordedTranscriptReads();
         var path = _claude.Conversation(SessionA, lateTitle: "Later", padding: 300 * 1024);
-        var placement = reads.Reader.Place(path, CancellationToken.None)!;
+        var placement = reads.Reader.Place(path, TestContext.Current.CancellationToken)!;
 
-        var conversation = reads.Reader.Describe(path, placement, CancellationToken.None);
+        var conversation = reads.Reader.Describe(path, placement, TestContext.Current.CancellationToken);
 
         Assert.Equal("Later", conversation!.Title);
         Assert.Equal(new FileInfo(path).Length, reads.Furthest);
@@ -77,11 +77,11 @@ public sealed class ClaudeCodeTranscriptReaderTests : IDisposable
     public void AConversationGoneBetweenBeingPlacedAndDescribedIsNotDescribed()
     {
         var path = _claude.Conversation(SessionA);
-        var placement = ClaudeCodeTranscriptReader.Default.Place(path, CancellationToken.None)!;
+        var placement = ClaudeCodeTranscriptReader.Default.Place(path, TestContext.Current.CancellationToken)!;
 
         File.Delete(path);
 
-        Assert.Null(ClaudeCodeTranscriptReader.Default.Describe(path, placement, CancellationToken.None));
+        Assert.Null(ClaudeCodeTranscriptReader.Default.Describe(path, placement, TestContext.Current.CancellationToken));
     }
 
     /// <summary>§6.3: a truncated path here would read as a conversation that cannot be placed.</summary>
@@ -90,9 +90,9 @@ public sealed class ClaudeCodeTranscriptReaderTests : IDisposable
     {
         var reads = new RecordedTranscriptReads();
         var path = _claude.Conversation(SessionA);
-        var placement = reads.Reader.Place(path, CancellationToken.None)!;
+        var placement = reads.Reader.Place(path, TestContext.Current.CancellationToken)!;
 
-        reads.Reader.Describe(path, placement, CancellationToken.None);
+        reads.Reader.Describe(path, placement, TestContext.Current.CancellationToken);
 
         Assert.Equal(2, reads.Opened.Count);
         Assert.All(reads.Opened, opened => Assert.Equal(LongPath.Extended(path), opened));

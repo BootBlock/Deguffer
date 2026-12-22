@@ -48,7 +48,7 @@ public sealed class VagrantPruneTargetTests : IDisposable
     }
 
     private static Task<string?> WhyNotAsync(RunCommandStep step) =>
-        Assert.IsType<VagrantPruneTarget>(step.TargetCheck).WhyNotAsync(step, CancellationToken.None);
+        Assert.IsType<VagrantPruneTarget>(step.TargetCheck).WhyNotAsync(step, TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task RunsWhileTheBoxesAndMachinesAreAsThePlanSawThem()
@@ -89,7 +89,7 @@ public sealed class VagrantPruneTargetTests : IDisposable
         });
 
         var plan = await new VagrantSupersededBoxProvider(_environment, runner, FakeProcessInspector.NothingRunning, system: _system)
-            .PlanAsync();
+            .PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains("have changed since the preview", await WhyNotAsync(Assert.Single(plan.Steps.OfType<RunCommandStep>())), StringComparison.Ordinal);
     }
@@ -177,7 +177,7 @@ public sealed class VagrantPruneTargetTests : IDisposable
         using (new DeniedDirectory(Path.Combine(BoxesIn(Home), "hashicorp-VAGRANTSLASH-bionic64", "1.0.282")))
         {
             var plan = await new VagrantSupersededBoxProvider(_environment, runner, FakeProcessInspector.NothingRunning, system: _system)
-                .PlanAsync();
+                .PlanAsync(ct: TestContext.Current.CancellationToken);
 
             Assert.True(plan.IsEmpty);
             Assert.True(plan.WasNotExamined);

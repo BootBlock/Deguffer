@@ -36,7 +36,7 @@ public sealed class RefusalCheckTests : IDisposable
             [profile],
             MinimumAge.Off,
             Refusing((denied, RefusalReason.Denied), (held, RefusalReason.InUse)),
-            default);
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(new RefusalTally(1, 4096), finding.Refused.Denied);
         Assert.Equal(new RefusalTally(1, 1024), finding.Refused.InUse);
@@ -56,7 +56,7 @@ public sealed class RefusalCheckTests : IDisposable
         _temp.CreateFile(4096, "temp", "profile", "Default", "Cookies");
 
         var finding = RefusalCheck.Of(
-            new ClearDirectoryStep(step, "Scratch"), [profile], MinimumAge.Off, Refusing(), default);
+            new ClearDirectoryStep(step, "Scratch"), [profile], MinimumAge.Off, Refusing(), TestContext.Current.CancellationToken);
 
         Assert.True(finding.Refused.IsEmpty);
         Assert.Empty(finding.Places);
@@ -78,7 +78,7 @@ public sealed class RefusalCheckTests : IDisposable
         var recorder = new RecordingFileSystem(
             Refusing((recorded, RefusalReason.Denied), (unrecorded, RefusalReason.Denied)));
 
-        var finding = RefusalCheck.Of(new ClearDirectoryStep(step, "Scratch"), [profile], MinimumAge.Off, recorder, default);
+        var finding = RefusalCheck.Of(new ClearDirectoryStep(step, "Scratch"), [profile], MinimumAge.Off, recorder, TestContext.Current.CancellationToken);
 
         Assert.Equal(new RefusalTally(1, 2048), finding.Refused.Denied);
         Assert.DoesNotContain(recorder.Probed, p => LongPath.Display(p).Equals(unrecorded, StringComparison.OrdinalIgnoreCase));
@@ -101,7 +101,7 @@ public sealed class RefusalCheckTests : IDisposable
             [profile],
             MinimumAge.WithinHours(8, DateTime.UtcNow),
             Refusing((recent, RefusalReason.Denied), (old, RefusalReason.Denied)),
-            default);
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(new RefusalTally(1, 4096), finding.Refused.Denied);
     }
@@ -121,7 +121,7 @@ public sealed class RefusalCheckTests : IDisposable
         var recorder = new RecordingFileSystem(Refusing((denied, RefusalReason.Denied)));
 
         var finding = RefusalCheck.Of(
-            new ClearDirectoryStep(step, "Scratch") { Spared = [live] }, [live], MinimumAge.Off, recorder, default);
+            new ClearDirectoryStep(step, "Scratch") { Spared = [live] }, [live], MinimumAge.Off, recorder, TestContext.Current.CancellationToken);
 
         Assert.True(finding.Refused.IsEmpty);
         Assert.Empty(recorder.Probed);
@@ -143,7 +143,7 @@ public sealed class RefusalCheckTests : IDisposable
         var recorder = new RecordingFileSystem(
             Refusing((archive, RefusalReason.InUse), (denied, RefusalReason.Denied)));
 
-        var finding = RefusalCheck.Of(new ClearDirectoryStep(step, "Scratch"), [place], MinimumAge.Off, recorder, default);
+        var finding = RefusalCheck.Of(new ClearDirectoryStep(step, "Scratch"), [place], MinimumAge.Off, recorder, TestContext.Current.CancellationToken);
 
         Assert.Equal(new RefusalTally(1, 1024), finding.Refused.Denied);
         Assert.True(finding.Refused.InUse.Files == 0, "a data file was counted as refused");
@@ -163,7 +163,7 @@ public sealed class RefusalCheckTests : IDisposable
 
         var recorder = new RecordingFileSystem(Refusing((denied, RefusalReason.Denied)));
 
-        var finding = RefusalCheck.Of(new ClearDirectoryStep(step, "Scratch"), [outside], MinimumAge.Off, recorder, default);
+        var finding = RefusalCheck.Of(new ClearDirectoryStep(step, "Scratch"), [outside], MinimumAge.Off, recorder, TestContext.Current.CancellationToken);
 
         Assert.True(finding.Refused.IsEmpty);
         Assert.Empty(recorder.Probed);
@@ -176,7 +176,7 @@ public sealed class RefusalCheckTests : IDisposable
         var dump = _temp.CreateFile(8192, "Windows", "MEMORY.DMP");
 
         var finding = RefusalCheck.Of(
-            new DeleteFileStep(dump, "A crash dump"), [dump], MinimumAge.Off, Refusing((dump, RefusalReason.InUse)), default);
+            new DeleteFileStep(dump, "A crash dump"), [dump], MinimumAge.Off, Refusing((dump, RefusalReason.InUse)), TestContext.Current.CancellationToken);
 
         Assert.Equal(new RefusalTally(1, 8192), finding.Refused.InUse);
     }
@@ -197,7 +197,7 @@ public sealed class RefusalCheckTests : IDisposable
 
         var recorder = new RecordingFileSystem(Refusing((denied, RefusalReason.Denied), (dump, RefusalReason.Denied)));
 
-        RefusalCheck.Of(new ClearDirectoryStep(step, "Scratch"), [profile, dump], MinimumAge.Off, recorder, default);
+        RefusalCheck.Of(new ClearDirectoryStep(step, "Scratch"), [profile, dump], MinimumAge.Off, recorder, TestContext.Current.CancellationToken);
 
         Assert.Equal(2, recorder.Probed.Count);
         Assert.All(recorder.Paths, path => Assert.StartsWith(@"\\?\", path, StringComparison.Ordinal));
@@ -219,7 +219,7 @@ public sealed class RefusalCheckTests : IDisposable
 
         var recorder = new RecordingFileSystem(Refusing((denied, RefusalReason.Denied)));
 
-        var finding = RefusalCheck.Of(new ClearDirectoryStep(step, "Scratch"), [disguised], MinimumAge.Off, recorder, default);
+        var finding = RefusalCheck.Of(new ClearDirectoryStep(step, "Scratch"), [disguised], MinimumAge.Off, recorder, TestContext.Current.CancellationToken);
 
         Assert.True(finding.Refused.IsEmpty);
         Assert.Empty(recorder.Probed);
@@ -241,7 +241,7 @@ public sealed class RefusalCheckTests : IDisposable
         var recorder = new RecordingFileSystem(Refusing((denied, RefusalReason.Denied)));
 
         var finding = RefusalCheck.Of(
-            new ClearDirectoryStep(step, "Scratch") { Spared = [live] }, [nested], MinimumAge.Off, recorder, default);
+            new ClearDirectoryStep(step, "Scratch") { Spared = [live] }, [nested], MinimumAge.Off, recorder, TestContext.Current.CancellationToken);
 
         Assert.True(finding.Refused.IsEmpty);
         Assert.Empty(recorder.Probed);
@@ -265,7 +265,7 @@ public sealed class RefusalCheckTests : IDisposable
         var recorder = new RecordingFileSystem(Refusing((throughLink, RefusalReason.Denied)));
 
         var finding = RefusalCheck.Of(
-            new ClearDirectoryStep(root, "Scratch"), [Path.Combine(root, "profile")], MinimumAge.Off, recorder, default);
+            new ClearDirectoryStep(root, "Scratch"), [Path.Combine(root, "profile")], MinimumAge.Off, recorder, TestContext.Current.CancellationToken);
 
         Assert.True(finding.Refused.IsEmpty);
         Assert.Empty(finding.Undescribed);
@@ -291,7 +291,7 @@ public sealed class RefusalCheckTests : IDisposable
         var recorder = new RecordingFileSystem(Refusing((throughLink, RefusalReason.Denied)));
 
         var finding = RefusalCheck.Of(
-            new ClearDirectoryStep(step, "Scratch"), [profile], MinimumAge.Off, recorder, default);
+            new ClearDirectoryStep(step, "Scratch"), [profile], MinimumAge.Off, recorder, TestContext.Current.CancellationToken);
 
         Assert.True(finding.Refused.IsEmpty);
         Assert.Empty(finding.Undescribed);
@@ -315,7 +315,7 @@ public sealed class RefusalCheckTests : IDisposable
             new UndescribableDirectoryFileSystem(Refusing((denied, RefusalReason.Denied)), step));
 
         var finding = RefusalCheck.Of(
-            new ClearDirectoryStep(step, "Scratch"), [profile], MinimumAge.Off, recorder, default);
+            new ClearDirectoryStep(step, "Scratch"), [profile], MinimumAge.Off, recorder, TestContext.Current.CancellationToken);
 
         Assert.Equal(step, Assert.Single(finding.Undescribed), ignoreCase: true);
         Assert.True(finding.Refused.IsEmpty);
@@ -341,7 +341,7 @@ public sealed class RefusalCheckTests : IDisposable
             Refusing((hidden, RefusalReason.Denied), (denied, RefusalReason.Denied)), profile));
 
         var finding = RefusalCheck.Of(
-            new ClearDirectoryStep(step, "Scratch"), [profile, other], MinimumAge.Off, recorder, default);
+            new ClearDirectoryStep(step, "Scratch"), [profile, other], MinimumAge.Off, recorder, TestContext.Current.CancellationToken);
 
         Assert.Equal(profile, Assert.Single(finding.Undescribed), ignoreCase: true);
         Assert.Equal(new RefusalTally(1, 1024), finding.Refused.Denied);
@@ -365,7 +365,7 @@ public sealed class RefusalCheckTests : IDisposable
 
         var recorder = new RecordingFileSystem(Refusing((link, RefusalReason.Denied), (target, RefusalReason.Denied)));
 
-        var finding = RefusalCheck.Of(new ClearDirectoryStep(step, "Scratch"), [link], MinimumAge.Off, recorder, default);
+        var finding = RefusalCheck.Of(new ClearDirectoryStep(step, "Scratch"), [link], MinimumAge.Off, recorder, TestContext.Current.CancellationToken);
 
         Assert.True(finding.Refused.IsEmpty);
         Assert.Empty(finding.Undescribed);
@@ -385,7 +385,7 @@ public sealed class RefusalCheckTests : IDisposable
 
         var recorder = new RecordingFileSystem(Refusing((link, RefusalReason.InUse), (target, RefusalReason.InUse)));
 
-        var finding = RefusalCheck.Of(new DeleteFileStep(link, "A crash dump"), [link], MinimumAge.Off, recorder, default);
+        var finding = RefusalCheck.Of(new DeleteFileStep(link, "A crash dump"), [link], MinimumAge.Off, recorder, TestContext.Current.CancellationToken);
 
         Assert.True(finding.Refused.IsEmpty);
         Assert.Empty(recorder.Probed);
@@ -406,7 +406,7 @@ public sealed class RefusalCheckTests : IDisposable
 
         var recorder = new RecordingFileSystem(Refusing((denied, RefusalReason.Denied), (dump, RefusalReason.Denied)));
 
-        RefusalCheck.Of(new ClearDirectoryStep(step, "Scratch"), [profile, dump], MinimumAge.Off, recorder, default);
+        RefusalCheck.Of(new ClearDirectoryStep(step, "Scratch"), [profile, dump], MinimumAge.Off, recorder, TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { step, profile, dump }.Order(StringComparer.OrdinalIgnoreCase),

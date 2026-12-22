@@ -41,7 +41,7 @@ public sealed class DriveDatabaseReaderTests : IDisposable
         var reader = new DriveHealthReader(_probe, new FakeVolumeInventory(), new FakeStorageQueries(), _environment, TimeSpan.FromSeconds(30));
         var collected = new List<DriveHealth>();
 
-        await reader.ReadAsync(reader.List()!, new Collect<DriveHealth>(collected), new Collect<DriveVolumes>([]), CancellationToken.None);
+        await reader.ReadAsync(reader.List()!, new Collect<DriveHealth>(collected), new Collect<DriveVolumes>([]), TestContext.Current.CancellationToken);
         return [.. collected.OrderBy(report => report.Name, StringComparer.Ordinal)];
     }
 

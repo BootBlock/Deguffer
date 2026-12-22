@@ -26,7 +26,7 @@ public sealed class ListingsInFlightTests
 
         var first = Task.Run(() => listings.List("a", default, []));
         var second = Task.Run(() => listings.List("b", default, []));
-        Assert.True(bothIn.Wait(Patience));
+        Assert.True(bothIn.Wait(Patience, TestContext.Current.CancellationToken));
         released.Set();
         await Task.WhenAll(first, second);
 

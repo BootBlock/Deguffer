@@ -23,7 +23,7 @@ public sealed class LongPathFolderListerTests : IDisposable
         var hidden = _temp.CreateDirectory("share", "$RECYCLE.BIN");
         File.SetAttributes(hidden, FileAttributes.Directory | FileAttributes.Hidden | FileAttributes.System);
 
-        var listed = new LongPathFolderLister(WindowsFileSystem.Default).Folders(Path.Combine(_temp.Path, "share"), CancellationToken.None);
+        var listed = new LongPathFolderLister(WindowsFileSystem.Default).Folders(Path.Combine(_temp.Path, "share"), TestContext.Current.CancellationToken);
 
         Assert.Null(listed.Failure);
         Assert.Equal(["Films", "Photos"], listed.Entries.Order(StringComparer.Ordinal));
@@ -36,7 +36,7 @@ public sealed class LongPathFolderListerTests : IDisposable
         var folder = _temp.CreateDirectory("share");
         var recording = new RecordingFileSystem(WindowsFileSystem.Default);
 
-        new LongPathFolderLister(recording).Folders(folder, CancellationToken.None);
+        new LongPathFolderLister(recording).Folders(folder, TestContext.Current.CancellationToken);
 
         Assert.Equal([LongPath.Extended(folder)], recording.Listed);
         Assert.StartsWith(@"\\?\", Assert.Single(recording.Listed), StringComparison.Ordinal);
@@ -46,7 +46,7 @@ public sealed class LongPathFolderListerTests : IDisposable
     [Fact]
     public void AFolderThatIsNotThereIsNotFound()
     {
-        var listed = new LongPathFolderLister(WindowsFileSystem.Default).Folders(Path.Combine(_temp.Path, "gone"), CancellationToken.None);
+        var listed = new LongPathFolderLister(WindowsFileSystem.Default).Folders(Path.Combine(_temp.Path, "gone"), TestContext.Current.CancellationToken);
 
         Assert.Equal(NetworkFailure.NotFound, listed.Failure);
     }
@@ -64,7 +64,7 @@ public sealed class LongPathFolderListerTests : IDisposable
         _temp.CreateDirectory("share", "Photos");
 
         var listed = new LongPathFolderLister(new UnlistableFileSystem(WindowsFileSystem.Default, folder, partWay))
-            .Folders(folder, CancellationToken.None);
+            .Folders(folder, TestContext.Current.CancellationToken);
 
         Assert.Equal(NetworkFailure.NeedsSignIn, listed.Failure);
         Assert.Empty(listed.Entries);

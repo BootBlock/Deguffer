@@ -43,13 +43,13 @@ public sealed class RootSetWalkTests
                 static (_, _, _, _) => new object(),
                 static () => { },
                 TimeProvider.System,
-                CancellationToken.None),
+                TestContext.Current.CancellationToken),
             TaskCreationOptions.LongRunning);
 
         var reached = tree.WaitForFullCount(HangGuard);
         var peak = tree.Peak;
         tree.Release();
-        await walk.WaitAsync(HangGuard);
+        await walk.WaitAsync(HangGuard, TestContext.Current.CancellationToken);
 
         Assert.True(reached, $"{peak} of {Threads} folders were being listed at once.");
         Assert.Equal(leaves.Length, tree.Listed);
@@ -236,7 +236,7 @@ public sealed class RootSetWalkTests
             },
             static () => { },
             TimeProvider.System,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         return [.. visits.OrderBy(visit => visit.Item1).ThenBy(visit => visit.Item2, StringComparer.Ordinal)];
     }

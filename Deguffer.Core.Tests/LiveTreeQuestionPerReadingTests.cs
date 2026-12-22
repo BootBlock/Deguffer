@@ -50,13 +50,13 @@ public sealed class LiveTreeQuestionPerReadingTests : IDisposable
         _liveTrees.WithProgram("devenv", workingDirectory: solution);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // The premise: the solution was read, so the project it names was held back.
         Assert.Equal(idle.Order(StringComparer.OrdinalIgnoreCase), plan.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
 
         var before = _liveTrees.OccupiedAskedCount;
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _liveTrees.OccupiedAskedCount - before);
         Assert.All(idle, obj => Assert.False(Directory.Exists(obj), $"{obj} was kept, so its check did not clear it"));
@@ -86,7 +86,7 @@ public sealed class LiveTreeQuestionPerReadingTests : IDisposable
         _liveTrees.WithProgram("devenv", workingDirectory: solution);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         _liveTrees.PassTheReadingLimit();
 
         var before = _liveTrees.OccupiedAskedCount;
@@ -102,7 +102,7 @@ public sealed class LiveTreeQuestionPerReadingTests : IDisposable
         Assert.Contains(await AskAsync(plan, added), held => held.Reason.Contains("devenv", StringComparison.Ordinal));
         Assert.Equal(2, _liveTrees.OccupiedAskedCount - before);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(added), "an obj whose project was added to the open solution after the reading was dropped was removed");
         Assert.False(Directory.Exists(first), "an obj the solution never named was kept");
@@ -124,30 +124,30 @@ public sealed class LiveTreeQuestionPerReadingTests : IDisposable
         var calls = new FakeProcessTableCalls().With(FakeProcessTableCalls.Own);
         var inspector = new LiveTreeInspector(calls, new FakeVolumeInventory(), clock);
 
-        var first = await inspector.ReadingAsync();
+        var first = await inspector.ReadingAsync(TestContext.Current.CancellationToken);
         clock.Advance(IUseCheck.ReadingLimit);
         inspector.DiscardOlderThan(IUseCheck.ReadingLimit);
 
-        Assert.Equal(first, await inspector.ReadingAsync());
+        Assert.Equal(first, await inspector.ReadingAsync(TestContext.Current.CancellationToken));
         Assert.Equal(1, calls.ListCount);
 
         clock.Advance(TimeSpan.FromTicks(1));
         inspector.DiscardOlderThan(IUseCheck.ReadingLimit);
-        var second = await inspector.ReadingAsync();
+        var second = await inspector.ReadingAsync(TestContext.Current.CancellationToken);
 
         Assert.NotEqual(first, second);
         Assert.Equal(2, calls.ListCount);
 
         inspector.Invalidate();
 
-        Assert.NotEqual(second, await inspector.ReadingAsync());
+        Assert.NotEqual(second, await inspector.ReadingAsync(TestContext.Current.CancellationToken));
         Assert.Equal(3, calls.ListCount);
     }
 
     private static Task<IReadOnlyList<InUseNow>> AskAsync(CleanupPlan plan, string path)
     {
         var step = Assert.Single(plan.Steps.OfType<DeleteStep>(), s => s.Path.Equals(path, StringComparison.OrdinalIgnoreCase));
-        return step.UseCheck!.AskAsync(step, CancellationToken.None);
+        return step.UseCheck!.AskAsync(step, TestContext.Current.CancellationToken);
     }
 
     private static void AssertProvedStanding(CleanupResult result, string path)

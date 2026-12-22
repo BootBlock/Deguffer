@@ -61,7 +61,7 @@ public sealed class RestorePointProviderTests : IDisposable
     {
         var (oldest, middle, newest) = ThreePoints();
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
         var step = Step(plan);
 
         Assert.Equal([oldest.SequenceNumber, middle.SequenceNumber], step.Removes.Select(p => p.SequenceNumber));
@@ -86,7 +86,7 @@ public sealed class RestorePointProviderTests : IDisposable
 
         Assert.Equal((1, 1, 1), (_protection.Listings, _protection.CopyListings, _protection.StorageReadings));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal((1, 1, 1), (_protection.Listings, _protection.CopyListings, _protection.StorageReadings));
         Assert.Equal(2, Step(plan).Removes.Count);
@@ -140,7 +140,7 @@ public sealed class RestorePointProviderTests : IDisposable
     {
         ThreePoints();
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(plan.Steps);
         Assert.Empty(CleanedPlaceCoverage.Cleaned(plan));
@@ -155,7 +155,7 @@ public sealed class RestorePointProviderTests : IDisposable
     {
         ThreePoints();
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(12 * Gigabyte, plan.EstimatedBytes);
         Assert.True(plan.Estimated.IsCeiling);
@@ -168,7 +168,7 @@ public sealed class RestorePointProviderTests : IDisposable
         ThreePoints();
 
         var provider = Provider();
-        var requirement = ConfirmationRequirement.For(await provider.PlanAsync());
+        var requirement = ConfirmationRequirement.For(await provider.PlanAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.Equal(SafetyTier.UserData, provider.Tier);
         Assert.False(provider.Tier.IsPreSelectedByDefault());
@@ -183,9 +183,9 @@ public sealed class RestorePointProviderTests : IDisposable
         _protection.Add(7, daysAgo: 1);
 
         var provider = Provider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.True(plan.IsEmpty);
         Assert.False(plan.WasNotExamined);
     }
@@ -196,9 +196,9 @@ public sealed class RestorePointProviderTests : IDisposable
         _protection.PointsAnswer = ListingAnswer.NeedsElevation;
 
         var provider = Provider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.True(plan.IsEmpty);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("Scanning as administrator", StringComparison.Ordinal));
@@ -209,7 +209,7 @@ public sealed class RestorePointProviderTests : IDisposable
     {
         _protection.PointsAnswer = ListingAnswer.Failed;
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.True(plan.WasNotExamined);
@@ -228,7 +228,7 @@ public sealed class RestorePointProviderTests : IDisposable
         ThreePoints();
         _protection.CopiesAnswer = answer;
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.True(plan.WasNotExamined);
@@ -247,7 +247,7 @@ public sealed class RestorePointProviderTests : IDisposable
         _protection.Add(41, daysAgo: 2);
         _protection.AddCopy(OtherProvider, BackupKind);
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.True(plan.WasNotExamined);
@@ -260,7 +260,7 @@ public sealed class RestorePointProviderTests : IDisposable
         ThreePoints();
         _protection.Storage = new ShadowStorage(Statement.NotStated);
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.True(plan.WasNotExamined);
@@ -278,10 +278,10 @@ public sealed class RestorePointProviderTests : IDisposable
         _protection.PointInTimeRestore = PointInTimeRestore.Keeping;
 
         var provider = Provider();
-        var plan = await provider.PlanAsync();
-        await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.True(plan.IsEmpty);
         Assert.True(plan.WasNotExamined);
         Assert.Empty(_protection.Removed);
@@ -297,7 +297,7 @@ public sealed class RestorePointProviderTests : IDisposable
         const string why = "Windows would not show what point-in-time restore records of its snapshots (access is denied).";
         _protection.PointInTimeRestore = PointInTimeRestore.Unread(why);
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.True(plan.WasNotExamined);
@@ -314,7 +314,7 @@ public sealed class RestorePointProviderTests : IDisposable
         ThreePoints();
         _protection.PointInTimeRestore = PointInTimeRestore.Idle;
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Step(plan);
         Assert.Contains(plan.Notes, n => n.Message.StartsWith("System Protection's limit is", StringComparison.Ordinal)
@@ -326,7 +326,7 @@ public sealed class RestorePointProviderTests : IDisposable
     {
         ThreePoints();
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Message.StartsWith("System Protection's limit is", StringComparison.Ordinal)
             && !n.Message.Contains("Settings, System, Recovery", StringComparison.Ordinal));
@@ -344,11 +344,11 @@ public sealed class RestorePointProviderTests : IDisposable
         _protection.PointInTimeRestore = PointInTimeRestore.Idle;
 
         var provider = Provider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Step(plan);
         _protection.PointInTimeRestore = PointInTimeRestore.Keeping;
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(_protection.Removed);
         Assert.Equal(3, _protection.Points.Count);
@@ -364,7 +364,7 @@ public sealed class RestorePointProviderTests : IDisposable
         _protection.OnRemoved = _ => _protection.PointInTimeRestore = PointInTimeRestore.Keeping;
 
         var provider = Provider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.Verification!.Passed);
         Assert.Empty(result.Verification.Failures);
@@ -379,7 +379,7 @@ public sealed class RestorePointProviderTests : IDisposable
         var backup = _protection.AddCopy(ShadowCopy.SystemProvider, BackupKind);
         var foreign = _protection.AddCopy(OtherProvider, RestorePointKind);
 
-        var step = Step(await Provider().PlanAsync());
+        var step = Step(await Provider().PlanAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.Equal([backup.Id, foreign.Id], step.OtherCopies.Select(c => c.Id));
     }
@@ -390,7 +390,7 @@ public sealed class RestorePointProviderTests : IDisposable
         var (oldest, middle, newest) = ThreePoints();
 
         var provider = Provider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([oldest.SequenceNumber, middle.SequenceNumber], _protection.Removed);
         Assert.Equal([newest], _protection.Points);
@@ -406,10 +406,10 @@ public sealed class RestorePointProviderTests : IDisposable
         var (oldest, middle, _) = ThreePoints();
 
         var provider = Provider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         _protection.Add(43, daysAgo: 0, "Installed Another Tool");
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([oldest.SequenceNumber, middle.SequenceNumber], _protection.Removed);
         Assert.Contains(_protection.Points, p => p.SequenceNumber == 43);
@@ -425,10 +425,10 @@ public sealed class RestorePointProviderTests : IDisposable
         var (oldest, middle, newest) = ThreePoints();
 
         var provider = Provider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         _protection.Points.Remove(newest);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([oldest.SequenceNumber], _protection.Removed);
         Assert.Equal([middle], _protection.Points);
@@ -440,10 +440,10 @@ public sealed class RestorePointProviderTests : IDisposable
         var (oldest, middle, _) = ThreePoints();
 
         var provider = Provider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         _protection.Points.Remove(oldest);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([middle.SequenceNumber], _protection.Removed);
     }
@@ -458,11 +458,11 @@ public sealed class RestorePointProviderTests : IDisposable
         var (oldest, middle, _) = ThreePoints();
 
         var provider = Provider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         _protection.Points.Remove(oldest);
         _protection.Points.Add(oldest with { Created = oldest.Created.AddDays(10), Description = "Installed Another Tool" });
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([middle.SequenceNumber], _protection.Removed);
     }
@@ -476,7 +476,7 @@ public sealed class RestorePointProviderTests : IDisposable
         _protection.OnRemoved = _ => cancel.Cancel();
 
         var provider = Provider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync(), ct: cancel.Token);
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: cancel.Token);
 
         Assert.Equal([oldest.SequenceNumber], _protection.Removed);
         Assert.True(Assert.Single(result.Steps).Interrupted);
@@ -490,10 +490,10 @@ public sealed class RestorePointProviderTests : IDisposable
         ThreePoints();
 
         var provider = Provider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         _protection.PointsAnswer = ListingAnswer.NeedsElevation;
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         var outcome = Assert.Single(result.Steps);
 
         Assert.Empty(_protection.Removed);
@@ -509,7 +509,7 @@ public sealed class RestorePointProviderTests : IDisposable
         _protection.Removals[oldest.SequenceNumber] = RemovalAnswer.NeedsElevation;
 
         var provider = Provider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
         var outcome = Assert.Single(result.Steps);
 
         Assert.Equal([oldest.SequenceNumber], _protection.Removed);
@@ -529,7 +529,7 @@ public sealed class RestorePointProviderTests : IDisposable
         _protection.OtherVolumes.Add(new VolumeShadowStorage(@"E:", new ShadowStorage(Statement.NotStated)));
 
         var provider = Provider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(6 * Gigabyte, result.BytesReclaimed);
     }
@@ -540,10 +540,10 @@ public sealed class RestorePointProviderTests : IDisposable
         ThreePoints();
 
         var provider = Provider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         _protection.OnRemoved = _ => _protection.Storage = new ShadowStorage(Statement.NotStated);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result.BytesReclaimed);
         Assert.Contains("nothing is counted as freed", Assert.Single(result.Steps).Message, StringComparison.Ordinal);
@@ -558,7 +558,7 @@ public sealed class RestorePointProviderTests : IDisposable
         _protection.OnRemoved = _ => _protection.Copies.Remove(backup);
 
         var provider = Provider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.Verification!.Passed);
         var failure = Assert.Single(result.Verification.Failures);
@@ -573,7 +573,7 @@ public sealed class RestorePointProviderTests : IDisposable
         _protection.OnRemoved = _ => _protection.Points.Remove(newest);
 
         var provider = Provider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.Verification!.Passed);
         Assert.Equal($"The restore point {newest.Label}", Assert.Single(result.Verification.Failures).Subject);
@@ -586,7 +586,7 @@ public sealed class RestorePointProviderTests : IDisposable
         _protection.OnRemoved = _ => _protection.Storage = _protection.Storage with { MaximumBytes = 10 * Gigabyte };
 
         var provider = Provider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.Verification!.Passed);
         var failure = Assert.Single(result.Verification.Failures);
@@ -606,7 +606,7 @@ public sealed class RestorePointProviderTests : IDisposable
         _protection.OnRemoved = _ => _protection.Storage = _protection.Storage with { MaximumBytes = 10 * Gigabyte };
 
         var provider = Provider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(result.Verification!.Failures);
         var unverified = Assert.Single(result.Verification.Unverified);
@@ -623,14 +623,14 @@ public sealed class RestorePointProviderTests : IDisposable
         _protection.AddCopy(OtherProvider, BackupKind);
 
         var provider = Provider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         _protection.OnRemoved = _ =>
         {
             _protection.PointsAnswer = ListingAnswer.Failed;
             _protection.CopiesAnswer = ListingAnswer.Failed;
         };
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.Verification!.Passed);
         Assert.Equal(2, result.Verification.Unverified.Count);
@@ -642,10 +642,10 @@ public sealed class RestorePointProviderTests : IDisposable
     public async Task AnExecutorGivenNoRouteRefusesThePlanBeforeAnythingRuns()
     {
         ThreePoints();
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
         var executor = new PlanExecutor(new FakeProcessRunner(), Scanning.ParallelEnumerationScanner.Default, RefusalRecord.For(_environment));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => executor.ExecuteAsync(plan, null, null, null, null, underway: null, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => executor.ExecuteAsync(plan, null, null, null, null, underway: null, TestContext.Current.CancellationToken));
         Assert.Empty(_protection.Removed);
     }
 
@@ -656,7 +656,7 @@ public sealed class RestorePointProviderTests : IDisposable
         ThreePoints();
 
         var provider = Provider();
-        var result = await provider.ExecuteAsync(await (await provider.PlanAsync()).NarrowedToAsync([]));
+        var result = await provider.ExecuteAsync(await (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).NarrowedToAsync([]), ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(_protection.Removed);
         Assert.Empty(result.Verification!.Checks);
@@ -669,8 +669,8 @@ public sealed class RestorePointProviderTests : IDisposable
         ThreePoints();
 
         var provider = Provider();
-        await provider.IsPresentAsync();
-        await provider.PlanAsync();
+        await provider.IsPresentAsync(TestContext.Current.CancellationToken);
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _protection.Listings);
     }

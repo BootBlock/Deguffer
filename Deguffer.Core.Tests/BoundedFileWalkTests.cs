@@ -35,7 +35,7 @@ public sealed class BoundedFileWalkTests : IDisposable
 
         using var denied = new DeniedDirectory(refused);
 
-        var measured = await ParallelEnumerationScanner.Default.MeasureAsync(root);
+        var measured = await ParallelEnumerationScanner.Default.MeasureAsync(root, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(4096, measured.Size.Logical);
     }
@@ -364,7 +364,7 @@ public sealed class BoundedFileWalkTests : IDisposable
                 Interlocked.Decrement(ref inside);
             },
             clock,
-            default);
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(0, overlapped);
         Assert.True(reports > 1, $"Only {reports} reports were made, so none could have overlapped.");
@@ -463,7 +463,7 @@ public sealed class BoundedFileWalkTests : IDisposable
                 }
             },
             new ManualTimeProvider(),
-            default);
+            TestContext.Current.CancellationToken);
 
         Assert.False(childReadDuringReport, "The child was read while its parent's report was being made.");
         Assert.Equal(1, childRead);

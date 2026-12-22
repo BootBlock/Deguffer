@@ -186,7 +186,7 @@ public sealed class MftBitmapLocationTests
             TableTuning.Default,
             (_, _, in _, _, _) => Interlocked.Increment(ref handed) > 0,
             onProgress: null,
-            default);
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(table.RecordCount, handed);
     }

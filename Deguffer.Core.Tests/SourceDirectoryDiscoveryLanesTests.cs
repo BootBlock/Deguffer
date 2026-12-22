@@ -50,7 +50,7 @@ public sealed class SourceDirectoryDiscoveryLanesTests : IDisposable
             },
         };
 
-        var found = await Discovery(scanner, SolidState()).FindAsync([new SourceRoot(first), new SourceRoot(second)]).WaitAsync(Failsafe);
+        var found = await Discovery(scanner, SolidState()).FindAsync([new SourceRoot(first), new SourceRoot(second)], TestContext.Current.CancellationToken).WaitAsync(Failsafe, TestContext.Current.CancellationToken);
 
         Assert.Equal([firstObj, secondObj], found.Candidates);
     }
@@ -89,8 +89,8 @@ public sealed class SourceDirectoryDiscoveryLanesTests : IDisposable
         Assert.Equal(folders.Length, SourceSearchLanes.Of(folders, solidState.StorageOf).Count);
         Assert.Single(SourceSearchLanes.Of(folders, ScanTuner.Shipped.StorageOf));
 
-        var together = await Discovery(new FakeDirectoryScanner(), solidState).FindAsync(roots);
-        var inTurn = await Discovery(new FakeDirectoryScanner(), tuning: null).FindAsync(roots);
+        var together = await Discovery(new FakeDirectoryScanner(), solidState).FindAsync(roots, TestContext.Current.CancellationToken);
+        var inTurn = await Discovery(new FakeDirectoryScanner(), tuning: null).FindAsync(roots, TestContext.Current.CancellationToken);
 
         Assert.Equal([outer, packages, lib, inner], together.Candidates);
         Assert.Equal(inTurn.Candidates, together.Candidates);
@@ -145,13 +145,13 @@ public sealed class SourceDirectoryDiscoveryLanesTests : IDisposable
         var discovery = Discovery(scanner, SolidState());
         IReadOnlyList<SourceRoot> roots = [new SourceRoot(first), new SourceRoot(second)];
 
-        var thrown = await Assert.ThrowsAsync<IOException>(() => discovery.FindAsync(roots).WaitAsync(Failsafe));
+        var thrown = await Assert.ThrowsAsync<IOException>(() => discovery.FindAsync(roots, TestContext.Current.CancellationToken).WaitAsync(Failsafe, TestContext.Current.CancellationToken));
 
         Assert.Equal("The volume index could not be read.", thrown.Message);
         Assert.True(secondStopped.Task.IsCompleted);
 
         failing = false;
-        var found = await discovery.FindAsync(roots).WaitAsync(Failsafe);
+        var found = await discovery.FindAsync(roots, TestContext.Current.CancellationToken).WaitAsync(Failsafe, TestContext.Current.CancellationToken);
 
         Assert.Equal(4, scanner.FindCalls);
         Assert.Empty(found.Candidates);

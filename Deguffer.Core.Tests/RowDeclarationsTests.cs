@@ -84,7 +84,7 @@ public sealed class RowDeclarationsTests : IDisposable
                     return declarations.OfferedByARowAsync(Path.Combine(_temp.Path, "row7", "root3", "cache"));
                 },
                 TaskCreationOptions.LongRunning).Unwrap()))
-            .WaitAsync(TimeSpan.FromSeconds(30));
+            .WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
         Assert.All(answers, Assert.True);
     }
@@ -193,7 +193,7 @@ public sealed class RowDeclarationsTests : IDisposable
 
         declarations.Admit([vsCode, chromium]);
 
-        var plan = await vsCode.PlanAsync();
+        var plan = await vsCode.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(plan.ProtectedPaths, p => p.Path.Equals(codeCache, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(Path.Combine(editor, "User"), StringComparison.OrdinalIgnoreCase));
@@ -211,8 +211,8 @@ public sealed class RowDeclarationsTests : IDisposable
         var declarations = new RowDeclarations();
         declarations.Admit([new VsCodeCacheProvider(_environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning)]);
 
-        Assert.True(await declarations.OfferedByARowAsync(Path.Combine(editor, "CachedData")));
-        Assert.False(await declarations.OfferedByARowAsync(Path.Combine(editor + ".", "CachedData")));
+        Assert.True(await declarations.OfferedByARowAsync(Path.Combine(editor, "CachedData"), TestContext.Current.CancellationToken));
+        Assert.False(await declarations.OfferedByARowAsync(Path.Combine(editor + ".", "CachedData"), TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -229,11 +229,11 @@ public sealed class RowDeclarationsTests : IDisposable
         var declarations = new RowDeclarations();
         declarations.Admit([new VsCodeCacheProvider(_environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning)]);
 
-        Assert.True(await declarations.OfferedByARowAsync(Path.Combine(editor, "CachedData")));
-        Assert.True(await declarations.OfferedByARowAsync(Path.Combine(editor, "cacheddata")));
-        Assert.False(await declarations.OfferedByARowAsync(Path.Combine(editor, "User")));
-        Assert.False(await declarations.OfferedByARowAsync(Path.Combine(editor, "Code Cache")));
-        Assert.False(await declarations.OfferedByARowAsync(Path.Combine(elsewhere, "CachedData")));
+        Assert.True(await declarations.OfferedByARowAsync(Path.Combine(editor, "CachedData"), TestContext.Current.CancellationToken));
+        Assert.True(await declarations.OfferedByARowAsync(Path.Combine(editor, "cacheddata"), TestContext.Current.CancellationToken));
+        Assert.False(await declarations.OfferedByARowAsync(Path.Combine(editor, "User"), TestContext.Current.CancellationToken));
+        Assert.False(await declarations.OfferedByARowAsync(Path.Combine(editor, "Code Cache"), TestContext.Current.CancellationToken));
+        Assert.False(await declarations.OfferedByARowAsync(Path.Combine(elsewhere, "CachedData"), TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -247,8 +247,8 @@ public sealed class RowDeclarationsTests : IDisposable
         var declarations = new RowDeclarations();
         declarations.Admit([new VsCodeCacheProvider(_environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning)]);
 
-        Assert.True(await declarations.OfferedByARowAsync(@"\\?\" + Path.Combine(editor, "CachedData")));
-        Assert.True(await declarations.OfferedByARowAsync(Path.Combine(editor, ".", "CachedData")));
+        Assert.True(await declarations.OfferedByARowAsync(@"\\?\" + Path.Combine(editor, "CachedData"), TestContext.Current.CancellationToken));
+        Assert.True(await declarations.OfferedByARowAsync(Path.Combine(editor, ".", "CachedData"), TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -260,7 +260,7 @@ public sealed class RowDeclarationsTests : IDisposable
     {
         var editor = CreateEditor();
 
-        Assert.False(await new RowDeclarations().OfferedByARowAsync(Path.Combine(editor, "CachedData")));
+        Assert.False(await new RowDeclarations().OfferedByARowAsync(Path.Combine(editor, "CachedData"), TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -275,7 +275,7 @@ public sealed class RowDeclarationsTests : IDisposable
         var declarations = new RowDeclarations();
         declarations.Admit([new DeclaringRow([], discovered: [ToolRoot.Sparing(folder, "Configuration.", ["config"])])]);
 
-        Assert.False(await declarations.OfferedByARowAsync(Path.Combine(folder, "anything")));
+        Assert.False(await declarations.OfferedByARowAsync(Path.Combine(folder, "anything"), TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -295,7 +295,7 @@ public sealed class RowDeclarationsTests : IDisposable
 
         // Bounded, so a declaration left waiting for the reading it is part of fails rather than hangs.
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => declarations.OfferedByARowAsync(Path.Combine(folder, "child")).WaitAsync(TimeSpan.FromSeconds(30)));
+            () => declarations.OfferedByARowAsync(Path.Combine(folder, "child"), TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -387,14 +387,14 @@ public sealed class RowDeclarationsTests : IDisposable
 
         using var stopped = new CancellationTokenSource();
         var starter = declarations.OfferedByARowAsync(Path.Combine(folder, "cache"), stopped.Token);
-        Assert.True(entered.Wait(TimeSpan.FromSeconds(30)), "the reading never started.");
+        Assert.True(entered.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken), "the reading never started.");
 
-        var running = declarations.OfferedByARowAsync(Path.Combine(folder, "cache"));
+        var running = declarations.OfferedByARowAsync(Path.Combine(folder, "cache"), TestContext.Current.CancellationToken);
         stopped.Cancel();
         release.Set();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => starter);
-        Assert.True(await running.WaitAsync(TimeSpan.FromSeconds(30)));
+        Assert.True(await running.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -409,11 +409,11 @@ public sealed class RowDeclarationsTests : IDisposable
         var declarations = new RowDeclarations();
         declarations.Admit([new DeclaringRow(() => roots)]);
 
-        Assert.False(await declarations.OfferedByARowAsync(Path.Combine(folder, "cache")));
+        Assert.False(await declarations.OfferedByARowAsync(Path.Combine(folder, "cache"), TestContext.Current.CancellationToken));
 
         roots = [ToolRoot.Folders(folder, "A tool's own folder.", name => name == "cache")];
         declarations.Invalidate();
 
-        Assert.True(await declarations.OfferedByARowAsync(Path.Combine(folder, "cache")));
+        Assert.True(await declarations.OfferedByARowAsync(Path.Combine(folder, "cache"), TestContext.Current.CancellationToken));
     }
 }

@@ -102,8 +102,8 @@ public sealed class YarnBerryCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>#450: Yarn is asked which it is and about its global folder as the pass begins, and the plan awaits those answers.</summary>
@@ -136,7 +136,7 @@ public sealed class YarnBerryCacheProviderTests : IDisposable
         PopulateCache();
         var runner = YarnAnswering("1.22.22");
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.IsType<DeleteDirectoryStep>(Assert.Single(plan.Steps));
         Assert.Equal(Cache, step.Path);
@@ -151,7 +151,7 @@ public sealed class YarnBerryCacheProviderTests : IDisposable
     {
         PopulateCache();
 
-        Assert.True(await CreateProvider().IsPresentAsync());
+        Assert.True(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -199,7 +199,7 @@ public sealed class YarnBerryCacheProviderTests : IDisposable
             File.WriteAllText(stranger, "mine");
         }
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, n => n.Message.Contains(name, StringComparison.Ordinal));
@@ -213,7 +213,7 @@ public sealed class YarnBerryCacheProviderTests : IDisposable
         Directory.CreateDirectory(GlobalFolder);
         Junction.ToDirectory(Cache, elsewhere);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, n => n.Message.Contains("link", StringComparison.Ordinal));
@@ -229,7 +229,7 @@ public sealed class YarnBerryCacheProviderTests : IDisposable
         File.WriteAllText(Path.Combine(elsewhere, "mine.txt"), "mine");
         Junction.ToDirectory(Path.Combine(Cache, "left-pad-npm-1.3.0-0a1b2c3d4e-10c0.zip"), elsewhere);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(File.Exists(Path.Combine(elsewhere, "mine.txt")));
@@ -244,7 +244,7 @@ public sealed class YarnBerryCacheProviderTests : IDisposable
         File.WriteAllText(outside, "mine");
         SymbolicLink.ToFile(Path.Combine(Cache, "left-pad-npm-1.3.0-0a1b2c3d4e-10c0.zip"), outside);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, n => n.Message.Contains("left-pad-npm", StringComparison.Ordinal));
@@ -261,7 +261,7 @@ public sealed class YarnBerryCacheProviderTests : IDisposable
         PopulateCache();
         using var denied = new DeniedDirectory(GlobalFolder);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.HasUnreadableRoot);
@@ -275,7 +275,7 @@ public sealed class YarnBerryCacheProviderTests : IDisposable
         Directory.CreateDirectory(YarnFolder);
         Junction.ToDirectory(GlobalFolder, elsewhere);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, n => n.Message.Contains("link", StringComparison.Ordinal));
@@ -292,7 +292,7 @@ public sealed class YarnBerryCacheProviderTests : IDisposable
         PopulateCache();
         var provider = CreateProvider();
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var sibling in new[] { "store", "metadata", "index", "telemetry.json" })
         {
@@ -302,7 +302,7 @@ public sealed class YarnBerryCacheProviderTests : IDisposable
 
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(GlobalFolder, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
         Assert.Equal(5120, result.BytesReclaimed);
@@ -320,14 +320,14 @@ public sealed class YarnBerryCacheProviderTests : IDisposable
     {
         PopulateCache();
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Single(plan.Steps);
 
         var stranger = Path.Combine(Cache, "offline-mirror", "mine.txt");
         Directory.CreateDirectory(Path.GetDirectoryName(stranger)!);
         File.WriteAllText(stranger, "mine");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(stranger));
         Assert.True(File.Exists(Path.Combine(Cache, Archive)));
@@ -368,14 +368,14 @@ public sealed class YarnBerryCacheProviderTests : IDisposable
 
         var classic = new YarnClassicCacheProvider(_environment, classicRunner, FakeProcessInspector.NothingRunning, system: _system);
         var berry = CreateProvider(YarnAnswering("1.22.22"));
-        var classicPlan = await classic.PlanAsync();
-        var berryPlan = await berry.PlanAsync();
+        var classicPlan = await classic.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var berryPlan = await berry.PlanAsync(ct: TestContext.Current.CancellationToken);
         var reach = RunReach.Of([classicPlan, berryPlan]);
         var residue = new RunResidue();
 
         foreach (var (provider, plan) in new (ICleanupProvider, CleanupPlan)[] { (berry, berryPlan), (classic, classicPlan) })
         {
-            var result = await provider.ExecuteAsync(plan, reach, residue);
+            var result = await provider.ExecuteAsync(plan, reach, residue, ct: TestContext.Current.CancellationToken);
             Assert.True(result.Verification!.Passed, $"{provider.Name}: {result.Verification.Summary}");
         }
 
@@ -394,7 +394,7 @@ public sealed class YarnBerryCacheProviderTests : IDisposable
         PopulateCache();
         PopulateCache(Path.Combine(moved, "cache"));
 
-        var plan = await CreateProvider(YarnAnswering(globalFolder: moved)).PlanAsync();
+        var plan = await CreateProvider(YarnAnswering(globalFolder: moved)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             [Cache, Path.Combine(moved, "cache")],
@@ -407,7 +407,7 @@ public sealed class YarnBerryCacheProviderTests : IDisposable
         PopulateCache();
         PopulateCache(Path.Combine(_environment.UserProfile, "cache"));
 
-        var plan = await CreateProvider(YarnAnswering(globalFolder: _environment.UserProfile)).PlanAsync();
+        var plan = await CreateProvider(YarnAnswering(globalFolder: _environment.UserProfile)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Cache], plan.Steps.OfType<DeleteDirectoryStep>().Select(step => step.Path));
         Assert.Contains(plan.Notes, n => n.Message.Contains(_environment.UserProfile, StringComparison.Ordinal));
@@ -418,7 +418,7 @@ public sealed class YarnBerryCacheProviderTests : IDisposable
     {
         PopulateCache();
 
-        var plan = await CreateProvider(YarnAnswering(cleanEnabled: "false")).PlanAsync();
+        var plan = await CreateProvider(YarnAnswering(cleanEnabled: "false")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, n => n.Message.Contains("enableCacheClean", StringComparison.Ordinal));
@@ -432,7 +432,7 @@ public sealed class YarnBerryCacheProviderTests : IDisposable
     {
         PopulateCache();
 
-        var plan = await CreateProvider(YarnAnswering(version, cleanEnabled: null)).PlanAsync();
+        var plan = await CreateProvider(YarnAnswering(version, cleanEnabled: null)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(Cache, Assert.IsType<DeleteDirectoryStep>(Assert.Single(plan.Steps)).Path);
     }
@@ -444,7 +444,7 @@ public sealed class YarnBerryCacheProviderTests : IDisposable
         _environment.WithExecutable("yarn");
         var runner = new FakeProcessRunner().Responding(Yarn, "-v", string.Empty, exitCode: 1);
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(plan.Steps);
         Assert.Contains(plan.Notes, n => n.Message.Contains("did not say which version", StringComparison.Ordinal));

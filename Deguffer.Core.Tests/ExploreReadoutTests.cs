@@ -90,7 +90,7 @@ public sealed class ExploreReadoutTests
         Assert.DoesNotContain("kind", ExploreReadout.Over(tree, films, State(ExploreColouring.Type)).Figures);
         Assert.EndsWith(
             ", largest kind: video",
-            ExploreReadout.Over(tree, films, State(ExploreColouring.Type) with { Dominant = DominantTypes.Measure(tree) }).Figures);
+            ExploreReadout.Over(tree, films, State(ExploreColouring.Type) with { Dominant = DominantTypes.Measure(tree, TestContext.Current.CancellationToken) }).Figures);
     }
 
     [Fact]

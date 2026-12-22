@@ -55,7 +55,7 @@ public sealed class DriveHealthReaderTests : IDisposable
         var drives = reader.List()!;
         var collected = new Collected<DriveHealth>();
 
-        await reader.ReadAsync(drives, collected, _placed, CancellationToken.None);
+        await reader.ReadAsync(drives, collected, _placed, TestContext.Current.CancellationToken);
         return [.. collected.Reports.OrderBy(report => report.Name, StringComparer.Ordinal)];
     }
 
@@ -197,7 +197,7 @@ public sealed class DriveHealthReaderTests : IDisposable
         var collected = new Collected<DriveHealth>();
 
         _probe.Remove(0);
-        await reader.ReadAsync(drives, collected, _placed, CancellationToken.None);
+        await reader.ReadAsync(drives, collected, _placed, TestContext.Current.CancellationToken);
 
         var report = Assert.Single(collected.Reports);
         Assert.Equal(DriveVerdict.Unknown, report.Verdict);
@@ -300,7 +300,7 @@ public sealed class DriveHealthReaderTests : IDisposable
 
         while (collected.Reports.IsEmpty && waited.Elapsed < TimeSpan.FromSeconds(10))
         {
-            await Task.Delay(10);
+            await Task.Delay(10, TestContext.Current.CancellationToken);
         }
 
         var arrived = !collected.Reports.IsEmpty;
@@ -323,7 +323,7 @@ public sealed class DriveHealthReaderTests : IDisposable
             return StorageAnswer.Failed(FakeDriveProbe.ErrorInvalidFunction);
         });
 
-        Assert.Null(await Reader(TimeSpan.FromMilliseconds(50)).ListAsync(CancellationToken.None));
+        Assert.Null(await Reader(TimeSpan.FromMilliseconds(50)).ListAsync(TestContext.Current.CancellationToken));
 
         release.Set();
     }
@@ -461,7 +461,7 @@ public sealed class DriveHealthReaderTests : IDisposable
 
         while (Volatile.Read(ref asked) == 0 && waited.Elapsed < TimeSpan.FromSeconds(10))
         {
-            await Task.Delay(5);
+            await Task.Delay(5, TestContext.Current.CancellationToken);
         }
 
         // Every drive reached is held here, so nothing can move on to the next until after the cancel.

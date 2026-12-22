@@ -40,7 +40,7 @@ public sealed class ProfileRemovalTests : IDisposable
         var gone = _profiles.AddLocal(1002, "former", bytes: 4000);
 
         var provider = Provider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([gone.Sid], _profiles.Removed);
         Assert.True(Assert.Single(result.Steps).Succeeded);
@@ -69,7 +69,7 @@ public sealed class ProfileRemovalTests : IDisposable
         var gone = _profiles.AddLocal(1002, "former", bytes: 4000);
 
         var provider = Provider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
         var timing = Assert.Single(result.Steps).Timing;
 
         Assert.Equal([gone.Sid], _profiles.Removed);
@@ -85,7 +85,7 @@ public sealed class ProfileRemovalTests : IDisposable
         _profiles.OnRemoved = _ => _profiles.Profiles.Remove(_colleague);
 
         var provider = Provider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         var failure = Assert.Single(result.Verification!.Failures);
         Assert.Equal(ProfileReport.Name(_colleague), failure.Subject);
@@ -103,7 +103,7 @@ public sealed class ProfileRemovalTests : IDisposable
         };
 
         var provider = Provider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         var failure = Assert.Single(result.Verification!.Failures);
         Assert.Equal(ProfileReport.Name(_colleague), failure.Subject);
@@ -117,7 +117,7 @@ public sealed class ProfileRemovalTests : IDisposable
         _profiles.OnRemoved = _ => Directory.Delete(_colleague.Folder!, recursive: true);
 
         var provider = Provider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         var failure = Assert.Single(result.Verification!.Failures);
         Assert.Equal(ProfileReport.Name(_colleague), failure.Subject);
@@ -132,9 +132,9 @@ public sealed class ProfileRemovalTests : IDisposable
         var declined = _profiles.AddLocal(1004, "tester");
 
         var provider = Provider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var narrowed = await plan.NarrowedToAsync([.. plan.Steps.OfType<RemoveProfileStep>().Where(step => step.Profile.Sid == chosen.Sid)]);
-        var result = await provider.ExecuteAsync(narrowed);
+        var result = await provider.ExecuteAsync(narrowed, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([chosen.Sid], _profiles.Removed);
         Assert.True(Directory.Exists(declined.Folder));
@@ -147,10 +147,10 @@ public sealed class ProfileRemovalTests : IDisposable
     {
         var gone = _profiles.AddLocal(1002, "former");
         var provider = Provider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         _profiles.Accounts[gone.Sid] = new AccountReading(AccountAnswer.Exists);
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(_profiles.Removed);
         var outcome = Assert.Single(result.Steps);
@@ -164,10 +164,10 @@ public sealed class ProfileRemovalTests : IDisposable
     {
         var gone = _profiles.AddLocal(1002, "former");
         var provider = Provider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         _profiles.Profiles[_profiles.Profiles.IndexOf(gone)] = gone with { Load = ProfileLoad.Loaded };
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(_profiles.Removed);
         Assert.Contains("Windows has it loaded", Assert.Single(result.Steps).Message, StringComparison.Ordinal);
@@ -178,12 +178,12 @@ public sealed class ProfileRemovalTests : IDisposable
     {
         var gone = _profiles.AddLocal(1002, "former");
         var provider = Provider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var moved = Path.Combine(_profiles.ProfilesFolder, "former2");
         Directory.CreateDirectory(moved);
         _profiles.Profiles[_profiles.Profiles.IndexOf(gone)] = gone with { Folder = moved };
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(_profiles.Removed);
         Assert.Contains("different folder", Assert.Single(result.Steps).Message, StringComparison.Ordinal);
@@ -195,10 +195,10 @@ public sealed class ProfileRemovalTests : IDisposable
     {
         var gone = _profiles.AddLocal(1002, "former");
         var provider = Provider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         File.WriteAllBytes(Path.Combine(gone.Folder!, "mail.ost"), new byte[10]);
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(_profiles.Removed);
         Assert.StartsWith("Not removed", Assert.Single(result.Steps).Message, StringComparison.Ordinal);
@@ -211,7 +211,7 @@ public sealed class ProfileRemovalTests : IDisposable
         _profiles.Removals[gone.Sid] = new ProfileRemoval(ProfileRemovalAnswer.NeedsElevation, 5);
 
         var provider = Provider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         var outcome = Assert.Single(result.Steps);
         Assert.False(outcome.Succeeded);
@@ -229,7 +229,7 @@ public sealed class ProfileRemovalTests : IDisposable
     {
         var gone = _profiles.AddLocal(1002, "former");
 
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(gone.Folder!, RunReach.Of([plan]).TargetedPaths, StringComparer.OrdinalIgnoreCase);
     }
@@ -239,10 +239,10 @@ public sealed class ProfileRemovalTests : IDisposable
     public async Task AnExecutorGivenNoRouteRefusesThePlanBeforeAnythingRuns()
     {
         _profiles.AddLocal(1002, "former");
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
         var executor = new PlanExecutor(new FakeProcessRunner(), Scanning.ParallelEnumerationScanner.Default, RefusalRecord.For(_environment));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => executor.ExecuteAsync(plan, null, null, null, null, underway: null, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => executor.ExecuteAsync(plan, null, null, null, null, underway: null, TestContext.Current.CancellationToken));
         Assert.Empty(_profiles.Removed);
     }
 }

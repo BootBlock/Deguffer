@@ -91,8 +91,8 @@ public sealed class SquirrelStagingProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -110,9 +110,9 @@ public sealed class SquirrelStagingProviderTests : IDisposable
         File.WriteAllText(Path.Combine(StagingRoot, "setup.json"), "{}");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { first, second }.Order(StringComparer.OrdinalIgnoreCase),
@@ -147,11 +147,11 @@ public sealed class SquirrelStagingProviderTests : IDisposable
         var neighbour = Populate(Path.Combine(StagingRoot, name));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(neighbour, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(Directory.Exists(neighbour), $"{neighbour} was removed");
@@ -172,9 +172,9 @@ public sealed class SquirrelStagingProviderTests : IDisposable
             "Chatterbox-1.0.9007-full.nupkg");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             Path.Combine(packages, "Chatterbox-1.0.9007-full.nupkg"),
@@ -203,7 +203,7 @@ public sealed class SquirrelStagingProviderTests : IDisposable
             CreatePackages(root, [$"{name}-1.0.0-full.nupkg"], $"{name}-1.0.0-full.nupkg");
         }
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(
             plan.Notes,
@@ -230,12 +230,12 @@ public sealed class SquirrelStagingProviderTests : IDisposable
         var downloading = Path.Combine(packages, "Chatterbox-1.0.9300-full.nupkg");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == downloading && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(File.Exists(downloading), $"{downloading} was removed");
@@ -269,14 +269,14 @@ public sealed class SquirrelStagingProviderTests : IDisposable
         ];
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("which build is installed", StringComparison.Ordinal));
         Assert.Contains(plan.ProtectedPaths, p => p.Path == packages && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.All(files, f => Assert.True(File.Exists(f), $"{f} was removed"));
@@ -308,7 +308,7 @@ public sealed class SquirrelStagingProviderTests : IDisposable
 
         using (DeniedDirectory.WithUnreadableFile(index))
         {
-            plan = await provider.PlanAsync();
+            plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         }
 
         Assert.Empty(plan.TargetedPaths);
@@ -318,7 +318,7 @@ public sealed class SquirrelStagingProviderTests : IDisposable
             StringComparison.Ordinal));
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("could not read the record", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(File.Exists(spent), $"{spent} was removed");
@@ -347,13 +347,13 @@ public sealed class SquirrelStagingProviderTests : IDisposable
         }
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("could not read the record", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(File.Exists(spent), $"{spent} was removed");
@@ -404,7 +404,7 @@ public sealed class SquirrelStagingProviderTests : IDisposable
         ];
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(3, plan.TargetedPaths.Count);
 
@@ -415,7 +415,7 @@ public sealed class SquirrelStagingProviderTests : IDisposable
                 p.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.All(directories, d => Assert.True(Directory.Exists(d), $"{d} was removed"));
@@ -435,13 +435,13 @@ public sealed class SquirrelStagingProviderTests : IDisposable
         var idle = Populate(Path.Combine(StagingRoot, "tempb"));
 
         var provider = CreateProvider(new FakeLiveTreeInspector(busy));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(idle, Assert.Single(plan.TargetedPaths));
         Assert.Contains(plan.ProtectedPaths, p => p.Path == busy && p.PresenceBefore is PathPresence.Present);
         Assert.Contains(plan.Notes, n => n.Message.Contains("installing or updating", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(Directory.Exists(busy), $"{busy} was removed while in use");
@@ -474,13 +474,13 @@ public sealed class SquirrelStagingProviderTests : IDisposable
             started: started);
 
         var provider = CreateProvider(liveTrees);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(idle, Assert.Single(plan.TargetedPaths));
         Assert.Contains(plan.ProtectedPaths, p => p.Path == busy && p.PresenceBefore is PathPresence.Present);
         Assert.Contains(plan.Notes, n => n.Message.Contains("installing or updating", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(Directory.Exists(busy), $"{busy} was removed while an update may have been writing it");
@@ -509,7 +509,7 @@ public sealed class SquirrelStagingProviderTests : IDisposable
             elsewhere,
             started: DateTimeOffset.UtcNow.AddDays(-1));
 
-        var plan = await CreateProvider(liveTrees).PlanAsync();
+        var plan = await CreateProvider(liveTrees).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(staging, Assert.Single(plan.TargetedPaths));
     }
@@ -530,7 +530,7 @@ public sealed class SquirrelStagingProviderTests : IDisposable
             application,
             started: null);
 
-        var plan = await CreateProvider(liveTrees).PlanAsync();
+        var plan = await CreateProvider(liveTrees).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == staging && p.Reason == LiveTreeVeto.UncheckedReason);
@@ -558,7 +558,7 @@ public sealed class SquirrelStagingProviderTests : IDisposable
             started: started));
 
         var policy = await ExploreActionPolicy.ForAsync(
-            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider]);
+            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         var refusal = policy.MayRemove(busy);
         Assert.False(refusal.IsAllowed);
@@ -662,13 +662,13 @@ public sealed class SquirrelStagingProviderTests : IDisposable
         var liveTrees = new FakeLiveTreeInspector().WithProgram("Update", program, _temp.Path, started: started);
 
         var provider = CreateProvider(liveTrees);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(busy, plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == busy && p.PresenceBefore is PathPresence.Present);
         Assert.Contains(idle, plan.TargetedPaths);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(busy), $"{busy} was removed while an update may have been writing it");
         Assert.True(Directory.Exists(staging), "the shared staging folder was removed");
@@ -695,7 +695,7 @@ public sealed class SquirrelStagingProviderTests : IDisposable
             started: DateTimeOffset.UtcNow);
 
         var volumes = new FakeVolumeInventory().With(Path.GetPathRoot(_temp.Path)!, DriveType.Network);
-        var plan = await CreateProvider(liveTrees, volumes).PlanAsync();
+        var plan = await CreateProvider(liveTrees, volumes).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(staging, plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == staging && p.Reason == LiveTreeVeto.UncheckedReason);
@@ -718,7 +718,7 @@ public sealed class SquirrelStagingProviderTests : IDisposable
     {
         var busy = Populate(Path.Combine(StagingRoot, "tempa"));
 
-        var plan = await CreateProvider(new FakeLiveTreeInspector(busy)).PlanAsync();
+        var plan = await CreateProvider(new FakeLiveTreeInspector(busy)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -735,7 +735,7 @@ public sealed class SquirrelStagingProviderTests : IDisposable
         var staging = Populate(Path.Combine(StagingRoot, "tempa"));
 
         var provider = CreateProvider(FakeLiveTreeInspector.CannotTell);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == staging && p.Reason == LiveTreeVeto.UncheckedReason);
@@ -744,7 +744,7 @@ public sealed class SquirrelStagingProviderTests : IDisposable
         // §7.1: Explore refuses what the plan withholds, though the name-shaped declaration
         // recognises it.
         var policy = await ExploreActionPolicy.ForAsync(
-            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider]);
+            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         Assert.False(policy.MayRemove(staging).IsAllowed);
     }
@@ -767,13 +767,13 @@ public sealed class SquirrelStagingProviderTests : IDisposable
         SymbolicLink.ToFile(link, outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("link to somewhere else", StringComparison.Ordinal));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(File.Exists(outside), $"{outside} was removed through the link");
     }
 
@@ -797,14 +797,14 @@ public sealed class SquirrelStagingProviderTests : IDisposable
         var spent = Path.Combine(packages, "Chatterbox-1.0.9007-full.nupkg");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("which build", StringComparison.Ordinal));
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("could not read the record", StringComparison.Ordinal));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(File.Exists(spent), $"{spent} was removed");
     }
 
@@ -827,7 +827,7 @@ public sealed class SquirrelStagingProviderTests : IDisposable
 
         using var denied = new DeniedDirectory(root);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Contains(plan.Notes, n => n.Message.Contains(root, StringComparison.OrdinalIgnoreCase));
@@ -850,7 +850,7 @@ public sealed class SquirrelStagingProviderTests : IDisposable
 
         using var denied = new DeniedDirectory(packages);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.HasUnreadableRoot);
@@ -869,13 +869,13 @@ public sealed class SquirrelStagingProviderTests : IDisposable
         DirectoryLink.Create(kind, StagingRoot, Path.Combine(_temp.Path, "elsewhere"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("link to somewhere else", StringComparison.Ordinal));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(Directory.Exists(outside), $"{outside} was removed through the link");
     }
 
@@ -894,11 +894,11 @@ public sealed class SquirrelStagingProviderTests : IDisposable
         _environment.WithEnvironmentVariable(SquirrelDiscovery.StagingVariable, elsewhere);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(configured, Assert.Single(plan.TargetedPaths));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(Directory.Exists(untouched), $"{untouched} was removed");
     }
 
@@ -938,9 +938,9 @@ public sealed class SquirrelStagingProviderTests : IDisposable
         _environment.WithEnvironmentVariable(SquirrelDiscovery.StagingVariable, "staging");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -957,17 +957,17 @@ public sealed class SquirrelStagingProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
         var root = CreateApplication("Chatterbox", "1.0.9254");
         CreatePackages(root, ["Chatterbox-1.0.9254-full.nupkg"], "Chatterbox-1.0.9007-full.nupkg");
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
         provider.InvalidateCaches();
 
-        Assert.True(await provider.IsPresentAsync());
-        Assert.Single((await provider.PlanAsync()).TargetedPaths);
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Single((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>
@@ -996,11 +996,11 @@ public sealed class SquirrelStagingProviderTests : IDisposable
         var packages = CreatePackages(root, ["Other-2.0.0-full.nupkg"], "Other-1.0.0-full.nupkg");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(
             File.Exists(Path.Combine(packages, "Other-1.0.0-full.nupkg")),
             "a package was removed from a folder that is not a Squirrel application");
@@ -1018,9 +1018,9 @@ public sealed class SquirrelStagingProviderTests : IDisposable
         var idle = Populate(Path.Combine(StagingRoot, "tempb"));
 
         var provider = CreateProvider(new FakeLiveTreeInspector(busy));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var policy = await ExploreActionPolicy.ForAsync(
-            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider]);
+            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         Assert.Contains(provider.ToolRoots, r => r.RecognisesFolder("tempa"));
         Assert.Contains(plan.ProtectedPaths, p => p.Path == busy);
@@ -1046,9 +1046,9 @@ public sealed class SquirrelStagingProviderTests : IDisposable
         using var denied = DeniedDirectory.WithUnreadableAttributes(StagingRoot);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var policy = await ExploreActionPolicy.ForAsync(
-            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider]);
+            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.False(policy.MayRemove(idle).IsAllowed);

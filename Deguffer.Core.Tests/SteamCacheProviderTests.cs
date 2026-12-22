@@ -69,8 +69,8 @@ public sealed class SteamCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -84,9 +84,9 @@ public sealed class SteamCacheProviderTests : IDisposable
         Populate(Path.Combine(LocalRoot, "htmlcache", "Default", "Code Cache"));
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -105,9 +105,9 @@ public sealed class SteamCacheProviderTests : IDisposable
         var httpCache = Populate(Path.Combine(install, "appcache", "httpcache"));
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(httpCache, Assert.Single(plan.TargetedPaths));
 
@@ -188,7 +188,7 @@ public sealed class SteamCacheProviderTests : IDisposable
         }
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var path in mustSurvive.Concat(files))
         {
@@ -197,7 +197,7 @@ public sealed class SteamCacheProviderTests : IDisposable
                 p.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.All(mustSurvive.Concat(profileDirectories), d => Assert.True(Directory.Exists(d), $"{d} was removed"));
@@ -226,11 +226,11 @@ public sealed class SteamCacheProviderTests : IDisposable
         var neighbour = Populate(Path.Combine(inProfile ? LocalRoot : install, name));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(neighbour, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(Directory.Exists(neighbour), $"{neighbour} was removed");
@@ -249,9 +249,9 @@ public sealed class SteamCacheProviderTests : IDisposable
         Directory.CreateDirectory(LocalRoot);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -268,9 +268,9 @@ public sealed class SteamCacheProviderTests : IDisposable
         Directory.CreateDirectory(LocalRoot);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -291,9 +291,9 @@ public sealed class SteamCacheProviderTests : IDisposable
         using var denied = DeniedDirectory.WithUnreadableAttributes(install);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.HasUnreadableRoot);
@@ -319,7 +319,7 @@ public sealed class SteamCacheProviderTests : IDisposable
 
         using var denied = DeniedDirectory.WithUnreadableAttributes(LocalRoot);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("could not work out where Steam is installed", StringComparison.Ordinal));
@@ -339,7 +339,7 @@ public sealed class SteamCacheProviderTests : IDisposable
         DirectoryLink.Create(kind, Path.Combine(install, "appcache", "httpcache"), outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -347,7 +347,7 @@ public sealed class SteamCacheProviderTests : IDisposable
 
         // Executed, or the assertion below could not fail: nothing else in this test deletes
         // anything. Run the plan and the far side of the link is either still there or it is not.
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(Directory.Exists(outside), $"{outside} was removed through the link");
     }
 
@@ -366,11 +366,11 @@ public sealed class SteamCacheProviderTests : IDisposable
             kind, Path.Combine(install, "appcache"), Path.Combine(_temp.Path, "elsewhere"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(Directory.Exists(outside), $"{outside} was removed through the link");
     }
 
@@ -387,14 +387,14 @@ public sealed class SteamCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        await provider.IsPresentAsync();
-        await provider.PlanAsync();
+        await provider.IsPresentAsync(TestContext.Current.CancellationToken);
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         _ = provider.ToolRoots;
 
         Assert.Equal(1, _environment.RegistryReads);
 
         provider.InvalidateCaches();
-        await provider.IsPresentAsync();
+        await provider.IsPresentAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(2, _environment.RegistryReads);
     }

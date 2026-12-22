@@ -81,9 +81,9 @@ public sealed class PoetryCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Equal(0, plan.EstimatedBytes);
     }
@@ -113,7 +113,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
         CreateCache(elsewhere);
 
         var runner = Poetry(elsewhere);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(runner.Invocations, i =>
             i.FileName == PoetryPath && i.Arguments.Contains("config cache-dir", StringComparison.Ordinal));
@@ -134,7 +134,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
         var moved = _temp.CreateDirectory("relocated-environments");
 
         var runner = Poetry(environments: moved);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(
             runner.Invocations,
@@ -149,7 +149,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
         CreateCache();
 
         var runner = Poetry();
-        await CreateProvider(runner).PlanAsync();
+        await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // Without this, Poetry wraps its output in ANSI escapes and they land inside the parsed
         // path and inside the cache names handed back to it.
@@ -168,7 +168,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
             .Responding(PoetryPath, "config", string.Empty, exitCode: 1)
             .Responding(PoetryPath, "cache list", "PyPI");
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(Path.Combine(CacheRoot, "artifacts"), plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.ProtectedPaths, p =>
@@ -193,7 +193,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
             .Responding(PoetryPath, "config virtualenvs.path", Path.Combine(printed, "virtualenvs"), exitCode: 1)
             .Responding(PoetryPath, "cache list", "PyPI");
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(Path.Combine(CacheRoot, "artifacts"), plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain(Path.Combine(printed, "artifacts"), plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -221,7 +221,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
             .Responding(PoetryPath, "config virtualenvs.path", string.Empty, exitCode: 1)
             .Responding(PoetryPath, "cache list", "PyPI");
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n =>
             n.Message.StartsWith($"Poetry reports its cache directory as {LongPath.Display(CacheRoot)}. ", StringComparison.Ordinal)
@@ -233,7 +233,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
     {
         CreateCache();
 
-        var plan = await CreateProvider(Poetry()).PlanAsync();
+        var plan = await CreateProvider(Poetry()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Message ==
             $"Poetry reports its cache directory as {LongPath.Display(CacheRoot)}. Poetry reports its virtual "
@@ -251,7 +251,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
             .Responding(PoetryPath, "config", string.Empty, exitCode: 1)
             .Responding(PoetryPath, "cache list", "PyPI");
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.StartsWith(
@@ -270,7 +270,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
         CreateCache();
 
         var runner = Poetry().Responding(PoetryPath, "cache list", "PyPI", exitCode: 1);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(plan.Steps.OfType<RunCommandStep>(), s =>
             s.Arguments.Contains("cache clear", StringComparison.Ordinal));
@@ -285,7 +285,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
     {
         var (_, _, environments) = CreateCache();
 
-        var plan = await CreateProvider(Poetry()).PlanAsync();
+        var plan = await CreateProvider(Poetry()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(environments, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         // Contains(ancestor, candidate). The question is whether a measured path lies inside the
@@ -305,7 +305,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
     {
         CreateCache();
 
-        var plan = await CreateProvider(Poetry()).PlanAsync();
+        var plan = await CreateProvider(Poetry()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(CacheRoot, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.ProtectedPaths, p =>
@@ -324,7 +324,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
         Directory.CreateDirectory(unknown);
         File.WriteAllBytes(Path.Combine(unknown, "payload.bin"), new byte[4096]);
 
-        var plan = await CreateProvider(Poetry()).PlanAsync();
+        var plan = await CreateProvider(Poetry()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(unknown, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n =>
@@ -346,7 +346,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
     {
         CreateCache();
 
-        var plan = await CreateProvider(Poetry()).PlanAsync();
+        var plan = await CreateProvider(Poetry()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n =>
             n.Message.Contains("Leaving 'virtualenvs' alone", StringComparison.Ordinal)
@@ -363,7 +363,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
     {
         var (artifacts, _, _) = CreateCache();
 
-        var plan = await CreateProvider(Poetry()).PlanAsync();
+        var plan = await CreateProvider(Poetry()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.Single(plan.Steps.OfType<DeleteDirectoryStep>());
         Assert.Equal(artifacts, step.Path, StringComparer.OrdinalIgnoreCase);
@@ -378,7 +378,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
         File.WriteAllBytes(Path.Combine(repositories, "private-index", "metadata.json"), new byte[1024]);
 
         var runner = Poetry().Responding(PoetryPath, "cache list", "PyPI\nprivate-index");
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var commands = plan.Steps.OfType<RunCommandStep>().ToList();
 
@@ -424,7 +424,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
 
         using var denied = DeniedDirectory.WithUnreadableAttributes(pypi);
 
-        var plan = await CreateProvider(Poetry()).PlanAsync();
+        var plan = await CreateProvider(Poetry()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps.OfType<RunCommandStep>());
         Assert.True(plan.HasUnreadableRoot);
@@ -447,7 +447,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
     {
         CreateCache();
 
-        var plan = await CreateProvider(Poetry()).PlanAsync();
+        var plan = await CreateProvider(Poetry()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.All(
             plan.Steps.OfType<RunCommandStep>(),
@@ -463,7 +463,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
     {
         CreateCache();
 
-        var plan = await CreateProvider(Poetry()).PlanAsync();
+        var plan = await CreateProvider(Poetry()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(
             Path.Combine(CacheRoot, "cache"), plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -483,7 +483,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
         Directory.CreateDirectory(Path.Combine(repositories, "odd name"));
 
         var runner = Poetry().Responding(PoetryPath, "cache list", "PyPI\nodd name");
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var command = Assert.Single(plan.Steps.OfType<RunCommandStep>());
         Assert.Equal(PoetryPath, command.FileName);
@@ -507,7 +507,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
         var (_, repositories, _) = CreateCache();
 
         var runner = Poetry().Responding(PoetryPath, "cache list", $"PyPI\n{name}");
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var command = Assert.Single(plan.Steps.OfType<RunCommandStep>());
         Assert.Equal(PoetryPath, command.FileName);
@@ -529,7 +529,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
         CreateCache();
 
         var runner = Poetry(environments: CacheRoot);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -545,7 +545,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
         Directory.CreateDirectory(inside);
 
         var runner = Poetry(environments: inside);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(artifacts, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n =>
@@ -570,7 +570,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
         CreateCache();
 
         var runner = Poetry(environments: Path.Combine(CacheRoot, "cache"));
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps.OfType<RunCommandStep>());
         Assert.Contains(plan.Notes, n =>
@@ -589,17 +589,17 @@ public sealed class PoetryCacheProviderTests : IDisposable
         var (artifacts, _, _) = CreateCache();
         Directory.CreateDirectory(Path.Combine(artifacts, "envs"));
 
-        var whole = await CreateProvider(Poetry(environments: _letter), CacheThroughLetter).PlanAsync();
+        var whole = await CreateProvider(Poetry(environments: _letter), CacheThroughLetter).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(whole.Steps);
         Assert.Contains(whole.Notes, n => n.Message.Contains("leaving the whole of", StringComparison.Ordinal));
 
-        var child = await CreateProvider(Poetry(environments: Path.Join(_letter, "artifacts", "envs")), CacheThroughLetter).PlanAsync();
+        var child = await CreateProvider(Poetry(environments: Path.Join(_letter, "artifacts", "envs")), CacheThroughLetter).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(artifacts, child.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(child.ProtectedPaths, p => p.Path.Equals(artifacts, StringComparison.OrdinalIgnoreCase));
 
-        var repositories = await CreateProvider(Poetry(environments: Path.Join(_letter, "cache")), CacheThroughLetter).PlanAsync();
+        var repositories = await CreateProvider(Poetry(environments: Path.Join(_letter, "cache")), CacheThroughLetter).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(repositories.Steps.OfType<RunCommandStep>());
         Assert.Contains(repositories.Notes, n => n.Message.Contains("same tree as its own repository cache", StringComparison.Ordinal));
@@ -614,7 +614,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
     {
         var (artifacts, _, _) = CreateCache();
 
-        var plan = await CreateProvider(Poetry(environments: Path.Join(_letter, "virtualenvs")), CacheThroughLetter).PlanAsync();
+        var plan = await CreateProvider(Poetry(environments: Path.Join(_letter, "virtualenvs")), CacheThroughLetter).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(artifacts, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.NotEmpty(plan.Steps.OfType<RunCommandStep>());
@@ -629,7 +629,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
         Directory.CreateDirectory(Path.Combine(_environment.LocalAppData, "pypoetry"));
         SymbolicLink.ToDirectory(CacheRoot, real);
 
-        var plan = await CreateProvider(Poetry()).PlanAsync();
+        var plan = await CreateProvider(Poetry()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -643,7 +643,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
         Directory.Delete(Path.Combine(CacheRoot, "artifacts"), recursive: true);
         SymbolicLink.ToDirectory(Path.Combine(CacheRoot, "artifacts"), _temp.CreateDirectory("far-side"));
 
-        var plan = await CreateProvider(Poetry()).PlanAsync();
+        var plan = await CreateProvider(Poetry()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps.OfType<DeleteDirectoryStep>());
         Assert.Contains(plan.Notes, n =>
@@ -673,8 +673,8 @@ public sealed class PoetryCacheProviderTests : IDisposable
         var runner = Poetry();
         var provider = CreateProvider(runner);
 
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(artifacts));
@@ -705,7 +705,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
         var (_, _, environments) = CreateCache();
         var moved = _temp.CreateDirectory("relocated-environments");
 
-        var plan = await CreateProvider(Poetry(environments: moved)).PlanAsync();
+        var plan = await CreateProvider(Poetry(environments: moved)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(environments, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
@@ -718,15 +718,15 @@ public sealed class PoetryCacheProviderTests : IDisposable
         var (_, _, environments) = CreateCache();
 
         var provider = CreateProvider(Poetry());
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
 
         // Simulate the over-broad rule §5.6 exists to catch: clearing the cache took the
         // environments with it.
         Directory.Delete(environments, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c =>
@@ -745,7 +745,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
         var runner = Poetry(first);
         var provider = CreateProvider(runner);
 
-        var before = await provider.PlanAsync();
+        var before = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Contains(Path.Combine(first, "artifacts"), before.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
         // POETRY_CACHE_DIR moved between scans; the planner invalidates before replanning.
@@ -753,7 +753,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
             .Responding(PoetryPath, "config virtualenvs.path", Path.Combine(moved, "virtualenvs"));
         provider.InvalidateCaches();
 
-        var after = await provider.PlanAsync();
+        var after = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(Path.Combine(moved, "artifacts"), after.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain(Path.Combine(first, "artifacts"), after.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -779,7 +779,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
         var provider = new PoetryCacheProvider(
             _environment, Poetry(), FakeProcessInspector.NothingRunning, walked);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n =>
             n.Message.StartsWith("Scanned by walking directories", StringComparison.Ordinal));
@@ -796,7 +796,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
 
         var provider = new PoetryCacheProvider(
             _environment, Poetry(), new FakeProcessInspector("poetry"));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning);
     }
@@ -806,7 +806,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
     {
         _environment.WithExecutable("poetry");
 
-        var plan = await CreateProvider(Poetry()).PlanAsync();
+        var plan = await CreateProvider(Poetry()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains("does not exist yet", StringComparison.Ordinal));
@@ -817,7 +817,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
     {
         Directory.CreateDirectory(CacheRoot);
 
-        var plan = await CreateProvider(Poetry()).PlanAsync();
+        var plan = await CreateProvider(Poetry()).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.False(plan.WasNotExamined);
@@ -839,7 +839,7 @@ public sealed class PoetryCacheProviderTests : IDisposable
 
         var provider = CreateProvider(Poetry(cache, environments));
         var policy = await ExploreActionPolicy.ForAsync(
-            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider]);
+            new FakeSystemDirectories(_temp.Path), _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         Assert.NotEqual(provider.DefaultCacheRoot, cache);
 

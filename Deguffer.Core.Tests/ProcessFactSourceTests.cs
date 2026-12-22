@@ -272,8 +272,8 @@ public sealed class ProcessFactSourceTests
         var calls = new FakeProcessCalls().With(new FakeProcess { ProcessId = Picked });
         var source = new ProcessFactSource(calls, new FakeWindowCalls());
 
-        source.Read(Picked, FakeProcess.Created, CancellationToken.None);
-        source.Read(Picked, FakeProcess.Created, CancellationToken.None);
+        source.Read(Picked, FakeProcess.Created, TestContext.Current.CancellationToken);
+        source.Read(Picked, FakeProcess.Created, TestContext.Current.CancellationToken);
 
         Assert.Equal(1, calls.OwnReads);
     }
@@ -289,11 +289,11 @@ public sealed class ProcessFactSourceTests
         calls.With(new FakeProcess { ProcessId = Picked });
         var source = new ProcessFactSource(calls, new FakeWindowCalls());
 
-        Assert.Equal(Answer.Unreadable, source.Read(Picked, FakeProcess.Created, CancellationToken.None).AsOwnAccount);
+        Assert.Equal(Answer.Unreadable, source.Read(Picked, FakeProcess.Created, TestContext.Current.CancellationToken).AsOwnAccount);
 
         calls.OwnFacts = new OwnProcess(FakeProcessCalls.OwnSession, FakeProcessCalls.OwnUser, FakeProcessCalls.Medium);
 
-        Assert.Equal(Answer.Yes, source.Read(Picked, FakeProcess.Created, CancellationToken.None).AsOwnAccount);
+        Assert.Equal(Answer.Yes, source.Read(Picked, FakeProcess.Created, TestContext.Current.CancellationToken).AsOwnAccount);
         Assert.Equal(2, calls.OwnReads);
     }
 
@@ -317,7 +317,7 @@ public sealed class ProcessFactSourceTests
     public void AnIdentifierBelowOneIsRefused(int processId) =>
         Assert.Throws<ArgumentOutOfRangeException>(
             () => new ProcessFactSource(new FakeProcessCalls(), new FakeWindowCalls())
-                .Read(processId, FakeProcess.Created, CancellationToken.None));
+                .Read(processId, FakeProcess.Created, TestContext.Current.CancellationToken));
 
     /// <summary>The window survey is of the picked process, and its windows arrive with their classes.</summary>
     [Fact]
@@ -369,5 +369,5 @@ public sealed class ProcessFactSourceTests
 
     private static ProcessFacts Read(FakeProcessCalls processes, FakeWindowCalls? windows = null) =>
         new ProcessFactSource(processes, windows ?? new FakeWindowCalls())
-            .Read(Picked, FakeProcess.Created, CancellationToken.None);
+            .Read(Picked, FakeProcess.Created, TestContext.Current.CancellationToken);
 }

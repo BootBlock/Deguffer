@@ -303,9 +303,9 @@ public sealed class SpeculativeBuildPriorityTests : IDisposable
         var scanner = new DirectoryScanner(sources, tuning: RouteTuners.Table);
         using var walking = scanner.Walking(path);
 
-        var measuring = scanner.MeasureAsync(path).AsTask();
+        var measuring = scanner.MeasureAsync(path, ct: TestContext.Current.CancellationToken).AsTask();
         sources.Release();
-        var result = await measuring.WaitAsync(Bound);
+        var result = await measuring.WaitAsync(Bound, TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.MasterFileTable, result.Strategy);
         Assert.Empty(sources.Opened!.Priorities);
@@ -435,7 +435,7 @@ public sealed class SpeculativeBuildPriorityTests : IDisposable
 
         try
         {
-            var result = await scanner.MeasureAsync(path).AsTask().WaitAsync(Bound);
+            var result = await scanner.MeasureAsync(path, ct: TestContext.Current.CancellationToken).AsTask().WaitAsync(Bound, TestContext.Current.CancellationToken);
 
             Assert.Equal(ScanStrategy.ParallelEnumeration, result.Strategy);
             Assert.Empty(sources.Opened!.Priorities);
@@ -459,7 +459,7 @@ public sealed class SpeculativeBuildPriorityTests : IDisposable
 
         try
         {
-            var result = await scanner.MeasureAsync(path).AsTask().WaitAsync(Bound);
+            var result = await scanner.MeasureAsync(path, ct: TestContext.Current.CancellationToken).AsTask().WaitAsync(Bound, TestContext.Current.CancellationToken);
 
             Assert.Equal(ScanStrategy.ParallelEnumeration, result.Strategy);
             Assert.Equal([ReadPriority.Low, ReadPriority.Normal], sources.Opened!.Priorities);
@@ -482,7 +482,7 @@ public sealed class SpeculativeBuildPriorityTests : IDisposable
         var scanner = new DirectoryScanner(sources, tuning: RouteTuners.Auto);
         using var other = scanner.Walking(_temp.CreateDirectory("other"));
 
-        var measuring = scanner.MeasureAsync(path).AsTask();
+        var measuring = scanner.MeasureAsync(path, ct: TestContext.Current.CancellationToken).AsTask();
 
         try
         {
@@ -495,7 +495,7 @@ public sealed class SpeculativeBuildPriorityTests : IDisposable
             sources.Release();
         }
 
-        Assert.Equal(ScanStrategy.MasterFileTable, (await measuring.WaitAsync(Bound)).Strategy);
+        Assert.Equal(ScanStrategy.MasterFileTable, (await measuring.WaitAsync(Bound, TestContext.Current.CancellationToken)).Strategy);
     }
 
     /// <summary>The same for a search of a source folder whose root the walk cannot list.</summary>
@@ -512,7 +512,7 @@ public sealed class SpeculativeBuildPriorityTests : IDisposable
         var discovery = new SourceDirectoryDiscovery(scanner, new FakeVolumeInventory());
         discovery.Include(["obj"]);
 
-        var finding = discovery.FindAsync([new SourceRoot(root)]);
+        var finding = discovery.FindAsync([new SourceRoot(root)], TestContext.Current.CancellationToken);
 
         try
         {
@@ -525,7 +525,7 @@ public sealed class SpeculativeBuildPriorityTests : IDisposable
             sources.Release();
         }
 
-        Assert.Equal([Path.Combine(root, "Example", "obj")], (await finding.WaitAsync(Bound)).Candidates);
+        Assert.Equal([Path.Combine(root, "Example", "obj")], (await finding.WaitAsync(Bound, TestContext.Current.CancellationToken)).Candidates);
     }
 
     /// <summary>
@@ -547,17 +547,17 @@ public sealed class SpeculativeBuildPriorityTests : IDisposable
 
         try
         {
-            await scanner.MeasureAsync(path).AsTask().WaitAsync(Bound);
+            await scanner.MeasureAsync(path, ct: TestContext.Current.CancellationToken).AsTask().WaitAsync(Bound, TestContext.Current.CancellationToken);
             Assert.Equal([ReadPriority.Low], sources.Opened!.Priorities);
             preferences.Current = AppPreferences.Default with { Scanning = ScanPreferences.Default with { Route = ScanRoute.Table } };
 
-            var measuring = scanner.MeasureManyAsync([new ScanRequest(path)]).AsTask();
+            var measuring = scanner.MeasureManyAsync([new ScanRequest(path)], ct: TestContext.Current.CancellationToken).AsTask();
 
             await WaitUntil(() => sources.Opened?.Priorities.Count == 2);
             Assert.Equal([ReadPriority.Low, ReadPriority.Normal], sources.Opened!.Priorities);
 
             sources.Release();
-            Assert.Equal(ScanStrategy.MasterFileTable, (await measuring.WaitAsync(Bound))[0].Strategy);
+            Assert.Equal(ScanStrategy.MasterFileTable, (await measuring.WaitAsync(Bound, TestContext.Current.CancellationToken))[0].Strategy);
         }
         finally
         {
@@ -578,8 +578,8 @@ public sealed class SpeculativeBuildPriorityTests : IDisposable
 
         try
         {
-            await scanner.MeasureAsync(path).AsTask().WaitAsync(Bound);
-            await scanner.MeasureAsync(AbsentElsewhere(path)).AsTask().WaitAsync(Bound);
+            await scanner.MeasureAsync(path, ct: TestContext.Current.CancellationToken).AsTask().WaitAsync(Bound, TestContext.Current.CancellationToken);
+            await scanner.MeasureAsync(AbsentElsewhere(path), ct: TestContext.Current.CancellationToken).AsTask().WaitAsync(Bound, TestContext.Current.CancellationToken);
 
             Assert.Equal([ReadPriority.Low, ReadPriority.Normal, ReadPriority.Low, ReadPriority.Normal], sources.Opened!.Priorities);
         }
@@ -599,8 +599,8 @@ public sealed class SpeculativeBuildPriorityTests : IDisposable
 
         try
         {
-            await scanner.MeasureAsync(path).AsTask().WaitAsync(Bound);
-            await scanner.MeasureFromDiskAsync([new ScanRequest(AbsentElsewhere(path))]).AsTask().WaitAsync(Bound);
+            await scanner.MeasureAsync(path, ct: TestContext.Current.CancellationToken).AsTask().WaitAsync(Bound, TestContext.Current.CancellationToken);
+            await scanner.MeasureFromDiskAsync([new ScanRequest(AbsentElsewhere(path))], TestContext.Current.CancellationToken).AsTask().WaitAsync(Bound, TestContext.Current.CancellationToken);
 
             Assert.Equal([ReadPriority.Low, ReadPriority.Normal, ReadPriority.Low, ReadPriority.Normal], sources.Opened!.Priorities);
         }
@@ -622,7 +622,7 @@ public sealed class SpeculativeBuildPriorityTests : IDisposable
         var discovery = new SourceDirectoryDiscovery(scanner, new FakeVolumeInventory());
         discovery.Include(["obj"]);
 
-        await discovery.FindAsync([new SourceRoot(root)]).WaitAsync(Bound);
+        await discovery.FindAsync([new SourceRoot(root)], TestContext.Current.CancellationToken).WaitAsync(Bound, TestContext.Current.CancellationToken);
 
         Assert.Equal(["need " + root, "find " + root, "walk " + root, "walked " + root], scanner.Calls);
     }

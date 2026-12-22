@@ -26,7 +26,7 @@ public sealed class LargestFilesTests
     {
         var tree = Tree();
 
-        var ranking = LargestFiles.Find(tree, tree.RootNode, Everything, Now, limit: 3);
+        var ranking = LargestFiles.Find(tree, tree.RootNode, Everything, Now, limit: 3, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(["big.vhdx", "game.iso", "trip.mp4"], Names(tree, ranking));
         Assert.DoesNotContain(ranking.Files, tree.IsDirectory);
@@ -39,7 +39,7 @@ public sealed class LargestFilesTests
     {
         var tree = Tree();
 
-        var ranking = LargestFiles.Find(tree, tree.RootNode, Everything, Now);
+        var ranking = LargestFiles.Find(tree, tree.RootNode, Everything, Now, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             ["big.vhdx", "game.iso", "trip.mp4", "clip.mkv", "setup.exe", "save.dat", "notes.txt"],
@@ -54,7 +54,7 @@ public sealed class LargestFilesTests
         var tree = Tree();
         var videos = Child(tree, tree.RootNode, "Videos");
 
-        var ranking = LargestFiles.Find(tree, videos, Everything, Now);
+        var ranking = LargestFiles.Find(tree, videos, Everything, Now, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(["trip.mp4", "clip.mkv"], Names(tree, ranking));
     }
@@ -68,7 +68,7 @@ public sealed class LargestFilesTests
     {
         var tree = Tree();
 
-        var ranking = LargestFiles.Find(tree, tree.RootNode, new FileFilter(Name: "*.iso"), Now);
+        var ranking = LargestFiles.Find(tree, tree.RootNode, new FileFilter(Name: "*.iso"), Now, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(["game.iso"], Names(tree, ranking));
     }
@@ -87,7 +87,7 @@ public sealed class LargestFilesTests
     {
         var tree = Tree();
 
-        Assert.Equal(expected, Names(tree, LargestFiles.Find(tree, tree.RootNode, new FileFilter(Name: name), Now)));
+        Assert.Equal(expected, Names(tree, LargestFiles.Find(tree, tree.RootNode, new FileFilter(Name: name), Now, ct: TestContext.Current.CancellationToken)));
     }
 
     /// <summary>A wildcard matches the whole name, so text after the extension stops it matching.</summary>
@@ -96,7 +96,7 @@ public sealed class LargestFilesTests
     {
         var tree = Tree();
 
-        Assert.Empty(LargestFiles.Find(tree, tree.RootNode, new FileFilter(Name: "*.is"), Now).Files);
+        Assert.Empty(LargestFiles.Find(tree, tree.RootNode, new FileFilter(Name: "*.is"), Now, ct: TestContext.Current.CancellationToken).Files);
     }
 
     [Theory]
@@ -111,7 +111,7 @@ public sealed class LargestFilesTests
         var tree = Tree();
 
         Assert.Equal(
-            expected, Names(tree, LargestFiles.Find(tree, tree.RootNode, new FileFilter(Category: category), Now)));
+            expected, Names(tree, LargestFiles.Find(tree, tree.RootNode, new FileFilter(Category: category), Now, ct: TestContext.Current.CancellationToken)));
     }
 
     /// <summary>The minimum is inclusive: a file of exactly that size is listed.</summary>
@@ -120,7 +120,7 @@ public sealed class LargestFilesTests
     {
         var tree = Tree();
 
-        var ranking = LargestFiles.Find(tree, tree.RootNode, new FileFilter(MinimumBytes: 4_000), Now);
+        var ranking = LargestFiles.Find(tree, tree.RootNode, new FileFilter(MinimumBytes: 4_000), Now, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(["big.vhdx", "game.iso", "trip.mp4"], Names(tree, ranking));
     }
@@ -135,7 +135,7 @@ public sealed class LargestFilesTests
     {
         var tree = Tree();
 
-        var ranking = LargestFiles.Find(tree, tree.RootNode, new FileFilter(UnwrittenFor: FileAge.TwoYears), Now);
+        var ranking = LargestFiles.Find(tree, tree.RootNode, new FileFilter(UnwrittenFor: FileAge.TwoYears), Now, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(["big.vhdx", "game.iso"], Names(tree, ranking));
     }
@@ -150,7 +150,7 @@ public sealed class LargestFilesTests
         var tree = Tree();
 
         Assert.Equal(
-            expected, Names(tree, LargestFiles.Find(tree, tree.RootNode, new FileFilter(UnwrittenFor: age), Now)));
+            expected, Names(tree, LargestFiles.Find(tree, tree.RootNode, new FileFilter(UnwrittenFor: age), Now, ct: TestContext.Current.CancellationToken)));
     }
 
     /// <summary>
@@ -176,7 +176,7 @@ public sealed class LargestFilesTests
         var tree = builder.Build(ExploreChildOrder.BySize);
         var filter = new FileFilter("*.iso*", FileCategory.DiskImages, MinimumBytes: 1_000, FileAge.OneYear);
 
-        Assert.Equal(["wanted.iso"], Names(tree, LargestFiles.Find(tree, tree.RootNode, filter, Now)));
+        Assert.Equal(["wanted.iso"], Names(tree, LargestFiles.Find(tree, tree.RootNode, filter, Now, ct: TestContext.Current.CancellationToken)));
     }
 
     /// <summary>Two files of one size are listed in the same order every time the same tree is asked.</summary>
@@ -189,7 +189,7 @@ public sealed class LargestFilesTests
 
         var tree = builder.Build(ExploreChildOrder.BySize);
 
-        var ranking = LargestFiles.Find(tree, tree.RootNode, Everything, Now, limit: 4);
+        var ranking = LargestFiles.Find(tree, tree.RootNode, Everything, Now, limit: 4, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([first, first + 1, first + 2, first + 3], ranking.Files);
     }
@@ -204,9 +204,9 @@ public sealed class LargestFilesTests
         var tree = Tree();
         var filter = new FileFilter(Name: "i");
 
-        var first = LargestFiles.Find(tree, tree.RootNode, filter, Now);
+        var first = LargestFiles.Find(tree, tree.RootNode, filter, Now, ct: TestContext.Current.CancellationToken);
 
-        Assert.Same(first, LargestFiles.Find(tree, tree.RootNode, filter with { }, Now, previous: first));
+        Assert.Same(first, LargestFiles.Find(tree, tree.RootNode, filter with { }, Now, previous: first, ct: TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -218,12 +218,12 @@ public sealed class LargestFilesTests
     public void ANarrowerFilterOverACompleteAnswerMakesNoPass()
     {
         var tree = ManyFiles(10_000);
-        var wide = LargestFiles.Find(tree, tree.RootNode, new FileFilter(Category: FileCategory.Archives), Now, limit: 20_000);
+        var wide = LargestFiles.Find(tree, tree.RootNode, new FileFilter(Category: FileCategory.Archives), Now, limit: 20_000, ct: TestContext.Current.CancellationToken);
         var narrow = new FileFilter(Category: FileCategory.Archives, MinimumBytes: 9_000);
 
         var reused = LargestFiles.Find(tree, tree.RootNode, narrow, Now, limit: 20_000, previous: wide, ct: Cancelled());
 
-        Assert.Equal(LargestFiles.Find(tree, tree.RootNode, narrow, Now, limit: 20_000).Files, reused.Files);
+        Assert.Equal(LargestFiles.Find(tree, tree.RootNode, narrow, Now, limit: 20_000, ct: TestContext.Current.CancellationToken).Files, reused.Files);
         Assert.Equal(500, reused.Matched);
         Assert.Throws<OperationCanceledException>(
             () => LargestFiles.Find(tree, tree.RootNode, narrow, Now, limit: 20_000, ct: Cancelled()));
@@ -237,11 +237,11 @@ public sealed class LargestFilesTests
     public void AHigherMinimumThatDropsAListedFileReusesACutAnswer()
     {
         var tree = ManyFiles(10_000);
-        var cut = LargestFiles.Find(tree, tree.RootNode, Everything, Now, limit: 100);
+        var cut = LargestFiles.Find(tree, tree.RootNode, Everything, Now, limit: 100, ct: TestContext.Current.CancellationToken);
         var raised = new FileFilter(MinimumBytes: 9_950);
 
         var reused = LargestFiles.Find(tree, tree.RootNode, raised, Now, limit: 100, previous: cut, ct: Cancelled());
-        var fresh = LargestFiles.Find(tree, tree.RootNode, raised, Now, limit: 100);
+        var fresh = LargestFiles.Find(tree, tree.RootNode, raised, Now, limit: 100, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(fresh.Files, reused.Files);
         Assert.Equal(fresh.Matched, reused.Matched);
@@ -256,13 +256,13 @@ public sealed class LargestFilesTests
     public void AHigherMinimumThatDropsNothingFromACutAnswerMakesAPass()
     {
         var tree = ManyFiles(10_000);
-        var cut = LargestFiles.Find(tree, tree.RootNode, Everything, Now, limit: 100);
+        var cut = LargestFiles.Find(tree, tree.RootNode, Everything, Now, limit: 100, ct: TestContext.Current.CancellationToken);
         var raised = new FileFilter(MinimumBytes: 5_000);
 
         Assert.Throws<OperationCanceledException>(
             () => LargestFiles.Find(tree, tree.RootNode, raised, Now, limit: 100, previous: cut, ct: Cancelled()));
 
-        var answered = LargestFiles.Find(tree, tree.RootNode, raised, Now, limit: 100, previous: cut);
+        var answered = LargestFiles.Find(tree, tree.RootNode, raised, Now, limit: 100, previous: cut, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(5_001, answered.Matched);
         Assert.Equal(cut.Files, answered.Files);
@@ -276,12 +276,12 @@ public sealed class LargestFilesTests
     public void ANarrowerTypeOverACutAnswerMakesAPass()
     {
         var tree = ManyFiles(10_000);
-        var cut = LargestFiles.Find(tree, tree.RootNode, Everything, Now, limit: 100);
+        var cut = LargestFiles.Find(tree, tree.RootNode, Everything, Now, limit: 100, ct: TestContext.Current.CancellationToken);
         var archives = new FileFilter(Category: FileCategory.Archives);
 
-        var answered = LargestFiles.Find(tree, tree.RootNode, archives, Now, limit: 100, previous: cut);
+        var answered = LargestFiles.Find(tree, tree.RootNode, archives, Now, limit: 100, previous: cut, ct: TestContext.Current.CancellationToken);
 
-        Assert.Equal(LargestFiles.Find(tree, tree.RootNode, archives, Now, limit: 100).Files, answered.Files);
+        Assert.Equal(LargestFiles.Find(tree, tree.RootNode, archives, Now, limit: 100, ct: TestContext.Current.CancellationToken).Files, answered.Files);
         Assert.Equal(100, answered.Files.Count);
         Assert.Equal(5_000, answered.Matched);
     }
@@ -299,7 +299,7 @@ public sealed class LargestFilesTests
         string? name, FileCategory? category, FileAge age, string? laterName, FileCategory? laterCategory, FileAge laterAge)
     {
         var tree = ManyFiles(10_000);
-        var complete = LargestFiles.Find(tree, tree.RootNode, new FileFilter(name, category, 0, age), Now, limit: 20_000);
+        var complete = LargestFiles.Find(tree, tree.RootNode, new FileFilter(name, category, 0, age), Now, limit: 20_000, ct: TestContext.Current.CancellationToken);
         var later = new FileFilter(laterName, laterCategory, 0, laterAge);
 
         Assert.True(complete.IsComplete);
@@ -316,16 +316,16 @@ public sealed class LargestFilesTests
     public void LongerTextOverACompleteAnswerMakesNoPassAndAWildcardDoes()
     {
         var tree = ManyFiles(10_000);
-        var one = LargestFiles.Find(tree, tree.RootNode, new FileFilter(Name: "1"), Now, limit: 20_000);
+        var one = LargestFiles.Find(tree, tree.RootNode, new FileFilter(Name: "1"), Now, limit: 20_000, ct: TestContext.Current.CancellationToken);
         var twelve = new FileFilter(Name: "12");
 
         var reused = LargestFiles.Find(tree, tree.RootNode, twelve, Now, limit: 20_000, previous: one, ct: Cancelled());
 
         Assert.True(one.IsComplete);
-        Assert.Equal(LargestFiles.Find(tree, tree.RootNode, twelve, Now, limit: 20_000).Files, reused.Files);
+        Assert.Equal(LargestFiles.Find(tree, tree.RootNode, twelve, Now, limit: 20_000, ct: TestContext.Current.CancellationToken).Files, reused.Files);
         Assert.NotEmpty(reused.Files);
 
-        var wildcard = LargestFiles.Find(tree, tree.RootNode, new FileFilter(Name: "*1"), Now, limit: 20_000);
+        var wildcard = LargestFiles.Find(tree, tree.RootNode, new FileFilter(Name: "*1"), Now, limit: 20_000, ct: TestContext.Current.CancellationToken);
 
         Assert.Throws<OperationCanceledException>(
             () => LargestFiles.Find(
@@ -350,11 +350,11 @@ public sealed class LargestFilesTests
     public void ALongerAgeOverACompleteAnswerMakesNoPass()
     {
         var tree = ManyFiles(10_000);
-        var oneYear = LargestFiles.Find(tree, tree.RootNode, new FileFilter(UnwrittenFor: FileAge.OneYear), Now, limit: 20_000);
+        var oneYear = LargestFiles.Find(tree, tree.RootNode, new FileFilter(UnwrittenFor: FileAge.OneYear), Now, limit: 20_000, ct: TestContext.Current.CancellationToken);
         var twoYears = new FileFilter(UnwrittenFor: FileAge.TwoYears);
 
         var reused = LargestFiles.Find(tree, tree.RootNode, twoYears, Now, limit: 20_000, previous: oneYear, ct: Cancelled());
-        var fresh = LargestFiles.Find(tree, tree.RootNode, twoYears, Now, limit: 20_000);
+        var fresh = LargestFiles.Find(tree, tree.RootNode, twoYears, Now, limit: 20_000, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(fresh.Files, reused.Files);
         Assert.NotEmpty(reused.Files);
@@ -366,7 +366,7 @@ public sealed class LargestFilesTests
     public void AWiderFilterMakesAPass()
     {
         var tree = ManyFiles(10_000);
-        var narrow = LargestFiles.Find(tree, tree.RootNode, new FileFilter(MinimumBytes: 9_000), Now, limit: 20_000);
+        var narrow = LargestFiles.Find(tree, tree.RootNode, new FileFilter(MinimumBytes: 9_000), Now, limit: 20_000, ct: TestContext.Current.CancellationToken);
 
         Assert.Throws<OperationCanceledException>(
             () => LargestFiles.Find(tree, tree.RootNode, Everything, Now, limit: 20_000, previous: narrow, ct: Cancelled()));
@@ -378,12 +378,12 @@ public sealed class LargestFilesTests
     {
         var tree = Tree();
         var other = Tree();
-        var first = LargestFiles.Find(tree, tree.RootNode, Everything, Now);
+        var first = LargestFiles.Find(tree, tree.RootNode, Everything, Now, ct: TestContext.Current.CancellationToken);
 
-        Assert.NotSame(first, LargestFiles.Find(other, other.RootNode, Everything, Now, previous: first));
+        Assert.NotSame(first, LargestFiles.Find(other, other.RootNode, Everything, Now, previous: first, ct: TestContext.Current.CancellationToken));
         Assert.NotSame(
             first,
-            LargestFiles.Find(tree, Child(tree, tree.RootNode, "Videos"), Everything, Now, previous: first));
+            LargestFiles.Find(tree, Child(tree, tree.RootNode, "Videos"), Everything, Now, previous: first, ct: TestContext.Current.CancellationToken));
     }
 
     /// <summary>

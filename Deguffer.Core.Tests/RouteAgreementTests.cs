@@ -43,8 +43,8 @@ public class RouteAgreementTests
                 new TreeDirectory("no-entries")),
             new TreeDirectory("sha512", new TreeFile("c.tgz", 1234))));
 
-        var walked = await Walking().MeasureAsync(path);
-        var indexed = await Indexing(path, fixture).MeasureAsync(path);
+        var walked = await Walking().MeasureAsync(path, ct: TestContext.Current.CancellationToken);
+        var indexed = await Indexing(path, fixture).MeasureAsync(path, ct: TestContext.Current.CancellationToken);
 
         // The routes have to have been different ones, or this compares a number with itself.
         Assert.Equal(ScanStrategy.ParallelEnumeration, walked.Strategy);
@@ -84,8 +84,8 @@ public class RouteAgreementTests
             (Path.Combine(path, "venv"), 4096 + 100, 3),
         })
         {
-            var walked = await Walking().MeasureAsync(measured);
-            var indexed = await Indexing(path, fixture).MeasureAsync(measured);
+            var walked = await Walking().MeasureAsync(measured, ct: TestContext.Current.CancellationToken);
+            var indexed = await Indexing(path, fixture).MeasureAsync(measured, ct: TestContext.Current.CancellationToken);
 
             Assert.Equal(ScanStrategy.ParallelEnumeration, walked.Strategy);
             Assert.Equal(ScanStrategy.MasterFileTable, indexed.Strategy);
@@ -119,8 +119,8 @@ public class RouteAgreementTests
 
         using var source = fixture.Build();
 
-        var walked = WalkExploreReader.Read(path, ScanTuner.Shipped, OccupancyProbe.Default, progress: null, TimeProvider.System, default);
-        var indexed = MftExploreReader.Read(source, path[..3], [], TableTuning.Default, progress: null, default).Tree!;
+        var walked = WalkExploreReader.Read(path, ScanTuner.Shipped, OccupancyProbe.Default, progress: null, TimeProvider.System, TestContext.Current.CancellationToken);
+        var indexed = MftExploreReader.Read(source, path[..3], [], TableTuning.Default, progress: null, TestContext.Current.CancellationToken).Tree!;
 
         var walkedSizes = SizesByPath(walked, walked.RootNode);
         var indexedSizes = SizesByPath(indexed, TreeNodes.At(indexed, path));
@@ -176,8 +176,8 @@ public class RouteAgreementTests
             KeepRoot: true,
             [Path.Combine(path, "live-session"), Path.Combine(path, "Adobe", "Disk Cache")]);
 
-        var walked = await Walking().MeasureAsync(path, MinimumAge.Off, bounds);
-        var indexed = await Indexing(path, fixture).MeasureAsync(path, MinimumAge.Off, bounds);
+        var walked = await Walking().MeasureAsync(path, MinimumAge.Off, bounds, ct: TestContext.Current.CancellationToken);
+        var indexed = await Indexing(path, fixture).MeasureAsync(path, MinimumAge.Off, bounds, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.ParallelEnumeration, walked.Strategy);
         Assert.Equal(ScanStrategy.MasterFileTable, indexed.Strategy);
@@ -204,8 +204,8 @@ public class RouteAgreementTests
             new TreeFile("a.tmp", 4096),
             new TreeDirectory("folder", new TreeFile("b.tmp", 1234))));
 
-        var walked = await Walking().MeasureAsync(path, MinimumAge.Off, ScanBounds.Contents);
-        var indexed = await Indexing(path, fixture).MeasureAsync(path, MinimumAge.Off, ScanBounds.Contents);
+        var walked = await Walking().MeasureAsync(path, MinimumAge.Off, ScanBounds.Contents, ct: TestContext.Current.CancellationToken);
+        var indexed = await Indexing(path, fixture).MeasureAsync(path, MinimumAge.Off, ScanBounds.Contents, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.MasterFileTable, indexed.Strategy);
 
@@ -232,7 +232,7 @@ public class RouteAgreementTests
         var indexed = await Indexing(path, fixture).MeasureAsync(
             path,
             MinimumAge.Off,
-            new ScanBounds(KeepRoot: true, [Path.Combine(path, "installer.msi")]));
+            new ScanBounds(KeepRoot: true, [Path.Combine(path, "installer.msi")]), ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.ParallelEnumeration, indexed.Strategy);
         Assert.Equal(4096, indexed.Size.Logical);
@@ -256,8 +256,8 @@ public class RouteAgreementTests
                 new TreeFile("archive.pst", 65536),
                 new TreeFile("readme.txt", 100))));
 
-        var walked = await Walking().MeasureAsync(path);
-        var indexed = await Indexing(path, fixture).MeasureAsync(path);
+        var walked = await Walking().MeasureAsync(path, ct: TestContext.Current.CancellationToken);
+        var indexed = await Indexing(path, fixture).MeasureAsync(path, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(ScanStrategy.ParallelEnumeration, walked.Strategy);
         Assert.Equal(ScanStrategy.MasterFileTable, indexed.Strategy);
@@ -293,8 +293,8 @@ public class RouteAgreementTests
 
         var file = Path.Combine(directory, "MEMORY.DMP");
 
-        var walked = await Walking().MeasureAsync(file);
-        var indexed = await Indexing(file, fixture).MeasureAsync(file);
+        var walked = await Walking().MeasureAsync(file, ct: TestContext.Current.CancellationToken);
+        var indexed = await Indexing(file, fixture).MeasureAsync(file, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(65536, walked.Size.Reclaimable);
         Assert.Equal(walked.Size.Reclaimable, indexed.Size.Reclaimable);
@@ -309,8 +309,8 @@ public class RouteAgreementTests
 
         // The containing directory still goes the two separate ways, so the fixture really does
         // serve the index and the comparison above is not two identical code paths by accident.
-        Assert.Equal(ScanStrategy.ParallelEnumeration, (await Walking().MeasureAsync(directory)).Strategy);
-        Assert.Equal(ScanStrategy.MasterFileTable, (await Indexing(directory, fixture).MeasureAsync(directory)).Strategy);
+        Assert.Equal(ScanStrategy.ParallelEnumeration, (await Walking().MeasureAsync(directory, ct: TestContext.Current.CancellationToken)).Strategy);
+        Assert.Equal(ScanStrategy.MasterFileTable, (await Indexing(directory, fixture).MeasureAsync(directory, ct: TestContext.Current.CancellationToken)).Strategy);
     }
 
     /// <summary>
@@ -336,8 +336,8 @@ public class RouteAgreementTests
             "cache",
             new TreeFile("index.json", 300, Resident: true)));
 
-        var walked = await Walking().MeasureAsync(path);
-        var indexed = await Indexing(path, fixture).MeasureAsync(path);
+        var walked = await Walking().MeasureAsync(path, ct: TestContext.Current.CancellationToken);
+        var indexed = await Indexing(path, fixture).MeasureAsync(path, ct: TestContext.Current.CancellationToken);
 
         // The routes really were different ones, or this compares a number with itself.
         Assert.Equal(ScanStrategy.ParallelEnumeration, walked.Strategy);
@@ -370,7 +370,7 @@ public class RouteAgreementTests
             "cache",
             new TreeFile("index.json", 300, Resident: true)));
 
-        var indexed = await Indexing(path, fixture).MeasureAsync(path);
+        var indexed = await Indexing(path, fixture).MeasureAsync(path, ct: TestContext.Current.CancellationToken);
 
         var step = new DeleteDirectoryStep(path, "A cache of resident files.")
         {
@@ -402,8 +402,8 @@ public class RouteAgreementTests
             new TreeDirectory(".git", new TreeDirectory("obj")),
             new TreeDirectory("node_modules", new TreeDirectory("left-pad", new TreeDirectory("obj")))));
 
-        var walked = await Discovery(Walking()).FindAsync([new SourceRoot(root)]);
-        var indexed = await Discovery(Indexing(root, fixture)).FindAsync([new SourceRoot(root)]);
+        var walked = await Discovery(Walking()).FindAsync([new SourceRoot(root)], TestContext.Current.CancellationToken);
+        var indexed = await Discovery(Indexing(root, fixture)).FindAsync([new SourceRoot(root)], TestContext.Current.CancellationToken);
 
         Assert.True(walked.FellBack);
         Assert.False(indexed.FellBack);
@@ -434,8 +434,8 @@ public class RouteAgreementTests
 
         string[] names = ["obj", "target", "node_modules"];
 
-        var walked = await Discovery(Walking(), names).FindAsync([new SourceRoot(root)]);
-        var indexed = await Discovery(Indexing(root, fixture), names).FindAsync([new SourceRoot(root)]);
+        var walked = await Discovery(Walking(), names).FindAsync([new SourceRoot(root)], TestContext.Current.CancellationToken);
+        var indexed = await Discovery(Indexing(root, fixture), names).FindAsync([new SourceRoot(root)], TestContext.Current.CancellationToken);
 
         Assert.True(walked.FellBack);
         Assert.False(indexed.FellBack);
@@ -468,8 +468,8 @@ public class RouteAgreementTests
                 name,
                 new TreeDirectory("store", new TreeDirectory("data", new TreeDirectory("Example", new TreeDirectory("obj")))))));
 
-        var walked = await Discovery(Walking()).FindAsync([new SourceRoot(root)]);
-        var indexed = await Discovery(Indexing(root, fixture)).FindAsync([new SourceRoot(root)]);
+        var walked = await Discovery(Walking()).FindAsync([new SourceRoot(root)], TestContext.Current.CancellationToken);
+        var indexed = await Discovery(Indexing(root, fixture)).FindAsync([new SourceRoot(root)], TestContext.Current.CancellationToken);
 
         Assert.True(walked.FellBack);
         Assert.False(indexed.FellBack);
@@ -507,8 +507,8 @@ public class RouteAgreementTests
 
         Assert.True(Path.Combine(root, Deep, Deep, Deep, "obj").Length > 260, "the tree is not long enough to test anything");
 
-        var walked = await Discovery(Walking()).FindAsync([new SourceRoot(root)]);
-        var indexed = await Discovery(Indexing(root, fixture)).FindAsync([new SourceRoot(root)]);
+        var walked = await Discovery(Walking()).FindAsync([new SourceRoot(root)], TestContext.Current.CancellationToken);
+        var indexed = await Discovery(Indexing(root, fixture)).FindAsync([new SourceRoot(root)], TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(root, Deep, Deep, Deep, "obj")], walked.Candidates);
         Assert.Equal(walked.Candidates, indexed.Candidates);
@@ -526,8 +526,8 @@ public class RouteAgreementTests
 
         var (root, fixture) = MirroredTree.Realise(temp, new TreeDirectory("obj", new TreeFile("Example.dll", 512)));
 
-        var walked = await Discovery(Walking()).FindAsync([new SourceRoot(root)]);
-        var indexed = await Discovery(Indexing(root, fixture)).FindAsync([new SourceRoot(root)]);
+        var walked = await Discovery(Walking()).FindAsync([new SourceRoot(root)], TestContext.Current.CancellationToken);
+        var indexed = await Discovery(Indexing(root, fixture)).FindAsync([new SourceRoot(root)], TestContext.Current.CancellationToken);
 
         Assert.Empty(walked.Candidates);
         Assert.Empty(indexed.Candidates);
@@ -573,8 +573,8 @@ public class RouteAgreementTests
 
         using var denied = new DeniedDirectory(Path.Combine(root, "restricted"));
 
-        var walked = await Discovery(Walking()).FindAsync([new SourceRoot(root)]);
-        var indexed = await Discovery(Indexing(root, fixture)).FindAsync([new SourceRoot(root)]);
+        var walked = await Discovery(Walking()).FindAsync([new SourceRoot(root)], TestContext.Current.CancellationToken);
+        var indexed = await Discovery(Indexing(root, fixture)).FindAsync([new SourceRoot(root)], TestContext.Current.CancellationToken);
 
         Assert.Empty(walked.Candidates);
         Assert.Equal([candidate], indexed.Candidates);
@@ -583,7 +583,7 @@ public class RouteAgreementTests
         // through the denied directory still resolves, so everything §5.2 recognises a build
         // directory by is readable, and the size the user is shown is measured rather than guessed.
         Assert.True(File.Exists(Path.Combine(root, "restricted", "Example", "Example.csproj")));
-        Assert.Equal(128, (await Walking().MeasureAsync(candidate)).Size.Logical);
+        Assert.Equal(128, (await Walking().MeasureAsync(candidate, ct: TestContext.Current.CancellationToken)).Size.Logical);
     }
 
     /// <summary>
@@ -627,11 +627,11 @@ public class RouteAgreementTests
 
         using var source = fixture.Build();
 
-        var walked = WalkExploreReader.Read(path, ScanTuner.Shipped, OccupancyProbe.Default, progress: null, TimeProvider.System, default);
+        var walked = WalkExploreReader.Read(path, ScanTuner.Shipped, OccupancyProbe.Default, progress: null, TimeProvider.System, TestContext.Current.CancellationToken);
         // The whole volume, then descended to the tree — rather than a scoped read, which would
         // root the table at the same folder the walk was handed and hide any disagreement about
         // where that folder sits.
-        var indexed = MftExploreReader.Read(source, path[..3], [], TableTuning.Default, progress: null, default).Tree!;
+        var indexed = MftExploreReader.Read(source, path[..3], [], TableTuning.Default, progress: null, TestContext.Current.CancellationToken).Tree!;
 
         var walkedDates = DatesByPath(walked, walked.RootNode);
         var indexedDates = DatesByPath(indexed, TreeNodes.At(indexed, path));
@@ -710,7 +710,7 @@ public class RouteAgreementTests
             .Build();
 
         var indexed = MftExploreReader.Read(
-            source, @"C:\cache", ["cache"], TableTuning.Default, progress: null, default).Tree!;
+            source, @"C:\cache", ["cache"], TableTuning.Default, progress: null, TestContext.Current.CancellationToken).Tree!;
 
         const FileAttributes Recall = (FileAttributes)0x0040_0000;
         const string Listed = @"\\?\C:\cache";

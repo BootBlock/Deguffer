@@ -87,8 +87,8 @@ public sealed class ResticCacheProviderTests : IDisposable
         Directory.CreateDirectory(Root);
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     [Fact]
@@ -98,9 +98,9 @@ public sealed class ResticCacheProviderTests : IDisposable
         _environment.WithExecutable("restic");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var cleanup = Assert.Single(plan.Steps.OfType<RunCommandStep>());
         Assert.Equal(Restic, cleanup.FileName);
@@ -119,7 +119,7 @@ public sealed class ResticCacheProviderTests : IDisposable
     {
         CreateCache();
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps.OfType<RunCommandStep>());
         Assert.Equal(
@@ -142,7 +142,7 @@ public sealed class ResticCacheProviderTests : IDisposable
         var stranger = Populate(Path.Combine(Repository, "keys"));
         _environment.WithExecutable("restic");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps.OfType<RunCommandStep>());
         Assert.Equal(3, plan.TargetedPaths.Count);
@@ -159,7 +159,7 @@ public sealed class ResticCacheProviderTests : IDisposable
         var check = Populate(Path.Combine(Root, "restic-check-cache-1234"));
         _environment.WithExecutable("restic");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps.OfType<RunCommandStep>());
         Assert.DoesNotContain(check, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -173,9 +173,9 @@ public sealed class ResticCacheProviderTests : IDisposable
         var near = Populate(Path.Combine(Root, RepositoryId[1..], "data"));
 
         var provider = CreateProvider();
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.DoesNotContain(plan.TargetedPaths, path => LongPath.Contains(Path.GetDirectoryName(near)!, path));
     }
 
@@ -192,7 +192,7 @@ public sealed class ResticCacheProviderTests : IDisposable
         ResticThatCleansUp();
 
         var provider = CreateProvider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         var run = Assert.Single(_runner.Invocations);
         Assert.Equal(CleanupArguments(Root), run.Arguments);
@@ -212,7 +212,7 @@ public sealed class ResticCacheProviderTests : IDisposable
         var stranger = Populate(Path.Combine(Repository, "keys"));
 
         var provider = CreateProvider();
-        var result = await provider.ExecuteAsync(await provider.PlanAsync());
+        var result = await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(Path.Combine(Repository, "data")));
@@ -233,12 +233,12 @@ public sealed class ResticCacheProviderTests : IDisposable
         ResticThatCleansUp();
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Single(plan.Steps.OfType<RunCommandStep>());
 
         var arrived = Populate(Path.Combine(Path.Combine(Root, "f" + RepositoryId[1..]), "mine"));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(_runner.Invocations);
         Assert.True(File.Exists(Path.Combine(arrived, "payload.bin")));
@@ -256,7 +256,7 @@ public sealed class ResticCacheProviderTests : IDisposable
         var link = Path.Combine(Root, "a" + RepositoryId[1..]);
         SymbolicLink.ToDirectory(link, outside);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps.OfType<RunCommandStep>());
         Assert.DoesNotContain(plan.TargetedPaths, path => LongPath.Contains(link, path));
@@ -272,7 +272,7 @@ public sealed class ResticCacheProviderTests : IDisposable
         _inspector.WithRunning("restic");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -287,10 +287,10 @@ public sealed class ResticCacheProviderTests : IDisposable
         ResticThatCleansUp();
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         _inspector.WithRunning("restic").PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(_runner.Invocations);
         Assert.True(Directory.Exists(Path.Combine(Repository, "data")));
@@ -307,7 +307,7 @@ public sealed class ResticCacheProviderTests : IDisposable
         _environment.WithExecutable("restic");
         _environment.WithEnvironmentVariable(ResticCacheLayout.CacheVariable, moved);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { CleanupArguments(Root), CleanupArguments(moved) }.Order(StringComparer.OrdinalIgnoreCase).ToList(),
@@ -324,10 +324,10 @@ public sealed class ResticCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.DoesNotContain(provider.ToolRoots, root => root.Path.Equals(_environment.UserProfile, StringComparison.OrdinalIgnoreCase));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, n => n.Message.Contains("will not treat that as restic's cache folder", StringComparison.Ordinal));
@@ -341,7 +341,7 @@ public sealed class ResticCacheProviderTests : IDisposable
         CreateCache(outside);
         SymbolicLink.ToDirectory(Root, outside);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -378,7 +378,7 @@ public sealed class ResticCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
         var policy = new ExploreActionPolicy(
-            [], provider.ToolRoots, new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync());
+            [], provider.ToolRoots, new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal(allowed, policy.MayRemove(relative.Length == 0 ? Root : Path.Combine(Root, relative)).IsAllowed);
     }

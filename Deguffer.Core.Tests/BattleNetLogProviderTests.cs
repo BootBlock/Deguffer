@@ -33,8 +33,8 @@ public sealed class BattleNetLogProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -47,9 +47,9 @@ public sealed class BattleNetLogProviderTests : IDisposable
         _battleNet.CreateMeasuredLayout();
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(_battleNet.Logs, Assert.Single(plan.TargetedPaths));
         Assert.Equal(SafetyTier.UserData, plan.Tier);
@@ -70,7 +70,7 @@ public sealed class BattleNetLogProviderTests : IDisposable
         Directory.SetLastWriteTimeUtc(LongPath.Extended(logs), DateTime.UtcNow.AddDays(-400));
         File.WriteAllBytes(log, new byte[8192]);
 
-        var step = Assert.Single((await CreateProvider().PlanAsync()).Steps);
+        var step = Assert.Single((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
 
         Assert.NotNull(step.LastWritten);
         Assert.True(step.LastWritten > DateTime.UtcNow.AddDays(-1), "the age came from the folder rather than the log.");
@@ -87,7 +87,7 @@ public sealed class BattleNetLogProviderTests : IDisposable
         var browserMarker = Path.Combine(_battleNet.BrowserCaches, BattleNetFixture.Marker);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         string[] asserted =
         [
@@ -101,7 +101,7 @@ public sealed class BattleNetLogProviderTests : IDisposable
                 p.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(_battleNet.Logs));
@@ -124,12 +124,12 @@ public sealed class BattleNetLogProviderTests : IDisposable
         DirectoryLink.Create(kind, _battleNet.Logs, outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(Path.Combine(outside, "irreplaceable.log")), "a linked log folder was deleted through.");
     }
@@ -140,7 +140,7 @@ public sealed class BattleNetLogProviderTests : IDisposable
     {
         _battleNet.CreateMeasuredLayout();
 
-        var plan = await CreateProvider(new FakeProcessInspector("Battle.net")).PlanAsync();
+        var plan = await CreateProvider(new FakeProcessInspector("Battle.net")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n =>
             n.Severity == PlanNoteSeverity.Warning && n.Message.Contains("Battle.net", StringComparison.Ordinal));

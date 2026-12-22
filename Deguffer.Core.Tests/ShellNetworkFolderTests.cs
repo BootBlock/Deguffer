@@ -18,7 +18,7 @@ public sealed class ShellNetworkFolderTests
             [@"\\nas.test", @"::{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}\Provider\Media", @"\\printer.test", null],
             end: 1);
 
-        var listed = ShellNetworkFolder.Names(items, CancellationToken.None);
+        var listed = ShellNetworkFolder.Names(items, TestContext.Current.CancellationToken);
 
         Assert.Null(listed.Failure);
         Assert.Equal(["nas.test", "printer.test"], listed.Entries);
@@ -27,7 +27,7 @@ public sealed class ShellNetworkFolderTests
     [Fact]
     public void AListingThatFailsPartWayIsARefusal()
     {
-        var listed = ShellNetworkFolder.Names(new StandInItems([@"\\nas.test"], end: Failed), CancellationToken.None);
+        var listed = ShellNetworkFolder.Names(new StandInItems([@"\\nas.test"], end: Failed), TestContext.Current.CancellationToken);
 
         Assert.Equal(NetworkFailure.Refused, listed.Failure);
         Assert.Empty(listed.Entries);

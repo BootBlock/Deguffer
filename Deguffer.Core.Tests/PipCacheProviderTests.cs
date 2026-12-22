@@ -44,9 +44,9 @@ public sealed class PipCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Equal(0, plan.EstimatedBytes);
     }
@@ -77,10 +77,10 @@ public sealed class PipCacheProviderTests : IDisposable
         var pip3 = _environment.FindExecutable("pip3")!;
         CreateCache();
 
-        Assert.True(await CreateProvider().IsPresentAsync());
+        Assert.True(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
 
         var runner = new FakeProcessRunner().Responding(pip3, "cache dir", string.Empty);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.False(plan.IsEmpty);
         Assert.Equal(pip3, Assert.Single(plan.Steps.OfType<RunCommandStep>()).FileName);
@@ -95,7 +95,7 @@ public sealed class PipCacheProviderTests : IDisposable
         File.WriteAllBytes(Path.Combine(elsewhere, "payload.bin"), new byte[2048]);
 
         var runner = new FakeProcessRunner().Responding(Pip, "cache dir", elsewhere);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(runner.Invocations, i => i.Arguments.Contains("cache dir", StringComparison.Ordinal));
         Assert.Contains(plan.Steps.OfType<RunCommandStep>(), s => s.MeasuredPaths.Contains(elsewhere));
@@ -108,7 +108,7 @@ public sealed class PipCacheProviderTests : IDisposable
         CreateCache();
 
         var runner = new FakeProcessRunner().Responding(Pip, "cache dir", string.Empty);
-        await CreateProvider(runner).PlanAsync();
+        await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // Without this, pip emits ANSI escapes that would land inside the parsed path.
         Assert.Contains(runner.Invocations, i =>
@@ -129,7 +129,7 @@ public sealed class PipCacheProviderTests : IDisposable
         _temp.CreateFile(2048, "printed-cache", "payload.bin");
 
         var runner = new FakeProcessRunner().Responding(Pip, "cache dir", printed, exitCode: 1);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([cache], Assert.Single(plan.Steps.OfType<RunCommandStep>()).MeasuredPaths);
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("pip reports", StringComparison.Ordinal));
@@ -146,7 +146,7 @@ public sealed class PipCacheProviderTests : IDisposable
         _temp.CreateFile(2048, "relocated-cache", "payload.bin");
 
         var runner = new FakeProcessRunner().Responding(Pip, "cache dir", elsewhere);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Message == $"pip reports its cache directory as {elsewhere}.");
         Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("did not say", StringComparison.Ordinal));
@@ -159,7 +159,7 @@ public sealed class PipCacheProviderTests : IDisposable
         _environment.WithExecutable("pip");
 
         var runner = new FakeProcessRunner().Responding(Pip, "cache dir", string.Empty, exitCode: 1);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.StartsWith(
@@ -175,7 +175,7 @@ public sealed class PipCacheProviderTests : IDisposable
         var cache = CreateCache();
 
         var runner = new FakeProcessRunner().Responding(Pip, "cache dir", string.Empty, exitCode: 1);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Steps.OfType<RunCommandStep>(), s => s.MeasuredPaths.Contains(cache));
     }
@@ -187,7 +187,7 @@ public sealed class PipCacheProviderTests : IDisposable
         CreateCache();
 
         var runner = new FakeProcessRunner().Responding(Pip, "cache dir", string.Empty);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // §5.1: nothing is targeted for deletion; the tool is asked to purge.
         Assert.Empty(plan.TargetedPaths);
@@ -209,7 +209,7 @@ public sealed class PipCacheProviderTests : IDisposable
         var pipRoot = Path.Combine(_environment.LocalAppData, "pip");
 
         var runner = new FakeProcessRunner().Responding(Pip, "cache dir", string.Empty);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(pipRoot, plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == pipRoot && p.PresenceBefore is PathPresence.Present);
@@ -240,7 +240,7 @@ public sealed class PipCacheProviderTests : IDisposable
         }
 
         var runner = new FakeProcessRunner().Responding(Pip, "cache dir", string.Empty);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var file in configuration)
         {
@@ -261,7 +261,7 @@ public sealed class PipCacheProviderTests : IDisposable
         CreateCache();
 
         var runner = new FakeProcessRunner().Responding(Pip, "cache dir", string.Empty);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(plan.ProtectedPaths, p => p.Path == Path.Combine(_environment.LocalAppData, "pip", "pip.ini"));
     }
@@ -287,7 +287,7 @@ public sealed class PipCacheProviderTests : IDisposable
         _environment.WithExecutable("pip");
 
         var runner = new FakeProcessRunner().Responding(Pip, "cache dir", string.Empty);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
     }
@@ -334,7 +334,7 @@ public sealed class PipCacheProviderTests : IDisposable
         File.WriteAllBytes(LongPath.Extended(Path.Combine(cache, "payload.bin")), new byte[4096]);
 
         var runner = new FakeProcessRunner().Responding(Pip, "cache dir", cache);
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Steps.OfType<RunCommandStep>(), s => s.MeasuredPaths.Contains(cache));
         Assert.True(plan.EstimatedBytes > 0, "A cache past MAX_PATH was measured as empty.");

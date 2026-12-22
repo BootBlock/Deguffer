@@ -74,13 +74,13 @@ public sealed class ChromiumWebView2Tests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var application = Assert.Single(provider.Applications());
+        var application = Assert.Single(provider.Applications(TestContext.Current.CancellationToken));
         Assert.Equal(host, application.Name);
         Assert.Equal(ChromiumLayout.WebView2, application.Layout);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(cache, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(shaders, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -97,11 +97,11 @@ public sealed class ChromiumWebView2Tests : IDisposable
         CreateDirectory(Path.Combine(userData, "Default", "Code Cache"));
 
         var provider = CreateProvider(inspector: FakeProcessInspector.NothingRunning.WithRunning("msedgewebview2"));
-        var application = Assert.Single(provider.Applications());
+        var application = Assert.Single(provider.Applications(TestContext.Current.CancellationToken));
 
         Assert.Equal(ChromiumUserDataDiscovery.WebView2ProcessName, application.ProcessName);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning
             && n.Message.Contains("msedgewebview2 is running", StringComparison.Ordinal));
@@ -122,8 +122,8 @@ public sealed class ChromiumWebView2Tests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.DoesNotContain(bystander, (await provider.PlanAsync()).TargetedPaths, StringComparer.OrdinalIgnoreCase);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.DoesNotContain(bystander, (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -139,12 +139,12 @@ public sealed class ChromiumWebView2Tests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Empty(plan.TargetedPaths);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         Assert.True(Directory.Exists(bystander));
     }
 
@@ -162,7 +162,7 @@ public sealed class ChromiumWebView2Tests : IDisposable
         File.WriteAllText(Path.Combine(folder, "Local State"), "{}");
         var bystander = CreateDirectory(Path.Combine(folder, "Code Cache"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(bystander, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
     }
@@ -186,12 +186,12 @@ public sealed class ChromiumWebView2Tests : IDisposable
         var bystander = CreateDirectory(Path.Combine(nested, "Default", "Code Cache"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.DoesNotContain(provider.Applications(), a => a.Path.Equals(nested, StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(provider.Applications(TestContext.Current.CancellationToken), a => a.Path.Equals(nested, StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(plan.TargetedPaths, p => p.StartsWith(nested, StringComparison.OrdinalIgnoreCase));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         Assert.True(Directory.Exists(bystander));
     }
 
@@ -211,12 +211,12 @@ public sealed class ChromiumWebView2Tests : IDisposable
         var bystander = CreateDirectory(Path.Combine(nested, "Default", "Code Cache"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
-        Assert.DoesNotContain(provider.Applications(), a => a.Path.Equals(nested, StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(provider.Applications(TestContext.Current.CancellationToken), a => a.Path.Equals(nested, StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(plan.TargetedPaths, p => p.StartsWith(nested, StringComparison.OrdinalIgnoreCase));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         Assert.True(Directory.Exists(bystander));
     }
 
@@ -232,7 +232,7 @@ public sealed class ChromiumWebView2Tests : IDisposable
 
         using var denied = new DeniedDirectory(userData);
 
-        var application = Assert.Single(new ChromiumUserDataDiscovery(_environment).Discover());
+        var application = Assert.Single(new ChromiumUserDataDiscovery(_environment).Discover(TestContext.Current.CancellationToken));
 
         Assert.Equal(userData, application.Path, StringComparer.OrdinalIgnoreCase);
         Assert.True(application.ProfilesIncomplete);
@@ -253,8 +253,8 @@ public sealed class ChromiumWebView2Tests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.DoesNotContain(bystander, (await provider.PlanAsync()).TargetedPaths, StringComparer.OrdinalIgnoreCase);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.DoesNotContain(bystander, (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -273,12 +273,12 @@ public sealed class ChromiumWebView2Tests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Empty(plan.TargetedPaths);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         Assert.True(File.Exists(Path.Combine(bystander, "entry.bin")), "the walk followed a link and deleted the far side.");
     }
 
@@ -302,7 +302,7 @@ public sealed class ChromiumWebView2Tests : IDisposable
         var indexed = CreateDirectory(Path.Combine(profile, "IndexedDB"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(cache, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(code, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -315,7 +315,7 @@ public sealed class ChromiumWebView2Tests : IDisposable
             Assert.Contains(kept, protectedPaths, StringComparer.OrdinalIgnoreCase);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
         Assert.False(Directory.Exists(code));
@@ -367,11 +367,11 @@ public sealed class ChromiumWebView2Tests : IDisposable
         var bystander = CreateDirectory(Path.Combine(userData, name, "Code Cache"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(bystander, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(bystander));
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -393,13 +393,13 @@ public sealed class ChromiumWebView2Tests : IDisposable
         var spared = CreateDirectory(Path.Combine(userData, name));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(gpu, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain(spared, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(spared, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(spared));
         Assert.True(Directory.Exists(userData));
@@ -424,7 +424,7 @@ public sealed class ChromiumWebView2Tests : IDisposable
         var liveTrees = FakeLiveTreeInspector.NothingLive.WithProgram("msedgewebview2", arguments: [live]);
 
         var provider = CreateProvider(liveTrees);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([idleCache], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(live, StringComparison.OrdinalIgnoreCase));
@@ -432,7 +432,7 @@ public sealed class ChromiumWebView2Tests : IDisposable
             && n.Message.Contains(@"'Vendor\Busy'", StringComparison.Ordinal)
             && n.Message.Contains("msedgewebview2 was started with it", StringComparison.Ordinal));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(liveCache), "a cache in a folder a running engine was using was deleted.");
         Assert.False(Directory.Exists(idleCache));
@@ -450,7 +450,7 @@ public sealed class ChromiumWebView2Tests : IDisposable
         CreateDirectory(Path.Combine(live, "Default", "Code Cache"));
 
         var plan = await CreateProvider(FakeLiveTreeInspector.NothingLive.WithProgram("msedgewebview2", arguments: [live]))
-            .PlanAsync();
+            .PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -469,13 +469,13 @@ public sealed class ChromiumWebView2Tests : IDisposable
 
         var liveTrees = FakeLiveTreeInspector.NothingLive;
         var provider = CreateProvider(liveTrees);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(cache, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
         liveTrees.WithProgram("msedgewebview2", arguments: [userData]).PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(cache), "the clean removed a cache an engine started using after the preview.");
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -496,13 +496,13 @@ public sealed class ChromiumWebView2Tests : IDisposable
 
         var liveTrees = FakeLiveTreeInspector.NothingLive;
         var provider = CreateProvider(liveTrees);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(cache, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
         liveTrees.CannotTellFromNow().PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(cache), "the clean removed a cache on an answer the preview never gave.");
         Assert.Contains(
@@ -539,7 +539,7 @@ public sealed class ChromiumWebView2Tests : IDisposable
         var userData = CreateWebView2(Path.Combine(_environment.LocalAppData, "Vendor"));
         CreateDirectory(Path.Combine(userData, "Default", "Code Cache"));
 
-        var plan = await CreateProvider(FakeLiveTreeInspector.CannotTell).PlanAsync();
+        var plan = await CreateProvider(FakeLiveTreeInspector.CannotTell).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p =>

@@ -26,7 +26,7 @@ public sealed class NonSdkIntermediateSignatureTests : IDisposable
         var directory = Folder("Example");
         var obj = ProjectFixture.CreateLegacyProject(directory, "Example", extension);
 
-        var recognised = NonSdkIntermediateSignature.TryRecognise(obj);
+        var recognised = NonSdkIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken);
 
         Assert.NotNull(recognised);
         Assert.Equal("Example" + extension, recognised.ProjectName);
@@ -46,7 +46,7 @@ public sealed class NonSdkIntermediateSignatureTests : IDisposable
             built: ["Debug", Path.Combine("x86", "Debug")],
             designTime: ["Release", Path.Combine("x64", "Debug"), Path.Combine("x64", "Release")]);
 
-        Assert.Equal("Example.vbproj", NonSdkIntermediateSignature.TryRecognise(obj)?.ProjectName);
+        Assert.Equal("Example.vbproj", NonSdkIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken)?.ProjectName);
     }
 
     /// <summary>
@@ -67,7 +67,7 @@ public sealed class NonSdkIntermediateSignatureTests : IDisposable
         var obj = ProjectFixture.CreateLegacyProject(Folder("Example"), "Example", designTime: ["Release"]);
         File.WriteAllText(Path.Combine(obj, "Release", name), string.Empty);
 
-        Assert.Equal(recognised, NonSdkIntermediateSignature.TryRecognise(obj) is not null);
+        Assert.Equal(recognised, NonSdkIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken) is not null);
     }
 
     /// <summary>
@@ -80,7 +80,7 @@ public sealed class NonSdkIntermediateSignatureTests : IDisposable
         var obj = ProjectFixture.CreateLegacyProject(Folder("Example"), "Example", designTime: ["Release"]);
         File.WriteAllText(Path.Combine(obj, "Release", "TempPE", "Form1.Designer.vb.dll"), string.Empty);
 
-        Assert.Null(NonSdkIntermediateSignature.TryRecognise(obj));
+        Assert.Null(NonSdkIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -94,7 +94,7 @@ public sealed class NonSdkIntermediateSignatureTests : IDisposable
         var obj = ProjectFixture.CreateLegacyProject(Folder("Example"), "Example", built: [], designTime: ["Debug"]);
         File.WriteAllText(Path.Combine(obj, "Debug", "Example.vbprojAssemblyReference.cache"), "0");
 
-        Assert.Null(NonSdkIntermediateSignature.TryRecognise(obj));
+        Assert.Null(NonSdkIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public sealed class NonSdkIntermediateSignatureTests : IDisposable
     {
         var obj = ProjectFixture.CreateLegacyProject(Folder("Example"), "Example", writeProjectFile: false);
 
-        Assert.Null(NonSdkIntermediateSignature.TryRecognise(obj));
+        Assert.Null(NonSdkIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -121,7 +121,7 @@ public sealed class NonSdkIntermediateSignatureTests : IDisposable
     {
         var obj = ProjectFixture.CreateLegacyProject(Folder("Example"), "Example", projectXml: projectXml);
 
-        Assert.Null(NonSdkIntermediateSignature.TryRecognise(obj));
+        Assert.Null(NonSdkIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -137,12 +137,12 @@ public sealed class NonSdkIntermediateSignatureTests : IDisposable
         File.WriteAllText(Path.Combine(directory, "Other.vbproj"), ProjectFixture.LegacyProjectXml);
         File.Delete(Path.Combine(directory, "Example.vbproj"));
 
-        Assert.Equal("Other.vbproj", NonSdkIntermediateSignature.TryRecognise(obj)?.ProjectName);
+        Assert.Equal("Other.vbproj", NonSdkIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken)?.ProjectName);
 
         File.Delete(Path.Combine(directory, "Other.vbproj"));
         File.WriteAllText(Path.Combine(directory, "Example.vbproj"), ProjectFixture.LegacyProjectXml);
 
-        Assert.Null(NonSdkIntermediateSignature.TryRecognise(obj));
+        Assert.Null(NonSdkIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -157,7 +157,7 @@ public sealed class NonSdkIntermediateSignatureTests : IDisposable
         File.WriteAllText(Path.Combine(directory, "Other.vbproj"), ProjectFixture.LegacyProjectXml);
         File.WriteAllText(Path.Combine(obj, "Debug", "Other.vbproj.CoreCompileInputs.cache"), "0");
 
-        Assert.Null(NonSdkIntermediateSignature.TryRecognise(obj));
+        Assert.Null(NonSdkIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -170,7 +170,7 @@ public sealed class NonSdkIntermediateSignatureTests : IDisposable
         var obj = ProjectFixture.CreateLegacyProject(Folder("Example"), "Example");
         File.WriteAllText(Path.Combine(obj, "barrel.obj"), "v 0.0 0.0 0.0");
 
-        Assert.Null(NonSdkIntermediateSignature.TryRecognise(obj));
+        Assert.Null(NonSdkIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -183,7 +183,7 @@ public sealed class NonSdkIntermediateSignatureTests : IDisposable
         var obj = ProjectFixture.CreateLegacyProject(Folder("Example"), "Example");
         ProjectFixture.CreateArtAssets(obj);
 
-        Assert.Null(NonSdkIntermediateSignature.TryRecognise(obj));
+        Assert.Null(NonSdkIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -196,13 +196,13 @@ public sealed class NonSdkIntermediateSignatureTests : IDisposable
         var obj = ProjectFixture.CreateLegacyProject(
             Folder("Example"), "Example", built: ["Debug", Path.Combine("x64", "nested", "Debug")]);
 
-        Assert.Null(NonSdkIntermediateSignature.TryRecognise(obj));
+        Assert.Null(NonSdkIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public void LeavesAnEmptyObjAlone()
     {
-        Assert.Null(NonSdkIntermediateSignature.TryRecognise(Folder("Example", "obj")));
+        Assert.Null(NonSdkIntermediateSignature.TryRecognise(Folder("Example", "obj"), TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -217,8 +217,8 @@ public sealed class NonSdkIntermediateSignatureTests : IDisposable
         var originalObj = ProjectFixture.CreateLegacyProject(original, "Example");
         var copy = ProjectFixture.CreateLegacyProject(Folder("backup", "Example"), "Example", fileListRoot: original);
 
-        Assert.NotNull(NonSdkIntermediateSignature.TryRecognise(originalObj));
-        Assert.Null(NonSdkIntermediateSignature.TryRecognise(copy));
+        Assert.NotNull(NonSdkIntermediateSignature.TryRecognise(originalObj, TestContext.Current.CancellationToken));
+        Assert.Null(NonSdkIntermediateSignature.TryRecognise(copy, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -231,7 +231,7 @@ public sealed class NonSdkIntermediateSignatureTests : IDisposable
         var obj = ProjectFixture.CreateLegacyProject(Folder("Example"), "Example");
         File.AppendAllText(Path.Combine(obj, "Debug", "Example.vbproj.FileListAbsolute.txt"), @"obj\Debug\Example.exe");
 
-        Assert.Null(NonSdkIntermediateSignature.TryRecognise(obj));
+        Assert.Null(NonSdkIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -247,7 +247,7 @@ public sealed class NonSdkIntermediateSignatureTests : IDisposable
             Path.Combine(obj, "Debug", "Example.vbproj.FileListAbsolute.txt"),
             @"\\.\C:\a" + (char)0 + "b" + Environment.NewLine);
 
-        Assert.Null(NonSdkIntermediateSignature.TryRecognise(obj));
+        Assert.Null(NonSdkIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -262,7 +262,7 @@ public sealed class NonSdkIntermediateSignatureTests : IDisposable
             Path.Combine(obj, "Debug", "Example.vbproj.FileListAbsolute.txt"),
             Path.Combine(obj, "Debug", "Example.csproj.FileListAbsolute.txt"));
 
-        Assert.Null(NonSdkIntermediateSignature.TryRecognise(obj));
+        Assert.Null(NonSdkIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -319,7 +319,7 @@ public sealed class NonSdkIntermediateSignatureTests : IDisposable
                 break;
         }
 
-        Assert.Null(NonSdkIntermediateSignature.TryRecognise(obj));
+        Assert.Null(NonSdkIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -340,6 +340,6 @@ public sealed class NonSdkIntermediateSignatureTests : IDisposable
 
         Assert.Equal(
             Path.Combine(directory, "Example.vbproj"),
-            NonSdkIntermediateSignature.TryRecognise(obj)?.ProjectFilePath);
+            NonSdkIntermediateSignature.TryRecognise(obj, TestContext.Current.CancellationToken)?.ProjectFilePath);
     }
 }

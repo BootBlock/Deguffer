@@ -65,7 +65,7 @@ public sealed partial class InstalledAppsBackups : ObservableObject
 
     public void Select(IReadOnlyList<BackupRow> selected)
     {
-        _selected = [.. selected.Select(row => row.File)];
+        _selected = (RegistryBackupFile[])[.. selected.Select(row => row.File)];
         ShowRestoreNote();
         RestoreCommand.NotifyCanExecuteChanged();
         DeleteCommand.NotifyCanExecuteChanged();
@@ -172,7 +172,7 @@ public sealed partial class InstalledAppsBackups : ObservableObject
         {
             var report = await Task.Run(() => _tools.Deleter.DeleteAsync(selection.Deletable, CancellationToken.None));
 
-            IReadOnlyList<string> details = selection.Note is { } left ? [.. report.Details, left] : report.Details;
+            IReadOnlyList<string> details = selection.Note is { } left ? (string[])[.. report.Details, left] : report.Details;
 
             return ActionReport.Of(report.Summary, details, report.IsComplete, report.Verification);
         });

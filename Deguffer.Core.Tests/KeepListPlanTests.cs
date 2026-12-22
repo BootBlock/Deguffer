@@ -61,7 +61,7 @@ public sealed class KeepListPlanTests : IDisposable
         var removed = Path.Combine(root, Firefox);
 
         var provider = Provider();
-        var plan = (await provider.PlanAsync()).WithKeepList(Keys(Chromium));
+        var plan = (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).WithKeepList(Keys(Chromium));
 
         Assert.Equal([removed], plan.TargetedPaths);
         Assert.True(plan.HoldsKeepListItems);
@@ -72,7 +72,7 @@ public sealed class KeepListPlanTests : IDisposable
         Assert.False(protection.HeldContentBefore);
         Assert.Equal(Withholding.OnKeepList, protection.Withheld);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(removed));
         Assert.True(File.Exists(Path.Combine(kept, "payload.bin")), "a kept build was deleted or emptied");
@@ -93,7 +93,7 @@ public sealed class KeepListPlanTests : IDisposable
     {
         var root = CreateBuilds(DefaultRoot, Chromium, Firefox);
         var provider = Provider();
-        var plan = (await provider.PlanAsync()).WithKeepList(Keys(Chromium, Firefox));
+        var plan = (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).WithKeepList(Keys(Chromium, Firefox));
 
         Assert.True(plan.IsEmpty);
         Assert.True(plan.HasSomethingToProve);
@@ -101,7 +101,7 @@ public sealed class KeepListPlanTests : IDisposable
         var planner = new CleanupPlanner([provider]);
         var proving = new Finding(provider, IsPresent: true, plan.ProofOnly());
 
-        var result = Assert.Single(await planner.ExecuteAsync([proving]));
+        var result = Assert.Single(await planner.ExecuteAsync([proving], ct: TestContext.Current.CancellationToken));
 
         Assert.Equal(
             new[] { Path.Combine(root, Chromium), Path.Combine(root, Firefox) }.Order(StringComparer.OrdinalIgnoreCase),
@@ -113,7 +113,7 @@ public sealed class KeepListPlanTests : IDisposable
 
         Directory.Delete(Path.Combine(root, Chromium), recursive: true);
 
-        var afterLoss = Assert.Single(await planner.ExecuteAsync([proving]));
+        var afterLoss = Assert.Single(await planner.ExecuteAsync([proving], ct: TestContext.Current.CancellationToken));
 
         Assert.False(afterLoss.Verification!.Passed, afterLoss.Verification.Summary);
         Assert.Equal(Path.Combine(root, Chromium), Assert.Single(afterLoss.Verification.RemovedFromOutside).Subject);
@@ -131,11 +131,11 @@ public sealed class KeepListPlanTests : IDisposable
         var kept = Path.Combine(root, Chromium);
 
         var provider = Provider();
-        var plan = (await provider.PlanAsync()).WithKeepList(Keys(Chromium));
+        var plan = (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).WithKeepList(Keys(Chromium));
 
         File.Delete(Path.Combine(kept, "payload.bin"));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(VerificationOutcome.Survived, Assert.Single(result.Verification!.Checks, c => c.Subject == kept).Outcome);
         Assert.True(result.Verification.Passed, result.Verification.Summary);
@@ -152,7 +152,7 @@ public sealed class KeepListPlanTests : IDisposable
     public async Task ACacheMovedToAnotherFolderKeepsItsKeepListEntries()
     {
         CreateBuilds(DefaultRoot, Chromium);
-        var identity = Assert.IsAssignableFrom<DeleteStep>(Assert.Single((await Provider().PlanAsync()).Steps)).Identity;
+        var identity = Assert.IsAssignableFrom<DeleteStep>(Assert.Single((await Provider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps)).Identity;
         Assert.NotNull(identity);
 
         var keepList = new KeepList([new KeptItem("playwright", "Playwright browsers", identity)]);
@@ -161,7 +161,7 @@ public sealed class KeepListPlanTests : IDisposable
         Directory.Delete(DefaultRoot, recursive: true);
         _environment.WithEnvironmentVariable(PlaywrightBrowsersProvider.LocationVariable, moved);
 
-        var plan = (await Provider().PlanAsync()).WithKeepList(keepList.KeysFor("playwright"));
+        var plan = (await Provider().PlanAsync(ct: TestContext.Current.CancellationToken)).WithKeepList(keepList.KeysFor("playwright"));
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(
@@ -177,7 +177,7 @@ public sealed class KeepListPlanTests : IDisposable
     public async Task APathIsNeverAKeepListKey()
     {
         var root = CreateBuilds(DefaultRoot, Chromium);
-        var plan = await Provider().PlanAsync();
+        var plan = await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
         var step = Assert.IsAssignableFrom<DeleteStep>(Assert.Single(plan.Steps));
 
         var kept = plan.WithKeepList(Keys(step.Path, step.SelectionKey, step.Description, root));
@@ -197,12 +197,12 @@ public sealed class KeepListPlanTests : IDisposable
         var stranger = Path.Combine(root, "notabrowser-1");
 
         var provider = Provider();
-        var plan = (await provider.PlanAsync()).WithKeepList(Keys("notabrowser-1"));
+        var plan = (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).WithKeepList(Keys("notabrowser-1"));
 
         Assert.DoesNotContain(stranger, plan.TargetedPaths);
         Assert.DoesNotContain(plan.ProtectedPaths, p => p.Withheld == Withholding.OnKeepList);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(Path.Combine(stranger, "payload.bin")), "an unrecognised child was touched");
         Assert.False(Directory.Exists(Path.Combine(root, Chromium)));
@@ -213,7 +213,7 @@ public sealed class KeepListPlanTests : IDisposable
     public async Task ApplyingTheKeepListASecondTimeChangesNothing()
     {
         CreateBuilds(DefaultRoot, Chromium, Firefox);
-        var once = (await Provider().PlanAsync()).WithKeepList(Keys(Chromium));
+        var once = (await Provider().PlanAsync(ct: TestContext.Current.CancellationToken)).WithKeepList(Keys(Chromium));
 
         Assert.Same(once, once.WithKeepList(Keys(Chromium)));
     }

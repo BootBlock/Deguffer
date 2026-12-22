@@ -78,7 +78,7 @@ public sealed class MftListReadAheadTests
         var handed = ReadAll(source, after, out var wholeTable);
         var expected = Described(handed);
         var tree = Drawn(source, after);
-        var built = MftVolumeIndexBuilder.TryBuild(source, after, out var afterIndex);
+        var built = MftVolumeIndexBuilder.TryBuild(source, after, out var afterIndex, TestContext.Current.CancellationToken);
 
         Assert.True(wholeTable);
         Assert.Equal(!damaged, built);
@@ -91,7 +91,7 @@ public sealed class MftListReadAheadTests
             Assert.Equal(expected, Described(ReadAll(source, beside, out var besideWhole)));
             Assert.True(besideWhole);
             Assert.Equal(tree, Drawn(source, beside));
-            Assert.Equal(built, MftVolumeIndexBuilder.TryBuild(source, beside, out var index));
+            Assert.Equal(built, MftVolumeIndexBuilder.TryBuild(source, beside, out var index, TestContext.Current.CancellationToken));
             Assert.Equal(afterIndex?.TryMeasure([]), index?.TryMeasure([]));
             Assert.Equal(afterIndex?.TryMeasure(["folder"]), index?.TryMeasure(["folder"]));
         }
@@ -199,9 +199,9 @@ public sealed class MftListReadAheadTests
                 return true;
             },
             onProgress: null,
-            default)));
+            TestContext.Current.CancellationToken)));
 
-        Assert.True(await Task.WhenAny(failed, Task.Delay(TimeSpan.FromSeconds(30))) == failed, "the failed pass left");
+        Assert.True(await Task.WhenAny(failed, Task.Delay(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)) == failed, "the failed pass left");
         await failed;
         Assert.True(source.ClusterReadCancelled, "the list read in flight was cancelled");
         Assert.Equal(0, source.ClusterReadsInFlight);

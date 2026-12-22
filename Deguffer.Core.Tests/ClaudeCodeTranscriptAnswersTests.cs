@@ -88,7 +88,7 @@ public sealed class ClaudeCodeTranscriptAnswersTests : IDisposable
         var unrecognised = _claude.WriteText(Path.Combine(_claude.Project(), "notes.txt"), "kept");
 
         var provider = Provider(Running());
-        var first = await provider.PlanAsync();
+        var first = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(occupied.Conversation, first.TargetedPaths);
         Assert.True(Opened() > 0);
@@ -97,7 +97,7 @@ public sealed class ClaudeCodeTranscriptAnswersTests : IDisposable
         provider.InvalidateCaches();
         var before = Opened();
 
-        var second = await provider.PlanAsync();
+        var second = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(before, Opened());
         Assert.Equal(
@@ -105,7 +105,7 @@ public sealed class ClaudeCodeTranscriptAnswersTests : IDisposable
             second.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
         Assert.Equal(Title, TitleOf(second, offered.Conversation));
 
-        var result = await provider.ExecuteAsync(second);
+        var result = await provider.ExecuteAsync(second, ct: TestContext.Current.CancellationToken);
 
         Assert.False(File.Exists(offered.Conversation));
         Assert.True(File.Exists(occupied.Conversation), "the occupied conversation was removed");
@@ -124,7 +124,7 @@ public sealed class ClaudeCodeTranscriptAnswersTests : IDisposable
     {
         var offered = OldSession(SessionA);
 
-        await Provider().PlanAsync();
+        await Provider().PlanAsync(ct: TestContext.Current.CancellationToken);
         var before = Opened();
 
         var policy = new ExploreActionPolicy([], Provider().ToolRoots, new FakeVolumeInventory());
@@ -141,7 +141,7 @@ public sealed class ClaudeCodeTranscriptAnswersTests : IDisposable
         var (conversation, _) = OldSession(SessionA);
         var provider = Provider();
 
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var written = File.GetLastWriteTimeUtc(conversation);
 
         File.AppendAllText(
@@ -151,7 +151,7 @@ public sealed class ClaudeCodeTranscriptAnswersTests : IDisposable
         provider.InvalidateCaches();
         var before = Opened();
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(Opened() > before);
         Assert.Equal("Named by the user", TitleOf(plan, conversation));
@@ -164,7 +164,7 @@ public sealed class ClaudeCodeTranscriptAnswersTests : IDisposable
         var (conversation, _) = OldSession(SessionA);
         var provider = Provider();
 
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var length = new FileInfo(conversation).Length;
         var written = File.GetLastWriteTimeUtc(conversation);
 
@@ -173,7 +173,7 @@ public sealed class ClaudeCodeTranscriptAnswersTests : IDisposable
         Assert.Equal(length, new FileInfo(conversation).Length);
         provider.InvalidateCaches();
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(SameLengthTitle, TitleOf(plan, conversation));
     }
@@ -188,19 +188,19 @@ public sealed class ClaudeCodeTranscriptAnswersTests : IDisposable
         var (conversation, _) = OldSession(SessionA);
         var provider = Provider();
 
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var text = File.ReadAllText(conversation);
         var written = File.GetLastWriteTimeUtc(conversation);
 
         File.Delete(conversation);
         provider.InvalidateCaches();
-        await provider.PlanAsync();
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         File.WriteAllText(conversation, text.Replace(Title, SameLengthTitle, StringComparison.Ordinal));
         File.SetLastWriteTimeUtc(conversation, written);
         provider.InvalidateCaches();
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(SameLengthTitle, TitleOf(plan, conversation));
     }
@@ -216,7 +216,7 @@ public sealed class ClaudeCodeTranscriptAnswersTests : IDisposable
         _failOnOpen[Path.GetFileName(conversation)] = 2;
         var provider = Provider();
 
-        var first = await provider.PlanAsync();
+        var first = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(first.TargetedPaths);
         Assert.Contains(first.ProtectedPaths, kept => kept.Path.Equals(conversation, StringComparison.OrdinalIgnoreCase));
@@ -224,7 +224,7 @@ public sealed class ClaudeCodeTranscriptAnswersTests : IDisposable
 
         provider.InvalidateCaches();
 
-        var second = await provider.PlanAsync();
+        var second = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(Title, TitleOf(second, conversation));
         Assert.Equal(3, Opened());

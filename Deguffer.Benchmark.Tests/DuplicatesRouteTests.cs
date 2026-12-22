@@ -33,8 +33,8 @@ public sealed class DuplicatesRouteTests : IDisposable
         var store = ChecksumStoreFolder.Create(_tree.Environment);
         var route = Route(store, CacheStart.Cold).Timed;
 
-        await route.Before!(CancellationToken.None);
-        var tally = await route.Run(CancellationToken.None);
+        await route.Before!(TestContext.Current.CancellationToken);
+        var tally = await route.Run(TestContext.Current.CancellationToken);
         await route.After!();
 
         var search = tally.Search!;
@@ -69,11 +69,11 @@ public sealed class DuplicatesRouteTests : IDisposable
         WriteTree();
         var route = Route(ChecksumStoreFolder.Create(_tree.Environment), CacheStart.Cold).Timed;
 
-        await route.Before!(CancellationToken.None);
-        var first = await route.Run(CancellationToken.None);
+        await route.Before!(TestContext.Current.CancellationToken);
+        var first = await route.Run(TestContext.Current.CancellationToken);
         await route.After!();
-        await route.Before(CancellationToken.None);
-        var second = await route.Run(CancellationToken.None);
+        await route.Before(TestContext.Current.CancellationToken);
+        var second = await route.Run(TestContext.Current.CancellationToken);
         await route.After!();
 
         Assert.Equal(first.BytesRead, second.BytesRead);
@@ -90,8 +90,8 @@ public sealed class DuplicatesRouteTests : IDisposable
         WriteTree();
         var route = Route(ChecksumStoreFolder.Create(_tree.Environment), CacheStart.Warm).Timed;
 
-        await route.Before!(CancellationToken.None);
-        var tally = await route.Run(CancellationToken.None);
+        await route.Before!(TestContext.Current.CancellationToken);
+        var tally = await route.Run(TestContext.Current.CancellationToken);
         await route.After!();
 
         var stages = tally.Search!.Stages;
@@ -112,8 +112,8 @@ public sealed class DuplicatesRouteTests : IDisposable
         var store = ChecksumStoreFolder.Create(_tree.Environment);
         var route = Route(store, CacheStart.Warm).Timed;
 
-        await route.Before!(CancellationToken.None);
-        await route.Run(CancellationToken.None);
+        await route.Before!(TestContext.Current.CancellationToken);
+        await route.Run(TestContext.Current.CancellationToken);
         await route.After!();
 
         Assert.StartsWith(_tree.Environment.TempPath + Path.DirectorySeparatorChar, store.Root, StringComparison.Ordinal);

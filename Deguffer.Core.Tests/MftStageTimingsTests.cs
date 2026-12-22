@@ -37,7 +37,7 @@ public sealed class MftStageTimingsTests
         var timings = new MftStageTimings();
 
         Assert.True(MftRecordStream.TryReadAll(
-            source, (int)source.RecordCount, TableTuning.Default, static (_, _, in _, _, _) => true, onProgress: null, default, timings));
+            source, (int)source.RecordCount, TableTuning.Default, static (_, _, in _, _, _) => true, onProgress: null, TestContext.Current.CancellationToken, timings));
 
         Assert.Equal(ReadStages, timings.Stages.Select(timed => timed.Stage));
         Assert.Equal(1, timings.DeferredRecords);
@@ -49,7 +49,7 @@ public sealed class MftStageTimingsTests
         using var source = Table().Build();
         var timings = new MftStageTimings();
 
-        Assert.True(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _, default, timings));
+        Assert.True(MftVolumeIndexBuilder.TryBuild(source, TableTuning.Default, out _, TestContext.Current.CancellationToken, timings));
 
         Assert.Equal([.. ReadStages, MftBuildStage.LinkPlacement, MftBuildStage.ChildLinks], timings.Stages.Select(timed => timed.Stage));
         Assert.Equal(1, timings.DeferredRecords);
@@ -62,7 +62,7 @@ public sealed class MftStageTimingsTests
         using var source = Table().Build();
         var timings = new MftStageTimings();
 
-        var read = MftExploreReader.Read(source, @"C:\", [], TableTuning.Default, progress: null, default, timings: timings);
+        var read = MftExploreReader.Read(source, @"C:\", [], TableTuning.Default, progress: null, TestContext.Current.CancellationToken, timings: timings);
 
         Assert.NotNull(read.Tree);
         Assert.Equal([.. ReadStages, MftBuildStage.LinkPlacement, MftBuildStage.TreeAssembly], timings.Stages.Select(timed => timed.Stage));
@@ -80,8 +80,8 @@ public sealed class MftStageTimingsTests
         using var untimedSource = Table().Build();
         using var timedSource = Table().Build();
 
-        Assert.True(MftVolumeIndexBuilder.TryBuild(untimedSource, TableTuning.Default, out var untimed));
-        Assert.True(MftVolumeIndexBuilder.TryBuild(timedSource, TableTuning.Default, out var timed, default, new MftStageTimings()));
+        Assert.True(MftVolumeIndexBuilder.TryBuild(untimedSource, TableTuning.Default, out var untimed, TestContext.Current.CancellationToken));
+        Assert.True(MftVolumeIndexBuilder.TryBuild(timedSource, TableTuning.Default, out var timed, TestContext.Current.CancellationToken, new MftStageTimings()));
 
         Assert.Equal(untimed.TryMeasure(["folder"]), timed.TryMeasure(["folder"]));
         Assert.Equal(untimed.TryMeasure([]), timed.TryMeasure([]));
@@ -96,7 +96,7 @@ public sealed class MftStageTimingsTests
         var timings = new MftStageTimings();
 
         Assert.False(MftRecordStream.TryReadAll(
-            source, (int)source.RecordCount, TableTuning.Default, static (_, _, in _, _, _) => false, onProgress: null, default, timings));
+            source, (int)source.RecordCount, TableTuning.Default, static (_, _, in _, _, _) => false, onProgress: null, TestContext.Current.CancellationToken, timings));
 
         Assert.Equal([MftBuildStage.BitmapRead, MftBuildStage.FirstPass], timings.Stages.Select(timed => timed.Stage));
         Assert.Equal(TimeSpan.Zero, timings.Of(MftBuildStage.DeferredRecords));

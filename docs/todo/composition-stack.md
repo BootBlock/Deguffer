@@ -34,7 +34,7 @@ package reference is.
 
 | Question | Answer |
 | --- | --- |
-| Package pairing | Win2D 1.4.0 depends on `Microsoft.WindowsAppSDK.WinUI` ≥ 1.8.260204000. The App's float `1.*` resolves WinUI 1.8.260803003, which satisfies it. |
+| Package pairing | Win2D 1.4.0 depends on `Microsoft.WindowsAppSDK.WinUI` ≥ 1.8.260204000. The spike's build resolved WinUI 1.8.260803003, and the App's float `2.*` now resolves 2.7.2. Both satisfy it. |
 | Surface type | `CompositionVirtualDrawingSurface`, from `CanvasComposition.CreateCompositionGraphicsDevice`, on a `SpriteVisual`. [Why](#the-chosen-surface). |
 | `SwapChainPanel` | Not used. Composition surfaces show the backdrop through transparent pixels, observed over `DesktopAcrylicBackdrop`. |
 | Device loss | Replacing the device raises `RenderingDeviceReplaced` once, on the UI thread, and every surface redraws on the new device, WARP included. Surfaces that break the documented rules can break this: see [the white map](#the-white-map-after-a-device-replacement). [Detail](#device-loss). |
@@ -50,9 +50,14 @@ package reference is.
 - `Microsoft.Graphics.Win2D` **1.4.0**. It is the first release that depends on the WinUI component
   package alone. Releases 1.3.x depend on the whole `Microsoft.WindowsAppSDK` 1.6 metapackage.
 - `Microsoft.WindowsAppSDK.WinUI` **1.8.260204000**, which Win2D 1.4.0 states. The App states the
-  metapackage, and `1.*` resolves above it.
-- `1.*` does not move to Windows App SDK 2.x, which NuGet already lists (2.5.1). Win2D's dependency
-  range is open-ended, so a move to 2.x is a separate decision that re-runs this spike.
+  metapackage, and `2.*` resolves above it.
+- Win2D's dependency range is open-ended, so NuGet accepts any later major version of the Windows App
+  SDK without a word. A move to the next one is a separate decision that checks the map again.
+- The App moved to Windows App SDK 2.x with .NET 11. On 2.7.2 with Win2D 1.4.0 the published x64 App
+  drew the treemap, the icicle and the sunburst on Explore and the map on the Memory page, zoomed into a
+  folder and showed the overview. The backdrop drew when it was turned on, and the page stayed legible
+  with it on and off. The spike's probe was not kept, so every figure in this document is from 1.8 and
+  was **not measured again**.
 
 ## The chosen surface
 

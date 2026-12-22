@@ -74,7 +74,7 @@ public sealed class TempFolderListingsTests : IDisposable
         Entry(512, "vscode-inno-updater-1756000000.log");
 
         var rows = Rows();
-        var findings = await Planner(rows).PlanAllAsync();
+        var findings = await Planner(rows).PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.All(findings, finding => Assert.NotEmpty(finding.Plan!.Steps));
         Assert.Equal(1, _listed.GetValueOrDefault(UserTemp));
@@ -92,7 +92,7 @@ public sealed class TempFolderListingsTests : IDisposable
 
         using var denied = new DeniedDirectory(UserTemp);
 
-        var findings = await Planner(Rows()).PlanAllAsync();
+        var findings = await Planner(Rows()).PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _listed.GetValueOrDefault(UserTemp));
         Assert.Equal(3, findings.Count);
@@ -121,7 +121,7 @@ public sealed class TempFolderListingsTests : IDisposable
         var stranger = Entry(8192, "q4mzt0xk", "payload.cab");
 
         var planner = Planner(Rows(new FakeProcessInspector("Code")));
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         var installers = findings.Single(f => f.Provider is TempInstallerDownloadProvider).Plan!;
         Assert.Contains(installers.ProtectedPaths, p => p.Path.Equals(download, StringComparison.OrdinalIgnoreCase));
@@ -132,7 +132,7 @@ public sealed class TempFolderListingsTests : IDisposable
 
         foreach (var finding in findings.Where(f => f.HasSomethingToRemove))
         {
-            results.Add(await finding.Provider.ExecuteAsync(finding.Plan!));
+            results.Add(await finding.Provider.ExecuteAsync(finding.Plan!, ct: TestContext.Current.CancellationToken));
         }
 
         Assert.Equal(2, results.Count);
@@ -156,13 +156,13 @@ public sealed class TempFolderListingsTests : IDisposable
         var rows = Rows();
         var planner = Planner(rows);
 
-        var first = await planner.PlanAllAsync();
+        var first = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
         Assert.All(first, finding => Assert.False(finding.IsPresent));
 
         var nodeCache = Path.Combine(UserTemp, "node-compile-cache");
         Entry(4096, "node-compile-cache", "v26.7.0-x64-8d7ad2ee", "0a1b2c3d");
 
-        var second = await planner.PlanAllAsync();
+        var second = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, _listed.GetValueOrDefault(UserTemp));
         Assert.Contains(
@@ -177,7 +177,7 @@ public sealed class TempFolderListingsTests : IDisposable
     [Fact]
     public async Task ThePassDropsTheListingWhenItEnds()
     {
-        await Planner(Rows()).PlanAllAsync();
+        await Planner(Rows()).PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         _listings.Of(UserTemp);
 
@@ -192,12 +192,12 @@ public sealed class TempFolderListingsTests : IDisposable
     public async Task InvalidatingARowDropsTheSharedListing()
     {
         var caches = Rows()[0];
-        Assert.False(await caches.IsPresentAsync());
+        Assert.False(await caches.IsPresentAsync(TestContext.Current.CancellationToken));
 
         Entry(4096, "node-compile-cache", "v26.7.0-x64-8d7ad2ee", "0a1b2c3d");
         caches.InvalidateCaches();
 
-        Assert.True(await caches.IsPresentAsync());
+        Assert.True(await caches.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Equal(2, _listed.GetValueOrDefault(UserTemp));
     }
 
@@ -234,10 +234,10 @@ public sealed class TempFolderListingsTests : IDisposable
         var installers = Rows(new FakeProcessInspector("Code")).Single(r => r is TempInstallerDownloadProvider);
         using var pass = _listings.Hold();
 
-        await Planner([installers]).PlanAllAsync();
+        await Planner([installers]).PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         var download = Path.GetDirectoryName(Entry(2048, "vscode-stable-user-x64", "CodeSetup-stable-1.105.0.exe"))!;
-        var roots = await installers.DiscoverToolRootsAsync();
+        var roots = await installers.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(1, _listed.GetValueOrDefault(UserTemp));
         Assert.Contains(roots, root => root.Path.Equals(download, StringComparison.OrdinalIgnoreCase));

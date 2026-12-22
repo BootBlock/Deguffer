@@ -89,7 +89,7 @@ public sealed class ComponentStoreEarlyStartTests : IDisposable
         var rows = Rows(runner);
         var planner = new CleanupPlanner([.. Ahead(started.Task), .. rows]);
 
-        var findings = await planner.PlanAllAsync().WaitAsync(Deadline);
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken).WaitAsync(Deadline, TestContext.Current.CancellationToken);
 
         var asked = Assert.Single(runner.Invocations);
         Assert.Equal(ComponentStoreAnalysis.AnalyzeArguments, asked.Arguments);
@@ -109,7 +109,7 @@ public sealed class ComponentStoreEarlyStartTests : IDisposable
         var runner = new FakeProcessRunner();
         var planner = new CleanupPlanner(Rows(runner));
 
-        var findings = await planner.PlanAllAsync();
+        var findings = await planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(runner.Invocations);
         Assert.All(findings, finding => Assert.True(finding.Plan!.WaitsForAnUpdate));
@@ -157,7 +157,7 @@ public sealed class ComponentStoreEarlyStartTests : IDisposable
         var pass = planner.PlanAllAsync(ct: cts.Token);
         var returnedEarly = await ReturnsBeforeDismExits(pass, dism);
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pass.WaitAsync(Deadline));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pass.WaitAsync(Deadline, TestContext.Current.CancellationToken));
         Assert.False(returnedEarly, "the pass returned while DISM was still exiting");
     }
 
@@ -173,10 +173,10 @@ public sealed class ComponentStoreEarlyStartTests : IDisposable
         ahead[0].PlanFailure = new InvalidOperationException("The plan failed.");
         var planner = new CleanupPlanner([.. ahead, .. Rows(dism)]);
 
-        var pass = planner.PlanAllAsync();
+        var pass = planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
         var returnedEarly = await ReturnsBeforeDismExits(pass, dism);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => pass.WaitAsync(Deadline));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => pass.WaitAsync(Deadline, TestContext.Current.CancellationToken));
         Assert.False(returnedEarly, "the pass returned while DISM was still exiting");
     }
 
@@ -197,10 +197,10 @@ public sealed class ComponentStoreEarlyStartTests : IDisposable
 
         var planner = new CleanupPlanner([broken, .. Rows(dism)]);
 
-        var pass = planner.PlanAllAsync();
+        var pass = planner.PlanAllAsync(ct: TestContext.Current.CancellationToken);
         var returnedEarly = await ReturnsBeforeDismExits(pass, dism);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => pass.WaitAsync(Deadline));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => pass.WaitAsync(Deadline, TestContext.Current.CancellationToken));
         Assert.False(returnedEarly, "the pass returned while DISM was still exiting");
     }
 
@@ -229,7 +229,7 @@ public sealed class ComponentStoreEarlyStartTests : IDisposable
         var pass = planner.PlanAllAsync(ct: cts.Token);
         var returnedEarly = await ReturnsBeforeDismExits(pass, dism);
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pass.WaitAsync(Deadline));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pass.WaitAsync(Deadline, TestContext.Current.CancellationToken));
         Assert.False(returnedEarly, "the pass returned while DISM was still exiting");
     }
 

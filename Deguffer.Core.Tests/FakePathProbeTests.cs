@@ -40,7 +40,7 @@ public sealed class FakePathProbeTests
                     probe.ProbeDirectory(path, out _);
                 }
             },
-            CancellationToken.None,
+            TestContext.Current.CancellationToken,
             TaskCreationOptions.LongRunning,
             TaskScheduler.Default)).ToArray();
 

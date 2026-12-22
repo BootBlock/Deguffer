@@ -36,7 +36,7 @@ public sealed class ItemChoiceNarrowingTests : IDisposable
         var provider = new PlaywrightBrowsersProvider(
             _environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning,
             liveTrees: FakeLiveTreeInspector.NothingLive);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // What the list does: group, search, then click the heading of what is left on screen. The whole
         // build name is searched rather than its revision, because every description ends in a path under
@@ -64,7 +64,7 @@ public sealed class ItemChoiceNarrowingTests : IDisposable
             Assert.Equal(PathPresence.Present, protection.PresenceBefore);
         }
 
-        var result = await provider.ExecuteAsync(narrowed);
+        var result = await provider.ExecuteAsync(narrowed, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(taken));

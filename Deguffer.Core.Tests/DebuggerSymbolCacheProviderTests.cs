@@ -105,10 +105,10 @@ public sealed class DebuggerSymbolCacheProviderTests : IDisposable
     {
         var (microsoft, other) = CreateRows();
 
-        Assert.False(await microsoft.IsPresentAsync());
-        Assert.False(await other.IsPresentAsync());
-        Assert.True((await microsoft.PlanAsync()).IsEmpty);
-        Assert.True((await other.PlanAsync()).IsEmpty);
+        Assert.False(await microsoft.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.False(await other.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await microsoft.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
+        Assert.True((await other.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
     }
 
     /// <summary>
@@ -136,10 +136,10 @@ public sealed class DebuggerSymbolCacheProviderTests : IDisposable
 
         var (microsoft, other) = CreateRows();
 
-        Assert.True(await microsoft.IsPresentAsync());
-        Assert.False(await other.IsPresentAsync());
+        Assert.True(await microsoft.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.False(await other.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await microsoft.PlanAsync();
+        var plan = await microsoft.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { pdb, image, compressed, pointer }.Order(StringComparer.OrdinalIgnoreCase),
@@ -147,14 +147,14 @@ public sealed class DebuggerSymbolCacheProviderTests : IDisposable
 
         AssertProtected(plan, Store, ping, notes, notAnIndex, strangerInIndex, atRoot);
 
-        var policy = Explore(await microsoft.DiscoverToolRootsAsync());
+        var policy = Explore(await microsoft.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         foreach (var survivor in new[] { Store, ping, notes, notAnIndex, strangerInIndex, atRoot })
         {
             Assert.False(policy.MayRemove(survivor).IsAllowed, $"Explore would remove '{survivor}'");
         }
 
-        var result = await microsoft.ExecuteAsync(plan);
+        var result = await microsoft.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.All(new[] { pdb, image, compressed, pointer }, entry => Assert.False(Directory.Exists(entry), entry));
@@ -180,18 +180,18 @@ public sealed class DebuggerSymbolCacheProviderTests : IDisposable
         var longName = Entry(Path.Combine(Store, "ntd"), "ntdll.pdb");
 
         var (microsoft, _) = CreateRows();
-        var plan = await microsoft.PlanAsync();
+        var plan = await microsoft.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([offered], plan.TargetedPaths);
         AssertProtected(plan, Store, marker, level, misplaced, topLevel, Path.GetDirectoryName(longName)!);
 
-        var policy = Explore(await microsoft.DiscoverToolRootsAsync());
+        var policy = Explore(await microsoft.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.True(policy.MayRemove(offered).IsAllowed, "Explore refused an entry the plan offers");
         Assert.False(policy.MayRemove(level).IsAllowed);
         Assert.False(policy.MayRemove(misplaced).IsAllowed);
 
-        var result = await microsoft.ExecuteAsync(plan);
+        var result = await microsoft.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(offered));
         Assert.True(Directory.Exists(misplaced));
@@ -232,11 +232,11 @@ public sealed class DebuggerSymbolCacheProviderTests : IDisposable
         EntryTime.Set(entry, ownTimeNewest ? newest : now - TimeSpan.FromDays(30));
 
         var (microsoft, _) = CreateRows();
-        await microsoft.DiscoverToolRootsAsync();
+        await microsoft.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         EntryTime.Set(ownTimeNewest ? entry : newer, now);
 
-        var step = Assert.Single((await microsoft.PlanAsync()).Steps);
+        var step = Assert.Single((await microsoft.PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
 
         Assert.Equal(newest, step.LastWritten);
     }
@@ -289,12 +289,12 @@ public sealed class DebuggerSymbolCacheProviderTests : IDisposable
         }
 
         var (microsoft, _) = CreateRows();
-        var plan = await microsoft.PlanAsync();
+        var plan = await microsoft.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(offered.Order(StringComparer.OrdinalIgnoreCase), plan.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
         AssertProtected(plan, [Store, .. markers, .. unrecognised, .. twoLevel ? [parent] : Array.Empty<string>()]);
 
-        var result = await microsoft.ExecuteAsync(plan);
+        var result = await microsoft.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
         Assert.All(offered, entry => Assert.False(Directory.Exists(entry), $"{entry} was offered and is still there"));
@@ -316,18 +316,18 @@ public sealed class DebuggerSymbolCacheProviderTests : IDisposable
         var entry = Entry(Store, "ntdll.pdb");
 
         var (microsoft, _) = CreateRows();
-        var plan = await microsoft.PlanAsync();
+        var plan = await microsoft.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         AssertProtected(plan, Store);
         Assert.Contains(plan.Notes, note => note.Message.Contains("SymStore", StringComparison.Ordinal));
 
-        var policy = Explore(await microsoft.DiscoverToolRootsAsync());
+        var policy = Explore(await microsoft.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.False(policy.MayRemove(entry).IsAllowed);
         Assert.False(policy.MayRemove(Path.GetDirectoryName(history)!).IsAllowed);
 
-        var result = await microsoft.ExecuteAsync(plan);
+        var result = await microsoft.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(entry));
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -344,9 +344,9 @@ public sealed class DebuggerSymbolCacheProviderTests : IDisposable
 
         var (microsoft, other) = CreateRows();
 
-        Assert.False(await microsoft.IsPresentAsync());
-        Assert.Empty((await microsoft.PlanAsync()).Steps);
-        Assert.Equal([entry], (await other.PlanAsync()).TargetedPaths);
+        Assert.False(await microsoft.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Empty((await microsoft.PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
+        Assert.Equal([entry], (await other.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>
@@ -362,8 +362,8 @@ public sealed class DebuggerSymbolCacheProviderTests : IDisposable
 
         var (microsoft, other) = CreateRows();
 
-        Assert.Empty((await microsoft.PlanAsync()).Steps);
-        Assert.Equal([entry], (await other.PlanAsync()).TargetedPaths);
+        Assert.Empty((await microsoft.PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
+        Assert.Equal([entry], (await other.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>
@@ -379,8 +379,8 @@ public sealed class DebuggerSymbolCacheProviderTests : IDisposable
 
         var (microsoft, other) = CreateRows();
 
-        Assert.Empty((await microsoft.PlanAsync()).Steps);
-        Assert.Equal([entry], (await other.PlanAsync()).TargetedPaths);
+        Assert.Empty((await microsoft.PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
+        Assert.Equal([entry], (await other.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>
@@ -395,19 +395,19 @@ public sealed class DebuggerSymbolCacheProviderTests : IDisposable
         var entry = Entry(WinDbgStore, "CRYPT32.dll", ImageIndex);
 
         var (_, held) = CreateRows(new FakeProcessInspector("DbgX.Shell"));
-        var heldPlan = await held.PlanAsync();
+        var heldPlan = await held.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(heldPlan.Steps);
         Assert.True(heldPlan.WasNotExamined);
         AssertProtected(heldPlan, WinDbgStore);
-        Assert.False(Explore(await held.DiscoverToolRootsAsync()).MayRemove(entry).IsAllowed);
+        Assert.False(Explore(await held.DiscoverToolRootsAsync(TestContext.Current.CancellationToken)).MayRemove(entry).IsAllowed);
 
         var (_, free) = CreateRows(new FakeProcessInspector("devenv"));
-        var plan = await free.PlanAsync();
+        var plan = await free.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([entry], plan.TargetedPaths);
 
-        var result = await free.ExecuteAsync(plan);
+        var result = await free.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(entry));
         Assert.True(Directory.Exists(WinDbgStore));
@@ -426,12 +426,12 @@ public sealed class DebuggerSymbolCacheProviderTests : IDisposable
 
         var inspector = new FakeProcessInspector();
         var (microsoft, _) = CreateRows(inspector);
-        var plan = await microsoft.PlanAsync();
+        var plan = await microsoft.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([entry], plan.TargetedPaths);
 
         inspector.WithRunning("windbg").PassTheReadingLimit();
-        var result = await microsoft.ExecuteAsync(plan);
+        var result = await microsoft.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(entry), "an entry was removed while a debugger that writes to its store ran");
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -446,7 +446,7 @@ public sealed class DebuggerSymbolCacheProviderTests : IDisposable
 
         var (_, other) = CreateRows();
 
-        Assert.Equal([entry], (await other.PlanAsync()).TargetedPaths);
+        Assert.Equal([entry], (await other.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>
@@ -461,7 +461,7 @@ public sealed class DebuggerSymbolCacheProviderTests : IDisposable
         Entry(VisualStudioStore, "ntdll.pdb");
 
         var (_, other) = CreateRows();
-        var plan = await other.PlanAsync();
+        var plan = await other.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, note => note.Message.Contains(instance, StringComparison.OrdinalIgnoreCase));
     }
@@ -475,7 +475,7 @@ public sealed class DebuggerSymbolCacheProviderTests : IDisposable
         Ping(WinDbgStore);
 
         var (_, other) = CreateRows();
-        var plan = await other.PlanAsync();
+        var plan = await other.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, note => note.Severity == PlanNoteSeverity.Warning && note.Message.Contains(file, StringComparison.OrdinalIgnoreCase));
     }
@@ -498,8 +498,8 @@ public sealed class DebuggerSymbolCacheProviderTests : IDisposable
 
         var (microsoft, other) = CreateRows();
 
-        Assert.Equal([VisualStudioStore], await other.ClaimedEntriesAsync([_environment.TempPath]));
-        Assert.Empty(await microsoft.ClaimedEntriesAsync([_environment.TempPath]));
+        Assert.Equal([VisualStudioStore], await other.ClaimedEntriesAsync([_environment.TempPath], TestContext.Current.CancellationToken));
+        Assert.Empty(await microsoft.ClaimedEntriesAsync([_environment.TempPath], TestContext.Current.CancellationToken));
 
         var temporary = new TempDirectoryProvider(
             _environment,
@@ -511,8 +511,8 @@ public sealed class DebuggerSymbolCacheProviderTests : IDisposable
             tenants: [microsoft, other],
             volumes: _volumes);
 
-        var storePlan = await other.PlanAsync();
-        var temporaryPlan = await temporary.PlanAsync();
+        var storePlan = await other.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var temporaryPlan = await temporary.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([entry], storePlan.TargetedPaths);
         Assert.Equal(1024, temporaryPlan.EstimatedBytes);
@@ -525,7 +525,7 @@ public sealed class DebuggerSymbolCacheProviderTests : IDisposable
 
         foreach (var (provider, plan) in order)
         {
-            var result = await provider.ExecuteAsync(plan, reach, residue);
+            var result = await provider.ExecuteAsync(plan, reach, residue, ct: TestContext.Current.CancellationToken);
             Assert.True(result.Verification!.Passed, $"{provider.Name}: {result.Verification.Summary}");
         }
 
@@ -549,14 +549,14 @@ public sealed class DebuggerSymbolCacheProviderTests : IDisposable
 
         var (microsoft, other) = CreateRows();
 
-        Assert.Empty((await microsoft.PlanAsync()).Steps);
-        Assert.Contains((await microsoft.PlanAsync()).Notes, note => note.Message.Contains(Store, StringComparison.OrdinalIgnoreCase));
+        Assert.Empty((await microsoft.PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
+        Assert.Contains((await microsoft.PlanAsync(ct: TestContext.Current.CancellationToken)).Notes, note => note.Message.Contains(Store, StringComparison.OrdinalIgnoreCase));
 
         // The near store is a copy of somebody's own folder, so it is the other row's.
-        var plan = await other.PlanAsync();
+        var plan = await other.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Equal([copy], plan.TargetedPaths);
 
-        var result = await other.ExecuteAsync(plan);
+        var result = await other.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(mine), "a store the symbol path reads as its own lost an entry");
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -571,7 +571,7 @@ public sealed class DebuggerSymbolCacheProviderTests : IDisposable
         SymbolPath($"srv*{store}*{Microsoft}");
 
         var (microsoft, _) = CreateRows();
-        var plan = await microsoft.PlanAsync();
+        var plan = await microsoft.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.Notes, note =>
@@ -588,7 +588,7 @@ public sealed class DebuggerSymbolCacheProviderTests : IDisposable
         SymbolPath($"srv**{Microsoft}");
 
         var (unset, _) = CreateRows();
-        Assert.Contains((await unset.PlanAsync()).Notes, note => note.Message.Contains("default symbol store", StringComparison.Ordinal));
+        Assert.Contains((await unset.PlanAsync(ct: TestContext.Current.CancellationToken)).Notes, note => note.Message.Contains("default symbol store", StringComparison.Ordinal));
 
         var home = Path.Combine(_temp.Path, "drive-d", "Debuggers");
         _environment.WithEnvironmentVariable(SymbolStoreLayout.HomeVariable, home);
@@ -596,8 +596,8 @@ public sealed class DebuggerSymbolCacheProviderTests : IDisposable
 
         var (microsoft, other) = CreateRows();
 
-        Assert.Empty((await microsoft.PlanAsync()).Steps);
-        Assert.Equal([entry], (await other.PlanAsync()).TargetedPaths);
+        Assert.Empty((await microsoft.PlanAsync(ct: TestContext.Current.CancellationToken)).Steps);
+        Assert.Equal([entry], (await other.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>
@@ -614,12 +614,12 @@ public sealed class DebuggerSymbolCacheProviderTests : IDisposable
         DirectoryLink.Create(kind, link, elsewhere);
 
         var (microsoft, _) = CreateRows();
-        var plan = await microsoft.PlanAsync();
+        var plan = await microsoft.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         AssertProtected(plan, link);
 
-        var result = await microsoft.ExecuteAsync(plan);
+        var result = await microsoft.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(Path.Combine(elsewhere, PdbIndex, "ntdll.pdb")));
         Assert.True(result.Verification!.Passed, result.Verification.Summary);
@@ -639,8 +639,8 @@ public sealed class DebuggerSymbolCacheProviderTests : IDisposable
         var innerEntry = Entry(inner, "app.pdb");
 
         var (microsoft, other) = CreateRows();
-        var outerPlan = await microsoft.PlanAsync();
-        var innerPlan = await other.PlanAsync();
+        var outerPlan = await microsoft.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var innerPlan = await other.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([outerEntry], outerPlan.TargetedPaths);
         Assert.DoesNotContain(outerPlan.ProtectedPaths, p => p.Path.Equals(inner, StringComparison.OrdinalIgnoreCase));
@@ -649,8 +649,8 @@ public sealed class DebuggerSymbolCacheProviderTests : IDisposable
         var reach = RunReach.Of([outerPlan, innerPlan]);
         var residue = new RunResidue();
 
-        Assert.True((await microsoft.ExecuteAsync(outerPlan, reach, residue)).Verification!.Passed);
-        Assert.True((await other.ExecuteAsync(innerPlan, reach, residue)).Verification!.Passed);
+        Assert.True((await microsoft.ExecuteAsync(outerPlan, reach, residue, ct: TestContext.Current.CancellationToken)).Verification!.Passed);
+        Assert.True((await other.ExecuteAsync(innerPlan, reach, residue, ct: TestContext.Current.CancellationToken)).Verification!.Passed);
         Assert.True(Directory.Exists(inner));
     }
 

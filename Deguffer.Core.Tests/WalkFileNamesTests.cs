@@ -137,7 +137,7 @@ public sealed class WalkFileNamesTests : IDisposable
             },
             static () => { },
             TimeProvider.System,
-            default);
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(["counted.bin", "spared.bin"], named["holder"]);
         Assert.Equal(["spared.bin"], left["holder"]);

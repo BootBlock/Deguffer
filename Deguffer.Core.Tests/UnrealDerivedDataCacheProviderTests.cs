@@ -69,9 +69,9 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Equal(0, plan.EstimatedBytes);
     }
@@ -92,9 +92,9 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Empty(plan.Steps);
         Assert.False(plan.WasNotExamined);
     }
@@ -107,9 +107,9 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
         PopulateStore(OlderStore, bytes: 3000);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { LegacyCache, CurrentStore, OlderStore }.Order(StringComparer.OrdinalIgnoreCase),
@@ -143,7 +143,7 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
         File.WriteAllBytes(installed, new byte[64]);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var named in new[]
         {
@@ -155,7 +155,7 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
                 p.Path.Equals(named, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(Directory.Exists(LegacyCache));
@@ -168,7 +168,7 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
         Assert.True(File.Exists(Path.Combine(unrecognised, "state.json")), "an unrecognised folder in Common was removed");
         Assert.True(File.Exists(Path.Combine(launcher, "installed.item")));
         Assert.True(File.Exists(installed));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>
@@ -211,7 +211,7 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
         var older = Path.Combine(PopulateStore(OlderStore), UnrealCacheLocations.StoreMarker);
 
         var provider = CreateProvider(new FakeProcessInspector("zenserver"));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([LegacyCache], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(CurrentStore, StringComparison.OrdinalIgnoreCase));
@@ -219,7 +219,7 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
         Assert.Contains(plan.Notes, n =>
             n.Severity == PlanNoteSeverity.Warning && n.Message.Contains("zenserver is running", StringComparison.Ordinal));
 
-        var declared = await provider.DiscoverToolRootsAsync();
+        var declared = await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
         Assert.Equal(
             new[] { CurrentStore, OlderStore }.Order(StringComparer.OrdinalIgnoreCase),
             declared.Select(root => root.Path).Order(StringComparer.OrdinalIgnoreCase));
@@ -228,11 +228,11 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
         Assert.False(refusal.IsAllowed);
         Assert.Contains("Zen server is running", refusal.Reason, StringComparison.Ordinal);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(current), "a store was removed under a running server");
         Assert.True(File.Exists(older), "a store was removed under a running server");
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>
@@ -250,7 +250,7 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
 
         var inspector = FakeProcessInspector.NothingRunning;
         var provider = CreateProvider(inspector);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { LegacyCache, CurrentStore, OlderStore }.Order(StringComparer.OrdinalIgnoreCase),
@@ -258,7 +258,7 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
 
         inspector.WithRunning("zenserver").PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(current), "a store was removed under a server started after the preview");
         Assert.True(File.Exists(older), "a store was removed under a server started after the preview");
@@ -281,13 +281,13 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
 
         var inspector = FakeProcessInspector.NothingRunning;
         var provider = CreateProvider(inspector);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([LegacyCache], plan.TargetedPaths);
 
         inspector.WithRunning("zenserver").PassTheReadingLimit();
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(marker), "a store was removed with the cache around it under a server started after the preview");
         Assert.Equal("Nothing was removed: zenserver is running now.", Assert.Single(result.Steps).Message);
@@ -312,7 +312,7 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
 
         var plan = await CreateProvider(
             new FakeProcessInspector("zenserver"),
-            new FakeVolumeInventory().Substituting(letter, EngineRoot)).PlanAsync();
+            new FakeVolumeInventory().Substituting(letter, EngineRoot)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(offered, plan.TargetedPaths.Contains(LegacyCache, StringComparer.OrdinalIgnoreCase));
         Assert.Equal(!offered, plan.ProtectedPaths.Any(p => p.Path.Equals(LegacyCache, StringComparison.OrdinalIgnoreCase)));
@@ -335,7 +335,7 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
         var store = PopulateStore(Path.Combine(chosen, "Zen"));
         _environment.WithEnvironmentVariable("UE-LocalDataCachePath", chosen);
 
-        var plan = await CreateProvider(volumes: volumes).PlanAsync();
+        var plan = await CreateProvider(volumes: volumes).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(followed, plan.TargetedPaths.Contains(store, StringComparer.OrdinalIgnoreCase));
     }
@@ -357,7 +357,7 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
     {
         PopulateStore(CurrentStore);
 
-        var plan = await CreateProvider(new FakeProcessInspector("zenserver")).PlanAsync();
+        var plan = await CreateProvider(new FakeProcessInspector("zenserver")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
@@ -370,8 +370,8 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.Empty(await provider.DiscoverToolRootsAsync());
-        Assert.Equal([CurrentStore], (await provider.PlanAsync()).TargetedPaths);
+        Assert.Empty(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
+        Assert.Equal([CurrentStore], (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>
@@ -383,7 +383,7 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
     {
         Populate(LegacyCache);
 
-        var plan = await CreateProvider(new FakeProcessInspector("UnrealEditor")).PlanAsync();
+        var plan = await CreateProvider(new FakeProcessInspector("UnrealEditor")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([LegacyCache], plan.TargetedPaths);
         Assert.Contains(plan.Notes, n =>
@@ -415,19 +415,19 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
         }
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([store], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(chosen, StringComparison.OrdinalIgnoreCase));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(store));
         Assert.True(Directory.Exists(older), "the filesystem cache beside the store was classified");
         Assert.True(File.Exists(Path.Combine(bystander, "mine.txt")));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>
@@ -453,17 +453,17 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
             _environment.WithEnvironmentVariable(variable, store);
         }
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([store], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(parent, StringComparison.OrdinalIgnoreCase));
 
         var provider = CreateProvider();
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(store));
         Assert.True(File.Exists(Path.Combine(bystander, "mine.txt")), "a folder beside the store was removed");
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>
@@ -479,12 +479,12 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         Assert.True(File.Exists(Path.Combine(lookalike, "meditation.mp3")));
     }
 
@@ -502,11 +502,11 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
         _environment.WithEnvironmentVariable("UE-LocalDataCachePath", Common);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([CurrentStore], plan.TargetedPaths);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(Path.Combine(server, "zenserver.exe")));
     }
@@ -559,11 +559,11 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
         _environment.WithEnvironmentVariable("UE-ZenDataPath", work);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(mine));
     }
@@ -582,17 +582,17 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
         _environment.WithEnvironmentVariable("UE-LocalDataCachePath", LegacyCache);
 
         var provider = CreateProvider(new FakeProcessInspector("zenserver"));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(LegacyCache, StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(await provider.DiscoverToolRootsAsync(), root =>
+        Assert.Contains(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken), root =>
             root.Path.Equals(LegacyCache, StringComparison.OrdinalIgnoreCase));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(marker), "a store was removed with the cache around it under a running server");
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>
@@ -607,14 +607,14 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
         _environment.WithEnvironmentVariable("UE-LocalDataCachePath", LegacyCache);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([LegacyCache], plan.TargetedPaths);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(LegacyCache));
-        Assert.True((await provider.VerifyAsync(plan)).Passed);
+        Assert.True((await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken)).Passed);
     }
 
     /// <summary>
@@ -630,7 +630,7 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
         _environment.WithEnvironmentVariable("UE-ZenDataPath", outer);
         _environment.WithEnvironmentVariable("UE-LocalDataCachePath", Path.Combine(outer, "cache"));
 
-        Assert.Empty((await CreateProvider().PlanAsync()).TargetedPaths);
+        Assert.Empty((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
     }
 
     /// <summary>
@@ -645,13 +645,13 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
         SymbolicLink.ToDirectory(LegacyCache, outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("link", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(Path.Combine(outside, "irreplaceable.bin")), "a linked cache was deleted through");
     }
@@ -666,7 +666,7 @@ public sealed class UnrealDerivedDataCacheProviderTests : IDisposable
         PopulateStore(CurrentStore);
         using var denied = DeniedDirectory.WithUnreadableAttributes(CurrentStore);
 
-        Assert.True(await CreateProvider().IsPresentAsync());
+        Assert.True(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>§7.4: the places named without planning hold the filesystem cache and both default stores.</summary>

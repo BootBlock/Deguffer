@@ -58,9 +58,9 @@ public sealed class VsCodeCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Equal(0, plan.EstimatedBytes);
     }
@@ -91,10 +91,10 @@ public sealed class VsCodeCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.Empty(provider.Editors());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Empty(provider.Editors(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(Directory.Exists(cache));
@@ -111,7 +111,7 @@ public sealed class VsCodeCacheProviderTests : IDisposable
         var editor = CreateEditor();
         CreateDirectory(Path.Combine(editor, "User", "workspaceStorage"));
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -127,9 +127,9 @@ public sealed class VsCodeCacheProviderTests : IDisposable
         var second = CreateDirectory(Path.Combine(editor, "WebStorage", "7", "CacheStorage"));
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { cachedData, vsixs, extensions, profiles, first, second }
@@ -148,7 +148,7 @@ public sealed class VsCodeCacheProviderTests : IDisposable
         var codeCache = CreateDirectory(Path.Combine(code, "CachedData"));
         var insidersCache = CreateDirectory(Path.Combine(insiders, "WebStorage", "42", "CacheStorage"));
 
-        var steps = (await CreateProvider().PlanAsync()).Steps
+        var steps = (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps
             .OfType<DeleteStep>()
             .ToDictionary(step => step.Path, StringComparer.OrdinalIgnoreCase);
 
@@ -169,8 +169,8 @@ public sealed class VsCodeCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
-        Assert.Contains(cache, (await provider.PlanAsync()).TargetedPaths, StringComparer.OrdinalIgnoreCase);
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Contains(cache, (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -184,7 +184,7 @@ public sealed class VsCodeCacheProviderTests : IDisposable
         var editor = CreateEditor();
         CreateDirectory(Path.Combine(editor, "WebStorage", "42", "CacheStorage"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var roots = new[]
         {
@@ -227,7 +227,7 @@ public sealed class VsCodeCacheProviderTests : IDisposable
         Assert.Equal(SafetyTier.DoNotTouch, VsCodeCacheProvider.FolderChildren.Classify(name).Tier);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(sibling, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
@@ -235,7 +235,7 @@ public sealed class VsCodeCacheProviderTests : IDisposable
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(sibling, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(Directory.Exists(sibling), $"{name} was removed alongside the caches.");
@@ -260,13 +260,13 @@ public sealed class VsCodeCacheProviderTests : IDisposable
         Assert.Equal(SafetyTier.DoNotTouch, VsCodeCacheProvider.PartitionChildren.Classify(name).Tier);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(spared, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.ProtectedPaths, p =>
             p.Path.Equals(spared, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(Directory.Exists(spared), $"{name} was removed with the webview cache.");
@@ -289,7 +289,7 @@ public sealed class VsCodeCacheProviderTests : IDisposable
         var inside = CreateDirectory(Path.Combine(editor, "WebStorage", name, "CacheStorage"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(inside, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
 
@@ -299,7 +299,7 @@ public sealed class VsCodeCacheProviderTests : IDisposable
             p.Path.Equals(Path.Combine(editor, "WebStorage", name), StringComparison.OrdinalIgnoreCase)
             && p.PresenceBefore is PathPresence.Present);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(Directory.Exists(inside), "a hand-made copy of a webview partition was cleared.");
@@ -326,7 +326,7 @@ public sealed class VsCodeCacheProviderTests : IDisposable
         var database = Path.Combine(editor, VsCodeUserDataDiscovery.IdentifyingFile);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var path in new[] { workspaces, global, history, snippets, settings, database })
         {
@@ -334,7 +334,7 @@ public sealed class VsCodeCacheProviderTests : IDisposable
                 p.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(Directory.Exists(workspaces));
@@ -360,9 +360,9 @@ public sealed class VsCodeCacheProviderTests : IDisposable
         var editorCache = CreateDirectory(Path.Combine(editor, "CachedData"));
         var engineCache = CreateDirectory(Path.Combine(editor, "Code Cache"));
 
-        var mine = await CreateProvider().PlanAsync();
+        var mine = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
         var chromium = await new ChromiumCacheProvider(
-            _environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning, liveTrees: FakeLiveTreeInspector.NothingLive).PlanAsync();
+            _environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning, liveTrees: FakeLiveTreeInspector.NothingLive).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(editorCache, mine.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain(engineCache, mine.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -389,7 +389,7 @@ public sealed class VsCodeCacheProviderTests : IDisposable
         DirectoryLink.Create(kind, Path.Combine(editor, "WebStorage"), outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(
             Path.Combine(outside, "42", "CacheStorage"), plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -404,7 +404,7 @@ public sealed class VsCodeCacheProviderTests : IDisposable
             n.Message.Contains("WebStorage", StringComparison.Ordinal) &&
             n.Message.Contains("link", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(
             File.Exists(Path.Combine(bystander, "entry.bin")),
@@ -428,7 +428,7 @@ public sealed class VsCodeCacheProviderTests : IDisposable
         DirectoryLink.Create(kind, Path.Combine(editor, "WebStorage", "42"), outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(
             Path.Combine(editor, "WebStorage", "42", "CacheStorage"),
@@ -438,7 +438,7 @@ public sealed class VsCodeCacheProviderTests : IDisposable
             n.Message.Contains("42", StringComparison.Ordinal) &&
             n.Message.Contains("link", StringComparison.Ordinal));
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(
             File.Exists(Path.Combine(bystander, "entry.bin")),
@@ -464,14 +464,14 @@ public sealed class VsCodeCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.Empty(provider.Editors());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.Empty(provider.Editors(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(
             File.Exists(Path.Combine(bystander, "entry.bin")),
@@ -494,9 +494,9 @@ public sealed class VsCodeCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n =>
@@ -508,7 +508,7 @@ public sealed class VsCodeCacheProviderTests : IDisposable
         Assert.True(plan.WasNotExamined);
         Assert.False(plan.HasUnreadableRoot);
 
-        await provider.ExecuteAsync(plan);
+        await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(
             File.Exists(Path.Combine(outside, "entry.bin")), "a linked cache was deleted through.");
@@ -533,9 +533,9 @@ public sealed class VsCodeCacheProviderTests : IDisposable
 
         // The premise: the by-name probe still reaches the webview cache through the refused
         // directory.
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Contains(plan.Notes, n =>
@@ -558,9 +558,9 @@ public sealed class VsCodeCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.HasUnreadableRoot);
         Assert.Contains(plan.Notes, n =>
@@ -579,7 +579,7 @@ public sealed class VsCodeCacheProviderTests : IDisposable
         CreateDirectory(Path.Combine(editor, "CachedData"));
         CreateDirectory(Path.Combine(editor, "WebStorage", "42", "CacheStorage"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(plan.Steps);
         Assert.All(plan.Steps, step => Assert.Null(step.LastWritten));
@@ -629,8 +629,8 @@ public sealed class VsCodeCacheProviderTests : IDisposable
         var user = CreateDirectory(Path.Combine(editor, "User", "workspaceStorage"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(result.BytesReclaimed > 0);
@@ -652,12 +652,12 @@ public sealed class VsCodeCacheProviderTests : IDisposable
         var user = CreateDirectory(Path.Combine(editor, "User", "workspaceStorage"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         // Simulate the over-broad rule §5.6 exists to catch.
         Directory.Delete(user, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(user, StringComparison.OrdinalIgnoreCase));
@@ -690,12 +690,12 @@ public sealed class VsCodeCacheProviderTests : IDisposable
         File.WriteAllBytes(LongPath.Extended(entry), new byte[4096]);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(cache, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.True(plan.EstimatedBytes > 0, "A webview cache past MAX_PATH was measured as empty.");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.False(LongPath.FileExists(entry), "An entry past MAX_PATH survived the removal.");

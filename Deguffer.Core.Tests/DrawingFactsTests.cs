@@ -69,7 +69,7 @@ public sealed class DrawingFactsTests
     {
         var tree = Generated(seed, changed: true);
         var drawing = Draw(tree, view, beside);
-        var measured = DominantTypes.Measure(tree);
+        var measured = DominantTypes.Measure(tree, TestContext.Current.CancellationToken);
         Func<int, bool>[] questions =
         [
             _ => true,
@@ -120,7 +120,7 @@ public sealed class DrawingFactsTests
         var afterTiles = new WatchedTiles(Draw(later, ExploreView.Treemap, beside: false).Tiles);
         var before = Tiled(earlier, beforeTiles);
         var after = Tiled(later, afterTiles);
-        var light = MapLight.Kind(later, DominantTypes.Measure(later), FileCategory.Video);
+        var light = MapLight.Kind(later, DominantTypes.Measure(later, TestContext.Current.CancellationToken), FileCategory.Video);
 
         // A move reads each shape of the later cut, the earlier shape matched to it, and each shape of the earlier cut.
         const int MostRead = 3 * ShapeChanges.MostShapes;

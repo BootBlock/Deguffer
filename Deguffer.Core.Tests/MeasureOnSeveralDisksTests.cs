@@ -49,7 +49,7 @@ public sealed class MeasureOnSeveralDisksTests
         var sources = new CompanyMftSourceFactory(Deadline, ('X', Photos(4096)), ('Y', Photos(8192)));
 
         await Scanner(sources, new FakeStorageQueries().Volume(@"X:\", 1).Volume(@"Y:\", 2))
-            .MeasureManyAsync([new(@"X:\Photos"), new(@"Y:\Photos")]);
+            .MeasureManyAsync([new(@"X:\Photos"), new(@"Y:\Photos")], ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, sources.MostAtOnce);
     }
@@ -61,7 +61,7 @@ public sealed class MeasureOnSeveralDisksTests
         var sources = new CompanyMftSourceFactory(Company, ('X', Photos(4096)), ('Y', Photos(8192)));
 
         await Scanner(sources, new FakeStorageQueries().Volume(@"X:\", 1).Volume(@"Y:\", 1))
-            .MeasureManyAsync([new(@"X:\Photos"), new(@"Y:\Photos")]);
+            .MeasureManyAsync([new(@"X:\Photos"), new(@"Y:\Photos")], ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, sources.MostAtOnce);
         Assert.Equal(2, sources.OpenCount);
@@ -74,7 +74,7 @@ public sealed class MeasureOnSeveralDisksTests
         var sources = new CompanyMftSourceFactory(Company, ('X', Photos(4096)), ('Y', Photos(8192)));
 
         await Scanner(sources, new FakeStorageQueries().Volume(@"X:\", 1))
-            .MeasureManyAsync([new(@"X:\Photos"), new(@"Y:\Photos")]);
+            .MeasureManyAsync([new(@"X:\Photos"), new(@"Y:\Photos")], ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, sources.MostAtOnce);
     }
@@ -89,7 +89,7 @@ public sealed class MeasureOnSeveralDisksTests
         var sources = new CompanyMftSourceFactory(Deadline, ('X', Photos(4096)), ('Y', Photos(8192)));
 
         var results = await Scanner(sources, new FakeStorageQueries().Volume(@"X:\", 1).Volume(@"Y:\", 2))
-            .MeasureManyAsync([new(@"Y:\Photos"), new(@"X:\Photos"), new(@"Y:\Photos")]);
+            .MeasureManyAsync([new(@"Y:\Photos"), new(@"X:\Photos"), new(@"Y:\Photos")], ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([8192L, 4096L, 8192L], results.Select(result => result.Size.Allocated));
         Assert.All(results, result => Assert.Equal(ScanStrategy.MasterFileTable, result.Strategy));
@@ -111,9 +111,9 @@ public sealed class MeasureOnSeveralDisksTests
 
         try
         {
-            var measuring = scanner.MeasureManyAsync([new(@"X:\Photos"), new(@"Y:\Photos")]).AsTask();
+            var measuring = scanner.MeasureManyAsync([new(@"X:\Photos"), new(@"Y:\Photos")], ct: TestContext.Current.CancellationToken).AsTask();
 
-            var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => measuring.WaitAsync(Deadline));
+            var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => measuring.WaitAsync(Deadline, TestContext.Current.CancellationToken));
             Assert.Equal(FailingMftSourceFactory.Failure, thrown.Message);
         }
         finally

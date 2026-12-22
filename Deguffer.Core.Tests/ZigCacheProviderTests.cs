@@ -60,9 +60,9 @@ public sealed class ZigCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
     }
 
@@ -72,7 +72,7 @@ public sealed class ZigCacheProviderTests : IDisposable
     {
         Populate(Child("p"));
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -85,9 +85,9 @@ public sealed class ZigCacheProviderTests : IDisposable
         CreateFullCache();
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var outputs = OutputsStep(plan);
         Assert.Equal(Child("o"), outputs.Path);
@@ -109,7 +109,7 @@ public sealed class ZigCacheProviderTests : IDisposable
     {
         CreateFullCache();
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         foreach (var kept in (string[])[Root, Child("p")])
         {
@@ -132,7 +132,7 @@ public sealed class ZigCacheProviderTests : IDisposable
 
         Assert.Equal(SafetyTier.DoNotTouch, ZigCacheProvider.Children.Classify("c").Tier);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(unknown, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n => n.Message.StartsWith("Leaving 'c' alone", StringComparison.Ordinal));
@@ -159,7 +159,7 @@ public sealed class ZigCacheProviderTests : IDisposable
         Populate(Child("o"));
         Populate(Child("z"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Child("z")], plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.StartsWith("Leaving 'o' alone", StringComparison.Ordinal)
@@ -178,7 +178,7 @@ public sealed class ZigCacheProviderTests : IDisposable
         CreateFullCache();
         var store = _temp.CreateFile(2048, "profile", "AppData", "Local", "zig", "o", "archive.pst");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(Child("o"), plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain(Child("h"), plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -199,7 +199,7 @@ public sealed class ZigCacheProviderTests : IDisposable
     {
         Populate(Child("h"));
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var step = Assert.IsType<DeleteDirectoryStep>(Assert.Single(plan.Steps));
         Assert.Equal(Child("h"), step.Path);
@@ -216,7 +216,7 @@ public sealed class ZigCacheProviderTests : IDisposable
         var elsewhere = Populate(Path.Combine(_temp.Path, "elsewhere", "h"));
         SymbolicLink.ToDirectory(Child("h"), elsewhere);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.Contains(plan.Notes, n => n.Message.StartsWith("Leaving 'h' alone: A link", StringComparison.Ordinal));
@@ -232,7 +232,7 @@ public sealed class ZigCacheProviderTests : IDisposable
         var stranger = Populate(Path.Combine(outside, "tmp"));
         SymbolicLink.ToDirectory(Root, outside);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(Directory.Exists(stranger));
@@ -248,9 +248,9 @@ public sealed class ZigCacheProviderTests : IDisposable
         _environment.WithEnvironmentVariable(ZigCacheProvider.CacheVariable, moved.Replace('\\', '/') + "/");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([Path.Combine(moved, "z")], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(moved, StringComparison.Ordinal));
@@ -288,10 +288,10 @@ public sealed class ZigCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(provider.ToolRoots);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains("not a full path", StringComparison.Ordinal));
     }
@@ -308,10 +308,10 @@ public sealed class ZigCacheProviderTests : IDisposable
 
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Empty(provider.ToolRoots);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(shared, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n => n.Message.Contains("will not treat that as Zig's cache", StringComparison.Ordinal));
@@ -322,7 +322,7 @@ public sealed class ZigCacheProviderTests : IDisposable
     {
         _environment.WithEnvironmentVariable(ZigCacheProvider.CacheVariable, @"Q:\");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains("root of a drive", StringComparison.Ordinal));
@@ -339,8 +339,8 @@ public sealed class ZigCacheProviderTests : IDisposable
         var unknown = Populate(Child("c"));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
-        var result = await provider.ExecuteAsync(plan);
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.Equal(5 * 4096, result.BytesReclaimed);
@@ -362,11 +362,11 @@ public sealed class ZigCacheProviderTests : IDisposable
         CreateFullCache();
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Directory.Delete(Child("p"), recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, c => c.Subject.Equals(Child("p"), StringComparison.OrdinalIgnoreCase));
@@ -384,12 +384,12 @@ public sealed class ZigCacheProviderTests : IDisposable
         var output = Path.Combine(Child("o"), "payload.bin");
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         CleanupResult result;
         using (new UndeletableFile(manifest))
         {
-            result = await provider.ExecuteAsync(plan);
+            result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
         }
 
         Assert.True(File.Exists(manifest));
@@ -412,11 +412,11 @@ public sealed class ZigCacheProviderTests : IDisposable
         CreateFullCache();
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Directory.Delete(Child("h"), recursive: true);
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(Directory.Exists(Child("o")));
         Assert.True(Directory.Exists(Child("p")));
@@ -436,11 +436,11 @@ public sealed class ZigCacheProviderTests : IDisposable
 
         using (new UndeletableFile(manifest))
         {
-            await provider.ExecuteAsync(await provider.PlanAsync());
+            await provider.ExecuteAsync(await provider.PlanAsync(ct: TestContext.Current.CancellationToken), ct: TestContext.Current.CancellationToken);
 
             Populate(Child("z"));
 
-            var again = await provider.PlanAsync();
+            var again = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
             Assert.Equal([Child("z")], again.TargetedPaths);
             Assert.Contains(again.Notes, n => n.Severity == PlanNoteSeverity.Warning
@@ -448,7 +448,7 @@ public sealed class ZigCacheProviderTests : IDisposable
             Assert.Contains(again.ProtectedPaths, p => p.Path.Equals(Child("o"), StringComparison.OrdinalIgnoreCase));
         }
 
-        var released = await provider.PlanAsync();
+        var released = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(Child("o"), released.TargetedPaths);
     }
@@ -465,7 +465,7 @@ public sealed class ZigCacheProviderTests : IDisposable
         TempDirectory.Age(Path.Combine(Child("z"), "payload.bin"), TimeSpan.FromDays(30));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync(MinimumAge.Within(TimeSpan.FromDays(7), DateTime.UtcNow));
+        var plan = await provider.PlanAsync(MinimumAge.Within(TimeSpan.FromDays(7), DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(Child("o"), plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain(Child("h"), plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
@@ -490,13 +490,13 @@ public sealed class ZigCacheProviderTests : IDisposable
         }
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync(MinimumAge.Within(TimeSpan.FromDays(7), DateTime.UtcNow));
+        var plan = await provider.PlanAsync(MinimumAge.Within(TimeSpan.FromDays(7), DateTime.UtcNow), ct: TestContext.Current.CancellationToken);
         Assert.Contains(Child("o"), plan.TargetedPaths);
 
         var arrived = Path.Combine(Child("h"), "arrived.txt");
         File.WriteAllText(arrived, "manifest");
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(arrived));
         Assert.True(File.Exists(Path.Combine(Child("h"), "payload.bin")));
@@ -515,10 +515,10 @@ public sealed class ZigCacheProviderTests : IDisposable
         var inspector = new FakeProcessInspector();
 
         var provider = CreateProvider(inspector);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         inspector.WithRunning("zig").PassTheReadingLimit();
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(Directory.Exists(Child("h")));
         Assert.True(Directory.Exists(Child("o")));
@@ -531,7 +531,7 @@ public sealed class ZigCacheProviderTests : IDisposable
     {
         Populate(Child("z"));
 
-        var plan = await CreateProvider(new FakeProcessInspector("zls")).PlanAsync();
+        var plan = await CreateProvider(new FakeProcessInspector("zls")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning);
     }

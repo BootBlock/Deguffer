@@ -109,7 +109,7 @@ public sealed class CloudFilesTests : IDisposable
         var folder = _root.Folder("Folder");
 
         _root.Disconnect();
-        var listed = _cloud.List(_root.Path, CancellationToken.None).ToDictionary(e => e.Path, StringComparer.OrdinalIgnoreCase);
+        var listed = _cloud.List(_root.Path, TestContext.Current.CancellationToken).ToDictionary(e => e.Path, StringComparer.OrdinalIgnoreCase);
 
         Assert.True(listed[local].IsPlaceholder);
         Assert.False(listed[plain].IsPlaceholder);
@@ -131,7 +131,7 @@ public sealed class CloudFilesTests : IDisposable
         DirectoryLink.Create(kind, link, _temp.CreateDirectory("Elsewhere"));
 
         _root.Disconnect();
-        var listed = _cloud.List(_root.Path, CancellationToken.None).ToDictionary(e => e.Path, StringComparer.OrdinalIgnoreCase);
+        var listed = _cloud.List(_root.Path, TestContext.Current.CancellationToken).ToDictionary(e => e.Path, StringComparer.OrdinalIgnoreCase);
 
         Assert.True(listed[link] is { IsOtherLink: true, IsPlaceholder: false, IsDirectory: true });
         Assert.True(listed[folder] is { IsOtherLink: false, IsPlaceholder: true });
@@ -197,7 +197,7 @@ public sealed class CloudFilesTests : IDisposable
         _root.OnlineOnly("online.bin", 5 * Megabyte);
         _root.Disconnect();
 
-        Assert.True(Assert.Single(_cloud.List(_root.Path, CancellationToken.None)).IsPlaceholder);
+        Assert.True(Assert.Single(_cloud.List(_root.Path, TestContext.Current.CancellationToken)).IsPlaceholder);
     }
 
     /// <summary>
@@ -221,7 +221,7 @@ public sealed class CloudFilesTests : IDisposable
 
         while (_root.FetchRequests == 0 && clock.Elapsed < TimeSpan.FromSeconds(10))
         {
-            await Task.Delay(50);
+            await Task.Delay(50, TestContext.Current.CancellationToken);
         }
 
         Assert.True(_root.FetchRequests > 0, "Reading the file's data asked the sync app for nothing.");
@@ -360,7 +360,7 @@ public sealed class CloudFilesTests : IDisposable
 
         Assert.Equal(PinState.Unspecified, _cloud.Read(_root.At("Kept", "inside.bin")).Placeholder!.Pin);
 
-        var selection = Assert.Single(PlaceholderWalk.Of(_cloud, [_root.Path], MinimumAge.Off, WalkTuning.Default.Threads, CancellationToken.None));
+        var selection = Assert.Single(PlaceholderWalk.Of(_cloud, [_root.Path], MinimumAge.Off, WalkTuning.Default.Threads, TestContext.Current.CancellationToken));
 
         Assert.Equal([goes], selection.Files.Select(f => f.Path), StringComparer.OrdinalIgnoreCase);
         Assert.Equal(1, selection.HeldFor(HeldBack.Pinned).Files);

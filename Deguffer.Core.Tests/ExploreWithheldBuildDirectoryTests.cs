@@ -56,7 +56,7 @@ public sealed class ExploreWithheldBuildDirectoryTests : IDisposable
         Assert.True((await PolicyAsync(Provider(toolchain, FakeLiveTreeInspector.NothingLive))).MayRemove(withheld).IsAllowed);
 
         var provider = Provider(toolchain, FakeLiveTreeInspector.CannotTell);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == withheld && p.Reason == LiveTreeVeto.UncheckedReason);
@@ -87,7 +87,7 @@ public sealed class ExploreWithheldBuildDirectoryTests : IDisposable
         Assert.True((await PolicyAsync(DotNetObj(FakeLiveTreeInspector.NothingLive))).MayRemove(obj).IsAllowed);
 
         var provider = DotNetObj(FakeLiveTreeInspector.CannotTell);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.Steps);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == obj && p.Reason == LiveTreeVeto.UncheckedReason);
@@ -115,7 +115,7 @@ public sealed class ExploreWithheldBuildDirectoryTests : IDisposable
         File.WriteAllText(Path.Combine(solution, "Solution.sln"), "not a solution");
 
         var provider = DotNetObj(new FakeLiveTreeInspector().WithProgram("devenv", workingDirectory: solution));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([outside], plan.TargetedPaths);
 
@@ -138,7 +138,7 @@ public sealed class ExploreWithheldBuildDirectoryTests : IDisposable
         var other = BuildDirectoryFixture.CreateUnityProject(Path.Combine(root, "Other"));
 
         var provider = Provider(Toolchain.Unity, new FakeLiveTreeInspector().WithUnanswered(withheld));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([other], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == withheld && p.Reason == LiveTreeVeto.UncheckedReason);
@@ -165,7 +165,7 @@ public sealed class ExploreWithheldBuildDirectoryTests : IDisposable
             .WithHeldFile(Path.Combine(held, "UnityLockfile"), "Unity");
 
         var provider = Provider(Toolchain.Unity, live);
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([other], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path == held);
@@ -190,8 +190,8 @@ public sealed class ExploreWithheldBuildDirectoryTests : IDisposable
         var scope = Scanned(root);
         var later = BuildDirectoryFixture.CreateUnityProject(Path.Combine(root, "Later"));
 
-        var fromTree = await Provider(Toolchain.Unity, FakeLiveTreeInspector.CannotTell, scope).DiscoverToolRootsAsync();
-        var fromDisk = await Provider(Toolchain.Unity, FakeLiveTreeInspector.CannotTell).DiscoverToolRootsAsync();
+        var fromTree = await Provider(Toolchain.Unity, FakeLiveTreeInspector.CannotTell, scope).DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
+        var fromDisk = await Provider(Toolchain.Unity, FakeLiveTreeInspector.CannotTell).DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal([listed], fromTree.Select(declared => declared.Path));
         Assert.Equal([later, listed], fromDisk.Select(declared => declared.Path).Order(StringComparer.Ordinal));
@@ -210,7 +210,7 @@ public sealed class ExploreWithheldBuildDirectoryTests : IDisposable
         var elsewhere = Directory.CreateDirectory(Path.Combine(_environment.UserProfile, "Music")).FullName;
 
         var provider = Provider(Toolchain.Unity, FakeLiveTreeInspector.NothingLive, Scanned(elsewhere));
-        var declared = Assert.Single(await provider.DiscoverToolRootsAsync());
+        var declared = Assert.Single(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal(root, declared.Path);
         Assert.StartsWith("Deguffer did not look in here", declared.Reason, StringComparison.Ordinal);
@@ -242,8 +242,8 @@ public sealed class ExploreWithheldBuildDirectoryTests : IDisposable
 
         using (new DeniedDirectory(locked))
         {
-            fromTree = await Discovery(Scanned(root)).FindAsync(_roots.Load());
-            fromDisk = await Discovery().FindAsync(_roots.Load());
+            fromTree = await Discovery(Scanned(root)).FindAsync(_roots.Load(), TestContext.Current.CancellationToken);
+            fromDisk = await Discovery().FindAsync(_roots.Load(), TestContext.Current.CancellationToken);
         }
 
         Assert.Equal(
@@ -276,7 +276,7 @@ public sealed class ExploreWithheldBuildDirectoryTests : IDisposable
             scope: ProtectionScope.Scanned(root, Task.FromResult<ExploreScan?>(ExploreScan.Walked(tree, FallbackReason.NotElevated)), _volumes));
         discovery.Include(["obj"]);
 
-        var found = await discovery.FindAsync(_roots.Load());
+        var found = await discovery.FindAsync(_roots.Load(), TestContext.Current.CancellationToken);
 
         Assert.Contains(
             Enumerable.Range(0, tree.NodeCount),
@@ -297,11 +297,11 @@ public sealed class ExploreWithheldBuildDirectoryTests : IDisposable
         var discovery = Discovery(Scanned(root));
         var later = Directory.CreateDirectory(Path.Combine(root, "Later", "obj")).FullName;
 
-        Assert.DoesNotContain(later, (await discovery.FindAsync(_roots.Load())).Candidates);
+        Assert.DoesNotContain(later, (await discovery.FindAsync(_roots.Load(), TestContext.Current.CancellationToken)).Candidates);
 
         discovery.Invalidate();
 
-        Assert.Contains(later, (await discovery.FindAsync(_roots.Load())).Candidates);
+        Assert.Contains(later, (await discovery.FindAsync(_roots.Load(), TestContext.Current.CancellationToken)).Candidates);
     }
 
     /// <summary>
@@ -317,7 +317,7 @@ public sealed class ExploreWithheldBuildDirectoryTests : IDisposable
 
         var discovery = Discovery(ProtectionScope.Scanned(root, Task.FromResult<ExploreScan?>(scan), _volumes));
 
-        Assert.Contains(later, (await discovery.FindAsync(_roots.Load())).Candidates);
+        Assert.Contains(later, (await discovery.FindAsync(_roots.Load(), TestContext.Current.CancellationToken)).Candidates);
     }
 
     /// <summary>

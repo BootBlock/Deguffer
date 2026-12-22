@@ -64,7 +64,7 @@ public sealed class HyperVDiskProviderTests : IDisposable
     {
         var hyperV = new FakeHyperV().Machine("Dev", Off, [Disk("Dev.vhdx")]);
 
-        Assert.False(await Provider(hyperV).IsPresentAsync());
+        Assert.False(await Provider(hyperV).IsPresentAsync(TestContext.Current.CancellationToken));
         Assert.Equal(0, hyperV.Opens);
     }
 
@@ -81,15 +81,15 @@ public sealed class HyperVDiskProviderTests : IDisposable
         var hyperV = new FakeHyperV();
         var provider = Provider(hyperV, new FakeUserEnvironment(_temp.Path));
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var refusal = Assert.Single(plan.Notes, note => note.Severity == PlanNoteSeverity.Warning);
 
         Assert.Contains("elevated program or a member of the Hyper-V Administrators group", refusal.Message, StringComparison.Ordinal);
         Assert.Contains("is not known", refusal.Message, StringComparison.Ordinal);
         Assert.Empty(plan.Steps);
-        Assert.Empty(await provider.RegisteredStorageAsync());
+        Assert.Empty(await provider.RegisteredStorageAsync(TestContext.Current.CancellationToken));
         Assert.Equal(0, hyperV.Opens);
     }
 
@@ -108,7 +108,7 @@ public sealed class HyperVDiskProviderTests : IDisposable
         var disk = Disk("Dev.vhdx");
         var hyperV = new FakeHyperV().Machine("Dev", Off, [disk]);
 
-        Assert.Equal(disk, Assert.Single(await Provider(hyperV, environment).RegisteredStorageAsync()).Path);
+        Assert.Equal(disk, Assert.Single(await Provider(hyperV, environment).RegisteredStorageAsync(TestContext.Current.CancellationToken)).Path);
         Assert.Equal(1, hyperV.Opens);
         Assert.Equal(1, hyperV.Disposals);
     }
@@ -133,12 +133,12 @@ public sealed class HyperVDiskProviderTests : IDisposable
         }.Machine("Dev", Off, [Disk("Dev.vhdx")]);
         var provider = Provider(hyperV);
 
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var text = Text(await provider.PlanAsync());
+        var text = Text(await provider.PlanAsync(ct: TestContext.Current.CancellationToken));
         Assert.Contains(said, text, StringComparison.Ordinal);
         Assert.Contains("is not known", text, StringComparison.Ordinal);
-        Assert.Empty(await provider.RegisteredStorageAsync());
+        Assert.Empty(await provider.RegisteredStorageAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>A service file Windows will not describe may be there, so Hyper-V is asked anyway.</summary>
@@ -149,7 +149,7 @@ public sealed class HyperVDiskProviderTests : IDisposable
         using var denied = DeniedDirectory.WithUnreadableFile(_machines.Service);
         var hyperV = new FakeHyperV();
 
-        await Provider(hyperV).IsPresentAsync();
+        await Provider(hyperV).IsPresentAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(1, hyperV.Opens);
     }
@@ -159,7 +159,7 @@ public sealed class HyperVDiskProviderTests : IDisposable
     {
         InstallHyperV();
 
-        Assert.False(await Provider(new FakeHyperV()).IsPresentAsync());
+        Assert.False(await Provider(new FakeHyperV()).IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -175,7 +175,7 @@ public sealed class HyperVDiskProviderTests : IDisposable
         var hyperV = new FakeHyperV().Disk(current, parent: base_).Machine("Dev", Saved, [current], [base_], [current]);
         var provider = Provider(hyperV);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         var text = Text(plan);
 
         Assert.True(plan.ReportsOnly);
@@ -190,7 +190,7 @@ public sealed class HyperVDiskProviderTests : IDisposable
             "The route deletes checkpoints before it compacts the disk.");
         Assert.Contains(VirtualDiskRoutes.HyperVModuleNeeds, text, StringComparison.Ordinal);
 
-        var registered = (await provider.RegisteredStorageAsync()).Select(storage => storage.Path).ToList();
+        var registered = (await provider.RegisteredStorageAsync(TestContext.Current.CancellationToken)).Select(storage => storage.Path).ToList();
         Assert.Equal([current, base_], registered);
     }
 
@@ -218,7 +218,7 @@ public sealed class HyperVDiskProviderTests : IDisposable
             .Machine("Dev", Off, [At("Dev_B.avhdx")], [At("Dev_A.avhdx")], [At("Dev_X.avhdx")])
             .Machine("Build", Saved, [At("Build_1.avhdx")], [At("Build_1.avhdx")]);
 
-        var inventory = new HyperVMachines(_system, _environment, hyperV).Read(CancellationToken.None);
+        var inventory = new HyperVMachines(_system, _environment, hyperV).Read(TestContext.Current.CancellationToken);
 
         var dev = new VirtualMachineRecord("Dev", 2, false);
         var build = new VirtualMachineRecord("Build", 1, true);
@@ -271,7 +271,7 @@ public sealed class HyperVDiskProviderTests : IDisposable
             .Settings(new HyperVSettingsRow("DEV-ID", "Microsoft:Hyper-V:Snapshot:Replica:Standard", []))
             .Disk(disk);
 
-        var inventory = new HyperVMachines(_system, _environment, hyperV).Read(CancellationToken.None);
+        var inventory = new HyperVMachines(_system, _environment, hyperV).Read(TestContext.Current.CancellationToken);
 
         Assert.Equal([disk, recovery], inventory.Disks.Select(found => found.Path));
         Assert.Equal(new VirtualMachineRecord("Dev", 2, false), Assert.IsType<HyperVDisk>(inventory.Disks[0].Owner).Machine);
@@ -297,7 +297,7 @@ public sealed class HyperVDiskProviderTests : IDisposable
             .Machine("One", Off, [At("A.avhdx")])
             .Machine("Two", Off, [At("B.avhdx"), At("Loop1.avhdx")]);
 
-        var inventory = new HyperVMachines(_system, _environment, hyperV).Read(CancellationToken.None);
+        var inventory = new HyperVMachines(_system, _environment, hyperV).Read(TestContext.Current.CancellationToken);
 
         Assert.Single(hyperV.Described, path => path == At("Base.vhdx"));
         Assert.Equal(hyperV.Described.Count, hyperV.Described.Distinct(StringComparer.OrdinalIgnoreCase).Count());
@@ -315,7 +315,7 @@ public sealed class HyperVDiskProviderTests : IDisposable
         var plain = Path.Combine(_temp.Path, "Hyper-V", "Dev", "Dev.vhdx");
         var hyperV = new FakeHyperV().Disk(plain).Disk(@"\\?\" + plain).Machine("Dev", Off, [@"\\?\" + plain], [plain]);
 
-        var inventory = new HyperVMachines(_system, _environment, hyperV).Read(CancellationToken.None);
+        var inventory = new HyperVMachines(_system, _environment, hyperV).Read(TestContext.Current.CancellationToken);
 
         var disk = Assert.Single(inventory.Disks);
         Assert.Equal(plain, disk.Path);
@@ -340,7 +340,7 @@ public sealed class HyperVDiskProviderTests : IDisposable
             .Answering(disk, new HyperVDiskAnswer(error, returnValue, settingData ?? FakeHyperV.SettingData(disk, null)))
             .Machine("Dev", Off, [disk]);
 
-        var inventory = new HyperVMachines(_system, _environment, hyperV).Read(CancellationToken.None);
+        var inventory = new HyperVMachines(_system, _environment, hyperV).Read(TestContext.Current.CancellationToken);
 
         Assert.Contains(disk, Assert.Single(inventory.Problems), StringComparison.Ordinal);
         Assert.Equal(disk, Assert.Single(inventory.Disks).Path);
@@ -369,7 +369,7 @@ public sealed class HyperVDiskProviderTests : IDisposable
 
         var held = new HyperVMachines(_system, _environment, hyperV).ReadAsync(cancel.Token);
 
-        Assert.True(asked.Wait(TimeSpan.FromSeconds(30)), "the reading never reached the disk's description");
+        Assert.True(asked.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken), "the reading never reached the disk's description");
         await cancel.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => held);
@@ -396,15 +396,15 @@ public sealed class HyperVDiskProviderTests : IDisposable
         File.WriteAllBytes(Path.Combine(caches, "modules.bin"), new byte[4096]);
 
         var gradle = new GradleCacheProvider(_environment, new FakeProcessRunner(), FakeProcessInspector.NothingRunning);
-        Assert.Contains((await gradle.PlanAsync()).TargetedPaths, path => LongPath.Contains(path, disk));
+        Assert.Contains((await gradle.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths, path => LongPath.Contains(path, disk));
 
         var report = Provider(new FakeHyperV().Machine("Dev", Off, [disk]));
         var planner = new CleanupPlanner([gradle, report], volumes: new FakeVolumeInventory());
-        var cache = Assert.Single(await planner.PlanAsync([gradle]));
+        var cache = Assert.Single(await planner.PlanAsync([gradle], ct: TestContext.Current.CancellationToken));
 
         Assert.DoesNotContain(cache.Plan!.TargetedPaths, path => LongPath.Contains(path, disk));
 
-        var results = await planner.ExecuteAsync([cache]);
+        var results = await planner.ExecuteAsync([cache], ct: TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(disk), "a row whose location held a Hyper-V disk deleted it");
         Assert.All(results, result => Assert.True(result.Verification!.Passed, result.Verification.Summary));

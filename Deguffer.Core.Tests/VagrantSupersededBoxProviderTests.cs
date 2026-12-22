@@ -46,9 +46,9 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
         var runner = new FakeProcessRunner();
         var provider = new VagrantSupersededBoxProvider(environment, runner, FakeProcessInspector.NothingRunning, system: _system);
 
-        Assert.False(await provider.IsPresentAsync());
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Empty(runner.Invocations);
@@ -93,7 +93,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
         var provider = CreateProvider(Reporting(BionicReport));
 
         Assert.Equal(SafetyTier.RegenerableWithCost, provider.Tier);
-        Assert.Equal(SafetyTier.RegenerableWithCost, (await provider.PlanAsync()).Tier);
+        Assert.Equal(SafetyTier.RegenerableWithCost, (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).Tier);
     }
 
     /// <summary>
@@ -106,7 +106,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
         InstallBionic(DefaultHome);
         var runner = Reporting(BionicReport);
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         var asked = Assert.Single(runner.Invocations);
         Assert.Equal(Vagrant, asked.FileName);
@@ -129,7 +129,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
     {
         var (kept, removed) = InstallBionic(DefaultHome);
 
-        var step = TheStep(await CreateProvider(Reporting(BionicReport)).PlanAsync());
+        var step = TheStep(await CreateProvider(Reporting(BionicReport)).PlanAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.Equal(removed.Order(StringComparer.OrdinalIgnoreCase), step.MeasuredPaths.Order(StringComparer.OrdinalIgnoreCase));
         Assert.DoesNotContain(kept, step.MeasuredPaths, StringComparer.OrdinalIgnoreCase);
@@ -144,7 +144,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
         var (_, removed) = InstallBionic(home);
         InstallBionic(DefaultHome);
 
-        var plan = await CreateProvider(Reporting(BionicReport)).PlanAsync();
+        var plan = await CreateProvider(Reporting(BionicReport)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(removed.Order(StringComparer.OrdinalIgnoreCase), TheStep(plan).MeasuredPaths.Order(StringComparer.OrdinalIgnoreCase));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(home, StringComparison.OrdinalIgnoreCase));
@@ -163,7 +163,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
         InstallBionic(DefaultHome);
         var provider = CreateProvider(Reporting(BionicReport));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(removed.Order(StringComparer.OrdinalIgnoreCase), TheStep(plan).MeasuredPaths.Order(StringComparer.OrdinalIgnoreCase));
         foreach (var survivor in new[] { home, BoxesIn(home), kept })
@@ -173,7 +173,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
         }
 
         Assert.Contains(provider.ToolRoots, root => root.Path.Equals(home, StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(await provider.CleanedPlacesAsync(), place => place.Path.Equals(BoxesIn(home), StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken), place => place.Path.Equals(BoxesIn(home), StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>A home declined as prune would read it is declined, though the machine's own value is unset.</summary>
@@ -186,11 +186,11 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
         var runner = Reporting(BionicReport);
         var provider = CreateProvider(runner);
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.WasNotExamined);
         Assert.Empty(runner.Invocations);
-        Assert.Equal(_environment.UserProfile, Assert.Single(await provider.DiscoverToolRootsAsync()).Path);
+        Assert.Equal(_environment.UserProfile, Assert.Single(await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken)).Path);
     }
 
     /// <summary>
@@ -213,9 +213,9 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
             new[] { started, moved, DefaultHome }.Order(StringComparer.OrdinalIgnoreCase),
             provider.ToolRoots.Select(root => root.Path).Order(StringComparer.OrdinalIgnoreCase),
             StringComparer.OrdinalIgnoreCase);
-        Assert.Contains(await provider.CleanedPlacesAsync(), place => place.Path.Equals(BoxesIn(moved), StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(await provider.CleanedPlacesAsync(TestContext.Current.CancellationToken), place => place.Path.Equals(BoxesIn(moved), StringComparison.OrdinalIgnoreCase));
 
-        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider]);
+        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
         foreach (var path in new[] { moved, movedKept, movedRemoved[0] })
         {
             Assert.False(policy.MayRemove(path).IsAllowed, path);
@@ -223,7 +223,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
 
         Assert.Equal(
             startedRemoved.Order(StringComparer.OrdinalIgnoreCase),
-            TheStep(await provider.PlanAsync()).MeasuredPaths.Order(StringComparer.OrdinalIgnoreCase));
+            TheStep(await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).MeasuredPaths.Order(StringComparer.OrdinalIgnoreCase));
     }
 
     /// <summary>A home declined as the machine now reads the variable still refuses what Vagrant keeps there.</summary>
@@ -234,7 +234,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
         _environment.WithEnvironmentVariable(VagrantSupersededBoxProvider.HomeVariable, _environment.UserProfile);
         _environment.WithToolEnvironmentVariable(VagrantSupersededBoxProvider.HomeVariable, started);
 
-        var declined = Assert.Single(await CreateProvider(new FakeProcessRunner()).DiscoverToolRootsAsync());
+        var declined = Assert.Single(await CreateProvider(new FakeProcessRunner()).DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal(_environment.UserProfile, declined.Path);
         Assert.False(declined.Recognises(new ToolRootChild("boxes", ChildKind.Folder)));
@@ -252,7 +252,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
         _environment.WithEnvironmentVariable(VagrantSupersededBoxProvider.HomeVariable, @"~\.vagrant.d");
         var runner = Reporting(BionicReport);
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.True(plan.WasNotExamined);
@@ -272,8 +272,8 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
         var runner = Reporting(BionicReport);
         var provider = CreateProvider(runner);
 
-        var plan = await provider.PlanAsync();
-        var roots = await provider.DiscoverToolRootsAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+        var roots = await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.True(plan.WasNotExamined);
@@ -297,7 +297,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
         Install(DefaultHome, "hashicorp-VAGRANTSLASH-bionic64", "1.0.282", "virtualbox");
         var found = Install(DefaultHome, "hashicorp-VAGRANTSLASH-bionic64", "1.0.1", "virtualbox");
 
-        var plan = await CreateProvider(Reporting(BionicReport)).PlanAsync();
+        var plan = await CreateProvider(Reporting(BionicReport)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([found], TheStep(plan).MeasuredPaths);
         Assert.Contains(plan.Notes, n =>
@@ -312,7 +312,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
         Directory.CreateDirectory(DefaultHome);
         var runner = Reporting(BionicReport);
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.False(plan.HasUnreadableRoot);
@@ -330,7 +330,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
         {
             Assert.Equal(PathPresence.Refused, LongPath.ProbeDirectory(BoxesIn(DefaultHome)));
 
-            var plan = await CreateProvider(runner).PlanAsync();
+            var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
             Assert.True(plan.HasUnreadableRoot);
             Assert.True(plan.IsEmpty);
@@ -347,7 +347,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
         var runner = new FakeProcessRunner().Replying(Vagrant, _ =>
             new CommandOutcome(1, string.Empty, "There was an error loading a Vagrantfile."));
 
-        var plan = await CreateProvider(runner).PlanAsync();
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.True(plan.WasNotExamined);
@@ -359,7 +359,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
     {
         InstallBionic(DefaultHome);
 
-        var plan = await CreateProvider(Reporting("Usage: vagrant [options] <command> [<args>]\n")).PlanAsync();
+        var plan = await CreateProvider(Reporting("Usage: vagrant [options] <command> [<args>]\n")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.True(plan.WasNotExamined);
@@ -372,7 +372,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
     {
         Install(DefaultHome, "hashicorp-VAGRANTSLASH-bionic64", "1.0.282", "virtualbox");
 
-        var plan = await CreateProvider(Reporting(report)).PlanAsync();
+        var plan = await CreateProvider(Reporting(report)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.False(plan.WasNotExamined);
@@ -391,7 +391,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
 
         var plan = await CreateProvider(Reporting(Report(
             ["registry.test:443/team/base (libvirt, 2.0)"],
-            ["registry.test:443/team/base libvirt 1.0"]))).PlanAsync();
+            ["registry.test:443/team/base libvirt 1.0"]))).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([removed], TheStep(plan).MeasuredPaths);
     }
@@ -410,7 +410,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
 
         var plan = await CreateProvider(Reporting(Report(
             ["generic/alpine38 (hyperv, 4.3.12)", "generic/alpine38 (libvirt, 4.0.0)"],
-            ["generic/alpine38 hyperv 4.0.0"]))).PlanAsync();
+            ["generic/alpine38 hyperv 4.0.0"]))).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([removed], TheStep(plan).MeasuredPaths);
 
@@ -435,7 +435,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
 
         var plan = await CreateProvider(Reporting(Report(
             ["generic/alpine38 (libvirt, 4.3.12)"],
-            ["generic/alpine38 libvirt 4.0.0", "generic/alpine38 libvirt 4.0.0"]))).PlanAsync();
+            ["generic/alpine38 libvirt 4.0.0", "generic/alpine38 libvirt 4.0.0"]))).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.True(plan.WasNotExamined);
@@ -452,7 +452,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
 
         var plan = await CreateProvider(Reporting(Report(
             ["generic/alpine38 (libvirt, 4.3.12)"],
-            ["generic/alpine38 libvirt 4.0.0"]))).PlanAsync();
+            ["generic/alpine38 libvirt 4.0.0"]))).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains("--architecture", StringComparison.Ordinal));
@@ -468,7 +468,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
         InstallBionic(DefaultHome);
         WriteIndex(DefaultHome, ("default", "hashicorp/bionic64", "virtualbox", "1.0.1"));
 
-        var plan = await CreateProvider(Reporting(BionicReport)).PlanAsync();
+        var plan = await CreateProvider(Reporting(BionicReport)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.True(plan.WasNotExamined);
@@ -486,7 +486,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
             ("default", "hashicorp/bionic64", "virtualbox", "1.0.282"),
             ("other", "hashicorp/bionic64", "libvirt", "1.0.1"));
 
-        var plan = await CreateProvider(Reporting(BionicReport)).PlanAsync();
+        var plan = await CreateProvider(Reporting(BionicReport)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, TheStep(plan).MeasuredPaths.Count);
     }
@@ -501,7 +501,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(index)!);
         File.WriteAllText(index, content);
 
-        var plan = await CreateProvider(Reporting(BionicReport)).PlanAsync();
+        var plan = await CreateProvider(Reporting(BionicReport)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.Contains(index, StringComparison.OrdinalIgnoreCase));
@@ -517,7 +517,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
         using var denied = DeniedDirectory.WithUnreadableFile(index);
         Assert.Equal(PathPresence.Refused, LongPath.ProbeFile(index));
 
-        var plan = await CreateProvider(Reporting(BionicReport)).PlanAsync();
+        var plan = await CreateProvider(Reporting(BionicReport)).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.True(plan.IsEmpty);
         Assert.Contains(plan.Notes, n => n.Message.Contains("Windows would not say", StringComparison.Ordinal));
@@ -549,7 +549,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
 
         var plan = await CreateProvider(Reporting(Report(
             ["hashicorp/bionic64 (virtualbox, 1.0.282)", "generic/alpine38   (hyperv, 4.3.12)"],
-            ["hashicorp/bionic64 virtualbox 1.0.0", "hashicorp/bionic64 virtualbox 1.0.1"]))).PlanAsync();
+            ["hashicorp/bionic64 virtualbox 1.0.0", "hashicorp/bionic64 virtualbox 1.0.1"]))).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         string[] survivors =
         [
@@ -576,11 +576,11 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
     {
         var (kept, _) = InstallBionic(DefaultHome);
         var provider = CreateProvider(Reporting(BionicReport));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Directory.Delete(kept, recursive: true);
 
-        var verification = await provider.VerifyAsync(plan);
+        var verification = await provider.VerifyAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.False(verification.Passed);
         Assert.Contains(verification.Failures, failure => failure.Subject.Equals(kept, StringComparison.OrdinalIgnoreCase));
@@ -593,7 +593,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
         var (kept, removed) = InstallBionic(DefaultHome);
         var provider = CreateProvider(Reporting(BionicReport));
 
-        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider]);
+        var policy = await ExploreActionPolicy.ForAsync(_system, _environment, new FakeVolumeInventory(), [provider], TestContext.Current.CancellationToken);
 
         foreach (var path in new[] { DefaultHome, BoxesIn(DefaultHome), kept, removed[0], Path.Combine(DefaultHome, "tmp") })
         {
@@ -607,7 +607,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
         var home = Path.Combine(_temp.Path, "elsewhere", "vagrant-home");
         _environment.WithEnvironmentVariable(VagrantSupersededBoxProvider.HomeVariable, home);
 
-        var places = await CreateProvider(new FakeProcessRunner()).CleanedPlacesAsync();
+        var places = await CreateProvider(new FakeProcessRunner()).CleanedPlacesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(
             new[] { BoxesIn(home), BoxesIn(DefaultHome) }.Order(StringComparer.OrdinalIgnoreCase),
@@ -619,7 +619,7 @@ public sealed class VagrantSupersededBoxProviderTests : IDisposable
     {
         InstallBionic(DefaultHome);
 
-        var plan = await CreateProvider(Reporting(BionicReport), new FakeProcessInspector("vagrant")).PlanAsync();
+        var plan = await CreateProvider(Reporting(BionicReport), new FakeProcessInspector("vagrant")).PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Single(plan.Steps);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning);

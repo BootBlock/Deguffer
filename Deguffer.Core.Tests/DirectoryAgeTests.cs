@@ -39,7 +39,7 @@ public sealed class DirectoryAgeTests : IDisposable
         var rewritten = DateTime.UtcNow.AddDays(-3);
         EntryTime.Set(Path.Combine(directory, "Example.dll"), created: LongAgo, written: rewritten);
 
-        Assert.Equal(rewritten, DirectoryAge.Of(directory)!.Value, TimeSpan.FromSeconds(1));
+        Assert.Equal(rewritten, DirectoryAge.Of(directory, TestContext.Current.CancellationToken)!.Value, TimeSpan.FromSeconds(1));
     }
 
     /// <summary>
@@ -61,7 +61,7 @@ public sealed class DirectoryAgeTests : IDisposable
         EntryTime.Set(package, created: arrived, written: LongAgo);
         EntryTime.Set(directory, LongAgo);
 
-        Assert.Equal(arrived, DirectoryAge.Of(directory)!.Value, TimeSpan.FromSeconds(1));
+        Assert.Equal(arrived, DirectoryAge.Of(directory, TestContext.Current.CancellationToken)!.Value, TimeSpan.FromSeconds(1));
     }
 
     /// <summary>
@@ -85,7 +85,7 @@ public sealed class DirectoryAgeTests : IDisposable
         var pruned = DateTime.UtcNow.AddMinutes(-5);
         EntryTime.Set(directory, created: LongAgo, written: pruned);
 
-        Assert.Equal(pruned, DirectoryAge.Of(directory)!.Value, TimeSpan.FromSeconds(1));
+        Assert.Equal(pruned, DirectoryAge.Of(directory, TestContext.Current.CancellationToken)!.Value, TimeSpan.FromSeconds(1));
     }
 
     /// <summary>
@@ -102,7 +102,7 @@ public sealed class DirectoryAgeTests : IDisposable
         var emptied = DateTime.UtcNow.AddHours(-1);
         EntryTime.Set(directory, created: LongAgo, written: emptied);
 
-        Assert.Equal(emptied, DirectoryAge.Of(directory)!.Value, TimeSpan.FromSeconds(1));
+        Assert.Equal(emptied, DirectoryAge.Of(directory, TestContext.Current.CancellationToken)!.Value, TimeSpan.FromSeconds(1));
     }
 
     /// <summary>
@@ -130,7 +130,7 @@ public sealed class DirectoryAgeTests : IDisposable
         EntryTime.Set(nested, configurationChanged);
         EntryTime.Set(deep, DateTime.UtcNow);
 
-        Assert.Equal(configurationChanged, DirectoryAge.Of(directory)!.Value, TimeSpan.FromSeconds(1));
+        Assert.Equal(configurationChanged, DirectoryAge.Of(directory, TestContext.Current.CancellationToken)!.Value, TimeSpan.FromSeconds(1));
     }
 
     /// <summary>
@@ -142,7 +142,7 @@ public sealed class DirectoryAgeTests : IDisposable
     [Fact]
     public void AMissingDirectoryHasNoAge()
     {
-        Assert.Null(DirectoryAge.Of(Path.Combine(_temp.Path, "never-existed")));
+        Assert.Null(DirectoryAge.Of(Path.Combine(_temp.Path, "never-existed"), TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -165,7 +165,7 @@ public sealed class DirectoryAgeTests : IDisposable
 
         using var denied = new DeniedDirectory(directory);
 
-        Assert.Null(DirectoryAge.Of(directory));
+        Assert.Null(DirectoryAge.Of(directory, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -189,7 +189,7 @@ public sealed class DirectoryAgeTests : IDisposable
         EntryTime.Set(LongPath.Extended(deep), LongAgo);
         EntryTime.Set(LongPath.Extended(Path.Combine(deep, "Example.dll")), rewritten);
 
-        Assert.Equal(rewritten, DirectoryAge.Of(deep)!.Value, TimeSpan.FromSeconds(1));
+        Assert.Equal(rewritten, DirectoryAge.Of(deep, TestContext.Current.CancellationToken)!.Value, TimeSpan.FromSeconds(1));
     }
 
     /// <summary>
@@ -211,10 +211,10 @@ public sealed class DirectoryAgeTests : IDisposable
         }
 
         // Once first, so what is measured is the dating rather than the first call's compilation.
-        Assert.NotNull(DirectoryAge.Of(directory));
+        Assert.NotNull(DirectoryAge.Of(directory, TestContext.Current.CancellationToken));
 
         var before = GC.GetAllocatedBytesForCurrentThread();
-        var age = DirectoryAge.Of(directory);
+        var age = DirectoryAge.Of(directory, TestContext.Current.CancellationToken);
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
         Assert.NotNull(age);
@@ -259,7 +259,7 @@ public sealed class DirectoryAgeTests : IDisposable
 
         using var denied = new DeniedDirectory(directories[Refused]);
 
-        var ages = DirectoryAge.OfEach(directories, ScanTuner.Shipped, default);
+        var ages = DirectoryAge.OfEach(directories, ScanTuner.Shipped, TestContext.Current.CancellationToken);
 
         Assert.Equal(Count, ages.Count);
 
@@ -296,7 +296,7 @@ public sealed class DirectoryAgeTests : IDisposable
 
         held.Pop().Dispose();
 
-        Assert.NotNull(Assert.Single(await dating.WaitAsync(TimeSpan.FromSeconds(10))));
+        Assert.NotNull(Assert.Single(await dating.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)));
 
         while (held.Count > 0)
         {

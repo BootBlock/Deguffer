@@ -113,7 +113,7 @@ public sealed class WalkOnSeveralDisksTests : IDisposable
     {
         var company = new Company();
 
-        await Listing(Tuner(secondSaid: true), company, Deadline).MeasureManyAsync([new(_first), new(_second)]);
+        await Listing(Tuner(secondSaid: true), company, Deadline).MeasureManyAsync([new(_first), new(_second)], ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, company.MostAtOnce);
     }
@@ -124,7 +124,7 @@ public sealed class WalkOnSeveralDisksTests : IDisposable
     {
         var company = new Company();
 
-        await Listing(Tuner(secondSaid: false), company, Alone).MeasureManyAsync([new(_first), new(_second)]);
+        await Listing(Tuner(secondSaid: false), company, Alone).MeasureManyAsync([new(_first), new(_second)], ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, company.MostAtOnce);
     }
@@ -132,7 +132,7 @@ public sealed class WalkOnSeveralDisksTests : IDisposable
     [Fact]
     public async Task TheWalkResultsComeInTheOrderAsked()
     {
-        var results = await Listing(Tuner(secondSaid: true), new Company(), Deadline).MeasureManyAsync([new(_first), new(_second), new(_alsoFirst)]);
+        var results = await Listing(Tuner(secondSaid: true), new Company(), Deadline).MeasureManyAsync([new(_first), new(_second), new(_alsoFirst)], ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([1024L, 2048L, 4096L], results.Select(result => result.Size.Logical));
     }
@@ -142,7 +142,7 @@ public sealed class WalkOnSeveralDisksTests : IDisposable
     {
         var company = new Company();
 
-        await Reading(Tuner(secondSaid: true), company, Deadline).MeasureManyAsync([new(_first), new(_second)]);
+        await Reading(Tuner(secondSaid: true), company, Deadline).MeasureManyAsync([new(_first), new(_second)], ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, company.MostAtOnce);
     }
@@ -152,7 +152,7 @@ public sealed class WalkOnSeveralDisksTests : IDisposable
     {
         var company = new Company();
 
-        await Reading(Tuner(secondSaid: false), company, Alone).MeasureManyAsync([new(_first), new(_second)]);
+        await Reading(Tuner(secondSaid: false), company, Alone).MeasureManyAsync([new(_first), new(_second)], ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, company.MostAtOnce);
     }
@@ -160,7 +160,7 @@ public sealed class WalkOnSeveralDisksTests : IDisposable
     [Fact]
     public async Task TheHardLinkWalkResultsComeInTheOrderAsked()
     {
-        var results = await Reading(Tuner(secondSaid: true), new Company(), Deadline).MeasureManyAsync([new(_first), new(_second), new(_alsoFirst)]);
+        var results = await Reading(Tuner(secondSaid: true), new Company(), Deadline).MeasureManyAsync([new(_first), new(_second), new(_alsoFirst)], ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([1024L, 2048L, 4096L], results.Select(result => result.Size.Logical));
     }

@@ -156,7 +156,7 @@ public class MftExploreReaderTests
 
         using var source = fixture.AddUnused(70_000).Build();
 
-        var tree = MftExploreReader.Read(source, CachePath, CacheComponents, TableTuning.Default, progress: null, default).Tree!;
+        var tree = MftExploreReader.Read(source, CachePath, CacheComponents, TableTuning.Default, progress: null, TestContext.Current.CancellationToken).Tree!;
 
         Assert.Equal(4, tree.NodeCount);
         Assert.Equal(5, tree.NamesHeld);
@@ -230,7 +230,7 @@ public class MftExploreReaderTests
         Assert.False(tree.HasUnknownSizes, "every record was placed and the total was still called a lower bound");
 
         using var strict = fixture.Build();
-        Assert.True(MftVolumeIndexBuilder.TryBuild(strict, TableTuning.Default, out var index));
+        Assert.True(MftVolumeIndexBuilder.TryBuild(strict, TableTuning.Default, out var index, TestContext.Current.CancellationToken));
         Assert.Equal(7000, index.TryMeasure(["Users", "testuser", ".npm-cache"])!.Value.Logical);
     }
 
@@ -254,7 +254,7 @@ public class MftExploreReaderTests
         Assert.True(tree.HasUnknownSizes, "a real file was skipped and the total was called exact");
 
         using var strict = fixture.Build();
-        Assert.False(MftVolumeIndexBuilder.TryBuild(strict, TableTuning.Default, out _));
+        Assert.False(MftVolumeIndexBuilder.TryBuild(strict, TableTuning.Default, out _, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -278,7 +278,7 @@ public class MftExploreReaderTests
             .Build();
         var reported = new List<long>();
 
-        var tree = MftExploreReader.Read(source, Root, [], new TableTuning(64 * 1024, 8, 4, 8), Counting(reported), default).Tree!;
+        var tree = MftExploreReader.Read(source, Root, [], new TableTuning(64 * 1024, 8, 4, 8), Counting(reported), TestContext.Current.CancellationToken).Tree!;
 
         Assert.Equal(7000, tree.TotalLength);
         Assert.Contains(reported, done => done >= 2 * Interval);
@@ -311,10 +311,10 @@ public class MftExploreReaderTests
         Assert.Equal(1500, tree.LengthOf(At(tree, NestedPath)));
 
         using var again = fixture.Build();
-        Assert.True(MftVolumeIndexBuilder.TryBuild(again, TableTuning.Default, out var index));
+        Assert.True(MftVolumeIndexBuilder.TryBuild(again, TableTuning.Default, out var index, TestContext.Current.CancellationToken));
 
-        Assert.NotEmpty(index.TryFindDirectories([], DirectorySearches.For("content-v2"))!);
-        Assert.Empty(index.TryFindDirectories([], DirectorySearches.For("a.tgz"))!);
+        Assert.NotEmpty(index.TryFindDirectories([], DirectorySearches.For("content-v2"), TestContext.Current.CancellationToken)!);
+        Assert.Empty(index.TryFindDirectories([], DirectorySearches.For("a.tgz"), TestContext.Current.CancellationToken)!);
     }
 
     /// <summary>
@@ -339,7 +339,7 @@ public class MftExploreReaderTests
             .AddRecordWithNoIdentityAtAll(21);
 
         using var strict = fixture.Build();
-        Assert.False(MftVolumeIndexBuilder.TryBuild(strict, TableTuning.Default, out _));
+        Assert.False(MftVolumeIndexBuilder.TryBuild(strict, TableTuning.Default, out _, TestContext.Current.CancellationToken));
 
         using var source = fixture.Build();
         var tree = WholeVolume(source);
@@ -366,7 +366,7 @@ public class MftExploreReaderTests
             .UnreadableFrom(21);
 
         using var strict = fixture.Build();
-        Assert.False(MftVolumeIndexBuilder.TryBuild(strict, TableTuning.Default, out _));
+        Assert.False(MftVolumeIndexBuilder.TryBuild(strict, TableTuning.Default, out _, TestContext.Current.CancellationToken));
 
         using var source = fixture.Build();
         var tree = WholeVolume(source);
@@ -521,7 +521,7 @@ public class MftExploreReaderTests
 
         var reports = new List<long>();
 
-        MftExploreReader.Read(source, Root, [], TableTuning.Default, Counting(reports), default);
+        MftExploreReader.Read(source, Root, [], TableTuning.Default, Counting(reports), TestContext.Current.CancellationToken);
 
         // One read at a time, so the count is exact. Without the bitmap, the report comes as the
         // 64th read of 1,024 records lands. With it, the free records after the file are counted
@@ -634,7 +634,7 @@ public class MftExploreReaderTests
             .AddFile(22, Sibling, "settings.json", allocated: 1024, logical: 1000)
             .Build();
 
-        var read = MftExploreReader.Read(source, CachePath, CacheComponents, TableTuning.Default, progress: null, default);
+        var read = MftExploreReader.Read(source, CachePath, CacheComponents, TableTuning.Default, progress: null, TestContext.Current.CancellationToken);
         var tree = read.Tree!;
 
         Assert.Equal(FallbackReason.None, read.Reason);
@@ -662,7 +662,7 @@ public class MftExploreReaderTests
             .AddFile(22, Sibling, "settings.json", allocated: 1024, logical: 1000)
             .Build();
 
-        var tree = MftExploreReader.Read(source, CachePath, CacheComponents, TableTuning.Default, progress: null, default).Tree!;
+        var tree = MftExploreReader.Read(source, CachePath, CacheComponents, TableTuning.Default, progress: null, TestContext.Current.CancellationToken).Tree!;
 
         // First, and bounded, for the reason the test above gives.
         Assert.Equal(TreeNodes.Reachable(tree).Count, tree.NodeCount);
@@ -699,7 +699,7 @@ public class MftExploreReaderTests
 
         var itself = MftExploreReader.Read(
             source, @"C:\Users\testuser\linked-cache", ["Users", "testuser", "linked-cache"],
-            TableTuning.Default, progress: null, default);
+            TableTuning.Default, progress: null, TestContext.Current.CancellationToken);
 
         Assert.Null(itself.Tree);
         Assert.Equal(FallbackReason.None, itself.Reason);
@@ -707,7 +707,7 @@ public class MftExploreReaderTests
         var below = MftExploreReader.Read(
             source, @"C:\Users\testuser\linked-cache\_cacache",
             ["Users", "testuser", "linked-cache", "_cacache"],
-            TableTuning.Default, progress: null, default);
+            TableTuning.Default, progress: null, TestContext.Current.CancellationToken);
 
         Assert.Null(below.Tree);
         Assert.Equal(FallbackReason.None, below.Reason);
@@ -731,14 +731,14 @@ public class MftExploreReaderTests
 
         var missing = MftExploreReader.Read(
             source, @"C:\Users\testuser\.pnpm-store", ["Users", "testuser", ".pnpm-store"],
-            TableTuning.Default, progress: null, default);
+            TableTuning.Default, progress: null, TestContext.Current.CancellationToken);
 
         Assert.Null(missing.Tree);
         Assert.Equal(FallbackReason.MasterFileTableIncomplete, missing.Reason);
 
         var file = MftExploreReader.Read(
             source, CachePath + @"\a.tgz", ["Users", "testuser", ".npm-cache", "a.tgz"],
-            TableTuning.Default, progress: null, default);
+            TableTuning.Default, progress: null, TestContext.Current.CancellationToken);
 
         Assert.Null(file.Tree);
         Assert.Equal(FallbackReason.MasterFileTableIncomplete, file.Reason);
@@ -775,20 +775,20 @@ public class MftExploreReaderTests
 
         var lower = MftExploreReader.Read(
             source, @"C:\Users\testuser\cache", ["Users", "testuser", "cache"],
-            TableTuning.Default, progress: null, default).Tree!;
+            TableTuning.Default, progress: null, TestContext.Current.CancellationToken).Tree!;
 
         Assert.Equal(1000, lower.TotalLength);
 
         var upper = MftExploreReader.Read(
             source, @"C:\Users\testuser\Cache", ["Users", "testuser", "Cache"],
-            TableTuning.Default, progress: null, default).Tree!;
+            TableTuning.Default, progress: null, TestContext.Current.CancellationToken).Tree!;
 
         Assert.Equal(8000, upper.TotalLength);
 
         // No exact match, so the case-insensitive one still answers rather than the path failing.
         var neither = MftExploreReader.Read(
             source, @"C:\Users\testuser\CACHE", ["Users", "testuser", "CACHE"],
-            TableTuning.Default, progress: null, default).Tree!;
+            TableTuning.Default, progress: null, TestContext.Current.CancellationToken).Tree!;
 
         Assert.Equal(8000, neither.TotalLength);
     }
@@ -810,7 +810,7 @@ public class MftExploreReaderTests
                 21, Cache, "linked.dll", allocated: 4096, logical: 3000, extension: 22, ListMismatch.OwnerNumber)
             .Build();
 
-        var tree = MftExploreReader.Read(source, CachePath, CacheComponents, TableTuning.Default, progress: null, default).Tree!;
+        var tree = MftExploreReader.Read(source, CachePath, CacheComponents, TableTuning.Default, progress: null, TestContext.Current.CancellationToken).Tree!;
 
         Assert.Equal(4000, tree.TotalLength);
         Assert.True(tree.HasUnknownSizes, "a folder's total was called exact after a record went unplaced");
@@ -984,8 +984,8 @@ public class MftExploreReaderTests
         using var source = fixture.Build();
 
         // Four records a read and eight reads in flight, so the four threads parse side by side.
-        var oneThread = MftExploreReader.Read(source, Root, [], new TableTuning(4 * 1024, 8, 1, 1), progress: null, default).Tree!;
-        var fourThreads = MftExploreReader.Read(source, Root, [], new TableTuning(4 * 1024, 8, 4, 1), progress: null, default).Tree!;
+        var oneThread = MftExploreReader.Read(source, Root, [], new TableTuning(4 * 1024, 8, 1, 1), progress: null, TestContext.Current.CancellationToken).Tree!;
+        var fourThreads = MftExploreReader.Read(source, Root, [], new TableTuning(4 * 1024, 8, 4, 1), progress: null, TestContext.Current.CancellationToken).Tree!;
 
         Assert.Equal(TreeNodes.Drawn(oneThread), TreeNodes.Drawn(fourThreads));
         Assert.Equal(oneThread.NamesHeld, fourThreads.NamesHeld);

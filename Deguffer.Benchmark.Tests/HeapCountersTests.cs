@@ -47,7 +47,7 @@ public sealed class HeapCountersTests
             _ => new RunTally(1, BytesRead: 0, Complete: true),
             beforePart: null);
 
-        var race = route.Run(CancellationToken.None).Race!;
+        var race = route.Run(TestContext.Current.CancellationToken).Race!;
 
         Assert.True(race.WalkRaced.Heap.Collections >= 1);
         Assert.True(race.WalkRaced.Heap.Paused > TimeSpan.Zero);

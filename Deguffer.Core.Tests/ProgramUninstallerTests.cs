@@ -135,7 +135,7 @@ public sealed class ProgramUninstallerTests : IDisposable
         var prepared = Uninstaller.Prepare(chosen).Prepared!;
         _launcher.WhileRunning = _ => _registry.Remove(key);
 
-        var report = await Uninstaller.UninstallAsync(prepared, CancellationToken.None);
+        var report = await Uninstaller.UninstallAsync(prepared, TestContext.Current.CancellationToken);
 
         Assert.Equal(AfterUninstall.EntryGone, report.After);
         Assert.Single(_launcher.Started);
@@ -149,7 +149,7 @@ public sealed class ProgramUninstallerTests : IDisposable
         var prepared = Uninstaller.Prepare(chosen).Prepared!;
         _launcher.WhileRunning = l => _paths.Remove(l.FileName);
 
-        var report = await Uninstaller.UninstallAsync(prepared, CancellationToken.None);
+        var report = await Uninstaller.UninstallAsync(prepared, TestContext.Current.CancellationToken);
 
         Assert.Equal(AfterUninstall.NowStale, report.After);
         Assert.Contains("can now be removed", report.Summary, StringComparison.Ordinal);
@@ -162,7 +162,7 @@ public sealed class ProgramUninstallerTests : IDisposable
         var chosen = Current(key);
         var prepared = Uninstaller.Prepare(chosen).Prepared!;
 
-        var report = await Uninstaller.UninstallAsync(prepared, CancellationToken.None);
+        var report = await Uninstaller.UninstallAsync(prepared, TestContext.Current.CancellationToken);
 
         Assert.Equal(AfterUninstall.StillInstalled, report.After);
         Assert.Contains("finish after they exit", report.Summary, StringComparison.Ordinal);
@@ -177,7 +177,7 @@ public sealed class ProgramUninstallerTests : IDisposable
         var prepared = Uninstaller.Prepare(chosen).Prepared!;
         Installed("Tool", "/other");
 
-        var report = await Uninstaller.UninstallAsync(prepared, CancellationToken.None);
+        var report = await Uninstaller.UninstallAsync(prepared, TestContext.Current.CancellationToken);
 
         Assert.Equal(AfterUninstall.NotRun, report.After);
         Assert.Empty(_launcher.Started);
@@ -207,7 +207,7 @@ public sealed class ProgramUninstallerTests : IDisposable
         var prepared = Uninstaller.Prepare(chosen).Prepared!;
         _launcher.Outcome = new LaunchOutcome(false, "The administrator prompt was declined.");
 
-        var report = await Uninstaller.UninstallAsync(prepared, CancellationToken.None);
+        var report = await Uninstaller.UninstallAsync(prepared, TestContext.Current.CancellationToken);
 
         Assert.Equal(AfterUninstall.NotRun, report.After);
         Assert.Equal("The administrator prompt was declined.", report.Summary);

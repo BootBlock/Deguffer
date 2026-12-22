@@ -44,7 +44,7 @@ public sealed class DescendedLinkTests : IDisposable
             },
             static _ => { },
             TimeProvider.System,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
 
         Assert.True(LongPath.IsReparsePoint(folder), "the folder was never swapped for a junction");
         Assert.Contains("inside.bin", seen);
@@ -67,7 +67,7 @@ public sealed class DescendedLinkTests : IDisposable
             swapped |= LongPath.IsReparsePoint(folder);
         });
 
-        await DirectoryRemover.RemoveAsync(root, fileSystem: fs);
+        await DirectoryRemover.RemoveAsync(root, fileSystem: fs, ct: TestContext.Current.CancellationToken);
 
         // The removal takes the junction too, so whether it was ever put there is asked as it is listed.
         Assert.True(swapped, "the folder was never swapped for a junction");

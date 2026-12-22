@@ -58,7 +58,7 @@ public sealed class SourceTreeWalkTests : IDisposable
 
         using var denied = new DeniedDirectory(refused);
 
-        var walked = SourceTreeWalk.Under(root, Sought, new WalkTuning(threads, WalkTuning.Default.ListingBufferBytes), CancellationToken.None);
+        var walked = SourceTreeWalk.Under(root, Sought, new WalkTuning(threads, WalkTuning.Default.ListingBufferBytes), TestContext.Current.CancellationToken);
 
         Assert.Equal(expected.Order(StringComparer.Ordinal), walked.Candidates);
         Assert.Equal([refused], walked.Unreadable);
@@ -82,7 +82,7 @@ public sealed class SourceTreeWalkTests : IDisposable
 
         using var denied = new DeniedDirectory(refused);
 
-        var walked = SourceTreeWalk.Under(root, Sought, WalkTuning.Default, CancellationToken.None);
+        var walked = SourceTreeWalk.Under(root, Sought, WalkTuning.Default, TestContext.Current.CancellationToken);
 
         Assert.Equal([project], walked.Candidates);
         Assert.Empty(walked.Unreadable);
@@ -102,7 +102,7 @@ public sealed class SourceTreeWalkTests : IDisposable
 
         var search = SourceTreeBoundary.Searching(FrozenSet.Create(StringComparer.OrdinalIgnoreCase, "obj", name));
 
-        var walked = SourceTreeWalk.Under(root, search, WalkTuning.Default, CancellationToken.None);
+        var walked = SourceTreeWalk.Under(root, search, WalkTuning.Default, TestContext.Current.CancellationToken);
 
         Assert.Equal([refused], walked.Candidates);
     }
@@ -123,7 +123,7 @@ public sealed class SourceTreeWalkTests : IDisposable
 
         var search = Sought.HandingOff([["nested"], ["named", "obj"]]);
 
-        var walked = SourceTreeWalk.Under(root, search, WalkTuning.Default, CancellationToken.None);
+        var walked = SourceTreeWalk.Under(root, search, WalkTuning.Default, TestContext.Current.CancellationToken);
 
         Assert.Equal(new[] { kept, named }.Order(StringComparer.Ordinal), walked.Candidates);
         Assert.Empty(walked.Unreadable);
@@ -144,7 +144,7 @@ public sealed class SourceTreeWalkTests : IDisposable
 
         var handedOff = SourceDirectoryDiscovery.Nested(root, [root, nested]);
 
-        var walked = SourceTreeWalk.Under(root, Sought.HandingOff(handedOff), WalkTuning.Default, CancellationToken.None);
+        var walked = SourceTreeWalk.Under(root, Sought.HandingOff(handedOff), WalkTuning.Default, TestContext.Current.CancellationToken);
 
         Assert.StartsWith(@"\\?\", nested, StringComparison.Ordinal);
         Assert.Equal([kept], walked.Candidates);
@@ -159,7 +159,7 @@ public sealed class SourceTreeWalkTests : IDisposable
     public void AFolderThatIsGoneIsEmptyRatherThanUnreadable()
     {
         var walked = SourceTreeWalk.Under(
-            Path.Combine(_temp.Path, "never-created"), Sought, WalkTuning.Default, CancellationToken.None);
+            Path.Combine(_temp.Path, "never-created"), Sought, WalkTuning.Default, TestContext.Current.CancellationToken);
 
         Assert.Empty(walked.Candidates);
         Assert.Empty(walked.Unreadable);
@@ -175,7 +175,7 @@ public sealed class SourceTreeWalkTests : IDisposable
 
         using var denied = new DeniedDirectory(root);
 
-        var walked = SourceTreeWalk.Under(root, Sought, WalkTuning.Default, CancellationToken.None);
+        var walked = SourceTreeWalk.Under(root, Sought, WalkTuning.Default, TestContext.Current.CancellationToken);
 
         Assert.Empty(walked.Candidates);
         Assert.Equal([root], walked.Unreadable);

@@ -111,8 +111,8 @@ public sealed class SteamShaderCacheProviderTests : IDisposable
     {
         var provider = CreateProvider();
 
-        Assert.False(await provider.IsPresentAsync());
-        Assert.True((await provider.PlanAsync()).IsEmpty);
+        Assert.False(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
+        Assert.True((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
         Assert.Empty(provider.ToolRoots);
     }
 
@@ -126,7 +126,7 @@ public sealed class SteamShaderCacheProviderTests : IDisposable
         var install = RegisterInstall();
         Directory.CreateDirectory(Path.Combine(install, "steamapps", "shadercache"));
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>A game's folder with nothing in it is not a cache with something in it.</summary>
@@ -136,7 +136,7 @@ public sealed class SteamShaderCacheProviderTests : IDisposable
         var install = RegisterInstall();
         Directory.CreateDirectory(Path.Combine(install, "steamapps", "shadercache", "440", "fozpipelinesv6"));
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -149,7 +149,7 @@ public sealed class SteamShaderCacheProviderTests : IDisposable
         var install = RegisterInstall();
         Populate(Path.Combine(install, "steamapps", "shadercache", "backup"));
 
-        Assert.False(await CreateProvider().IsPresentAsync());
+        Assert.False(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -167,9 +167,9 @@ public sealed class SteamShaderCacheProviderTests : IDisposable
         SymbolicLink.ToDirectory(link, outside);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -188,7 +188,7 @@ public sealed class SteamShaderCacheProviderTests : IDisposable
 
         using var denied = new DeniedDirectory(cache);
 
-        Assert.True(await CreateProvider().IsPresentAsync());
+        Assert.True(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -202,9 +202,9 @@ public sealed class SteamShaderCacheProviderTests : IDisposable
         WriteList("\"libraryfolders\" { \"1\" { \"path\" \"SteamLibrary\" } }");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -227,9 +227,9 @@ public sealed class SteamShaderCacheProviderTests : IDisposable
         var second = CacheFor(SecondLibrary, "570");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(SafetyTier.RegenerableWithCost, plan.Tier);
         Assert.Equal(
@@ -249,7 +249,7 @@ public sealed class SteamShaderCacheProviderTests : IDisposable
         WriteLibraryList(install, SecondLibrary);
         CacheFor(SecondLibrary, "570");
 
-        Assert.True(await CreateProvider().IsPresentAsync());
+        Assert.True(await CreateProvider().IsPresentAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -271,7 +271,7 @@ public sealed class SteamShaderCacheProviderTests : IDisposable
 
         var second = CacheFor(SecondLibrary, "570");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(second, Assert.Single(plan.TargetedPaths));
     }
@@ -289,9 +289,9 @@ public sealed class SteamShaderCacheProviderTests : IDisposable
         var first = CacheFor(install, "440");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(first, Assert.Single(plan.TargetedPaths));
         Assert.Contains(plan.Notes, n =>
@@ -310,9 +310,9 @@ public sealed class SteamShaderCacheProviderTests : IDisposable
         WriteList("not a list");
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -333,9 +333,9 @@ public sealed class SteamShaderCacheProviderTests : IDisposable
             Path.Combine(install, "steamapps", "libraryfolders.vdf"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.HasUnreadableRoot);
@@ -360,13 +360,13 @@ public sealed class SteamShaderCacheProviderTests : IDisposable
         var stranger = Populate(Path.Combine(install, "steamapps", "shadercache", name));
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(stranger, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n => n.Message.Contains(stranger, StringComparison.OrdinalIgnoreCase));
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(stranger, StringComparison.OrdinalIgnoreCase));
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.True(Directory.Exists(stranger), $"{stranger} was removed");
@@ -409,7 +409,7 @@ public sealed class SteamShaderCacheProviderTests : IDisposable
         files.Add(marker);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(caches.Order(StringComparer.OrdinalIgnoreCase), plan.TargetedPaths.Order(StringComparer.OrdinalIgnoreCase));
 
@@ -443,7 +443,7 @@ public sealed class SteamShaderCacheProviderTests : IDisposable
                 p.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && p.PresenceBefore is PathPresence.Present);
         }
 
-        var result = await provider.ExecuteAsync(plan);
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded);
         Assert.All(caches, c => Assert.False(Directory.Exists(c), $"{c} was not removed"));
@@ -466,7 +466,7 @@ public sealed class SteamShaderCacheProviderTests : IDisposable
 
         var provider = new SteamShaderCacheProvider(
             _environment, new FakeProcessRunner(), new FakeProcessInspector(process));
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(plan.Notes, n =>
             n.Severity == PlanNoteSeverity.Warning && n.Message.Contains(process, StringComparison.OrdinalIgnoreCase));
@@ -487,7 +487,7 @@ public sealed class SteamShaderCacheProviderTests : IDisposable
         // Installed in the other library, which is where its manifest is.
         Manifest(SecondLibrary, "440", "Team Fortress 2");
 
-        var steps = (await CreateProvider().PlanAsync()).Steps.OfType<DeleteStep>().ToList();
+        var steps = (await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps.OfType<DeleteStep>().ToList();
 
         var installed = Assert.Single(steps, s => s.Identity?.Key == "440");
         Assert.Equal("Team Fortress 2", installed.Identity!.Name);
@@ -510,7 +510,7 @@ public sealed class SteamShaderCacheProviderTests : IDisposable
         WriteList("not a list");
         CacheFor(install, "730");
 
-        var step = Assert.Single((await CreateProvider().PlanAsync()).Steps.OfType<DeleteStep>());
+        var step = Assert.Single((await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken)).Steps.OfType<DeleteStep>());
 
         Assert.DoesNotContain(step.Facets, f => f.Label == "Installed");
     }
@@ -526,7 +526,7 @@ public sealed class SteamShaderCacheProviderTests : IDisposable
         WriteLibraryList(install, SecondLibrary);
         CacheFor(install, "730");
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
         var step = Assert.Single(plan.Steps.OfType<DeleteStep>());
 
         Assert.DoesNotContain(step.Facets, f => f.Label == "Installed");
@@ -548,15 +548,15 @@ public sealed class SteamShaderCacheProviderTests : IDisposable
         SymbolicLink.ToDirectory(Path.Combine(install, "steamapps"), Path.Combine(outside, "steamapps"));
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains("link to somewhere else", StringComparison.Ordinal));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(Directory.Exists(farCache), $"{farCache} was removed through the link");
     }
 
@@ -571,12 +571,12 @@ public sealed class SteamShaderCacheProviderTests : IDisposable
         SymbolicLink.ToDirectory(link, outside);
 
         var provider = CreateProvider();
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(link, plan.TargetedPaths, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(plan.Notes, n => n.Message.Contains(link, StringComparison.OrdinalIgnoreCase));
 
-        Assert.True((await provider.ExecuteAsync(plan)).Succeeded);
+        Assert.True((await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken)).Succeeded);
         Assert.True(Directory.Exists(outside), $"{outside} was removed through the link");
     }
 
@@ -593,7 +593,7 @@ public sealed class SteamShaderCacheProviderTests : IDisposable
 
         using var denied = DeniedDirectory.WithUnreadableAttributes(SecondLibrary);
 
-        var plan = await CreateProvider().PlanAsync();
+        var plan = await CreateProvider().PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(first, Assert.Single(plan.TargetedPaths));
         Assert.True(plan.HasUnreadableRoot);
@@ -615,9 +615,9 @@ public sealed class SteamShaderCacheProviderTests : IDisposable
         Directory.CreateDirectory(LocalRoot);
 
         var provider = CreateProvider();
-        Assert.True(await provider.IsPresentAsync());
+        Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
 
-        var plan = await provider.PlanAsync();
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Empty(plan.TargetedPaths);
         Assert.True(plan.WasNotExamined);
@@ -689,18 +689,18 @@ public sealed class SteamShaderCacheProviderTests : IDisposable
         CacheFor(install, "440");
 
         var provider = CreateProvider();
-        await provider.IsPresentAsync();
-        await provider.PlanAsync();
+        await provider.IsPresentAsync(TestContext.Current.CancellationToken);
+        await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
         Assert.Equal(2, provider.ToolRoots.Count);
 
         WriteLibraryList(install, SecondLibrary);
         CacheFor(SecondLibrary, "570");
 
-        Assert.Single((await provider.PlanAsync()).TargetedPaths);
+        Assert.Single((await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths);
 
         provider.InvalidateCaches();
 
-        Assert.Equal(2, (await provider.PlanAsync()).TargetedPaths.Count);
+        Assert.Equal(2, (await provider.PlanAsync(ct: TestContext.Current.CancellationToken)).TargetedPaths.Count);
         Assert.Equal(4, provider.ToolRoots.Count);
     }
 
