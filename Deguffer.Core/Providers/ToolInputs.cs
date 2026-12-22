@@ -30,12 +30,21 @@ internal sealed record ToolInputs
     /// </summary>
     public IReadOnlyList<string> NamedAfterContent { get; init; } = [];
 
+    /// <summary>
+    /// Files that decide the answer alone, so each is also compared by which file it is and by when
+    /// anything about it last changed: a file with its times set back, or another put in its place, reads
+    /// the same by size and times. Each costs two handles, where an entry in <see cref="Files"/> costs one
+    /// attribute read.
+    /// </summary>
+    public IReadOnlyList<string> Identified { get; init; } = [];
+
     /// <summary>These inputs and <paramref name="more"/>'s.</summary>
     public ToolInputs And(ToolInputs more) => new()
     {
         Files = [.. Files, .. more.Files],
         Folders = [.. Folders, .. more.Folders],
         NamedAfterContent = [.. NamedAfterContent, .. more.NamedAfterContent],
+        Identified = [.. Identified, .. more.Identified],
     };
 
     /// <summary>
@@ -113,7 +122,7 @@ internal sealed record ToolInputs
     /// <param name="environment">Every variable the tool is started with.</param>
     public ToolFingerprint Read(IReadOnlyDictionary<string, string> environment)
     {
-        var stamps = new List<InputStamp>(Files.Count + Folders.Count + NamedAfterContent.Count);
+        var stamps = new List<InputStamp>(Files.Count + Folders.Count + NamedAfterContent.Count + Identified.Count);
 
         foreach (var file in Files)
         {
@@ -123,6 +132,11 @@ internal sealed record ToolInputs
         foreach (var file in NamedAfterContent)
         {
             stamps.Add(InputStamp.Of(file) with { Written = 0 });
+        }
+
+        foreach (var file in Identified)
+        {
+            stamps.Add(InputStamp.Identified(file));
         }
 
         foreach (var folder in Folders)

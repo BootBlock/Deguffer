@@ -46,7 +46,8 @@ public abstract class BuildDirectoryProvider : CleanupProviderBase
         IProcessRunner? runner = null,
         IProcessInspector? inspector = null,
         IDirectoryScanner? scanner = null,
-        IVolumeInventory? volumes = null)
+        IVolumeInventory? volumes = null,
+        TrackedFileCheck? tracked = null)
         : base(
             environment ?? UserEnvironment.Current,
             runner ?? ProcessRunner.Default,
@@ -66,7 +67,7 @@ public abstract class BuildDirectoryProvider : CleanupProviderBase
         // shared one ends up holding the union of what every provider looks for.
         _discovery = discovery ?? new SourceDirectoryDiscovery(Scanner, Volumes);
         _discovery.Include(Kind.DirectoryNames);
-        _tracked = new TrackedFileCheck(Environment, Runner);
+        _tracked = tracked ?? new TrackedFileCheck(Environment, Runner);
     }
 
     /// <summary>What proves a candidate directory is this toolchain's (§5.2).</summary>
@@ -102,6 +103,7 @@ public abstract class BuildDirectoryProvider : CleanupProviderBase
 
         LiveTrees.Invalidate();
         _discovery.Invalidate();
+        _tracked.Invalidate();
 
         // Re-read on the next pass, so a root added in Settings is picked up without a restart.
         _approved.Forget();
@@ -202,12 +204,28 @@ public abstract class BuildDirectoryProvider : CleanupProviderBase
             }
         }
 
+        // Asked beside each other, because neither needs the other's answer and starting git is most of
+        // the wait. Asked after recognition, so both run over the handful recognised rather than every
+        // candidate.
+        var asked = Kind.DeclinesTrackedDirectories
+            ? _tracked.FindTrackedAsync([.. recognised.Select(r => r.Path)], ct)
+            : null;
+        var veto = LiveTreeVeto.ApplyAsync(LiveTrees, recognised, Questions, ct);
+
+        await Task.WhenAll(asked ?? Task.CompletedTask, veto).ConfigureAwait(false);
+
         // Counted before git's second opinion adds to the list, because each reason has its own
         // sentence, as DotNetObjProvider counts them.
         var unrecognised = declined.Count;
-        var git = await SecondOpinionAsync(recognised, declined, ct).ConfigureAwait(false);
+        var git = asked is null ? null : await asked.ConfigureAwait(false);
+        var live = await veto.ConfigureAwait(false);
 
-        var live = await LiveTreeVeto.ApplyAsync(LiveTrees, recognised, Questions, ct).ConfigureAwait(false);
+        if (git is not null)
+        {
+            var overruled = recognised.Select(r => r.Path).Where(git.Declines).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            declined.AddRange(overruled);
+            live = live.Without(overruled);
+        }
 
         var parts = Kind.Parts is { } partsOf
             ? await DiskBoundWork.EachAsync([.. live.Cleared.Select(target => target.Path)], Scanner.Tuning, path => partsOf(path, ct), ct).ConfigureAwait(false)
@@ -294,33 +312,6 @@ public abstract class BuildDirectoryProvider : CleanupProviderBase
         }
 
         return targets;
-    }
-
-    /// <summary>
-    /// Git's opinion on every recognised directory, for a kind that asks for it, with each one git
-    /// reports tracked or could not answer for moved from <paramref name="recognised"/> to
-    /// <paramref name="declined"/>. Null where the kind does not ask. Asked after recognition, so it
-    /// runs over the handful recognised rather than every candidate, and once per repository.
-    /// </summary>
-    private async Task<TrackedFileFindings?> SecondOpinionAsync(
-        List<RecognisedBuildDirectory> recognised,
-        List<string> declined,
-        CancellationToken ct)
-    {
-        if (!Kind.DeclinesTrackedDirectories)
-        {
-            return null;
-        }
-
-        var git = await _tracked.FindTrackedAsync([.. recognised.Select(r => r.Path)], ct).ConfigureAwait(false);
-
-        foreach (var overruled in recognised.Where(r => git.Tracked.Contains(r.Path) || git.Unanswered.Contains(r.Path)).ToList())
-        {
-            recognised.Remove(overruled);
-            declined.Add(overruled.Path);
-        }
-
-        return git;
     }
 
     /// <summary>

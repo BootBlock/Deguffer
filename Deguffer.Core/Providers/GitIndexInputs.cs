@@ -1,4 +1,3 @@
-using System.Text;
 using Deguffer.Core.Safety;
 
 namespace Deguffer.Core.Providers;
@@ -7,7 +6,9 @@ namespace Deguffer.Core.Providers;
 /// Everything <c>git ls-files</c> reads to say what a repository tracks, so
 /// <see cref="ToolAnswerMemory"/> asks again the moment any of it changes (#1104).
 ///
-/// <para><b>The index</b> alone lists what is tracked, and git replaces the file whenever that changes.
+/// <para><b>The index</b> alone lists what is tracked, and git replaces the file whenever that changes, so
+/// it is also compared by which file it is (<see cref="ToolInputs.Identified"/>): a repository put in the
+/// place of another can bring an index of the same size and times.
 /// Where the repository splits it, the index names a shared one beside it. That file is named after its
 /// own content and git sets its write time each time it reads it, so it is compared without that time
 /// (<see cref="ToolInputs.NamedAfterContent"/>).</para>
@@ -15,18 +16,11 @@ namespace Deguffer.Core.Providers;
 /// <para><b>What leads to the index.</b> A linked worktree and a submodule have a <c>.git</c> file naming
 /// the folder that holds theirs. The repository's own <c>config</c>, in the folder <c>commondir</c> names
 /// for a worktree, and <c>config.worktree</c> can move the work tree that paths are listed
-/// against.</para>
+/// against. <c>HEAD</c> says nothing about what is tracked, and without it git reads no repository
+/// there at all, so a repository that loses it is asked about again.</para>
 /// </summary>
 internal static class GitIndexInputs
 {
-    /// <summary>
-    /// The most a <c>.git</c> or <c>commondir</c> file may hold. Each is one path, and Windows' own longest
-    /// is 32,767 characters.
-    /// </summary>
-    private const int LongestPathFile = 128 * 1024;
-
-    private const string GitDirPrefix = "gitdir: ";
-
     /// <summary>
     /// The inputs for the repository at <paramref name="root"/> as it stands now, or null where they cannot
     /// be established, so that the answer is asked for every time.
@@ -38,25 +32,18 @@ internal static class GitIndexInputs
     /// <param name="git">The git asked.</param>
     public static ToolInputs? Of(string git, string root)
     {
-        var dotGit = Path.Combine(root, ".git");
-        var files = new List<string> { git };
-        var folder = dotGit;
-
-        if (InputStamp.Of(dotGit) is not { Presence: PathPresence.Present } entry)
+        if (GitDirectory.Of(root) is not { } folder)
         {
             return null;
         }
 
-        if (!entry.IsDirectory)
+        var files = new List<string> { git };
+        var dotGit = Path.Combine(root, ".git");
+
+        // A folder there is not stamped: its own times move whenever git writes any file in it.
+        if (!string.Equals(folder, dotGit, StringComparison.OrdinalIgnoreCase))
         {
             files.Add(dotGit);
-
-            if (PathIn(dotGit, GitDirPrefix, root) is not { } elsewhere)
-            {
-                return null;
-            }
-
-            folder = elsewhere;
         }
 
         var common = folder;
@@ -65,7 +52,7 @@ internal static class GitIndexInputs
 
         if (LongPath.ProbeEntry(commonDir) is not PathPresence.Absent)
         {
-            if (PathIn(commonDir, string.Empty, folder) is not { } shared)
+            if (GitDirectory.NamedBy(commonDir, string.Empty, folder) is not { } shared)
             {
                 return null;
             }
@@ -80,15 +67,15 @@ internal static class GitIndexInputs
             return null;
         }
 
-        files.Add(index);
         files.Add(Path.Combine(common, "config"));
         files.Add(Path.Combine(folder, "config.worktree"));
+        files.Add(Path.Combine(folder, "HEAD"));
 
         // The executable is left out of this: package managers install tools as links, and one
         // updated through its link still answers this question the same way.
-        return files.Skip(1).Concat(sharedIndexes).Any(IsLink)
+        return files.Skip(1).Append(index).Concat(sharedIndexes).Any(IsLink)
             ? null
-            : new ToolInputs { Files = files, NamedAfterContent = sharedIndexes };
+            : new ToolInputs { Files = files, Identified = [index], NamedAfterContent = sharedIndexes };
     }
 
     /// <summary>A link there, or one Windows would not say about. Nothing there is not a link.</summary>
@@ -104,31 +91,5 @@ internal static class GitIndexInputs
                 entry.FileName.StartsWith("sharedindex.", StringComparison.OrdinalIgnoreCase) ? entry.ToFullPath() : null);
 
         return names is null ? null : [.. names.OfType<string>().Order(StringComparer.Ordinal)];
-    }
-
-    /// <summary>
-    /// The folder the one-line file at <paramref name="file"/> names after <paramref name="prefix"/>,
-    /// relative to <paramref name="from"/> as git takes it, or null where it does not read as one.
-    /// </summary>
-    private static string? PathIn(string file, string prefix, string from)
-    {
-        if (BoundedFile.Read(file, LongestPathFile) is not { } content)
-        {
-            return null;
-        }
-
-        try
-        {
-            var text = BoundedFile.StrictUtf8.GetString(content.Span).TrimEnd('\r', '\n');
-
-            return text.StartsWith(prefix, StringComparison.Ordinal) && text.Length > prefix.Length
-                ? LongPath.Configured(Path.GetFullPath(text[prefix.Length..], from))
-                : null;
-        }
-        catch (Exception ex) when (ex is DecoderFallbackException or ArgumentException or PathTooLongException)
-        {
-            // Not text, or no path can be made of it, so where git looks is not known.
-            return null;
-        }
     }
 }

@@ -72,7 +72,7 @@ Each needs #466 for its test.
 | #456 | Poetry: three starts in a row. |
 | #457 | PlatformIO: prune dry run after `system info`. This row is often the end of a pass. |
 | #458 | Git LFS: three runs per store, store by store. |
-| #444 | The git tracked-file check: one repository at a time, four callers. |
+| #444 | The git tracked-file check: one repository at a time, four callers. Done: the repositories are asked at once under one bound that the four rows share, beside the live-tree check. |
 | #445 | Tool output read on thread-pool threads. |
 | #448 | PATH probing for each tool lookup. |
 
@@ -508,7 +508,7 @@ scan copied its whole table at every snapshot (#1015, done), every walk boxed an
 | #787 | Three shifting inserts per arriving group. |
 | #448 | A capturing lambda per tool lookup, for the single-flight fix to remove. |
 | #447, #535 | Explore and the duplicate search build providers afresh, so every scan starts the tools' location queries again. |
-| #444 | The tracked-file check builds a string for every output line and candidate pair. |
+| #444 | The tracked-file check builds a string for every output line and candidate pair. Done: git's listing is read as spans, with one lookup a folder level. |
 
 ### Checked and not filed
 
@@ -665,8 +665,8 @@ step's folder twice, one step at a time, before its first deletion.
 | --- | --- |
 | #1105 | NuGet's claim query starts late, since #1059 split it from the early start. Measured: `dotnet` took 1.4-2.9 s. `safety`. Done: the Temporary files row's `BeginPass` starts NuGet's fresh query, NuGet's own plan shares it where no trusted answer is held, and the unsaved work is read beside the claims. A first pass starts `dotnet` once instead of twice. |
 | #1108 | `StepOverlap.Of` follows every step in series, and looks up on its volume both the path and the final name Windows gives for it. Measured: 1.12-1.43 s for 2,001 steps. `safety`. Done: a path with no link on the way is looked up once, and the steps' paths are followed through `DiskBoundWork`, all of them before the first step starts. Measured again on synthetic folders, 30 samples a side in alternated runs on a loaded machine: median 354 ms to 202 ms for 2,000 steps, 110 ms to 54 ms for 500, and 1.2 ms either way for 5. |
-| #1104 | Remember git's answer while the repository's index has not changed. The check measured 7.2-10.1 s a row. `safety`. |
-| #444 | Already open, now measured: ask the repositories at once and share one check. |
+| #1104 | Remember git's answer while the repository's index has not changed. The check measured 7.2-10.1 s a row. `safety`. Done: a later pass over an unchanged repository starts git no times. |
+| #444 | Already open, now measured: ask the repositories at once and share one check. Done with #1104. |
 | #1109 | A held row waits out Deguffer's own servicing session with other rows behind it. `safety`. Done: rows that need not wait run first, then the held rows, then the DISM rows, and the status line says when a row waits. Whether a Disk Cleanup handler or `pnputil` starts the stack itself is still unknown, so a stack that starts while one works is waited out. The time saved is unmeasured: it needs an elevated clean. |
 | #1107 | Transcript placements were kept only while the app ran. The first pass of a process was split: with files last opened one to two hours before, opening 3,841 transcripts four at a time took 2.1 s, and the other 3,842 at 16 at a time took 0.7 s, against 0.29 s to date 7,103 session folders that were already cached. No cold figure was obtained for the folders. Done: a transcript's project and start are kept in a store under `%LOCALAPPDATA%\Deguffer`, checked by its length and write time and written after the pass, and what must be read is read as many at once as the volume is tuned for. A title is never stored, so a plan still opens each conversation it offers once, 1,021 on that machine. Measured twice with every file cached: a first process opened 7,800 transcripts for their placements and the next one 17 and 20, and placing them with the folder dates took 1,509 ms and 728 ms against 429 ms and 433 ms. |
 | #1106 | Hugging Face, Conan, Composer, Arduino, Go, ccache and Bun never joined `ToolAnswerMemory`. `safety`. Done: each row declares its inputs and asks through the memory. Once an answer is trusted, an Explore build or duplicate search starts none of the seven, which was 1 start for Hugging Face, Go and ccache, 2 for Conan and Bun, 7 for Composer and 4 to 16 for Arduino. A planning pass asks Hugging Face, Conan, Go and Bun for no location, and still lists what Hugging Face's cache holds; Composer's, Arduino's and ccache's plans ask afresh (§5.2). Counted through the fakes: none of the seven was installed, so no real tool was timed. |

@@ -7855,6 +7855,13 @@ is installed but cannot answer, the directory is left alone. Where git cannot be
 conditions above decide alone, as they do for every other directory here, and for a directory inside
 a repository the scan says that the tracked-file check did not run.
 
+What git answered about a directory is used again while everything git read to answer reads the same: the
+repository's `index`, and any `sharedindex.*` beside it, `HEAD`, `config` and `config.worktree`, the
+`.git` file and `commondir` of a linked worktree or a submodule, git itself, and the environment. The
+index is also compared by which file it is and by the time Windows records for its last change of any
+kind. An answer git did not give is never used again. Nor is one from a repository with no index, or
+where one of these files is a link or was written within two seconds of the question.
+
 An old-style .NET project, the kind Visual Studio made before the SDK format and still makes for
 .NET Framework, writes no restore manifest, so its `obj` is recognised by the records the build
 keeps instead. Every directory inside it has to be a configuration (`Debug`) or a platform holding

@@ -28,6 +28,36 @@ internal readonly record struct InputStamp(
     long Created,
     long Written)
 {
+    /// <summary>Which file it is, for a stamp <see cref="Identified"/> made, and nothing for any other.</summary>
+    public FileIdentity? Identity { get; init; }
+
+    /// <summary>
+    /// When its content, its name or its attributes last changed, as a FILETIME, for a stamp
+    /// <see cref="Identified"/> made. Windows sets it itself, so a program that sets a file's other times
+    /// back moves this one.
+    /// </summary>
+    public long Changed { get; init; }
+
+    /// <summary>
+    /// The path as it stands now, with which file it is. Unreadable where Windows would not identify a file
+    /// that is there.
+    /// </summary>
+    public static InputStamp Identified(string path)
+    {
+        var stamp = Of(path);
+
+        if (stamp.Presence is not PathPresence.Present)
+        {
+            return stamp;
+        }
+
+        return System.IO.Path.GetDirectoryName(path) is { } folder
+            && FileInformation.Default.IdentityRouteOf(folder) is { } route
+            && FileInformation.Default.Describe(path, route).Description is { } file
+                ? stamp with { Identity = file.Identity, Changed = file.Changed.ToFileTimeUtc() }
+                : Unreadable(path);
+    }
+
     /// <summary>The path as it stands now.</summary>
     public static InputStamp Of(string path)
     {
@@ -53,6 +83,6 @@ internal readonly record struct InputStamp(
     /// <summary>A path whose content nobody could read.</summary>
     public static InputStamp Unreadable(string path) => new(path, PathPresence.Refused, false, 0, 0, 0);
 
-    /// <summary>The later of its two times, zero where it is not there.</summary>
-    public long Newest => Math.Max(Created, Written);
+    /// <summary>The latest of its times, zero where it is not there.</summary>
+    public long Newest => Math.Max(Changed, Math.Max(Created, Written));
 }
