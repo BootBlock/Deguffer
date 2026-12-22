@@ -35,6 +35,47 @@ public class CompositionThreadTests
     }
 
     /// <summary>
+    /// The compositor reports a commit once its thread runs out of work, so a commit asked for while other
+    /// tests hand that thread one piece after another is heard only if their work waits for it.
+    /// </summary>
+    [Fact]
+    public async Task ACommitIsHeardWhileOtherTestsKeepTheThreadAtWork()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var heard = false;
+        using var started = new CountdownEvent(4);
+
+        var others = Enumerable.Range(0, started.InitialCount).Select(_ => Task.Run(
+            () =>
+            {
+                CompositionThread.Run(started.Signal);
+
+                while (!Volatile.Read(ref heard))
+                {
+                    CompositionThread.Run(() =>
+                    {
+                        Thread.SpinWait(20_000);
+
+                        return 0;
+                    });
+                }
+            },
+            ct)).ToArray();
+
+        started.Wait(ct);
+
+        try
+        {
+            await CompositionThread.CommitAsync();
+        }
+        finally
+        {
+            Volatile.Write(ref heard, true);
+            await Task.WhenAll(others);
+        }
+    }
+
+    /// <summary>
     /// Work handed to the compositor from its own thread is queued behind the work doing the handing, and
     /// waiting for it there waits forever. It is refused instead, so the test that did it fails.
     /// </summary>
