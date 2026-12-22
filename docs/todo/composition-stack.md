@@ -53,8 +53,11 @@ package reference is.
   metapackage, and `2.*` resolves above it.
 - Win2D's dependency range is open-ended, so NuGet accepts any later major version of the Windows App
   SDK without a word. A move to the next one is a separate decision that checks the map again.
-- The App moved to Windows App SDK 2.x with .NET 11. The spike's probe was not kept, so every figure
-  in this document is from 1.8 and was **not measured again** on 2.x.
+- The App moved to Windows App SDK 2.x with .NET 11. On 2.7.2 with Win2D 1.4.0 the published x64 App
+  drew the treemap, the icicle and the sunburst on Explore and the map on the Memory page, zoomed into a
+  folder and showed the overview. The backdrop drew when it was turned on, and the page stayed legible
+  with it on and off. The spike's probe was not kept, so every figure in this document is from 1.8 and
+  was **not measured again**.
 
 ## The chosen surface
 
