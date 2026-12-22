@@ -336,11 +336,16 @@ public sealed class ReachedFolder
     /// <see cref="FileInformation.FinalPath"/> and <see cref="IFileSystem.FinalPath"/> do.
     /// </param>
     internal static ReachedFolder? FollowedTo(string path, IVolumeInventory volumes, Func<string, string?> finalPath) =>
-        HostVolume.Unopened(volumes, path) is null
-        && finalPath(path) is { } final
-        && Displayed(final) is { } shown
-            ? At(shown, volumes)
-            : null;
+        FinalNameOf(path, volumes, finalPath) is { } shown ? At(shown, volumes) : null;
+
+    /// <summary>
+    /// The name of what <paramref name="path"/> leads to once every link on the way to it is followed, in
+    /// display form, or null for each of the reasons <see cref="FollowedTo"/> gives.
+    /// </summary>
+    /// <param name="path">A full path, in either form <see cref="LongPath"/> produces.</param>
+    /// <param name="finalPath">As <see cref="FollowedTo"/> takes it.</param>
+    internal static string? FinalNameOf(string path, IVolumeInventory volumes, Func<string, string?> finalPath) =>
+        HostVolume.Unopened(volumes, path) is null && finalPath(path) is { } final ? Displayed(final) : null;
 
     /// <summary>
     /// <paramref name="final"/> in display form, or null where Windows gave it only as a device path,

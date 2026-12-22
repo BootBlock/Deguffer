@@ -1,0 +1,39 @@
+using Deguffer.Core.Safety;
+using Deguffer.Core.Scanning;
+
+namespace Deguffer.Testing;
+
+/// <summary>
+/// Another filesystem, except that where a path leads is the test's to say, on the thread that asks:
+/// so a test can invent a link, count the paths followed, or hold one answer back until another path is
+/// asked about.
+/// </summary>
+/// <param name="finalPath">Given each path in the form it arrived in, which is the extended form §6.3 requires.</param>
+public sealed class FinalPathHookFileSystem(IFileSystem inner, Func<string, string?> finalPath) : IFileSystem
+{
+    public PathPresence ProbeDirectory(string path) => inner.ProbeDirectory(path);
+
+    public PathPresence ProbeEntry(string path) => inner.ProbeEntry(path);
+
+    public PathPresence ProbeEntry(string path, out bool? isDirectory, out bool? isLink) =>
+        inner.ProbeEntry(path, out isDirectory, out isLink);
+
+    public ListingEnd ListEntries(string directory, ListingRequest request, List<WalkEntry> into) =>
+        inner.ListEntries(directory, request, into);
+
+    public long? TryGetFileLength(string path) => inner.TryGetFileLength(path);
+
+    public long? TryGetNewestFileTime(string path) => inner.TryGetNewestFileTime(path);
+
+    public void DeleteFile(string path) => inner.DeleteFile(path);
+
+    public RefusalReason? ProbeRemoval(string path) => inner.ProbeRemoval(path);
+
+    public void DeleteDirectory(string path) => inner.DeleteDirectory(path);
+
+    public FileAttributes? TryGetAttributes(string path) => inner.TryGetAttributes(path);
+
+    public bool MayExist(string path) => inner.MayExist(path);
+
+    public string? FinalPath(string path) => finalPath(path);
+}

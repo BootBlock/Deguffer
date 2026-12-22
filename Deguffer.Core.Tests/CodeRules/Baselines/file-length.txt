@@ -12,7 +12,7 @@
 888 Deguffer.Core/Providers/CleanupProviderBase.cs
 567 Deguffer.Core/Providers/PoetryCacheProvider.cs
 540 Deguffer.Core/Providers/RecycleBinProvider.cs
-517 Deguffer.Core/Providers/TempDirectoryProvider.cs
+501 Deguffer.Core/Providers/TempDirectoryProvider.cs
 612 Deguffer.Core/Providers/VcpkgCacheProvider.cs
 791 Deguffer.Core/Safety/FileInformation.cs
 739 Deguffer.Core/Safety/IUserEnvironment.cs

@@ -182,7 +182,7 @@ public sealed class PlanExecutor
         // removal that ends early would leave a gap that never closes.
         var run = await PlanSteps.RunAsync(
             plan.Steps,
-            StepOverlap.Of(plan.Steps, _volumes, _fileSystem),
+            await StepOverlap.OfAsync(plan.Steps, _volumes, _fileSystem, _scanner.Tuning, ct).ConfigureAwait(false),
             (index, stepProgress, stop) => RunTimedStepAsync(shared, index, heldAtClean[index] = [], stepProgress, stop),
             progress,
             ct).ConfigureAwait(false);

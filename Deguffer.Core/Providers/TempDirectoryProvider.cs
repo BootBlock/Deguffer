@@ -132,6 +132,9 @@ public sealed class TempDirectoryProvider : CleanupProviderBase
         _tenants = tenants ?? [];
     }
 
+    /// <summary>Looks in each folder for unsaved work. A property so a test can hold the search until a claim has begun.</summary>
+    internal Func<IReadOnlyList<string>, IReadOnlyDictionary<string, UserWorkScan>> FindUserWork { get; init; } = TemporaryUserWork.InEach;
+
     /// <summary>The rows this one leaves their entries to, so the planner's wiring can be held to all of them.</summary>
     internal IReadOnlyList<ITemporaryFolderTenant> Tenants => _tenants;
 
@@ -270,7 +273,7 @@ public sealed class TempDirectoryProvider : CleanupProviderBase
     {
         var folders = ReachedDirectories.Of(DeclaredPaths());
         var live = await _liveTrees.FindLiveChildrenAsync(folders.Present, ct).ConfigureAwait(false);
-        var work = folders.Present.ToDictionary(folder => folder, TemporaryUserWork.In, StringComparer.OrdinalIgnoreCase);
+        var work = FindUserWork(folders.Present);
 
         return
         [
@@ -313,6 +316,14 @@ public sealed class TempDirectoryProvider : CleanupProviderBase
     public override Task<IReadOnlyList<CleanedPlace>> CleanedPlacesAsync(CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<CleanedPlace>>([.. DeclaredPaths().Select(CleanedPlace.Whole)]);
 
+    /// <summary>
+    /// What each tenant's claim waits on, started as the pass begins: this row walks nothing until every
+    /// claim has answered, and its turn comes near the end of the pass, so a tool a claim asks would
+    /// otherwise start only then, with the largest walk of the pass behind it.
+    /// </summary>
+    public override Task BeginPass(PassStart start) =>
+        Task.WhenAll(_tenants.Select(tenant => tenant.BeginClaim(start)));
+
     protected override async Task<CleanupPlan> BuildPlanAsync(MinimumAge keep, CancellationToken ct)
     {
         var days = ConfiguredDays;
@@ -345,9 +356,11 @@ public sealed class TempDirectoryProvider : CleanupProviderBase
 
         IReadOnlyList<string> folders = [.. scan.Targets.Select(t => t.Path)];
         var liveNow = _liveTrees.FindLiveChildrenAsync(folders, ct);
+        // Listed beside the claims, which it needs nothing from: a claim may wait on a tool.
+        var workNow = WorkerThreads.Shared.RunAsync(() => FindUserWork(folders), ct);
         var owned = await TenantClaims.ReadAsync(_tenants, folders, ct).ConfigureAwait(false);
         var live = await liveNow.ConfigureAwait(false);
-        var work = folders.ToDictionary(folder => folder, TemporaryUserWork.In, StringComparer.OrdinalIgnoreCase);
+        var work = await workNow.ConfigureAwait(false);
         // The live entries above are the preview's. Each folder carries the same question to the
         // clean, which spares whatever a program has taken up since, and keeps any unsaved work begun
         // since. A folder whose question could not be asked in full is not offered: no entry in it can
@@ -376,36 +389,7 @@ public sealed class TempDirectoryProvider : CleanupProviderBase
             notes.Add(unsearched);
         }
 
-        // Three sentences, because there are three states and the difference between them is a rule
-        // and its absence. Saying "only what nothing has touched for 0 days is offered" would read
-        // like a safeguard and describe none.
-        //
-        // The alarming one is chosen on the guard actually in force rather than on this provider's
-        // own, which is the distinction that made it wrong: with no floor but a guard the user set,
-        // recent files are held back after all, and a warning saying otherwise contradicts the note
-        // CleanupProviderBase adds a moment later.
-        notes.Add((floor.IsOn, effective.IsOn) switch
-        {
-            (true, _) => new PlanNote(
-                PlanNoteSeverity.Information,
-                $"Only what nothing has touched for {floor.Describe()} is offered. A temporary "
-                + "folder holds live working files among abandoned ones, and there is nothing but "
-                + "age to tell them apart."),
-
-            // No limit of its own, and the user's guard is the whole of what holds anything back.
-            // Information rather than a warning, because something does.
-            (false, true) => new PlanNote(
-                PlanNoteSeverity.Information,
-                "No age limit is set for temporary files, so the only thing holding anything back "
-                + "here is your guard on recently changed files."),
-
-            _ => new PlanNote(
-                PlanNoteSeverity.Warning,
-                "No age limit is set, so everything in these folders is offered however recently it "
-                + "was written. A temporary folder holds live working files among abandoned ones, "
-                + "and age is the only thing that tells them apart. Anything a running program is "
-                + "working in, or holds open, is still left alone."),
-        });
+        notes.Add(TemporaryFileAgeNote.For(floor, effective));
 
         // Named by the entry alone. LiveTreeVeto's default names a directory by the project folder
         // holding it, which a scratch entry does not have. An entry another row owns is left out:
