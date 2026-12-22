@@ -62,6 +62,14 @@ public sealed class ConanLocationMemoryTests : RowLocationMemoryTests
         Directory.CreateDirectory(Path.Combine(Root, "Python3130", "Lib", "site-packages"));
     }
 
+    /// <summary>A store Conan's clean would take something from, so a plan with no step was declined.</summary>
+    private void WriteCleanableStore(string store)
+    {
+        Write(Path.Combine(store, ConanStoreContents.Database), "database");
+        Write(Path.Combine(store, "zlib0123456789abc", "e", "conanfile.py"), "recipe");
+        Write(Path.Combine(store, "zlib0123456789abc", "s", "zlib.c"), new string('x', 4096));
+    }
+
     private void Configure(string store) =>
         File.WriteAllText(Path.Combine(Home, "global.conf"), $"core.cache:storage_path = {store}");
 
@@ -96,7 +104,8 @@ public sealed class ConanLocationMemoryTests : RowLocationMemoryTests
     [Fact]
     public async Task ARememberedAnswerIsHeldToThisPassesOwnReading()
     {
-        Write(Path.Combine(DefaultStore, "t", "unfinished", "conanfile.py"), new string('x', 4096));
+        WriteCleanableStore(DefaultStore);
+        WriteCleanableStore(Moved);
         Misreported = Moved;
         var provider = await TrustAsync();
 
@@ -115,7 +124,7 @@ public sealed class ConanLocationMemoryTests : RowLocationMemoryTests
     [Fact]
     public async Task AStoreMovedOntoTheProfileIsDeclinedWithoutAskingConan()
     {
-        Write(Path.Combine(DefaultStore, "t", "unfinished", "conanfile.py"), new string('x', 4096));
+        WriteCleanableStore(DefaultStore);
         var provider = await TrustAsync();
 
         Configure(Environment.UserProfile);
@@ -131,8 +140,7 @@ public sealed class ConanLocationMemoryTests : RowLocationMemoryTests
     [Fact]
     public async Task APlanFromTheMemoryStillProtectsTheHome()
     {
-        Write(Path.Combine(DefaultStore, "cache.sqlite3"), "database");
-        Write(Path.Combine(DefaultStore, "t", "unfinished", "conanfile.py"), new string('x', 4096));
+        WriteCleanableStore(DefaultStore);
         Write(Path.Combine(Home, "remotes.json"), "{}");
         var provider = await TrustAsync();
 

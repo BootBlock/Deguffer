@@ -36,6 +36,12 @@ public sealed class ArduinoLocationMemoryTests() : RowLocationMemoryTests("ardui
         _ => Path.Combine(Environment.UserProfile, "Documents", "Arduino"),
     }) + "\n");
 
+    /// <summary>
+    /// Set on the machine as well, because a variable only a started CLI sees makes the row ask a second
+    /// time, with the machine's own variables.
+    /// </summary>
+    protected override void SetVariable(string name, string value) => Environment.WithEnvironmentVariable(name, value);
+
     [Theory]
     [InlineData(@"profile\AppData\Local\Arduino15\arduino-cli.yaml", Change.Create)]
     [InlineData(@"profile\AppData\Local\Arduino15\arduino-cli.yaml", Change.Write)]
@@ -52,7 +58,7 @@ public sealed class ArduinoLocationMemoryTests() : RowLocationMemoryTests("ardui
     [InlineData("ARDUINO_DIRECTORIES_DATA", "named", @"named\arduino-cli.yaml")]
     public Task ChangingAConfigurationAVariableNamesAsksAgain(string variable, string value, string input)
     {
-        Environment.WithToolEnvironmentVariable(variable, Path.Combine(Root, value));
+        SetVariable(variable, Path.Combine(Root, value));
 
         return AssertChangingAsksAgainAsync(input, Change.Write);
     }
@@ -61,7 +67,7 @@ public sealed class ArduinoLocationMemoryTests() : RowLocationMemoryTests("ardui
     [Fact]
     public async Task AnAnswerFromAConfigurationNamedByNoFullPathIsNotKept()
     {
-        Environment.WithToolEnvironmentVariable("ARDUINO_CONFIG_FILE", "settings.yaml");
+        SetVariable("ARDUINO_CONFIG_FILE", "settings.yaml");
         var provider = CreateProvider();
 
         await DeclaredAsync(provider);

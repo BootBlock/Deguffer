@@ -197,13 +197,29 @@ public abstract class RowLocationMemoryTests : IDisposable
         Assert.Equal(PlanReadsTheMemory ? 0 : StartsPerAsk, Starts);
     }
 
+    /// <summary>
+    /// The first pass has no trusted answer to fall back on, so its declarations must read what the plan
+    /// asked rather than start the tool again.
+    /// </summary>
+    [Fact]
+    public async Task AFirstPassAsksOnce()
+    {
+        var provider = CreateProvider();
+
+        await provider.PlanAsync();
+        await provider.DiscoverToolRootsAsync();
+        await provider.CleanedPlacesAsync();
+
+        Assert.Equal(StartsPerAsk, Starts);
+    }
+
     [Fact]
     public async Task AVariableSetInTheToolEnvironmentAsksAgain()
     {
-        Environment.WithToolEnvironmentVariable("DEGUFFER_TEST", "before");
+        SetVariable("DEGUFFER_TEST", "before");
         var provider = await TrustAsync();
 
-        Environment.WithToolEnvironmentVariable("DEGUFFER_TEST", "after");
+        SetVariable("DEGUFFER_TEST", "after");
         await DeclaredAsync(provider);
 
         Assert.Equal(StartsPerAsk, Starts);
@@ -242,6 +258,9 @@ public abstract class RowLocationMemoryTests : IDisposable
 
         Assert.Equal(StartsPerAsk, Starts);
     }
+
+    /// <summary>Sets a variable the tool is started with, which the machine has since dropped.</summary>
+    protected virtual void SetVariable(string name, string value) => Environment.WithToolEnvironmentVariable(name, value);
 
     /// <summary>Replaces a program with another release of itself, as an installer does.</summary>
     protected virtual void Upgrade(string program) => File.WriteAllText(program, "the second release, which is longer");
