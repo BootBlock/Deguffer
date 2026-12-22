@@ -249,7 +249,7 @@ public sealed partial class DuplicatesViewModel : ObservableObject
                     new Progress<CandidateFinding>(finding => Found(search, finding)),
                     arrivals,
                     new Progress<DuplicateSearchProgress>(progress => Reached(search, work, progress)),
-                    search.Stop.Token);
+                    search.Stop.Token).AfterReportsAsync();
             }
             finally
             {

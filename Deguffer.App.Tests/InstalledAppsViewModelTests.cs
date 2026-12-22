@@ -700,8 +700,11 @@ public sealed class InstalledAppsViewModelTests : IDisposable
         var a = Installed("A");
         var b = Installed("B");
         var seen = new List<double?>();
+        var window = SynchronizationContext.Current!;
         _launcher.WhileRunning = launch =>
         {
+            // The step is posted to the page as the uninstaller starts beside it, so it may still be on its way.
+            UiThread.WaitForPosted(window);
             seen.Add(Assert.Single(_work.Current).Fraction);
             _registry.Remove(launch.FileName.Contains($"{Path.DirectorySeparatorChar}A{Path.DirectorySeparatorChar}", StringComparison.Ordinal) ? a : b);
         };

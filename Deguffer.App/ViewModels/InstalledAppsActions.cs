@@ -238,7 +238,7 @@ public sealed partial class InstalledAppsActions : ObservableObject
                     ShowWaiting(step);
                     work.Report(step.Fraction);
                 }),
-                watching.Token);
+                watching.Token).AfterReportsAsync();
 
             Show(
                 report.Summary,

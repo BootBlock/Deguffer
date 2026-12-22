@@ -568,7 +568,7 @@ public sealed partial class ExploreViewModel : ObservableObject, IMapNavigator, 
                     work.Report(progress.Fraction);
                 }),
                 () => ExploreSurface.SnapshotOrder(_viewForSnapshots),
-                ct);
+                ct).AsTask().AfterReportsAsync();
             scanned.TrySetResult(scan);
 
             await FinishAsync(scan, volume, scoped);

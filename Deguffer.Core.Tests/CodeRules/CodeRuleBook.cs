@@ -173,6 +173,13 @@ internal static class CodeRuleBook
             "Await it, or hand it to the type that records a fault, so a failure is never lost.",
             "_ = ViewModel.RefreshAsync();"),
         new(
+            "reports-are-heard-before-the-end",
+            Pattern(@"\bnew\s+Progress\s*<(?:(?!\n {4}\}|\bAfterReportsAsync\s*\()[\s\S])*(?=\n {4}\})"),
+            SourceView.Code,
+            [App],
+            "Await the work through AfterReportsAsync in the member that makes the Progress<T>, so its last reports reach the page before the code after the await reads it.",
+            "        await RunAsync(new Progress<int>(Show), ct);\n    }"),
+        new(
             "survivors-are-awaited-after-measuring",
             Pattern(@"\bawait\s+[\w.?!]*\b(?:SurvivorsAsync|UnofferedAsync)\s*\("),
             SourceView.Code,
