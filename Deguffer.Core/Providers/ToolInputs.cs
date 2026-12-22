@@ -84,6 +84,24 @@ internal sealed record ToolInputs
         }
     }
 
+    /// <summary>
+    /// The path <paramref name="variable"/> names in the block the tool is started with, as the tool opens
+    /// it, or nothing where it is unset, empty or no path.
+    /// </summary>
+    public static IEnumerable<string> Named(
+        string variable, IUserEnvironment environment, IReadOnlyDictionary<string, string> variables) =>
+        variables.TryGetValue(variable, out var value) && Opened(value, environment) is { } path ? [path] : [];
+
+    /// <summary>
+    /// The account's own folder and the one <paramref name="variable"/> names where that is another. A tool
+    /// reads the variable it is started with, and what it falls back to without one is often undocumented,
+    /// so both are declared: a path declared in vain costs one attribute read.
+    /// </summary>
+    /// <param name="own">The account's folder, as Windows gives it.</param>
+    public static IEnumerable<string> FoldersFor(
+        string own, string variable, IUserEnvironment environment, IReadOnlyDictionary<string, string> variables) =>
+        Named(variable, environment, variables).Prepend(own).Distinct(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>What every declared input holds now, and what <paramref name="environment"/> holds.</summary>
     /// <param name="environment">Every variable the tool is started with.</param>
     public ToolFingerprint Read(IReadOnlyDictionary<string, string> environment)

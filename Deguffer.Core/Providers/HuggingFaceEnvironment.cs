@@ -45,6 +45,19 @@ internal sealed partial record HuggingFaceEnvironment(
     /// </summary>
     public bool KnowsSharedBlobs => Version is { } version && version >= SharedBlobsVersion;
 
+    /// <summary>
+    /// The credential files are compared by content, which a record compares by reference.
+    /// <see cref="ToolAnswerMemory"/> trusts an answer only once the next ask gives an equal one.
+    /// </summary>
+    public bool Equals(HuggingFaceEnvironment? other) =>
+        other is not null
+        && Version == other.Version
+        && HubCache == other.HubCache
+        && Assets == other.Assets
+        && Credentials.SequenceEqual(other.Credentials, StringComparer.Ordinal);
+
+    public override int GetHashCode() => HashCode.Combine(Version, HubCache, Assets, Credentials.Count);
+
     public static HuggingFaceEnvironment Read(string standardOutput)
     {
         var values = new Dictionary<string, string>(StringComparer.Ordinal);

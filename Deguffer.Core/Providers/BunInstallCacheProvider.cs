@@ -41,15 +41,21 @@ public sealed class BunInstallCacheProvider : CleanupProviderBase
         + "leaves the links store, which projects run from, and anything else it does not recognise.";
 
     private readonly ISystemDirectories _system;
+    private readonly ToolAnswerMemory _memory;
     private readonly PassMemo<Task<BunInstall?>> _install = new();
 
+    /// <param name="memory">
+    /// Where Bun's answers are kept while nothing it read has changed: the memory for
+    /// <paramref name="runner"/> when null, which is the process-wide one for the real runner.
+    /// </param>
     public BunInstallCacheProvider(
         IUserEnvironment? environment = null,
         IProcessRunner? runner = null,
         IProcessInspector? inspector = null,
         IDirectoryScanner? scanner = null,
         ISystemDirectories? system = null,
-        IVolumeInventory? volumes = null)
+        IVolumeInventory? volumes = null,
+        ToolAnswerMemory? memory = null)
         : base(
             environment ?? UserEnvironment.Current,
             runner ?? ProcessRunner.Default,
@@ -58,6 +64,7 @@ public sealed class BunInstallCacheProvider : CleanupProviderBase
             volumes: volumes)
     {
         _system = system ?? SystemDirectories.Current;
+        _memory = memory ?? ToolAnswerMemory.For(runner);
     }
 
     public override string Id => "bun";
@@ -136,7 +143,10 @@ public sealed class BunInstallCacheProvider : CleanupProviderBase
     public override Task<bool> IsPresentAsync(CancellationToken ct = default) =>
         Task.FromResult(Environment.FindExecutable("bun") is not null);
 
-    /// <summary>The version and the cache's location both change without Deguffer: an upgrade, a setting.</summary>
+    /// <summary>
+    /// The version and the cache's location both change without Deguffer: an upgrade, a setting. The next
+    /// pass checks what Bun read to give them (<see cref="BunInputs"/>) and asks again only where it changed.
+    /// </summary>
     public override void InvalidateCaches()
     {
         _install.Forget();
@@ -291,5 +301,22 @@ public sealed class BunInstallCacheProvider : CleanupProviderBase
             : null;
 
     private Task<BunInstall?> ResolveAsync(string bun, CancellationToken ct) =>
-        _install.Get(() => BunInstall.AskAsync(Runner, bun, ct));
+        _install.Get(() => _memory.AskAsync(InstallQuestion(bun), ct));
+
+    /// <summary>
+    /// Bun's version and its cache as one question. The plan may read the memory, because the prune is sent
+    /// to the folder the plan vetted by name (<see cref="BunInstall.PruneArguments"/>), wherever Bun keeps
+    /// its cache by then.
+    /// </summary>
+    private ToolQuestion<BunInstall?> InstallQuestion(string bun)
+    {
+        var variables = Environment.ToolEnvironment;
+
+        return new(
+            $"--version, pm cache|{bun}",
+            variables,
+            _ => BunInputs.Of(bun, Environment, variables),
+            static install => install is { CanPrune: false } or { Cache: not null },
+            ct => BunInstall.AskAsync(Runner, bun, ct));
+    }
 }

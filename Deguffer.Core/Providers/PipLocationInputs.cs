@@ -10,37 +10,19 @@ namespace Deguffer.Core.Providers;
 /// file <c>PIP_CONFIG_FILE</c> names. The variables need no entry: the fingerprint holds the whole
 /// block the tool is given.</para>
 ///
-/// <para><b>The code.</b> A different pip can answer differently, so the launcher, the interpreter it
-/// names, the prefix's <c>site-packages</c> (an upgrade renames pip's <c>dist-info</c> folder there)
-/// and the user site under <c>%APPDATA%\Python</c> (a <c>pip install --user pip</c> there takes
-/// precedence) are read too.</para>
+/// <para><b>The code.</b> <see cref="PythonProgramInputs"/>. A launcher that names no interpreter leaves
+/// two of pip's sources unknown, and its answer is never kept.</para>
 /// </summary>
 internal static class PipLocationInputs
 {
-    /// <summary>
-    /// Where the launcher names no interpreter (a <c>pip.bat</c>, or a file Windows refused), the
-    /// prefix is unknown, and so are two of pip's sources. A relative path is never read and always
-    /// reads as refused (<see cref="InputStamp.Of(string)"/>), so naming one makes the fingerprint
-    /// incomplete and the answer is never kept, which is what an unknown input must do.
-    /// </summary>
-    internal const string UnknownPrefix = "sys.prefix of a launcher that names no interpreter";
-
-    /// <summary>
-    /// The user site's layout is <c>Python\PythonXY\site-packages\&lt;distribution&gt;</c>, so three
-    /// levels reach the folder an install or an upgrade adds or renames.
-    /// </summary>
-    private const int UserSiteDepth = 3;
-
     /// <summary>What <paramref name="pip"/> reads to report its cache directory.</summary>
     /// <param name="pip">The executable asked, as <see cref="PipCommand.Find"/> found it.</param>
     /// <param name="environment">The profile and the variables the tool is started with.</param>
     /// <param name="system">Where the site-wide configuration is.</param>
     public static ToolInputs Of(string pip, IUserEnvironment environment, ISystemDirectories system)
     {
-        var files = new List<string> { pip };
-        files.AddRange(PipConfigurationFiles.Of(environment, system).Select(static file => file.Path));
-
-        var folders = new List<ListedFolder> { new(Path.Combine(environment.RoamingAppData, "Python"), UserSiteDepth) };
+        var program = PythonProgramInputs.Of(pip, environment);
+        var files = new List<string>(PipConfigurationFiles.Of(environment, system).Select(static file => file.Path));
 
         if (environment.ToolEnvironment.TryGetValue("PIP_CONFIG_FILE", out var named)
             && named.Length > 0
@@ -49,29 +31,11 @@ internal static class PipLocationInputs
             files.Add(configFile);
         }
 
-        if (DistlibLauncher.InterpreterOf(pip) is { } interpreter && Path.GetDirectoryName(interpreter) is { } folder)
+        if (program.Prefix is { } prefix)
         {
-            // Python takes a pyvenv.cfg beside its folder's parent as a virtual environment rooted
-            // there, so creating or removing that file moves the prefix itself. A marker Windows
-            // refuses to describe leaves the prefix unknown; it is declared below, and its refused
-            // stamp keeps the fingerprint incomplete, so whichever prefix is read here is never kept.
-            var venvMarker = Path.Combine(Path.GetDirectoryName(folder) ?? folder, "pyvenv.cfg");
-            var prefix = LongPath.ProbeFile(venvMarker) is PathPresence.Present ? Path.GetDirectoryName(folder) ?? folder : folder;
-
-            files.AddRange(
-            [
-                interpreter,
-                venvMarker,
-                Path.Combine(prefix, "pyvenv.cfg"),
-                Path.Combine(prefix, "pip.ini"),
-            ]);
-            folders.Add(new ListedFolder(Path.Combine(prefix, "Lib", "site-packages")));
-        }
-        else
-        {
-            files.Add(UnknownPrefix);
+            files.Add(Path.Combine(prefix, "pip.ini"));
         }
 
-        return new ToolInputs { Files = files, Folders = folders };
+        return program.Inputs.And(new ToolInputs { Files = files });
     }
 }

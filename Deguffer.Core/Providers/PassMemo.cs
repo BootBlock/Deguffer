@@ -53,6 +53,9 @@ internal sealed class PassMemo<T>
         }
     }
 
+    /// <summary>The remembered answer, or the default where none is held, without working one out.</summary>
+    public T? Held => Volatile.Read(ref _remembered) is { } remembered && Holds(remembered.Value) ? remembered.Value : default;
+
     /// <summary>
     /// Whether an answer is held, for the test that holds every provider to forgetting its answers
     /// when a pass begins.
