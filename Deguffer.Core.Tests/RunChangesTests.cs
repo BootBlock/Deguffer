@@ -250,7 +250,7 @@ public sealed class RunChangesTests
             RunResidue? residue = null,
             RunActivity? activity = null,
             IProgress<double>? progress = null,
-            IProgress<CommandUnderway?>? underway = null,
+            IProgress<RunWait?>? underway = null,
             CancellationToken ct = default) =>
             throw new NotSupportedException();
 

@@ -98,7 +98,7 @@ internal sealed class CommandRun(IProcessRunner runner, IProcessInspector inspec
         // during it is exactly what the hold exists for. The servicing stack the measurement itself
         // woke is not that update, where the step names the record it was made in: see
         // CleanupStep.ServicingRecord and UpdateHoldAtClean.
-        if (step is { HeldWhileUpdating: true, MeasuredBy: not null } && await updateHold.WhyHeldAsync(step, ct).ConfigureAwait(false) is { } updating)
+        if (step is { HeldWhileUpdating: true, MeasuredBy: not null } && await updateHold.WhyHeldAsync(step, run.Run, ct).ConfigureAwait(false) is { } updating)
         {
             return new StepOutcome(step.Description, Succeeded: false, BytesReclaimed: 0, Refusals.None, updating);
         }
