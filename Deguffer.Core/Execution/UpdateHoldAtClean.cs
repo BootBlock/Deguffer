@@ -15,6 +15,13 @@ namespace Deguffer.Core.Execution;
 /// itself a DISM command waits for it to stop and is then asked like any other. A DISM command is
 /// serialised against an update by Windows, so the stack never held it (see
 /// <see cref="RunCommandStep.ServicingCalls"/>).</para>
+///
+/// <para><b>A stack that started while a step of the run worked is waited out by every step, a DISM
+/// command included.</b> A Disk Cleanup handler may start the stack itself, and Windows documents
+/// neither that it does nor that it does not. So a stack created meanwhile is that step's or an
+/// update's. Refusing the next step would lose it to Deguffer's own work, and letting it run would
+/// trust a stack that may be an update's. Waiting is right for both: once the stack has stopped, the
+/// restart keys say whether anything is still owed.</para>
 /// </summary>
 /// <param name="servicing">The machine's servicing, whose restart keys are read afresh each time.</param>
 /// <param name="inspector">
@@ -24,7 +31,7 @@ namespace Deguffer.Core.Execution;
 internal sealed class UpdateHoldAtClean(IWindowsServicing servicing, IProcessInspector inspector, TimeProvider time)
 {
     /// <summary>
-    /// How long the steps held only by Deguffer's own servicing session wait, together, for it to stop.
+    /// How long the steps held only by a servicing session Deguffer woke, or may have woken, wait, together, for it to stop.
     /// A session that outlasts it holds every step still to come without a wait of its own. The stack a
     /// component store analysis woke stopped about two minutes after the analysis on Windows 11 24H2.
     /// Well past that, the stack is more likely doing something else, and the step is held as for an
@@ -55,21 +62,24 @@ internal sealed class UpdateHoldAtClean(IWindowsServicing servicing, IProcessIns
         var ownCalls = step.ServicingRecord;
         var state = Read();
 
-        if (ownCalls is null)
+        // Only where the step is held at all: a DISM command is not held by the stack another DISM
+        // command woke.
+        while (UnfinishedUpdate.HoldsEverything(state, ownCalls) is not null
+               && UnfinishedUpdate.MayStopByItself(state, _ownServicing))
         {
-            while (UnfinishedUpdate.OnlyOwnServicing(state, _ownServicing))
+            if (time.GetElapsedTime(_waitStart.Since(time.GetTimestamp())) >= OwnServicingWait)
             {
-                if (time.GetElapsedTime(_waitStart.Since(time.GetTimestamp())) >= OwnServicingWait)
-                {
-                    return UnfinishedUpdate.OwnServicingOutlasted(OwnServicingWait);
-                }
-
-                await Task.Delay(OwnServicingPoll, time, ct).ConfigureAwait(false);
-                state = Read();
+                return UnfinishedUpdate.OwnServicingOutlasted(OwnServicingWait);
             }
 
-            // The session stopped, or something else holds now, so a later session of Deguffer's own
-            // is given a wait of its own.
+            await Task.Delay(OwnServicingPoll, time, ct).ConfigureAwait(false);
+            state = Read();
+        }
+
+        // The session stopped, or something else holds now, so a later session of Deguffer's own is
+        // given a wait of its own. A DISM command that ran beside the session leaves its wait counting.
+        if (!UnfinishedUpdate.MayStopByItself(state, _ownServicing))
+        {
             _waitStart.End();
         }
 
@@ -84,6 +94,13 @@ internal sealed class UpdateHoldAtClean(IWindowsServicing servicing, IProcessIns
             ? UnfinishedUpdate.PendingNow(pending)
             : null;
     }
+
+    /// <summary>
+    /// Carries out <paramref name="step"/> through <paramref name="carryOut"/>, and remembers when it ran
+    /// where it <see cref="CleanupStep.MayWakeServicing"/>, for the steps after it.
+    /// </summary>
+    public Task<StepOutcome> RememberAsync(CleanupStep step, Func<Task<StepOutcome>> carryOut) =>
+        step.MayWakeServicing ? _ownServicing.WorkBesideAsync(carryOut) : carryOut();
 
     /// <summary>The machine's servicing as it is now, within <see cref="IUseCheck.ReadingLimit"/>.</summary>
     private ServicingState Read()

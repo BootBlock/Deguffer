@@ -1770,7 +1770,14 @@ not count a servicing stack an earlier pass's DISM call started. The clean reads
 every step the hold governs. A step that is not itself a DISM command waits, for up to ten minutes,
 while the only thing holding it is a servicing stack one of Deguffer's DISM calls started, then reads
 both again and is held by anything else. The ten minutes are counted once for the clean, so a stack
-that outlasts them holds that step and every later one at once. Deleting from the store by path, and
+that outlasts them holds that step and every later one at once. A Disk Cleanup handler, `pnputil` or
+System Restore may start the stack too, and Windows does not document whether they do. So a stack
+created while a step of the clean handed work to one of them is waited out in the same way by every
+later step the hold governs, a DISM command included, and is never excused, because it may be an
+update's. A restart key still present once that stack has stopped holds. A clean runs its rows in
+groups, each in the order the page gives: rows no update holds, then the held rows that are not DISM
+commands, then the DISM commands, and last the rows that only prove what survived. So no row that need
+not wait stands behind one that does. Deleting from the store by path, and
 everything else in this section, stays excluded.
 
 **Restore points are offered on the component store's terms: only through Windows' own route, and

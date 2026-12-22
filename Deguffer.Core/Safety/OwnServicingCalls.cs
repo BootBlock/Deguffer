@@ -31,6 +31,12 @@ namespace Deguffer.Core.Safety;
 /// touched. Every other restart key, and this one written at any other time or at an unknown time,
 /// still holds.</para>
 ///
+/// <para><b>A step that may have woken the stack is remembered apart.</b> A Disk Cleanup handler may
+/// start the stack to do its work, and Windows does not document whether it does. A stack created while
+/// one ran is therefore the handler's or an update's, so <see cref="Started"/> and <see cref="Wrote"/>
+/// never answer for it. <see cref="MayHaveStarted"/> and <see cref="MayHaveWritten"/> do, and a clean
+/// only waits on their answer.</para>
+///
 /// <para><b>The machine's own clock, never a <see cref="TimeProvider"/>.</b> Each instant is compared
 /// with a time the kernel recorded, a process's creation or a key's last write, so both must come
 /// from the same clock.</para>
@@ -52,6 +58,9 @@ public sealed class OwnServicingCalls(IWindowsServicing servicing)
     private readonly Lock _gate = new();
     private readonly Queue<Call> _calls = new();
 
+    /// <summary>Apart from <see cref="_calls"/>, so a run of many such steps never displaces a DISM call.</summary>
+    private readonly Queue<Call> _steps = new();
+
     /// <summary>
     /// The one record of the machine <paramref name="servicing"/> describes, which every provider built
     /// on it shares: <see cref="Current"/> for this machine, and one of its own for a test's fake.
@@ -67,7 +76,15 @@ public sealed class OwnServicingCalls(IWindowsServicing servicing)
     /// Runs <paramref name="call"/>, which asks the servicing stack something, and remembers when it
     /// ran and whether a restart was owed as it began.
     /// </summary>
-    public async Task<T> MakeAsync<T>(Func<Task<T>> call)
+    public Task<T> MakeAsync<T>(Func<Task<T>> call) => RememberAsync(_calls, call);
+
+    /// <summary>
+    /// Runs <paramref name="step"/>, which may wake the servicing stack, and remembers when it ran and
+    /// whether a restart was owed as it began.
+    /// </summary>
+    public Task<T> WorkBesideAsync<T>(Func<Task<T>> step) => RememberAsync(_steps, step);
+
+    private async Task<T> RememberAsync<T>(Queue<Call> remembered, Func<Task<T>> call)
     {
         ArgumentNullException.ThrowIfNull(call);
 
@@ -78,12 +95,12 @@ public sealed class OwnServicingCalls(IWindowsServicing servicing)
 
         lock (_gate)
         {
-            if (_calls.Count == MostRemembered)
+            if (remembered.Count == MostRemembered)
             {
-                _calls.Dequeue();
+                remembered.Dequeue();
             }
 
-            _calls.Enqueue(made);
+            remembered.Enqueue(made);
         }
 
         try
@@ -100,20 +117,36 @@ public sealed class OwnServicingCalls(IWindowsServicing servicing)
     /// Whether a process created at <paramref name="startedAt"/> was created while one of Deguffer's
     /// own calls was running.
     /// </summary>
-    public bool Started(DateTimeOffset startedAt)
-    {
-        lock (_gate)
-        {
-            return _calls.Any(call => call.Spans(startedAt));
-        }
-    }
+    public bool Started(DateTimeOffset startedAt) => Spanned(_calls, startedAt);
+
+    /// <summary>
+    /// Whether a process created at <paramref name="startedAt"/> was created while a step that may wake
+    /// the servicing stack was running, so it is that step's or an update's.
+    /// </summary>
+    public bool MayHaveStarted(DateTimeOffset startedAt) => Spanned(_steps, startedAt);
 
     /// <summary>
     /// Whether <paramref name="mark"/> is the servicing stack's session key for one of Deguffer's own
     /// calls: <see cref="RestartKey.ServicingRebootPending"/>, last written while a call ran that began
     /// with no restart owed.
     /// </summary>
-    public bool Wrote(RestartMark mark)
+    public bool Wrote(RestartMark mark) => WrittenDuring(_calls, mark);
+
+    /// <summary>
+    /// The same for a step that may wake the servicing stack: the key is that step's session's, or a
+    /// restart the step or an update now owes.
+    /// </summary>
+    public bool MayHaveWritten(RestartMark mark) => WrittenDuring(_steps, mark);
+
+    private bool Spanned(Queue<Call> remembered, DateTimeOffset at)
+    {
+        lock (_gate)
+        {
+            return remembered.Any(call => call.Spans(at));
+        }
+    }
+
+    private bool WrittenDuring(Queue<Call> remembered, RestartMark mark)
     {
         ArgumentNullException.ThrowIfNull(mark);
 
@@ -124,7 +157,7 @@ public sealed class OwnServicingCalls(IWindowsServicing servicing)
 
         lock (_gate)
         {
-            return _calls.Any(call => !call.BeganOwed && call.Spans(written));
+            return remembered.Any(call => !call.BeganOwed && call.Spans(written));
         }
     }
 

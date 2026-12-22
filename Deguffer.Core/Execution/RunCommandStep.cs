@@ -133,6 +133,12 @@ public sealed record RunCommandStep(string FileName, string Arguments, string Wh
     public override OwnServicingCalls? ServicingRecord => ServicingCalls;
 
     /// <summary>
+    /// A command an update holds works on what Windows installs, as <c>pnputil</c> does on the driver
+    /// store. Any other is a tool working on a cache of its own.
+    /// </summary>
+    public override bool MayWakeServicing => HeldWhileUpdating && ServicingCalls is null;
+
+    /// <summary>
     /// Whether a clean cancelled while the command runs ends the tool, or lets it finish. Required,
     /// because only the provider knows what the tool leaves behind when it is stopped part-way: npm's
     /// hash-checked cache is only smaller, while a NuGet package folder or Windows' component store can

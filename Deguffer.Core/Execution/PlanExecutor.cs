@@ -316,7 +316,9 @@ public sealed class PlanExecutor
 
         // A narrowed step is the same kind of step, so the route ExecuteAsync found for the plan's step
         // carries it too.
-        return await _routes[step.GetType()].RunAsync(new StepRun(run, clock, progress), step, ct).ConfigureAwait(false);
+        return await _updateHold
+            .RememberAsync(step, () => _routes[step.GetType()].RunAsync(new StepRun(run, clock, progress), step, ct))
+            .ConfigureAwait(false);
     }
 
     /// <summary>

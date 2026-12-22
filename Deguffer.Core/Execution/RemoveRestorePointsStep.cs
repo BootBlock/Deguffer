@@ -41,6 +41,9 @@ public sealed record RemoveRestorePointsStep(
 
     public override string Description => What;
 
+    /// <summary>System Restore opens servicing sessions of its own, and does not say for which of its work.</summary>
+    public override bool MayWakeServicing => true;
+
     /// <summary>
     /// One key for the row's one step: which restore points are older than the newest changes with every
     /// one Windows makes, and a key that moved with them would discard the user's choice each time.

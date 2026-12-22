@@ -230,6 +230,15 @@ public abstract record CleanupStep
     public virtual OwnServicingCalls? ServicingRecord => null;
 
     /// <summary>
+    /// Whether the step hands its work to a part of Windows that may start the servicing stack itself,
+    /// which Windows does not document either way. The run then remembers when the step ran, so a later
+    /// step waits for a stack that started meanwhile rather than being refused by it (see
+    /// <see cref="OwnServicingCalls.MayHaveStarted"/>). False for a DISM command, whose stack is
+    /// Deguffer's own for certain and is recorded by <see cref="ServicingRecord"/>.
+    /// </summary>
+    public virtual bool MayWakeServicing => false;
+
+    /// <summary>
     /// Whether the step could change the machine from where it starts, a release before a deletion
     /// included, so the run marks the whole of it as acting (see <see cref="RunActivity"/>). A step that
     /// does not marks the part of itself that acts.
