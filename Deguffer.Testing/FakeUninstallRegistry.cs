@@ -15,6 +15,9 @@ public sealed class FakeUninstallRegistry : IUninstallRegistry
     /// <summary>How many times each scope was read, for a test that counts.</summary>
     public Dictionary<UninstallScope, int> Reads { get; } = [];
 
+    /// <summary>Run on the reading thread before each scope answers, for a test that holds a read open.</summary>
+    public Action? WhileReading { get; set; }
+
     /// <summary>Add or replace an entry, and return its key.</summary>
     public UninstallKey With(UninstallScope scope, string name, params (string Name, object Value)[] values)
     {
@@ -63,7 +66,13 @@ public sealed class FakeUninstallRegistry : IUninstallRegistry
 
     public UninstallRead Read(UninstallScope scope)
     {
-        Reads[scope] = Reads.GetValueOrDefault(scope) + 1;
+        // Two reads can be under way at once, the abandoned one beside the one that replaced it.
+        lock (Reads)
+        {
+            Reads[scope] = Reads.GetValueOrDefault(scope) + 1;
+        }
+
+        WhileReading?.Invoke();
 
         if (_refusedScopes.Contains(scope))
         {

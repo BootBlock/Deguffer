@@ -35,6 +35,9 @@ public sealed class ExploreKeptScanTests : IDisposable
         var redraws = 0;
         page.ViewChanged += (_, _) => redraws++;
 
+        // The kept scan is looked for once the volumes have been read again, which waits here until the
+        // page has been seen without it.
+        var read = _explore.Volumes.HoldRefreshes();
         var running = page.ScanCommand.ExecuteAsync(null);
 
         Assert.Null(page.KeptScan.Tree);
@@ -42,6 +45,7 @@ public sealed class ExploreKeptScanTests : IDisposable
 
         // The start of the scan redraws for its own reasons. The kept scan arriving redraws once more.
         redraws = 0;
+        read();
         await page.KeptScan.Lookup;
 
         Assert.NotNull(page.KeptScan.Tree);

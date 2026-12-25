@@ -223,8 +223,14 @@ public sealed class ExploreFilesTests : IDisposable
     [Fact]
     public void ARowFromAnotherTreeIsGoneBeforeTheSearchAnswers() => UiThread.Run(async () =>
     {
+        // A search asks what may be done with each file it lists, and is held at that question below.
+        using var asked = new ManualResetEventSlim();
+        using var answering = new ManualResetEventSlim();
+        var actions = new ExploreActions(_explore.Building, () => _explore.Prompt, _explore.Faults, _explore.Running);
+        actions.Prepare();
+
         var files = new ExploreFiles(
-            new ExploreActions(_explore.Building, () => _explore.Prompt, _explore.Faults, _explore.Running),
+            actions,
             _explore.Time,
             () => new LinkInspection(_explore.Links, new LinkTargets(_explore.Probe, _explore.Volumes)))
         {
@@ -247,13 +253,23 @@ public sealed class ExploreFilesTests : IDisposable
         // Another scan numbers its nodes afresh: the number that was a.iso is x.iso here, and b.bin
         // is gone. The a.iso row follows its file, and the b.bin row goes with it.
         var other = Flat(("x.iso", 500), ("a.iso", 100));
+        _explore.Volumes.Asked = path =>
+        {
+            if (path.EndsWith("x.iso", StringComparison.OrdinalIgnoreCase))
+            {
+                asked.Set();
+                answering.Wait(TimeSpan.FromSeconds(30));
+            }
+        };
         files.Show(other, other.RootNode);
+        Assert.True(asked.Wait(TimeSpan.FromSeconds(30)));
 
         var kept = Assert.Single(files.Rows);
         Assert.Equal("a.iso", Path.GetFileName(kept.Path));
         Assert.Equal(other.PathOf(kept.Node), kept.Path);
         Assert.Equal(string.Empty, files.Summary);
 
+        answering.Set();
         await Eventually.HoldsAsync(() => files.Rows.Count == 2, "the other tree listed");
         Assert.All(files.Rows, row => Assert.Equal(other.PathOf(row.Node), row.Path));
     });

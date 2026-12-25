@@ -40,6 +40,9 @@ public sealed class StartupViewModelTests : IDisposable
     private ProcessMemoryTable _processes = new([], ProcessFigures.Checked, Complete: true);
     private int _switches;
 
+    /// <summary>Run on the reading thread before each reading, for a test that holds one open.</summary>
+    private Action? _whileReading;
+
     public StartupViewModelTests()
     {
         _user = new FakeUserEnvironment(_temp.CreateDirectory("user"));
@@ -186,11 +189,14 @@ public sealed class StartupViewModelTests : IDisposable
     public void ALinkFromMemoryPicksItsEntryOnceAReadingHoldsIt() => UiThread.Run(async () =>
     {
         _registry.WithRun(StartupSource.UserRun, "ToolTray", Tool).WithRun(StartupSource.UserRun, "Other", Tool);
+        using var answering = new ManualResetEventSlim();
+        _whileReading = () => answering.Wait(TimeSpan.FromSeconds(30));
         var page = Page();
 
         page.Reveal(new StartupKey(StartupSource.UserRun, "Other"));
         Assert.Null(page.SelectedRow);
 
+        answering.Set();
         await page.RefreshAsync();
 
         Assert.Equal("Other", page.SelectedRow?.Key.Name);
@@ -320,7 +326,11 @@ public sealed class StartupViewModelTests : IDisposable
         var switcher = new StartupSwitcher(_registry, folders, new ManualTimeProvider());
 
         return new StartupViewModel(
-            ct => StartupView.Read(reader, new TableSource(_processes), new Images(Tool), ct),
+            ct =>
+            {
+                _whileReading?.Invoke();
+                return StartupView.Read(reader, new TableSource(_processes), new Images(Tool), ct);
+            },
             entry =>
             {
                 _switches++;

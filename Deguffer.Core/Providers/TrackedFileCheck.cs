@@ -31,8 +31,9 @@ public sealed record TrackedFileFindings(
 ///
 /// Invocations are per repository, split only where the command line demands it, and never per
 /// directory. Candidates are passed as pathspecs, so a source root holding fifty projects across
-/// three repositories costs three processes — a per-directory check would cost more than the walk
-/// it is protecting.
+/// three repositories costs three listings — a per-directory check would cost more than the walk
+/// it is protecting. Beside the listing, each repository is asked once whether it is the one git
+/// reads (<see cref="GitRepositoryBound"/>).
 /// </summary>
 public sealed class TrackedFileCheck(IUserEnvironment environment, IProcessRunner runner)
 {
@@ -106,40 +107,75 @@ public sealed class TrackedFileCheck(IUserEnvironment environment, IProcessRunne
                 continue;
             }
 
-            var relative = repository.ToDictionary(
-                candidate => ToGitPath(root, candidate),
-                candidate => candidate,
-                StringComparer.OrdinalIgnoreCase);
+            var run = GitRepositoryBound.QueryAt(root);
+            var bound = GitRepositoryBound.HoldsAsync(runner, git, root, run, ct);
+            var listing = ListAsync(git, root, run, [.. repository], ct);
 
-            foreach (var batch in Batch(relative))
+            await Task.WhenAll(bound, listing).ConfigureAwait(false);
+
+            // A listing from any other repository says nothing about these, whatever it lists, so they
+            // are declined as a question git would not answer.
+            if (!await bound.ConfigureAwait(false))
             {
-                ct.ThrowIfCancellationRequested();
-
-                // --no-literal-pathspecs, because GIT_LITERAL_PATHSPECS=1 inherited from the user's
-                // environment stops git reading the magic GitPathspec writes. Every pathspec is
-                // then taken as a path beginning ":(", matches nothing, and git answers "nothing
-                // tracked" successfully for every candidate.
-                var outcome = await runner.RunAsync(
-                    git,
-                    $"--no-literal-pathspecs -C \"{root}\" ls-files -z --{batch.Pathspecs}",
-                    GitRun.Query,
-                    ct).ConfigureAwait(false);
-
-                if (!outcome.Succeeded)
-                {
-                    // A batch git would not answer for — a broken index, a partial clone, a launch
-                    // that failed. Reporting "no tracked files" for directories that were never
-                    // examined is precisely the failure this check exists to prevent, so they are
-                    // declined rather than passed.
-                    unanswered.UnionWith(batch.ByPath.Values);
-                    continue;
-                }
-
-                MarkTracked(outcome.StandardOutput, batch.ByPath, tracked);
+                unanswered.UnionWith(repository);
+                continue;
             }
+
+            var listed = await listing.ConfigureAwait(false);
+            tracked.UnionWith(listed.Tracked);
+            unanswered.UnionWith(listed.Unanswered);
         }
 
         return new TrackedFileFindings(tracked, unanswered, unasked);
+    }
+
+    /// <summary>
+    /// What git lists as tracked in <paramref name="candidates"/>, all of them in the repository at
+    /// <paramref name="root"/>, and the ones it would not answer for.
+    /// </summary>
+    private async Task<(HashSet<string> Tracked, HashSet<string> Unanswered)> ListAsync(
+        string git,
+        string root,
+        ToolRun run,
+        IReadOnlyList<string> candidates,
+        CancellationToken ct)
+    {
+        var tracked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var unanswered = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        var relative = candidates.ToDictionary(
+            candidate => ToGitPath(root, candidate),
+            candidate => candidate,
+            StringComparer.OrdinalIgnoreCase);
+
+        foreach (var batch in Batch(relative))
+        {
+            ct.ThrowIfCancellationRequested();
+
+            // --no-literal-pathspecs, because GIT_LITERAL_PATHSPECS=1 inherited from the user's
+            // environment stops git reading the magic GitPathspec writes. Every pathspec is
+            // then taken as a path beginning ":(", matches nothing, and git answers "nothing
+            // tracked" successfully for every candidate.
+            var outcome = await runner.RunAsync(
+                git,
+                $"--no-literal-pathspecs {GitRun.In(root)} ls-files -z --{batch.Pathspecs}",
+                run,
+                ct).ConfigureAwait(false);
+
+            if (!outcome.Succeeded)
+            {
+                // A batch git would not answer for — a broken index, a partial clone, a launch
+                // that failed. Reporting "no tracked files" for directories that were never
+                // examined is precisely the failure this check exists to prevent, so they are
+                // declined rather than passed.
+                unanswered.UnionWith(batch.ByPath.Values);
+                continue;
+            }
+
+            MarkTracked(outcome.StandardOutput, batch.ByPath, tracked);
+        }
+
+        return (tracked, unanswered);
     }
 
     /// <summary>

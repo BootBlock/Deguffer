@@ -254,7 +254,7 @@ public sealed class GodotProviderTests : IDisposable
         var ignored = GodotProjectFixture.CreateProject(Path.Combine(repository, "demos", "project"));
 
         _environment.WithExecutable("git");
-        var runner = new FakeProcessRunner().Responding(Git, "ls-files", "tests/project/.godot/uid_cache.bin\0");
+        var runner = new FakeProcessRunner().ReadingTheRepositoryAsked(Git).Responding(Git, "ls-files", "tests/project/.godot/uid_cache.bin\0");
 
         var plan = await Imported(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 

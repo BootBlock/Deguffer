@@ -74,6 +74,7 @@ public sealed class CodeRuleSweepTests
     [InlineData("parallel-options-are-bounded", "var options = new ParallelOptions() { MaxDegreeOfParallelism = lanes };")]
     [InlineData("no-powershell-start", "Problem(\"Windows PowerShell could not ask Hyper-V\")")]
     [InlineData("no-powershell-start", "Path.Combine(local, \"Microsoft\", \"Windows\", \"PowerShell\", \"ModuleAnalysisCache\")")]
+    [InlineData("reports-are-heard-before-the-end", "        await RunAsync(new Progress<int>(Show), ct).AfterReportsAsync();\n    }")]
     public void NoRuleCountsWhatOnlyResemblesItsBreach(string name, string code)
     {
         var rule = CodeRuleBook.All.Single(rule => rule.Name == name);
@@ -99,6 +100,7 @@ public sealed class CodeRuleSweepTests
     [InlineData("no-powershell-start", "runner.RunAsync(\"cmd.exe\", \"/c powershell -NoProfile -Command Get-VM\", ct)")]
     [InlineData("no-powershell-start", "new ProcessStartInfo(\"powershell.exe -NoProfile\")")]
     [InlineData("whole-file-reads-are-own-stores", "var document = XDocument.Load(stream);")]
+    [InlineData("reports-are-heard-before-the-end", "        var shown = new Progress<int>(Show);\n        await RunAsync(shown, ct);\n    }\n\n    void Next()\n    {\n        Run().AfterReportsAsync();\n    }")]
     public void EveryRuleFindsEachFormOfItsBreach(string name, string code)
     {
         var rule = CodeRuleBook.All.Single(rule => rule.Name == name);

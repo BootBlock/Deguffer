@@ -91,8 +91,8 @@ internal static class VagrantPrunePlanNotes
     }
 
     /// <summary>
-    /// What every Vagrant command does besides its own work, said because Deguffer cannot set the
-    /// environment variables that would stop it.
+    /// What every Vagrant command does besides its own work, said because Deguffer does not set
+    /// the environment variables that would stop it.
     /// </summary>
     public static PlanNote SideEffects { get; } = Information(
         "Running Vagrant loads the Vagrantfile in Vagrant's own folder, and any Vagrantfile in the "

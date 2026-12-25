@@ -342,7 +342,7 @@ public sealed class MemorySelectionTests : IDisposable
     });
 
     [Fact]
-    public void AReadingWithoutTheProgramDropsThePick()
+    public void AReadingWithoutTheProgramDropsThePick() => UiThread.Run(() =>
     {
         var selection = Selection();
         selection.Select(TargetNode);
@@ -351,7 +351,9 @@ public sealed class MemorySelectionTests : IDisposable
 
         Assert.False(selection.HasSelection);
         Assert.Equal(string.Empty, selection.Note);
-    }
+
+        return Task.CompletedTask;
+    });
 
     [Fact]
     public void ANavigationDropsThePick()

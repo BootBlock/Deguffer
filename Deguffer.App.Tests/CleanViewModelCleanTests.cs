@@ -122,7 +122,7 @@ public class CleanViewModelCleanTests
         var untouched = page.Cache("untouched", 1024);
         first.Steps = [taken];
         second.Steps = [untouched];
-        first.AfterCleaning = () => page.ViewModel.CancelCommand.Execute(null);
+        first.AfterCleaning = page.PressCancel;
         page.Scan();
 
         page.Clean();
@@ -164,15 +164,9 @@ public class CleanViewModelCleanTests
         page.Scan();
         page.Row("kept").SetTicked(false);
 
-        SynchronizationContext? window = null;
         var statuses = new List<string>();
         page.ViewModel.PropertyChanged += (_, changed) =>
         {
-            if (changed.PropertyName == nameof(page.ViewModel.IsCleaning) && page.ViewModel.IsCleaning)
-            {
-                window = SynchronizationContext.Current;
-            }
-
             if (changed.PropertyName == nameof(page.ViewModel.Status))
             {
                 statuses.Add(page.ViewModel.Status);
@@ -181,23 +175,15 @@ public class CleanViewModelCleanTests
 
         // Pressed on the window's thread while the tool is still running, as a click is.
         (string Status, InfoBarSeverity Severity, string Label, bool CanPressAgain)? pressed = null;
-        store.AfterCleaning = () =>
+        store.AfterCleaning = () => page.OnThePagesThread(() =>
         {
-            using var heard = new ManualResetEventSlim();
-            window!.Post(
-                _ =>
-                {
-                    page.ViewModel.CancelCommand.Execute(null);
-                    pressed = (
-                        page.ViewModel.Status,
-                        page.ViewModel.StatusSeverity,
-                        page.ViewModel.CancelLabel,
-                        page.ViewModel.CancelCommand.CanExecute(null));
-                    heard.Set();
-                },
-                null);
-            heard.Wait(TimeSpan.FromSeconds(10));
-        };
+            page.ViewModel.CancelCommand.Execute(null);
+            pressed = (
+                page.ViewModel.Status,
+                page.ViewModel.StatusSeverity,
+                page.ViewModel.CancelLabel,
+                page.ViewModel.CancelCommand.CanExecute(null));
+        });
 
         page.Clean();
 
@@ -226,7 +212,7 @@ public class CleanViewModelCleanTests
         using var page = new StoragePage([cache]);
         var taken = page.Cache("taken", 4096);
         cache.Steps = [taken];
-        cache.AfterCleaning = () => page.ViewModel.CancelCommand.Execute(null);
+        cache.AfterCleaning = page.PressCancel;
         page.Scan();
 
         page.Clean();
@@ -257,7 +243,7 @@ public class CleanViewModelCleanTests
         second.Steps = [page.Cache("other", 1024)];
         page.Scan();
 
-        first.AfterCleaning = () => first.WhilePlanning = () => page.ViewModel.CancelCommand.Execute(null);
+        first.AfterCleaning = () => first.WhilePlanning = page.PressCancel;
         page.Clean();
 
         Assert.True(page.ViewModel.RunResult.SafetyCheck.Outcome?.VerificationFailed);
@@ -603,22 +589,17 @@ public class CleanViewModelCleanTests
     [Fact]
     public void AStepUntickedWhileTheRowsAreNarrowedIsLeftStandingAndProtected()
     {
-        SynchronizationContext? window = null;
         StoragePage? shown = null;
-        using var unticking = new ManualResetEventSlim();
+        var unticked = false;
         var cache = new FakeCleanupProvider("cache");
         using var page = new StoragePage([cache], narrowing: PlanNarrowings.Asking(path =>
         {
-            if (!unticking.IsSet)
+            if (!Volatile.Read(ref unticked))
             {
-                // Posted to the window's thread, as a click lands, and waited for, so the tick changes
-                // while this walk is still under way.
-                window!.Post(_ =>
-                {
-                    shown!.Row("cache").Steps[0].IsSelected = false;
-                    unticking.Set();
-                }, null);
-                unticking.Wait(TimeSpan.FromSeconds(10));
+                // On the page's thread, as a click lands, and waited for, so the tick changes while this
+                // walk is still under way.
+                shown!.OnThePagesThread(() => shown.Row("cache").Steps[0].IsSelected = false);
+                Volatile.Write(ref unticked, true);
             }
 
             return true;
@@ -630,17 +611,10 @@ public class CleanViewModelCleanTests
         cache.Steps = [first, second, third];
         page.Scan();
         page.Row("cache").Steps[2].IsSelected = false;
-        page.ViewModel.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(CleanViewModel.IsBusy) && page.ViewModel.IsBusy)
-            {
-                window ??= SynchronizationContext.Current;
-            }
-        };
 
         page.Clean();
 
-        Assert.True(unticking.IsSet);
+        Assert.True(unticked);
         var ran = Assert.Single(cache.Executed);
         Assert.Equal([second.Path], ran.TargetedPaths);
         Assert.Contains(ran.ProtectedPaths, path => path.Path == first.Path);
@@ -870,7 +844,7 @@ public class CleanViewModelCleanTests
         using var page = new StoragePage([large, small]);
         large.Steps = [page.Cache("a", 2048)];
         small.Steps = [page.Cache("b", 1024)];
-        large.AfterCleaning = () => page.ViewModel.CancelCommand.Execute(null);
+        large.AfterCleaning = page.PressCancel;
         page.Scan();
 
         var heard = new List<RowUnderway?>();
@@ -904,25 +878,18 @@ public class CleanViewModelCleanTests
         var row = page.Row("disk");
 
         var heard = new List<RowUnderway?>();
-        UiThread.Run(async () =>
+        var progress = new CleanProgressViewModel();
+        progress.PropertyChanged += (_, e) =>
         {
-            var progress = new CleanProgressViewModel();
-            progress.PropertyChanged += (_, e) =>
+            if (e.PropertyName == nameof(CleanProgressViewModel.Underway))
             {
-                if (e.PropertyName == nameof(CleanProgressViewModel.Underway))
-                {
-                    heard.Add(progress.Underway);
-                }
-            };
+                heard.Add(progress.Underway);
+            }
+        };
 
-            var started = progress.Start([row]);
-            started.Report(new PlanUnderway(disk, PlanStage.Removing, From: 0, Share: 1));
-            started.Report(new PlanUnderway(disk, PlanStage.Checking, From: 1, Share: 0));
-
-            // Each report is posted to this thread, and heard once it yields.
-            await Task.Yield();
-            await Task.Yield();
-        });
+        var started = progress.Start([row]);
+        started(new PlanUnderway(disk, PlanStage.Removing, From: 0, Share: 1));
+        started(new PlanUnderway(disk, PlanStage.Checking, From: 1, Share: 0));
 
         Assert.Equal([new RowUnderway(row, PlanStage.Removing), new RowUnderway(row, PlanStage.Checking)], heard);
     }

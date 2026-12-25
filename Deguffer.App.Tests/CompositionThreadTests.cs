@@ -35,6 +35,78 @@ public class CompositionThreadTests
     }
 
     /// <summary>
+    /// The compositor reports a commit once its thread runs out of work, so work that other tests hand that
+    /// thread while a commit is awaited must wait until the commit has been heard.
+    ///
+    /// <para>The compositor's thread is held until the commit has been asked for and the work has been
+    /// handed over, so the order between them is settled whatever the machine is doing. The work then
+    /// waits for the commit on the compositor's own thread, where a commit not yet reported cannot be.</para>
+    /// </summary>
+    [Fact]
+    public async Task WorkHandedOverWhileACommitIsAwaitedRunsOnceTheCommitIsHeard()
+    {
+        using var release = new ManualResetEventSlim();
+        using var heard = new ManualResetEventSlim();
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        async Task HearAsync()
+        {
+            await CompositionThread.CommitAsync();
+            heard.Set();
+        }
+
+        var holding = Started(() => CompositionThread.Run(() =>
+        {
+            held.SetResult();
+            release.Wait();
+
+            return true;
+        }));
+
+        await held.Task;
+
+        Task<Task> asking;
+        Task<bool> handing;
+
+        try
+        {
+            asking = await BlockedAsync(HearAsync);
+            handing = await BlockedAsync(() => CompositionThread.Run(() => heard.Wait(TimeSpan.FromSeconds(5))));
+        }
+        finally
+        {
+            release.Set();
+            await holding;
+        }
+
+        await await asking;
+
+        Assert.True(await handing, "The work ran while the commit was still awaited.");
+    }
+
+    /// <summary>Start <paramref name="work"/> on a thread of its own, and answer with it once that thread waits for something.</summary>
+    private static async Task<Task<T>> BlockedAsync<T>(Func<T> work)
+    {
+        Thread? thread = null;
+        var started = Started(() =>
+        {
+            Volatile.Write(ref thread, Thread.CurrentThread);
+
+            return work();
+        });
+
+        await Eventually.HoldsAsync(
+            () => Volatile.Read(ref thread)?.ThreadState.HasFlag(ThreadState.WaitSleepJoin) ?? false,
+            "the thread waits for the compositor's thread");
+
+        return started;
+    }
+
+    /// <summary>Start <paramref name="work"/> on a thread of its own, which it may block without keeping one from the pool.</summary>
+    private static Task<T> Started<T>(Func<T> work) =>
+        Task.Factory.StartNew(work, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+    /// <summary>
     /// Work handed to the compositor from its own thread is queued behind the work doing the handing, and
     /// waiting for it there waits forever. It is refused instead, so the test that did it fails.
     /// </summary>

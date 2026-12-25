@@ -1,10 +1,12 @@
 using Deguffer.Core.Providers;
 using Deguffer.Core.Safety;
+using Deguffer.Testing;
 
 namespace Deguffer.Core.Tests;
 
 /// <summary>
-/// The variables every git Deguffer starts is started without, against the git on this machine.
+/// The variables every git Deguffer starts is started without, against the git on this machine, and the
+/// folder it is started in.
 ///
 /// <para>Git is required rather than skipped when absent, because a test that passes when git could
 /// not be found has proved nothing.</para>
@@ -31,5 +33,22 @@ public sealed class GitRunTests
             StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
         Assert.Equal(listed.Order(StringComparer.Ordinal), GitRun.Unset.Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>No <c>\</c> stands before the closing quote, where it would make the quote part of the path.</summary>
+    [Theory]
+    [InlineData(@"S:\", @"-C ""S:\.""")]
+    [InlineData(@"C:\Source\repo", @"-C ""C:\Source\repo""")]
+    public void NamesTheFolderSoThatADriveRootEndsAtItsQuote(string folder, string argument) =>
+        Assert.Equal(argument, GitRun.In(folder));
+
+    [Fact]
+    public async Task AsksWhichRepositoryIsReadAtADriveRootWithoutLosingTheRestOfTheCommand()
+    {
+        var runner = new FakeProcessRunner().ReadingTheRepositoryAsked(Git);
+
+        await GitRepositoryBound.HoldsAsync(runner, Git, @"S:\", GitRun.Query, TestContext.Current.CancellationToken);
+
+        Assert.StartsWith(@"-C ""S:\."" rev-parse ", Assert.Single(runner.Invocations).Arguments, StringComparison.Ordinal);
     }
 }

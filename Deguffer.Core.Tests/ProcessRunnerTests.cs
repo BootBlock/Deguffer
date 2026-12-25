@@ -131,6 +131,38 @@ public sealed class ProcessRunnerTests : IDisposable
         Assert.DoesNotContain("USERPROFILE", names);
     }
 
+    /// <summary>
+    /// A variable a run sets is the only one of its name the program starts with, in whatever case the
+    /// environment under it spelled the name, and one the run also unsets is still set.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AProgramStartedWithAVariableSetReadsThatValueAndTheRestOfItsEnvironment(bool alsoUnset)
+    {
+        var environment = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["SystemRoot"] = Environment.GetEnvironmentVariable("SystemRoot")!,
+            ["deguffer_set"] = "inherited",
+            ["DEGUFFER_KEPT"] = "kept",
+        };
+
+        var run = ToolRun.Query.StartedWith(environment).Setting("DEGUFFER_SET", "given");
+
+        var outcome = await new ProcessRunner(Path.Combine(_temp.Path, "tools")).RunAsync(
+            Cmd,
+            "/d /c set",
+            alsoUnset ? run.Without(new HashSet<string> { "DEGUFFER_SET" }) : run,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(outcome.Succeeded, outcome.Message);
+
+        var lines = outcome.StandardOutput.Split(["\r\n", "\n"], StringSplitOptions.RemoveEmptyEntries);
+
+        Assert.Equal("DEGUFFER_SET=given", Assert.Single(lines, line => line.StartsWith("DEGUFFER_SET=", StringComparison.OrdinalIgnoreCase)));
+        Assert.Contains("DEGUFFER_KEPT=kept", lines);
+    }
+
     private static HashSet<string> NamesIn(string set) =>
         set.Split(["\r\n", "\n"], StringSplitOptions.RemoveEmptyEntries)
             .Select(line => line[..line.IndexOf('=', 1)])

@@ -110,7 +110,9 @@ public sealed class TrackedFileCheckGitTests : IDisposable
     ///
     /// <para>Set on this process, which every tool it starts inherits. xUnit runs the tests of one class
     /// one at a time. Of the other test classes that start a real git, <see cref="ToolOutputEncodingTests"/>
-    /// runs alone, and <see cref="GitRunTests"/> asks git only for a list nothing set here changes.</para>
+    /// runs alone, <see cref="GitRunTests"/> asks git only for a list nothing set here changes, and
+    /// <see cref="TrackedFileCheckNestedRepositoryTests"/> starts every git without these variables and with
+    /// no pathspec magic of its own.</para>
     /// </summary>
     [Fact]
     public async Task FindsTrackedFilesWhenTheEnvironmentAsksForLiteralPathspecs()
@@ -140,6 +142,7 @@ public sealed class TrackedFileCheckGitTests : IDisposable
     /// <c>GIT_WORK_TREE</c> naming the folder above the repository, which makes every pathspec begin
     /// with the repository's own name, or <c>GIT_INDEX_FILE</c> naming a file that is not there, made
     /// git list nothing and exit 0, and the candidate read as holding nothing tracked.
+    /// <c>GIT_COMMON_DIR</c> naming a folder that is not there made git fail, which declined it.
     ///
     /// <para>Set on this process for the reason the literal-pathspec test gives.</para>
     /// </summary>
@@ -147,6 +150,7 @@ public sealed class TrackedFileCheckGitTests : IDisposable
     [InlineData("GIT_DIR")]
     [InlineData("GIT_WORK_TREE")]
     [InlineData("GIT_INDEX_FILE")]
+    [InlineData("GIT_COMMON_DIR")]
     public async Task FindsTrackedFilesWhenTheEnvironmentNamesAnotherRepository(string variable)
     {
         await CommitAsync(Path.Combine("Proj", "obj", "committed.props"));
@@ -156,7 +160,7 @@ public sealed class TrackedFileCheckGitTests : IDisposable
         {
             "GIT_DIR" => Path.Combine(elsewhere, ".git"),
             "GIT_WORK_TREE" => Path.GetDirectoryName(_repository)!,
-            _ => Path.Combine(elsewhere, "no-such-index"),
+            _ => Path.Combine(elsewhere, "not-there"),
         };
 
         var findings = await CheckWithAsync(variable, value, candidate);
