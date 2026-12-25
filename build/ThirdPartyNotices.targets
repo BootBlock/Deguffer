@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Project>
+    <!--
+        Writes THIRD-PARTY-NOTICES.txt, which ships beside the app, and the component list About shows,
+        from the packages and the runtime packs this build resolved. Nothing here lists what ships: a
+        package that is new to the build is included under its own id. The items below hold only what a
+        package cannot say about itself. WriteThirdPartyNotices.cs stops the build for a package that
+        has no licence text, or a licence this file does not name.
+    -->
+    <ItemGroup>
+        <!-- They run during the build and put no file in the app. -->
+        <NoticeBuildOnly Include="Microsoft.Windows.SDK.BuildTools" />
+        <NoticeBuildOnly Include="Microsoft.Windows.SDK.BuildTools.MSIX" />
+
+        <NoticeComponent Include=".NET" Packages="Microsoft.NETCore.App.Runtime.*" />
+        <NoticeComponent Include="WebView2" Packages="Microsoft.Web.WebView2" />
+        <NoticeComponent Include="Win2D" Packages="Microsoft.Graphics.Win2D" />
+        <NoticeComponent Include="Windows App SDK" Packages="Microsoft.WindowsAppSDK;Microsoft.WindowsAppSDK.*" />
+        <NoticeComponent Include="Windows ML" Packages="Microsoft.Windows.AI.MachineLearning" />
+        <NoticeComponent Include="Windows SDK" Packages="Microsoft.Windows.SDK.NET.Ref" />
+
+        <!-- A licence is named by words in its text, so a package that changes its licence cannot keep
+             the old name. -->
+        <NoticeLicence Include="MIT"
+                       Phrase="Permission is hereby granted, free of charge, to any person obtaining a copy" />
+        <NoticeLicence Include="BSD 3-Clause"
+                       Phrase="may not be used to endorse or promote products derived from this software" />
+        <NoticeLicence Include="Microsoft Software License Terms"
+                       Phrase="MICROSOFT SOFTWARE LICENSE TERMS" />
+
+        <!-- Texts for packages that name a licence and do not hold it. Declares is what the package
+             names, so another licence in a later version stops the build. -->
+        <NoticeSupplement Include="System.IO.Hashing"
+                          Declares="MIT"
+                          File="$(MSBuildThisFileDirectory)notices\System.IO.Hashing.txt"
+                          Source="LICENSE.TXT of the .NET runtime, which this library is part of (https://github.com/dotnet/runtime)" />
+        <NoticeSupplement Include="Microsoft.Windows.SDK.NET.Ref"
+                          Declares="https://aka.ms/WinSDKLicenseURL"
+                          File="$(MSBuildThisFileDirectory)notices\Microsoft.Windows.SDK.NET.Ref.txt"
+                          Source="https://aka.ms/WinSDKLicenseURL, which the package names, read on 25 December 2026" />
+        <!-- The address the package names does not have the text any more (#1115). -->
+        <NoticeSupplement Include="Microsoft.Graphics.Win2D"
+                          Declares="http://www.microsoft.com/web/webpi/eula/eula_win2d_10012014.htm"
+                          File="$(MSBuildThisFileDirectory)notices\Microsoft.Graphics.Win2D.txt"
+                          Source="http://www.microsoft.com/web/webpi/eula/eula_win2d_10012014.htm, which the package names, from the copy the Web Archive made on 7 May 2021" />
+    </ItemGroup>
+
+    <!-- Items are evaluated after every property, so the SDK has set IntermediateOutputPath by here. -->
+    <ItemGroup>
+        <Compile Include="$(IntermediateOutputPath)ThirdPartyNotices.g.cs" />
+        <None Include="$(IntermediateOutputPath)THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+    <UsingTask TaskName="WriteThirdPartyNotices"
+               TaskFactory="RoslynCodeTaskFactory"
+               AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+        <Task>
+            <Code Type="Class" Language="cs" Source="$(MSBuildThisFileDirectory)WriteThirdPartyNotices.cs" />
+        </Task>
+    </UsingTask>
+
+    <Target Name="WriteThirdPartyNotices"
+            BeforeTargets="BeforeBuild;AssignTargetPaths;GetCopyToOutputDirectoryItems;CoreCompile"
+            DependsOnTargets="ResolveFrameworkReferences;ResolveRuntimePackAssets;RunResolvePackageDependencies">
+        <!-- The SDK's own reading of project.assets.json. It lists what the restore resolved for every
+             processor, and each package once. The SDK's own targets run it only with EmitLegacyAssetsFileItems,
+             which also lists every file of every package. -->
+        <ResolvePackageDependencies ProjectPath="$(MSBuildProjectFullPath)"
+                                    ProjectAssetsFile="$(ProjectAssetsFile)"
+                                    ProjectLanguage="$(Language)"
+                                    TargetFramework="$(TargetFramework)">
+            <Output TaskParameter="PackageDefinitions" ItemName="_NoticePackage" />
+        </ResolvePackageDependencies>
+
+        <WriteThirdPartyNotices Packages="@(_NoticePackage)"
+                                RuntimePacks="@(ResolvedRuntimePack)"
+                                RuntimePackFiles="@(RuntimePackAsset)"
+                                BuildOnly="@(NoticeBuildOnly)"
+                                Components="@(NoticeComponent)"
+                                Licences="@(NoticeLicence)"
+                                Supplements="@(NoticeSupplement)"
+                                NoticesFile="$(IntermediateOutputPath)THIRD-PARTY-NOTICES.txt"
+                                SourceFile="$(IntermediateOutputPath)ThirdPartyNotices.g.cs" />
+    </Target>
+</Project>

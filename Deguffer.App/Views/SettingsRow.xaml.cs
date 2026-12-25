@@ -133,26 +133,7 @@ public sealed partial class SettingsRow : UserControl
     }
 
     private static void OnSaveFailedChanged(DependencyObject sender, DependencyPropertyChangedEventArgs change) =>
-        ((SettingsRow)sender).ShowSaveNotice((bool)change.NewValue);
-
-    private void ShowSaveNotice(bool failed)
-    {
-        SaveNotice.IsOpen = failed;
-
-        if (!failed)
-        {
-            return;
-        }
-
-        // Laid out first: while it was closed the notice took no room, so the scroller would be asked
-        // to show where it was rather than where it now is, and could stop short of its last line.
-        UpdateLayout();
-
-        SaveNotice.StartBringIntoView(new BringIntoViewOptions
-        {
-            AnimationDesired = SystemMotion.Current.For(MotionToken.List).Travels,
-        });
-    }
+        ((SettingsRow)sender).SaveNotice.Show((bool)change.NewValue);
 
     /// <summary>Whether a part of the row with words in it, its details or its unit, is drawn.</summary>
     public static Visibility IsShown(string words) =>

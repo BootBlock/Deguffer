@@ -242,14 +242,13 @@
 
                 <!-- The licence, then what ships inside each build under its own: every build is
                      self-contained (§6.3), so .NET and the Windows App SDK are redistributed in it
-                     beside the referenced packages, and their licences expect the credit. -->
+                     beside the referenced packages. Their licences ask for their text in each copy, so the
+                     buttons open the files that ship with the app, and not a web page. -->
                 <Border Style="{StaticResource StarfieldCardStyle}">
                     <StackPanel Spacing="{StaticResource ControlGap}">
                         <TextBlock Text="Licences" Style="{StaticResource GroupHeading}" />
-                        <TextBlock Style="{StaticResource SecondaryText}">
-                            <Run Text="Deguffer is open source under the" />
-                            <Hyperlink NavigateUri="https://github.com/BootBlock/Deguffer/blob/main/LICENSE">MIT licence</Hyperlink><Run Text=". Each build includes these components, under their own licences:" />
-                        </TextBlock>
+                        <TextBlock Text="Deguffer is open source under the MIT licence. Each build includes these components, under their own licences:"
+                                   Style="{StaticResource SecondaryText}" />
                         <ItemsControl ItemsSource="{x:Bind Components}" IsTabStop="False">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -262,15 +261,25 @@
                                         <TextBlock Text="{x:Bind Name}"
                                                    VerticalAlignment="Center"
                                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-                                        <HyperlinkButton Content="{x:Bind Licence}"
-                                                         NavigateUri="{x:Bind LicenceUri}"
-                                                         Padding="0"
-                                                         AutomationProperties.Name="{x:Bind LicenceLinkName}"
-                                                         AutomationProperties.AutomationId="{x:Bind LicenceLinkName}" />
+                                        <TextBlock Text="{x:Bind Licence}"
+                                                   VerticalAlignment="Center"
+                                                   Style="{StaticResource SecondaryText}" />
                                     </controls:FlowRow>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        <controls:FlowRow ColumnSpacing="{StaticResource ControlGap}" RowSpacing="{StaticResource ControlGap}">
+                            <Button x:Name="OpenNoticesButton"
+                                    Content="Open the component licences"
+                                    AutomationProperties.HelpText="Opens the file with the licence and notices of each component."
+                                    Click="OnOpenNotices" />
+                            <Button x:Name="OpenLicenceButton"
+                                    Content="Open the Deguffer licence"
+                                    Click="OnOpenLicence" />
+                        </controls:FlowRow>
+                        <InfoBar x:Name="LicenceFault"
+                                 Severity="Error"
+                                 Title="The file did not open" />
                     </StackPanel>
                 </Border>
             </StackPanel>

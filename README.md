@@ -516,4 +516,9 @@ copies with links.
 
 ## Licence
 
-[MIT](LICENSE).
+[MIT](LICENSE). The MIT licence covers the code of Deguffer.
+
+Each release also includes components of other authors, under their own licences. The files of the
+Windows App SDK, Windows ML, Win2D and the Windows SDK are used under the Microsoft terms in the
+package. `THIRD-PARTY-NOTICES.txt` in the package lists each component and has the text of each
+licence.

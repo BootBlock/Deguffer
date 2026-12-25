@@ -198,6 +198,12 @@ jobs:
           Stop-Process -Id $process.Id -Force
           Write-Output "$exe was still running after 30 seconds."
 
+      # The licences of the components ask for their text in each copy, so a package without the text of
+      # one is not published.
+      - name: Check the licences are in the package
+        shell: pwsh
+        run: ./scripts/check-notices.ps1 -Folder (Join-Path $env:RUNNER_TEMP $env:PACKAGE)
+
       # The archive holds one folder named after itself, so extracting it never scatters the app's
       # several hundred files across whatever folder it was extracted into.
       - name: Package
@@ -304,6 +310,8 @@ jobs:
               echo "Most Windows PCs need \`win-x64\`. Choose \`win-arm64\` for an ARM processor, and \`win-x86\` only for 32-bit Windows."
               echo
               echo "The files are not code-signed, so Windows SmartScreen may warn you the first time you run Deguffer. \`SHA256SUMS.txt\` lists each zip's SHA-256 checksum."
+              echo
+              echo "The MIT licence covers the code of Deguffer. The files of the Windows App SDK, Windows ML, Win2D and the Windows SDK are used under the Microsoft terms in the package. \`THIRD-PARTY-NOTICES.txt\` in the package has the licence of each component."
               echo
               echo "Built from commit $(git rev-parse HEAD) by run $GITHUB_RUN_ID."
               echo

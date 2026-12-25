@@ -123,8 +123,9 @@ public static class ShellActions
         catch (System.ComponentModel.Win32Exception ex)
         {
             // No association, no permission, or the item has gone since the scan. All ordinary, and
-            // Windows' own message is more specific than anything this could write.
-            return ex.Message;
+            // Windows' own message is more specific than anything this could write. Taken by its code,
+            // because .NET wraps it in a sentence about a process and this one's working directory.
+            return new System.ComponentModel.Win32Exception(ex.NativeErrorCode).Message;
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or NotSupportedException)
         {

@@ -177,5 +177,10 @@
         <!-- The window icon is set from the file at runtime, so it has to reach the output. -->
         <Content Include="Assets\Deguffer.ico" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="Assets\Deguffer-256.png" CopyToOutputDirectory="PreserveNewest" />
+
+        <!-- Named .txt, because About opens it and Windows opens no file without an extension. -->
+        <None Include="..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
+
+    <Import Project="..\build\ThirdPartyNotices.targets" />
 </Project>
