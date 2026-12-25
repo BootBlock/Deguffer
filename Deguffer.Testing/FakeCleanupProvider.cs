@@ -18,7 +18,7 @@ namespace Deguffer.Testing;
 /// <para>Cancelled as the real executor is: it stops before the next step rather than throwing, says
 /// it was <see cref="CleanupResult.Interrupted"/>, and verifies whatever happened.</para>
 /// </summary>
-public sealed class FakeCleanupProvider(string id, SafetyTier tier = SafetyTier.RegenerableCache) : ICleanupProvider
+public sealed class FakeCleanupProvider(string id, SafetyTier tier = SafetyTier.RegenerableCache) : ICleanupProvider, IAwaitsLongAnswer
 {
     public string Id { get; } = id;
 
@@ -98,6 +98,27 @@ public sealed class FakeCleanupProvider(string id, SafetyTier tier = SafetyTier.
     /// </summary>
     public Func<CancellationToken, Task>? AwaitWhilePlanning { get; set; }
 
+    /// <summary>
+    /// Whether its plan waits on a long answer, so a pass is handed over before it lands. A test holds the
+    /// answer back through <see cref="AwaitWhilePlanning"/>.
+    /// </summary>
+    public bool AwaitsLongAnswer { get; set; }
+
+    /// <summary>Protects what <see cref="ProtectedPaths"/> names, as a location with no answer yet.</summary>
+    public Task<UnansweredPlan> DescribeWaitAsync(CancellationToken ct = default)
+    {
+        var plan = new CleanupPlan
+        {
+            ProviderId = Id,
+            ProviderName = Name,
+            Tier = tier,
+            WhatHappensOnNextUse = WhatHappensOnNextUse,
+            ProtectedPaths = [.. ProtectedPaths.Select(path => path with { Withheld = Withholding.NoAnswerYet })],
+        };
+
+        return Task.FromResult(new UnansweredPlan(plan, plan with { WasNotExamined = true }));
+    }
+
     /// <summary>How many times it has been planned. A re-plan that left it alone did not add to this.</summary>
     public int PlanCount { get; private set; }
 
@@ -126,7 +147,16 @@ public sealed class FakeCleanupProvider(string id, SafetyTier tier = SafetyTier.
     {
     }
 
-    public PassHold HoldCaches() => PassHold.Nothing;
+    /// <summary>How many holds of what it builds for a pass have not ended.</summary>
+    public int Holds => Volatile.Read(ref _holds);
+
+    private int _holds;
+
+    public PassHold HoldCaches()
+    {
+        Interlocked.Increment(ref _holds);
+        return new PassHold(() => Interlocked.Decrement(ref _holds));
+    }
 
     /// <summary>
     /// The tool query it starts as a pass begins, under the pass's bound as a provider's is, or null for

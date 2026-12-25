@@ -1,4 +1,5 @@
 using Deguffer.Core.Configuration;
+using Deguffer.Core.Execution;
 using Deguffer.Core.Safety;
 
 namespace Deguffer.Core.Viewing;
@@ -7,9 +8,23 @@ namespace Deguffer.Core.Viewing;
 /// What the Storage page orders a row by: its name, the space it offers, its tier, and the place of
 /// its provider, which breaks every tie.
 /// </summary>
-/// <param name="Size">The row's own figure, so a kept item does not place a row by space it will never offer.</param>
+/// <param name="Size">The row's figure, as <see cref="SizeOf"/> gives it.</param>
 /// <param name="Place">The place of the row's provider, as <see cref="Execution.CleanupPlanner.PlaceOf"/> gives it.</param>
-public readonly record struct OrderedRow(string Name, long Size, SafetyTier Tier, int Place);
+public readonly record struct OrderedRow(string Name, long Size, SafetyTier Tier, int Place)
+{
+    /// <summary>
+    /// What a row showing <paramref name="shown"/> is placed by: its own figure, so a kept item does not
+    /// place it by space it will never offer. One still waiting for its answer has none, and lands where it
+    /// stands, so it is placed by <paramref name="before"/>, which is then close to its place.
+    /// </summary>
+    /// <param name="before">What the row's provider had at the scan before, or zero where none is kept.</param>
+    public static long SizeOf(Finding shown, long before)
+    {
+        ArgumentNullException.ThrowIfNull(shown);
+
+        return shown.Plan is { LacksItsAnswer: true } ? before : shown.EstimatedBytes;
+    }
+}
 
 /// <summary>
 /// Where a row stands in the Storage page's list under the order the user chose (§7), both while the

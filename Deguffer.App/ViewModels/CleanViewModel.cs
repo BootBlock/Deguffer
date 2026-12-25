@@ -39,12 +39,10 @@ public sealed partial class CleanViewModel : ObservableObject
     private readonly IVolumeInventory _volumes;
     private readonly bool _isElevated;
     private readonly Func<ElevationRequest, bool> _relaunch;
-    private readonly SelectionService _selections;
     private readonly KeepService _keeps;
     private readonly RunningActions _running;
     private readonly BusyWork _work;
     private readonly Func<IConfirmationPrompt> _prompt;
-    private readonly PlanTimeHistory _planTimes;
     private readonly SourceFolderAddition _sourceFolderAddition;
 
     /// <summary>The keep list the rows were last brought up to date with. See <see cref="ApplyKeepList"/>.</summary>
@@ -70,15 +68,8 @@ public sealed partial class CleanViewModel : ObservableObject
     /// </summary>
     private CommandUnderway? _underway;
 
-    /// <summary>
-    /// The locations the last scan measured, or null where it measured every one. The elevated
-    /// relaunch measures them again: a user who scanned three chosen locations and asked to elevate
-    /// asked for those three, not for every location, nor for whatever is ticked by then.
-    /// </summary>
-    private ProviderChoice? _lastChosen;
-
-    /// <summary>How much of what Deguffer recognises the rows on screen were measured from. See <see cref="ScanCoverage"/>.</summary>
-    private ScanCoverage _coverage;
+    /// <summary>The planning passes, which put what they find on the rows of this page.</summary>
+    private readonly StoragePasses _passes;
 
     /// <param name="narrowing">Narrows each ticked row to its ticked steps when Clean is pressed.</param>
     /// <param name="volumes">Where the profile's volume is asked how full it is, before and after a run.</param>
@@ -141,12 +132,10 @@ public sealed partial class CleanViewModel : ObservableObject
         _volumes = volumes;
         _isElevated = isElevated;
         _relaunch = relaunch;
-        _selections = selections;
         _keeps = keeps;
         _running = running;
         _work = work;
         _prompt = prompt;
-        _planTimes = new PlanTimeHistory(new PlanTimeStore(environment));
         _sourceFolderAddition = sourceFolderAddition;
         WhenComplete = whenComplete;
         Retrim = retrim;
@@ -158,7 +147,6 @@ public sealed partial class CleanViewModel : ObservableObject
         // Asked of the machine for this one path, as the free space above is, rather than read from
         // the volume list, which may not have been read yet.
         DriveHealth = new DriveHealthLine(driveHealth, volumes.MountPointOf(environment.UserProfile));
-        _coverage = new ScanCoverage(planner.Providers.Count, planner.Providers.Count);
         RunResult = new CleanRunResultViewModel(new ReportOrigin(build.Version, build.PlatformText, isElevated), environment);
 
         // Capacity cannot change while the app is open, so it is read once; only the free figure
@@ -168,6 +156,7 @@ public sealed partial class CleanViewModel : ObservableObject
         FreeSpaceNow = space?.Free;
 
         _listed = new StorageListedRows(Findings, this);
+        _passes = new StoragePasses(this, planner, selections, new PlanTimeHistory(new PlanTimeStore(environment)), isElevated, TimeProvider.System);
         Controls = new StoragePageControls(Findings);
 
         // Offered before anything has been scanned, so an elevated preview does not have to be
@@ -206,7 +195,7 @@ public sealed partial class CleanViewModel : ObservableObject
     ///
     /// <para>The stored hours rather than the instant they become, and rather than a
     /// <see cref="TimeSpan"/>. The instant belongs to a preview rather than to a setting:
-    /// <see cref="LoadPreviewAsync"/> asks <see cref="MinimumAge.WithinHours"/> for it once, at the
+    /// <see cref="StoragePasses.LoadPreviewAsync"/> asks <see cref="MinimumAge.WithinHours"/> for it once, at the
     /// top of the pass, so every provider protects the same files and the clean afterwards protects
     /// those same files again — however long the preview sat on screen first. Keeping it as hours is
     /// what puts that conversion behind the entry point that clamps, rather than in front of one
@@ -477,7 +466,7 @@ public sealed partial class CleanViewModel : ObservableObject
             // A previous run's figures describe a machine state this preview is about to replace.
             ClearRunResult();
 
-            await LoadPreviewAsync(chosen, ct);
+            await _passes.LoadPreviewAsync(chosen, ct);
 
             ReportPreviewSummary();
         }
@@ -712,14 +701,14 @@ public sealed partial class CleanViewModel : ObservableObject
             // from here, and the countdown below does not wait for the re-plan as if it were the run.
             running.Dispose();
 
-            var replan = _replanAfterRun.RunAsync(stop => ReplanAsync(stale, activity, stop), ct);
+            var replan = _replanAfterRun.RunAsync(stop => _passes.ReplanAsync(stale, activity, stop), ct);
 
             if (WhenComplete.FollowsBesideReplan)
             {
                 // Assigned before the re-plan is waited for, so one that fails does not lose it.
                 try
                 {
-                    refusal = await WhenComplete.FollowAsync(outcome, _replanAfterRun.Stop, ct);
+                    refusal = await WhenComplete.FollowAsync(outcome, StopReplan, ct);
                 }
                 finally
                 {
@@ -769,140 +758,6 @@ public sealed partial class CleanViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Planning enumerates directories synchronously before its first await, so it goes on a
-    /// worker — otherwise the window is frozen on a cold volume and the progress ring never spins.
-    ///
-    /// §5.5: rows appear as each provider finishes rather than all at once at the end. Both
-    /// callbacks are <see cref="Progress{T}"/>, so the planner reports from the worker and they
-    /// arrive here on the UI thread, in the order they were posted. The pass is awaited through
-    /// <see cref="ProgressReports"/>, so every row is built before the totals below are read from them.
-    /// </summary>
-    private async Task LoadPreviewAsync(ProviderChoice? chosen, CancellationToken ct)
-    {
-        // Read once, so the figure the sentence states is the list the planner was handed.
-        var measured = chosen?.Of(_planner.Providers);
-        _lastChosen = chosen;
-        _coverage = new ScanCoverage(measured?.Count ?? _planner.Providers.Count, _planner.Providers.Count);
-
-        // An item list belongs to a row that is about to be thrown away, and a tick in it would change
-        // a row no run can reach.
-        CloseItems();
-
-        foreach (var row in Findings)
-        {
-            Selection.Forget(row);
-        }
-
-        Findings.Clear();
-
-        // Nothing is ticked on an empty list. Totalled here and again as each row lands, rather than
-        // once at the end of the pass: a scan that is cancelled or fails never reaches the end, and
-        // Clean's figure would state the previous scan beside rows that do not hold it.
-        UpdateSelectionTotal();
-
-        // Back to what is known before anything is measured, not just reassigned at the end: a
-        // preview that is cancelled or fails never reaches the assignment below, and the rows whose
-        // fallback reasons the old offer was read from have already been thrown away.
-        HasPreview = false;
-        CanElevate = ElevationOffer.ShouldOffer(_isElevated);
-
-        // The sentence the last preview stated describes rows that are being thrown away, so the
-        // bar stops being one a selection change may refresh. Explicit for the same reason
-        // HasPreview drops here rather than being reassigned at the end.
-        _barShowsPreviewSummary = false;
-
-        // Read on a worker from launch, and nearly always long before a scan gets here. Waited for
-        // before the first row is built, so no row starts at its tier default because the file was
-        // still being read.
-        var memory = await _selections.Memory.WaitAsync(ct);
-
-        var progress = new Progress<string>(message => Report(message));
-        var found = new Progress<Finding>(finding => AddRowInOrder(finding, memory));
-
-        // Fixed here, once, for the whole pass. See KeepFilesChangedWithinHours.
-        var keep = MinimumAge.WithinHours(KeepFilesChangedWithinHours, DateTime.UtcNow);
-
-        // Every scan is timed, and Core keeps only one that planned every row, so which count is its call.
-        var timed = new PlanTimeLog();
-
-        await Sizes.BeginAsync(ct);
-
-        try
-        {
-            await Task.Run(
-                () => measured is null
-                    ? _planner.PlanAllAsync(keep, progress, found, timed, ct)
-                    : _planner.PlanAsync(measured, keep, progress, found, timed, ct: ct),
-                ct).AfterReportsAsync();
-        }
-        finally
-        {
-            await Sizes.EndAsync();
-        }
-
-        HasPreview = true;
-        CanElevate = ElevationOffer.ShouldOffer(_isElevated, Findings.Select(f => f.Finding));
-
-        // Past the finally, which a failed or cancelled pass leaves by. On a worker: it writes the file.
-        await Task.Run(() => _planTimes.RecordFullPass(_planner.Providers, timed.Times, _isElevated), CancellationToken.None);
-    }
-
-    /// <summary>
-    /// Plan <paramref name="providers"/> again and write each new finding over its row where the row
-    /// stands. The list is told nothing: no row leaves it, none joins it and none moves, so the reader
-    /// keeps their place and their focus.
-    ///
-    /// <para>The preview is withdrawn while it runs, as <see cref="LoadPreviewAsync"/> withdraws it.
-    /// Until the last of these rows lands, the list describes the disk partly before the run and
-    /// partly after it, and a re-plan that is cancelled or fails leaves it that way. Clean stays off
-    /// until a scan describes the whole of it again.</para>
-    /// </summary>
-    /// <param name="follows">The clean this directly follows, or null for a re-plan that follows none.</param>
-    private async Task ReplanAsync(IReadOnlyList<ICleanupProvider> providers, RunActivity? follows, CancellationToken ct)
-    {
-        HasPreview = false;
-        CanElevate = ElevationOffer.ShouldOffer(_isElevated);
-        _barShowsPreviewSummary = false;
-
-        // Read before the preview built the rows this re-plans, so this does not wait.
-        var memory = await _selections.Memory.WaitAsync(ct);
-
-        // Each finding is written over the row its provider had when the pass began, found by the
-        // provider: the one instance the planner reports it by. Looked up in this map rather than
-        // searched for in the list as each finding lands, so a finding with no row is passed over. A
-        // search that found no row would throw inside a progress callback, where the exception reaches
-        // nobody and every figure the rest of the callback owed the page is silently left behind.
-        var rows = Findings.ToDictionary<FindingViewModel, ICleanupProvider>(
-            row => row.Finding.Provider, ReferenceEqualityComparer.Instance);
-
-        var progress = new Progress<string>(message => Report(message));
-        var found = new Progress<Finding>(finding =>
-        {
-            if (rows.TryGetValue(finding.Provider, out var row))
-            {
-                ReplanRow(row, finding, memory);
-            }
-        });
-
-        // Fixed here, once, for the whole pass. See KeepFilesChangedWithinHours.
-        var keep = MinimumAge.WithinHours(KeepFilesChangedWithinHours, DateTime.UtcNow);
-
-        await Sizes.BeginAsync(ct);
-
-        try
-        {
-            await Task.Run(() => _planner.PlanAsync(providers, keep, progress, found, follows: follows, ct: ct), ct).AfterReportsAsync();
-        }
-        finally
-        {
-            await Sizes.EndAsync();
-        }
-
-        HasPreview = true;
-        CanElevate = ElevationOffer.ShouldOffer(_isElevated, Findings.Select(f => f.Finding));
-    }
-
-    /// <summary>
     /// §7: the rows waiting for a source folder offer to add one where they stand, and every row the
     /// approved folder answers is planned again in place (<see cref="SourceFolderChanges"/>), without a scan.
     ///
@@ -933,7 +788,7 @@ public sealed partial class CleanViewModel : ObservableObject
             }
 
             work = _work.Begin();
-            await ReplanAsync(SourceFolderChanges.Stale((Finding[])[.. Findings.Select(row => row.Finding)]), follows: null, ct);
+            await _passes.ReplanAsync(SourceFolderChanges.Stale((Finding[])[.. Findings.Select(row => row.Finding)]), follows: null, ct);
             ReportPreviewSummary();
         }
         catch (OperationCanceledException) when (work is not null)
@@ -960,35 +815,6 @@ public sealed partial class CleanViewModel : ObservableObject
     private bool CanAddSourceFolder() => CanRun() && HasPreview;
 
     /// <summary>
-    /// Write one new finding over its row, and bring the page's figures up to date with it at once
-    /// rather than at the end of the pass, which a cancelled or failed re-plan never reaches.
-    /// </summary>
-    private void ReplanRow(FindingViewModel row, Finding finding, SelectionMemory memory)
-    {
-        // Closed as its steps are replaced, not once before the pass: the rows stay on the page while
-        // it runs, so a row's list can be opened after the pass began. Left open, its ticks would land
-        // on steps no run takes, and an item unticked there would still be deleted.
-        if (ReferenceEquals(ShownItems?.Row, row))
-        {
-            CloseItems();
-        }
-
-        row.Replan(finding, memory, _keeps.Current);
-        row.Place = _listed.PlaceOf(row);
-        Sizes.Show(row);
-        ScanChoice.Missing.Record(finding.Provider, row.Status);
-
-        // The row's steps are new, and a re-plan runs while the keep list is not to be changed.
-        AllowKeepListChanges(row, !IsBusy);
-
-        // Nothing was inserted, so the subscription that follows the list raises nothing, and a row
-        // the run emptied is now one the filters may hide.
-        _listed.Show();
-        UpdateShares();
-        UpdateSelectionTotal();
-    }
-
-    /// <summary>
     /// Raised once a replacement process is running and this one should stand down. An event rather
     /// than a call to <c>Application.Exit</c> because deciding to elevate and ending the process are
     /// different jobs (G2), and the second belongs to whoever owns the window.
@@ -1003,7 +829,7 @@ public sealed partial class CleanViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanElevateNow))]
     private void ElevateAndRescan()
     {
-        if (!_relaunch(_lastChosen is null ? ElevationRequest.Preview : new PreviewRequest(_lastChosen)))
+        if (!_relaunch(_passes.LastChosen is null ? ElevationRequest.Preview : new PreviewRequest(_passes.LastChosen)))
         {
             Report(
                 "Deguffer is still running without administrator rights, so scans measure by walking "
@@ -1017,11 +843,55 @@ public sealed partial class CleanViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Empty the page for a scan that is about to fill it: the rows, their ticks and the item list one
+    /// of them had open.
+    /// </summary>
+    internal void ClearRows()
+    {
+        // An item list belongs to a row that is about to be thrown away, and a tick in it would change
+        // a row no run can reach.
+        CloseItems();
+
+        foreach (var row in Findings)
+        {
+            Selection.Forget(row);
+        }
+
+        Findings.Clear();
+
+        // Nothing is ticked on an empty list. Totalled here and again as each row lands, rather than
+        // once at the end of the pass: a scan that is cancelled or fails never reaches the end, and
+        // Clean's figure would state the previous scan beside rows that do not hold it.
+        UpdateSelectionTotal();
+    }
+
+    /// <summary>
+    /// Take back what the last pass offered, as a pass begins: Clean, and an offer to elevate that was
+    /// read from the rows' fallback reasons. Back to what is known before anything is measured, not just
+    /// reassigned at the end, because a pass that is cancelled or fails never reaches
+    /// <see cref="OfferPreview"/>. The bar stops being one a selection change may refresh, because its
+    /// sentence describes rows the pass replaces.
+    /// </summary>
+    internal void WithdrawPreview()
+    {
+        HasPreview = false;
+        CanElevate = ElevationOffer.ShouldOffer(_isElevated);
+        _barShowsPreviewSummary = false;
+    }
+
+    /// <summary>Offer what a pass found, once its rows are on the page: Clean, and elevation where a row says it would help.</summary>
+    internal void OfferPreview()
+    {
+        HasPreview = true;
+        CanElevate = ElevationOffer.ShouldOffer(_isElevated, Findings.Select(f => f.Finding));
+    }
+
+    /// <summary>
     /// §7: sort by size, or by the order the user chose. Inserting each row where it belongs keeps the
     /// list ordered while it is still filling, rather than letting it reshuffle under the user once
     /// the last provider lands.
     /// </summary>
-    private void AddRowInOrder(Finding finding, SelectionMemory memory)
+    internal FindingViewModel AddRowInOrder(Finding finding, SelectionMemory memory)
     {
         var row = new FindingViewModel(finding, memory, _keeps.Current, _isElevated);
 
@@ -1044,6 +914,55 @@ public sealed partial class CleanViewModel : ObservableObject
 
         // A row can start ticked, and it raises no selection change for that: nobody ticked it.
         UpdateSelectionTotal();
+
+        return row;
+    }
+
+    /// <summary>
+    /// Write one new finding over its row, and bring the page's figures up to date with it at once
+    /// rather than at the end of the pass, which a cancelled or failed re-plan never reaches.
+    /// </summary>
+    internal void ReplanRow(FindingViewModel row, Finding finding, SelectionMemory memory)
+    {
+        // Closed as its steps are replaced, not once before the pass: the rows stay on the page while
+        // it runs, so a row's list can be opened after the pass began. Left open, its ticks would land
+        // on steps no run takes, and an item unticked there would still be deleted.
+        if (ReferenceEquals(ShownItems?.Row, row))
+        {
+            CloseItems();
+        }
+
+        row.Replan(finding, memory, _keeps.Current);
+        row.Place = _listed.PlaceOf(row);
+        Sizes.Show(row);
+        ScanChoice.Missing.Record(finding.Provider, row.Status);
+
+        // The row's steps are new, and a re-plan runs while the keep list is not to be changed.
+        AllowKeepListChanges(row, !IsBusy);
+
+        // Nothing was inserted, so the subscription that follows the list raises nothing, and a row
+        // the run emptied is now one the filters may hide.
+        _listed.Show();
+        UpdateShares();
+        UpdateSelectionTotal();
+
+        // A row that lands after the pass was handed over changes what the bar's sentence counts.
+        if (_barShowsPreviewSummary)
+        {
+            ReportPreviewSummary();
+        }
+    }
+
+    /// <summary>
+    /// Say that a row still to land failed. Only over the preview's own sentence: a clean that has begun
+    /// since has more to say, and the row itself says that nothing is offered.
+    /// </summary>
+    internal void ReportLateFailure(string reason)
+    {
+        if (_barShowsPreviewSummary)
+        {
+            Report($"Deguffer could not finish checking every location: {reason}", InfoBarSeverity.Error);
+        }
     }
 
     /// <summary>
@@ -1052,7 +971,7 @@ public sealed partial class CleanViewModel : ObservableObject
     /// never offer.
     /// </summary>
     private OrderedRow OrderedRowOf(FindingViewModel row) =>
-        new(row.Name, row.Finding.EstimatedBytes, row.Facts.Tier, _planner.PlaceOf(row.Finding.Provider));
+        new(row.Name, OrderedRow.SizeOf(row.Finding, Sizes.Before(row)), row.Facts.Tier, _planner.PlaceOf(row.Finding.Provider));
 
     /// <summary>
     /// Each row's bar is drawn relative to the largest finding, so the biggest cause fills the bar
@@ -1111,7 +1030,7 @@ public sealed partial class CleanViewModel : ObservableObject
         ReportPreviewSummary();
     }
 
-    private void Report(string message, InfoBarSeverity severity = InfoBarSeverity.Informational)
+    internal void Report(string message, InfoBarSeverity severity = InfoBarSeverity.Informational)
     {
         // Here rather than at each call site, so a message added later cannot forget to say that
         // the preview's sentence is no longer what the bar shows.
@@ -1157,6 +1076,16 @@ public sealed partial class CleanViewModel : ObservableObject
         }
 
         _replanAfterRun.Stop();
+    }
+
+    /// <summary>
+    /// Stops the re-plan after a clean for an action that ends Deguffer, the rows it still has to land
+    /// included. Not waited for, for the reason <see cref="WhenCompleteViewModel.FollowAsync"/> gives.
+    /// </summary>
+    private void StopReplan()
+    {
+        _replanAfterRun.Stop();
+        _passes.StopLanding();
     }
 
     private bool CanCancel() => !IsCancellingClean;
@@ -1303,7 +1232,7 @@ public sealed partial class CleanViewModel : ObservableObject
             Selection.SelectableTotal,
             Selection.Total,
             ElevateLabel,
-            _coverage));
+            _passes.Coverage.Of(Findings.Select(f => f.Finding))));
 
         // After Report, which clears it.
         _barShowsPreviewSummary = true;

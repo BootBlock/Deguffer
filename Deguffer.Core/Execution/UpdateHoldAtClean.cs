@@ -25,7 +25,7 @@ namespace Deguffer.Core.Execution;
 /// </summary>
 /// <param name="servicing">The machine's servicing, whose restart keys are read afresh each time.</param>
 /// <param name="inspector">
-/// The process table, read again where its snapshot is past <see cref="IUseCheck.ReadingLimit"/>.
+/// The process table, read afresh each time the hold is asked. See <see cref="Read"/>.
 /// </param>
 /// <param name="time">What the wait for Deguffer's own servicing session is timed and paced on.</param>
 internal sealed class UpdateHoldAtClean(IWindowsServicing servicing, IProcessInspector inspector, TimeProvider time)
@@ -140,10 +140,14 @@ internal sealed class UpdateHoldAtClean(IWindowsServicing servicing, IProcessIns
     public Task<StepOutcome> RememberAsync(CleanupStep step, Func<Task<StepOutcome>> carryOut) =>
         step.MayWakeServicing ? _ownServicing.WorkBesideAsync(carryOut) : carryOut();
 
-    /// <summary>The machine's servicing as it is now, within <see cref="IUseCheck.ReadingLimit"/>.</summary>
+    /// <summary>
+    /// The machine's servicing as it is now. Never from a snapshot as recent as
+    /// <see cref="IUseCheck.ReadingLimit"/> allows, because Deguffer's own work can wake the stack inside it:
+    /// a scan is handed over while its analysis still runs, and a step before this one may start the stack.
+    /// </summary>
     private ServicingState Read()
     {
-        inspector.DiscardOlderThan(IUseCheck.ReadingLimit);
+        inspector.Invalidate();
 
         return ServicingState.Read(servicing, inspector);
     }

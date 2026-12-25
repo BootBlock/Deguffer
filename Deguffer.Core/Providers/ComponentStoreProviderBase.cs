@@ -29,7 +29,7 @@ namespace Deguffer.Core.Providers;
 /// servicing the store while the servicing stack is busy, or while a restart is owed, is the one time
 /// it can leave the store inconsistent.</para>
 /// </summary>
-public abstract class ComponentStoreProviderBase : CleanupProviderBase
+public abstract class ComponentStoreProviderBase : CleanupProviderBase, IAwaitsLongAnswer
 {
     private readonly ComponentStoreAnalysis _analysis;
     private readonly ComponentStoreSettlement _settlement;
@@ -124,6 +124,31 @@ public abstract class ComponentStoreProviderBase : CleanupProviderBase
                 ? Task.CompletedTask
                 : _analysis.ReadingAsync(ct));
     }
+
+    /// <summary>Only for an administrator, because DISM refuses every other account at once.</summary>
+    public bool AwaitsLongAnswer => Environment.IsAdministrator;
+
+    /// <inheritdoc/>
+    public async Task<UnansweredPlan> DescribeWaitAsync(CancellationToken ct = default)
+    {
+        var standing = await ProtectAsync(
+            [(_store, "The component store. Deguffer offers nothing from it until Windows says what a cleanup can free.")],
+            ct).ConfigureAwait(false);
+
+        IReadOnlyList<ProtectedPath> held = [.. standing.Select(path => path with { Withheld = Withholding.NoAnswerYet })];
+
+        return new UnansweredPlan(
+            EmptyPlan(
+                "Windows is still analysing its component store, which can take a minute or more. This row shows "
+                + "the result when the analysis ends. You can clean the other rows now. A clean stops the analysis, "
+                + "and Deguffer asks Windows again after the clean.") with { ProtectedPaths = held },
+            UnexaminedPlan(
+                "The analysis of the component store stopped before it ended, so Deguffer offers nothing here. "
+                + "Scan again to ask Windows again.") with { ProtectedPaths = held });
+    }
+
+    /// <summary>Nothing, because DISM measures the store and this row reads no volume index a hold would keep.</summary>
+    public override PassHold HoldCaches() => PassHold.Nothing;
 
     /// <summary>The store's folder. DISM is part of every Windows that has one.</summary>
     public override Task<bool> IsPresentAsync(CancellationToken ct = default) =>

@@ -9021,6 +9021,10 @@ even if Deguffer stops waiting for it.
 
 Nothing is offered:
 
+- **while DISM still analyses the store.** The analysis can take a minute or more, so the other rows can
+  be cleaned meanwhile, and this row says that Windows is still analysing. A clean or another scan that
+  starts first stops the analysis, and Deguffer then asks again. Where the analysis stopped and
+  nothing asked again, the row says that it was not examined.
 - **without administrator rights.** DISM analyses and cleans the store only for an administrator, so
   an unelevated scan says so, and a scan as administrator is what lets Deguffer ask.
 - **while an update is unfinished**: while a restart is owed for an update, or the servicing stack

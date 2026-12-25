@@ -2,10 +2,9 @@
 # its line is lowered when it does; it never grows. Never add a line: split the file instead.
 571 Deguffer.App/Controls/ExploreLayers.cs
 802 Deguffer.App/Controls/ExploreZoom.cs
-1317 Deguffer.App/ViewModels/CleanViewModel.cs
+1246 Deguffer.App/ViewModels/CleanViewModel.cs
 917 Deguffer.App/ViewModels/ExploreViewModel.cs
 591 Deguffer.App/Views/ExplorePage.xaml.cs
-692 Deguffer.Core/Execution/CleanupPlanner.cs
 559 Deguffer.Core/Exploring/Acting/ExploreActionPolicy.cs
 598 Deguffer.Core/Exploring/ExploreTree.cs
 738 Deguffer.Core/Exploring/Layout/TreemapLayout.cs

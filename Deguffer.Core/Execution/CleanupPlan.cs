@@ -112,6 +112,13 @@ public enum Withholding
     /// not confirmed as the user signed in to Windows. See <see cref="AnotherAccountPlan"/>.
     /// </summary>
     AnotherAccount,
+
+    /// <summary>
+    /// A location whose size is a long answer the pass does not have: Windows is still working it out, or
+    /// the pass ended first. Nothing is offered from it until there is one. See
+    /// <see cref="Providers.IAwaitsLongAnswer"/>.
+    /// </summary>
+    NoAnswerYet,
 }
 
 /// <summary>A remark attached to a plan: something the user should know before confirming.</summary>
@@ -369,6 +376,13 @@ public sealed record CleanupPlan
     public bool HoldsAnotherAccountsFiles => ProtectedPaths.Any(p => p.Withheld == Withholding.AnotherAccount);
 
     /// <summary>
+    /// Whether this plan was made without the long answer it needs. The same shape as
+    /// <see cref="HoldsMailStores"/>, for the same reason. It has no step, so nothing can be cleaned on a
+    /// figure that is missing or from an earlier pass.
+    /// </summary>
+    public bool LacksItsAnswer => ProtectedPaths.Any(p => p.Withheld == Withholding.NoAnswerYet);
+
+    /// <summary>
     /// Every path this plan would destroy, for display and for tests.
     ///
     /// Selected on <see cref="DeleteStep"/> rather than on one concrete kind, so a directory and a
@@ -462,8 +476,8 @@ public sealed record CleanupPlan
 
     /// <summary>
     /// This plan reduced to what a run owes it when it does not run: nothing to do, and what it leaves
-    /// standing whatever anyone chooses to prove — its kept items, its Outlook data files and what
-    /// belongs to an account that is not the signed-in user's.
+    /// standing whatever anyone chooses to prove — its kept items, its Outlook data files, what
+    /// belongs to an account that is not the signed-in user's, and a location it has no answer about yet.
     ///
     /// <para>For a row the user did not tick, or whose confirmation was declined. Nothing in it runs,
     /// and those files still have to be shown standing once the run is over, because an over-broad rule
@@ -476,7 +490,7 @@ public sealed record CleanupPlan
         Steps = [],
         ProtectedPaths =
         [
-            .. ProtectedPaths.Where(p => p.Withheld is Withholding.OnKeepList or Withholding.MailStore or Withholding.AnotherAccount),
+            .. ProtectedPaths.Where(p => p.Withheld is Withholding.OnKeepList or Withholding.MailStore or Withholding.AnotherAccount or Withholding.NoAnswerYet),
         ],
     };
 }
