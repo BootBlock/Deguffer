@@ -708,7 +708,7 @@ public sealed partial class CleanViewModel : ObservableObject
                 // Assigned before the re-plan is waited for, so one that fails does not lose it.
                 try
                 {
-                    refusal = await WhenComplete.FollowAsync(outcome, _replanAfterRun.Stop, ct);
+                    refusal = await WhenComplete.FollowAsync(outcome, StopReplan, ct);
                 }
                 finally
                 {
@@ -891,7 +891,7 @@ public sealed partial class CleanViewModel : ObservableObject
     /// list ordered while it is still filling, rather than letting it reshuffle under the user once
     /// the last provider lands.
     /// </summary>
-    internal void AddRowInOrder(Finding finding, SelectionMemory memory)
+    internal FindingViewModel AddRowInOrder(Finding finding, SelectionMemory memory)
     {
         var row = new FindingViewModel(finding, memory, _keeps.Current, _isElevated);
 
@@ -914,6 +914,8 @@ public sealed partial class CleanViewModel : ObservableObject
 
         // A row can start ticked, and it raises no selection change for that: nobody ticked it.
         UpdateSelectionTotal();
+
+        return row;
     }
 
     /// <summary>
@@ -943,15 +945,36 @@ public sealed partial class CleanViewModel : ObservableObject
         _listed.Show();
         UpdateShares();
         UpdateSelectionTotal();
+
+        // A row that lands after the pass was handed over changes what the bar's sentence counts.
+        if (_barShowsPreviewSummary)
+        {
+            ReportPreviewSummary();
+        }
+    }
+
+    /// <summary>
+    /// Say that a row still to land failed. Only over the preview's own sentence: a clean that has begun
+    /// since has more to say, and the row itself says that nothing is offered.
+    /// </summary>
+    internal void ReportLateFailure(string reason)
+    {
+        if (_barShowsPreviewSummary)
+        {
+            Report($"Deguffer could not finish checking every location: {reason}", InfoBarSeverity.Error);
+        }
     }
 
     /// <summary>
     /// What <see cref="StorageRowOrder"/> places <paramref name="row"/> by. The row's own figure
     /// rather than the finding the scan reported, so a kept item does not place a row by space it will
     /// never offer.
+    ///
+    /// <para>A row still waiting for its answer is placed by its figure from the scan before. It lands
+    /// where it stands, so that no row moves under the reader, and that is then close to its place.</para>
     /// </summary>
     private OrderedRow OrderedRowOf(FindingViewModel row) =>
-        new(row.Name, row.Finding.EstimatedBytes, row.Facts.Tier, _planner.PlaceOf(row.Finding.Provider));
+        new(row.Name, row.Finding.Plan is { LacksItsAnswer: true } ? Sizes.Before(row) : row.Finding.EstimatedBytes, row.Facts.Tier, _planner.PlaceOf(row.Finding.Provider));
 
     /// <summary>
     /// Each row's bar is drawn relative to the largest finding, so the biggest cause fills the bar
@@ -1056,6 +1079,16 @@ public sealed partial class CleanViewModel : ObservableObject
         }
 
         _replanAfterRun.Stop();
+    }
+
+    /// <summary>
+    /// Stops the re-plan after a clean for an action that ends Deguffer, the rows it still has to land
+    /// included. Not waited for, for the reason <see cref="WhenCompleteViewModel.FollowAsync"/> gives.
+    /// </summary>
+    private void StopReplan()
+    {
+        _replanAfterRun.Stop();
+        _passes.StopLanding();
     }
 
     private bool CanCancel() => !IsCancellingClean;
@@ -1202,7 +1235,7 @@ public sealed partial class CleanViewModel : ObservableObject
             Selection.SelectableTotal,
             Selection.Total,
             ElevateLabel,
-            _passes.Coverage));
+            _passes.Coverage.Of(Findings.Select(f => f.Finding))));
 
         // After Report, which clears it.
         _barShowsPreviewSummary = true;

@@ -91,6 +91,12 @@ public enum FindingStatus
     AnotherAccountKept,
 
     /// <summary>
+    /// A location Windows is still analysing, whose row landed without its answer so that the others can
+    /// be used. It measures zero because nothing is known yet. See <see cref="CleanupPlan.LacksItsAnswer"/>.
+    /// </summary>
+    StillAnalysing,
+
+    /// <summary>
     /// A location Deguffer reports on and never acts in, because the only safe route to its space is
     /// the one its own tool provides. It measures zero and can be among the largest files on the drive.
     /// See <see cref="CleanupPlan.ReportsOnly"/>.
@@ -166,6 +172,7 @@ public static class FindingStatusExtensions
             { ReportsOnly: true } => FindingStatus.ReportOnly,
             { HasUnreadableRoot: true } => FindingStatus.UnreadableRoot,
             { WasNotExamined: true } => FindingStatus.NotExamined,
+            { LacksItsAnswer: true } => FindingStatus.StillAnalysing,
             { HasRecentContentHeldBack: true } => FindingStatus.RecentContentHeldBack,
             { HasRefusedContent: true } => FindingStatus.RefusedByWindows,
             { HoldsKeepListItems: true } => FindingStatus.OnKeepList,
@@ -180,13 +187,13 @@ public static class FindingStatusExtensions
     /// <summary>
     /// The two or three words the row states beside its size.
     ///
-    /// <para>"Already clear" is a claim about the folder, and the nine states above it must not be
+    /// <para>"Already clear" is a claim about the folder, and the ten states above it must not be
     /// reported as that: a folder Windows would not let Deguffer list, a location Deguffer declined
     /// to look at, a cache held back by the guard window, a folder whose contents Windows would not
     /// let a clean take, a location holding what the user keeps, a location holding Outlook data
     /// files, a location an unfinished update is holding back, a location holding a virtual machine's
-    /// storage, and a location Deguffer only reports
-    /// on. Each of the nine measures zero and none of them is clear.</para>
+    /// storage, a location Windows is still analysing, and a location Deguffer only reports
+    /// on. Each of the ten measures zero and none of them is clear.</para>
     ///
     /// <para>A row that is absent for want of an approved folder needs its own words for the same
     /// reason. Saying "not installed" or "already clear" there names the wrong problem and offers
@@ -211,6 +218,7 @@ public static class FindingStatusExtensions
         FindingStatus.UpdateInProgress => "Update in progress",
         FindingStatus.VirtualMachineKept => "Virtual machine kept",
         FindingStatus.AnotherAccountKept => "Another account's",
+        FindingStatus.StillAnalysing => "Still analysing",
         FindingStatus.ReportOnly => "Report only",
         FindingStatus.AlreadyClear => "Already clear",
         FindingStatus.ReadyToClean => "Ready to clean",

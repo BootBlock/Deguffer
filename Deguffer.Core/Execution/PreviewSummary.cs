@@ -46,7 +46,8 @@ public static class PreviewSummary
     /// <param name="coverage">
     /// How many of the locations Deguffer recognises the scan measured. A scan of the user's chosen
     /// locations says so first, because every figure after it is about those alone, and "already
-    /// clear" over three rows means something else than over every location on the machine.
+    /// clear" over three rows means something else than over every location on the machine. A scan with a
+    /// row still to land says the same, because its figures leave that row out.
     /// </param>
     public static string For(
         IEnumerable<FindingStatus> statuses,
@@ -145,6 +146,8 @@ public static class PreviewSummary
         FindingStatus.AnotherAccountKept =>
             "Nothing to clean, and some of these hold only files that belong to the account Deguffer is "
             + "running as rather than to you, which it leaves alone.",
+        FindingStatus.StillAnalysing =>
+            "Nothing to clean yet: Windows is still analysing some of these locations.",
         FindingStatus.ReportOnly =>
             "Nothing to clean here. Some rows report space only the tool that owns it can free, and say how.",
         FindingStatus.AwaitingSourceFolders =>

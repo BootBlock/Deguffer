@@ -29,6 +29,11 @@ internal readonly record struct PassTerms(IReadOnlyList<ICleanupProvider> Regist
 /// its token says only that it was stopped. A failure outside the slots, in the reading or while a row's
 /// plan is held to it, has no loop to keep it, so it stops the slots too, and <see cref="RunAsync"/>
 /// throws it.</para>
+///
+/// <para><b>A row that waits on a long answer takes no slot and holds nobody up.</b> It is planned beside
+/// the slots from the start (<see cref="IAwaitsLongAnswer"/>). Once every other row has landed, each one
+/// still planning says that it waits, and <see cref="Ready"/> completes. It then lands as any other row
+/// does, or says that it was stopped where the pass ends first.</para>
 /// </summary>
 internal sealed class PlanningPass : IDisposable
 {
@@ -43,16 +48,15 @@ internal sealed class PlanningPass : IDisposable
     // the class gives.
     private readonly CancellationTokenSource _slots;
 
-    // In the providers' order, whatever order they finish in, so the sort breaks a tie the same way on
-    // every pass.
-    private readonly Finding[] _findings;
-
     // Each row's plan held to the pass's terms and reported. Null for a row that never planned.
     private readonly Task?[] _holding;
 
-    private readonly Lock _reporting = new();
+    private readonly RowReports _rows;
+
+    private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <param name="time">What the status line is paced by (<see cref="PlanningStatus"/>), the clock <paramref name="clock"/> reads.</param>
+    /// <param name="rows">Where each row is reported, and its finding kept for the pass's answer.</param>
     /// <param name="ct">The caller's, which ends the slots when it is cancelled.</param>
     public PlanningPass(
         IReadOnlyList<ICleanupProvider> providers,
@@ -61,6 +65,7 @@ internal sealed class PlanningPass : IDisposable
         TimeProvider time,
         PassClock clock,
         PassStart start,
+        RowReports rows,
         CancellationToken ct)
     {
         _providers = providers;
@@ -70,53 +75,113 @@ internal sealed class PlanningPass : IDisposable
         _clock = clock;
         _start = start;
         _slots = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        _findings = new Finding[providers.Count];
+        _rows = rows;
         _holding = new Task?[providers.Count];
     }
 
     /// <summary>
-    /// Starts the reading of the registered storage, plans every row, up to
-    /// <see cref="CleanupPlanner.ProvidersAtOnce"/> at once, and returns the findings largest first.
-    /// Throws the failure that ended the pass, not the stop it caused.
+    /// Completed once every row but the ones waiting on a long answer has landed, and each of those has
+    /// said that it waits. Never completed by a pass that no row was waiting in by then, or that failed
+    /// before then: <see cref="RunAsync"/> says how each of those ended.
     /// </summary>
-    public async Task<IReadOnlyList<Finding>> RunAsync(
-        IProgress<string>? status, IProgress<Finding>? found, IProgress<ProviderPlanTime>? timed)
+    public Task Ready => _ready.Task;
+
+    /// <summary>
+    /// Starts the reading of the registered storage, plans every row, up to
+    /// <see cref="CleanupPlanner.ProvidersAtOnce"/> at once beside the ones waiting on a long answer, and
+    /// returns the findings largest first. Throws the failure that ended the pass, not the stop it caused.
+    /// </summary>
+    public async Task<IReadOnlyList<Finding>> RunAsync(IProgress<string>? status)
     {
         // Before any slot is handed out, on the planner's thread, as PassStart asks.
         var registered = _start.Begin(ReadRegisteredAsync);
 
-        // Disposed before the pass returns, so no line is reported after it, a timed one included.
-        using var checking = new PlanningStatus(status, _time);
-        var options = new ParallelOptions { MaxDegreeOfParallelism = CleanupPlanner.ProvidersAtOnce, CancellationToken = _slots.Token };
+        var late = new List<LateRow>();
+        var slotted = new List<int>(_providers.Count);
 
-        var planning = Parallel.ForEachAsync(
-            Enumerable.Range(0, _providers.Count),
-            options,
-            (index, token) => PlanInSlotAsync(index, registered, checking, found, timed, token));
+        for (var index = 0; index < _providers.Count; index++)
+        {
+            if (_providers[index] is IAwaitsLongAnswer { AwaitsLongAnswer: true } waiting)
+            {
+                late.Add(Begin(index, waiting, registered));
+            }
+            else
+            {
+                slotted.Add(index);
+            }
+        }
 
-        await planning.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        Task planning;
+
+        // Disposed before the page is handed over, so no line is reported after it.
+        using (var checking = new PlanningStatus(status, _time))
+        {
+            var options = new ParallelOptions { MaxDegreeOfParallelism = CleanupPlanner.ProvidersAtOnce, CancellationToken = _slots.Token };
+
+            planning = Parallel.ForEachAsync(slotted, options, (index, token) => PlanInSlotAsync(index, registered, checking, token));
+            await planning.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
 
         // Until every row that planned has been held and reported, however the slots ended, so nothing
         // reports after the pass has returned.
         var held = Task.WhenAll(_holding.OfType<Task>());
         await held.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 
+        // Awaited whether or not any row held a plan to it: a pass of absent rows awaited nothing, and a
+        // pass whose set could not be read must still fail.
+        await ((Task)registered).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+
+        Task described = Task.WhenAll(late.Select(row => row.Described));
+        await described.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+
+        var landing = Task.WhenAll(late.Select(row => row.Landing));
+
+        if (planning.IsCompletedSuccessfully && held.IsCompletedSuccessfully
+            && registered.IsCompletedSuccessfully && described.IsCompletedSuccessfully)
+        {
+            await LandLateRowsAsync(late, landing).ConfigureAwait(false);
+        }
+
+        await landing.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+
         // A failure, not the stop it caused, is what the caller is owed, and a row that failed in its slot
         // may be recorded after a row its failure stopped.
-        if (planning.Exception?.InnerExceptions.FirstOrDefault(e => e is not OperationCanceledException) is { } failure)
+        Task[] parts = [planning, registered, held, described, landing];
+
+        if (parts.SelectMany(part => part.Exception?.InnerExceptions ?? []).FirstOrDefault(e => e is not OperationCanceledException) is { } failure)
         {
             ExceptionDispatchInfo.Throw(failure);
         }
 
-        // Awaited whether or not any row held a plan to it: a pass of absent rows awaited nothing, and a
-        // pass whose set could not be read must still fail.
-        await registered.ConfigureAwait(false);
-        await held.ConfigureAwait(false);
-
         // A pass stopped with nothing failed throws its cancellation.
-        await planning.ConfigureAwait(false);
+        foreach (var part in parts)
+        {
+            await part.ConfigureAwait(false);
+        }
 
-        return [.. _findings.OrderByDescending(finding => finding.EstimatedBytes)];
+        return _rows.LargestFirst();
+    }
+
+    /// <summary>
+    /// Has each row still planning say that it waits, hands the page over, and once <paramref name="landing"/>
+    /// has ended, has each row that did not land say that it was stopped.
+    /// </summary>
+    private async Task LandLateRowsAsync(IReadOnlyList<LateRow> late, Task landing)
+    {
+        List<LateRow> waiting = [.. late.Where(row => _rows.SayUnlessLanded(row.Index, row.Unanswered.Waiting))];
+
+        if (waiting.Count == 0)
+        {
+            return;
+        }
+
+        _ready.TrySetResult();
+        await landing.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+
+        foreach (var row in waiting)
+        {
+            _rows.SayUnlessLanded(row.Index, row.Unanswered.Stopped);
+        }
     }
 
     public void Dispose() => _slots.Dispose();
@@ -127,31 +192,48 @@ internal sealed class PlanningPass : IDisposable
     /// for nothing. One stopped because the pass is ending stops nothing else, so the failure that ended it
     /// is the one reported.
     /// </summary>
-    private async Task<RegisteredStorage> ReadRegisteredAsync(CancellationToken ct)
-    {
-        var read = false;
+    private Task<RegisteredStorage> ReadRegisteredAsync(CancellationToken ct) =>
+        EndingThePassOnFailureAsync(() => RegisteredStorage.ReadAsync(_terms.Registrars, _volumes, ct));
 
-        try
-        {
-            var registered = await RegisteredStorage.ReadAsync(_terms.Registrars, _volumes, ct).ConfigureAwait(false);
-            read = true;
-            return registered;
-        }
-        finally
-        {
-            if (!read)
+    /// <summary>
+    /// Starts the row at <paramref name="index"/> beside the slots: what it says without its answer, and
+    /// its own plan. Under the token of the work the pass started, because the row may be the first to ask
+    /// the question the pass's start also asks, and what is asked first must end when that work is ended.
+    /// </summary>
+    private LateRow Begin(int index, IAwaitsLongAnswer row, Task<RegisteredStorage> registered)
+    {
+        var provider = _providers[index];
+        var began = _clock.Now;
+
+        var described = Task.Run(
+            () => EndingThePassOnFailureAsync(async () =>
             {
-                await EndFromOutsideTheSlotsAsync().ConfigureAwait(false);
-            }
-        }
+                var unanswered = await row.DescribeWaitAsync(_start.Token).ConfigureAwait(false);
+                var set = await registered.ConfigureAwait(false);
+
+                return (
+                    new Finding(provider, IsPresent: true, HoldToTerms(unanswered.Waiting, set)),
+                    new Finding(provider, IsPresent: true, HoldToTerms(unanswered.Stopped, set)));
+            }),
+            _start.Token);
+
+        var landing = Task.Run(
+            () => EndingThePassOnFailureAsync(async () =>
+            {
+                var own = await PlanOwnAsync(provider, _terms.Keep, counted: null, _start.Token).ConfigureAwait(false);
+                var time = new ProviderPlanTime(provider, began, _clock.Now);
+
+                return await HoldAndReportAsync(index, own, registered, time).ConfigureAwait(false);
+            }),
+            _start.Token);
+
+        return new LateRow(index, described, landing);
     }
 
     private async ValueTask PlanInSlotAsync(
         int index,
         Task<RegisteredStorage> registered,
         PlanningStatus checking,
-        IProgress<Finding>? found,
-        IProgress<ProviderPlanTime>? timed,
         CancellationToken token)
     {
         var provider = _providers[index];
@@ -182,41 +264,40 @@ internal sealed class PlanningPass : IDisposable
 
         // Read here, so a row's time is its own plan: neither its wait for the registered storage nor its
         // wait for another row's report.
-        _holding[index] = HoldAndReportAsync(index, own, registered, new ProviderPlanTime(provider, began, _clock.Now), found, timed);
+        var time = new ProviderPlanTime(provider, began, _clock.Now);
+        _holding[index] = EndingThePassOnFailureAsync(() => HoldAndReportAsync(index, own, registered, time));
     }
 
-    private async Task HoldAndReportAsync(
-        int index,
-        UnheldPlan own,
-        Task<RegisteredStorage> registered,
-        ProviderPlanTime time,
-        IProgress<Finding>? found,
-        IProgress<ProviderPlanTime>? timed)
+    private async Task<Finding> HoldAndReportAsync(int index, UnheldPlan own, Task<RegisteredStorage> registered, ProviderPlanTime time)
     {
-        var reported = false;
+        var finding = new Finding(
+            time.Provider,
+            own.Present,
+            own.Plan is null ? null : HoldToTerms(own.Plan, await registered.ConfigureAwait(false)),
+            own.AwaitingFolders);
+
+        _rows.Land(index, finding, time);
+
+        return finding;
+    }
+
+    /// <summary>
+    /// <paramref name="work"/> outside the slots, which ends the pass where it does not finish. Not caught,
+    /// so <see cref="RunAsync"/> finds the failure on the task.
+    /// </summary>
+    private async Task<T> EndingThePassOnFailureAsync<T>(Func<Task<T>> work)
+    {
+        var finished = false;
 
         try
         {
-            var finding = new Finding(
-                time.Provider,
-                own.Present,
-                own.Plan is null ? null : HoldToTerms(own.Plan, await registered.ConfigureAwait(false)),
-                own.AwaitingFolders);
-            _findings[index] = finding;
-
-            // One at a time, so a caller's progress handler never runs beside itself: the preview's
-            // inserts each row into a list that is not safe to change from two threads at once.
-            lock (_reporting)
-            {
-                timed?.Report(time);
-                found?.Report(finding);
-            }
-
-            reported = true;
+            var result = await work().ConfigureAwait(false);
+            finished = true;
+            return result;
         }
         finally
         {
-            if (!reported)
+            if (!finished)
             {
                 await EndFromOutsideTheSlotsAsync().ConfigureAwait(false);
             }
@@ -245,7 +326,7 @@ internal sealed class PlanningPass : IDisposable
     /// the one that never got to say so.
     /// </summary>
     private static async Task<UnheldPlan> PlanOwnAsync(
-        ICleanupProvider provider, MinimumAge keep, IProgress<ScanSize> counted, CancellationToken ct)
+        ICleanupProvider provider, MinimumAge keep, IProgress<ScanSize>? counted, CancellationToken ct)
     {
         var present = await provider.IsPresentAsync(ct).ConfigureAwait(false);
         var awaitingFolders = provider.IsAwaitingSourceFolders;
@@ -274,4 +355,13 @@ internal sealed class PlanningPass : IDisposable
     /// <see cref="Finding"/> (§5.2).
     /// </summary>
     private readonly record struct UnheldPlan(bool Present, CleanupPlan? Plan, bool AwaitingFolders);
+
+    /// <summary>A row planned beside the slots because it waits on a long answer.</summary>
+    /// <param name="Described">What it says without the answer, each held to the pass's terms.</param>
+    /// <param name="Landing">Its own plan, reported.</param>
+    private sealed record LateRow(int Index, Task<(Finding Waiting, Finding Stopped)> Described, Task Landing)
+    {
+        /// <summary>Read once <see cref="Described"/> has ended.</summary>
+        public (Finding Waiting, Finding Stopped) Unanswered => Described.Result;
+    }
 }

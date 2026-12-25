@@ -17,11 +17,9 @@ public sealed class CleanupPlanner
     private readonly IReadOnlyList<ICleanupProvider> _providers;
     private readonly Dictionary<ICleanupProvider, int> _places;
     private readonly RowDeclarations? _declarations;
-    private readonly ILiveTreeInspector? _liveTrees;
     private readonly IVolumeInventory _volumes;
-    private readonly RunningAccount _account;
-    private readonly TimeProvider _time;
     private readonly ScanTuner _tuning;
+    private readonly PlanningPasses _passes;
 
     /// <param name="declarations">
     /// The declarations the rows that walk a folder consult, admitted here so that they name every row
@@ -57,12 +55,10 @@ public sealed class CleanupPlanner
     {
         _providers = [.. providers];
         _volumes = volumes ?? VolumeInventory.Current;
-        _account = account ?? RunningAccount.Of(UserEnvironment.Current);
-        _time = time ?? TimeProvider.System;
         _tuning = tuning ?? ScanTuner.Shipped;
         _places = new Dictionary<ICleanupProvider, int>(_providers.Count, ReferenceEqualityComparer.Instance);
         _declarations = declarations;
-        _liveTrees = liveTrees;
+        _passes = new PlanningPasses(declarations, _volumes, account ?? RunningAccount.Of(UserEnvironment.Current), time ?? TimeProvider.System, liveTrees);
 
         for (var place = 0; place < _providers.Count; place++)
         {
@@ -282,76 +278,38 @@ public sealed class CleanupPlanner
         RunActivity? follows = null,
         CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(providers);
+        var ready = await PlanUntilReadyAsync(providers, keep, status, found, timed, follows, ct).ConfigureAwait(false);
 
-        // Every offset is from here, so what the pass does before the first slot is part of what the first
-        // provider's start says it waited for.
-        var clock = new PassClock(_time);
+        return await ready.Whole.ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Preview <paramref name="providers"/> as <see cref="PlanAsync"/> does, and return once the page can be
+    /// used: every row has landed but those waiting on a long answer (<see cref="IAwaitsLongAnswer"/>), and
+    /// <paramref name="found"/> has been told of each of those that it waits. It is told again when such a
+    /// row lands, or when the pass ends first. A pass with no row still to land is returned whole.
+    ///
+    /// <para>What fails or is cancelled before then is thrown here, and after then is
+    /// <see cref="ReadyPass.Whole"/>'s.</para>
+    /// </summary>
+    /// <param name="ct">Ends the pass, the rows still to land included.</param>
+    public async Task<ReadyPass> PlanUntilReadyAsync(
+        IReadOnlyList<ICleanupProvider> providers,
+        MinimumAge keep = default,
+        IProgress<string>? status = null,
+        IProgress<Finding>? found = null,
+        IProgress<ProviderPlanTime>? timed = null,
+        RunActivity? follows = null,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(providers);
 
         // Every row that registers a virtual machine's storage is read for every pass, a re-plan of a
         // few rows included: the refusal is the run's, and a re-planned row whose location holds a
         // disk must be held to it whether or not the report's own row is planned again.
-        var registrars = RegistrarsAmong(providers);
-
-        // Every provider drops its cached view of the machine before any of them plans. Doing
-        // this up front rather than per-provider matters: the providers share collaborators by
-        // default, so invalidating inside the loop would throw away the snapshot the previous
-        // provider just paid for.
-        foreach (var provider in providers.Union(registrars))
-        {
-            provider.InvalidateCaches();
-        }
-
-        _declarations?.Invalidate();
-
-        // What the providers build for the pass is kept for exactly its length. A volume index is
-        // over a hundred megabytes on a system volume, nothing reads it once the pass is over, and
-        // the next pass drops it before it plans, so keeping it while the app sits idle buys nothing.
-        var holds = new List<PassHold>(providers.Count);
-
-        // What a provider starts at the top of the pass, and the reading of the registered storage, end
-        // with it, however it ends: a pass that fails or is cancelled must not leave a tool running beside
-        // the next pass's own.
-        using var start = new PassStart(PassStart.ToolsAtOnce, ct) { Follows = follows };
-
-        try
-        {
-            foreach (var provider in providers)
-            {
-                holds.Add(provider.HoldCaches());
-            }
-
-            // After the rows dropped the reading they share, so this one is of the machine as the pass
-            // finds it. Without a place, because it waits on the kernel rather than an interpreter. Not
-            // awaited here: the rows ask the inspector for it, and the pass's end waits for it.
-            if (_liveTrees is { } liveTrees)
-            {
-                _ = start.Begin(liveTrees.ReadingAsync);
-            }
-
-            // Before any slot is handed out, so a slow answer a row near the end of the list waits on
-            // runs while the rows ahead of it plan, rather than starting only when its turn comes.
-            foreach (var provider in providers)
-            {
-                start.Begin(provider);
-            }
-
-            // The account's folders are followed to their mounts once for the pass.
-            var terms = new PassTerms(registrars, AnotherAccountPlan.For(_account, _volumes), keep);
-
-            using var pass = new PlanningPass(providers, terms, _volumes, _time, clock, start, ct);
-            return await pass.RunAsync(status, found, timed).ConfigureAwait(false);
-        }
-        finally
-        {
-            // Before the holds end, because what was started may still be reading what they keep.
-            await start.EndAsync().ConfigureAwait(false);
-
-            foreach (var hold in holds)
-            {
-                hold.Dispose();
-            }
-        }
+        return await _passes
+            .StartAsync(providers, RegistrarsAmong(providers), keep, status, new RowReports(providers.Count, found, timed), follows, ct)
+            .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -394,6 +352,11 @@ public sealed class CleanupPlanner
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(selected);
+
+        // Before the first deletion. An analysis of the component store is worth nothing once the clean has
+        // changed the store, and it keeps Windows' servicing stack busy under the steps that need it still.
+        // So a clean never runs beside one, and a row that had no answer is planned again after the clean.
+        await _passes.EndLandingAsync().ConfigureAwait(false);
 
         confirmations ??= [];
         reporters ??= CleanReporters.None;

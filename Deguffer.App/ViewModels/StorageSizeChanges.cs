@@ -64,6 +64,14 @@ public sealed class StorageSizeChanges
         _before = await Task.Run(_history.Latest, ct);
     }
 
+    /// <summary>What <paramref name="row"/>'s provider had at the scan before, or zero where none is kept.</summary>
+    public long Before(FindingViewModel row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        return _before.TryGetValue(row.Finding.Provider.Id, out var then) ? then.Bytes : 0;
+    }
+
     /// <summary>State <paramref name="row"/>'s change since the scan before, as its finding lands.</summary>
     public void Show(FindingViewModel row)
     {
