@@ -183,7 +183,7 @@ public sealed class LateRowsTests : IDisposable
         Assert.All(_store, row =>
         {
             Assert.Equal(FindingStatus.NotExamined, Last(row).ToStatus(isElevated: true));
-            Assert.True(Assert.Single(results, result => result.ProviderId == row.Id).Verification.Passed);
+            Assert.True(Assert.Single(results, result => result.ProviderId == row.Id).Verification!.Passed);
         });
     }
 
@@ -198,7 +198,7 @@ public sealed class LateRowsTests : IDisposable
 
         var results = await CleanAsync(planner, cache).WaitAsync(Deadline, Ct);
 
-        Assert.All(_store, row => Assert.False(Assert.Single(results, result => result.ProviderId == row.Id).Verification.Passed));
+        Assert.All(_store, row => Assert.False(Assert.Single(results, result => result.ProviderId == row.Id).Verification!.Passed));
     }
 
     /// <summary>
@@ -222,6 +222,37 @@ public sealed class LateRowsTests : IDisposable
         await CleanAsync(planner, held).WaitAsync(Deadline, Ct);
 
         Assert.Equal(updating, Directory.Exists(folder));
+    }
+
+    /// <summary>
+    /// Windows keeps the servicing stack running for minutes after DISM exits. A step the update hold governs
+    /// deletes nothing while that stack runs, in a clean that ended the analysis, and runs once it stops.
+    /// </summary>
+    [Fact]
+    public async Task AStepTheUpdateHoldGovernsWaitsForTheStackTheEndedAnalysisWoke()
+    {
+        var folder = Path.Combine(_temp.Path, "leftover");
+        _temp.CreateFile(16, "leftover", "entry.bin");
+        var time = new ManualTimeProvider();
+        var held = new HeldStepProvider(_environment, _servicing, _inspector, folder, time);
+        var planner = new CleanupPlanner([.. _store, held]);
+        await ReadyAsync(planner);
+        _inspector.WithRunning("TrustedInstaller", DateTimeOffset.UtcNow).WithRunning("TiWorker", DateTimeOffset.UtcNow);
+
+        var clean = CleanAsync(planner, held);
+        await time.WhenWaitingAsync(Deadline);
+
+        Assert.Equal(0, _dism.Running);
+        Assert.False(clean.IsCompleted);
+        Assert.True(Directory.Exists(folder));
+
+        _inspector.WithoutRunning("TiWorker").WithoutRunning("TrustedInstaller");
+        time.Advance(TimeSpan.FromSeconds(2));
+        var results = await clean.WaitAsync(Deadline, Ct);
+
+        Assert.False(Directory.Exists(folder));
+        Assert.True(Directory.Exists(_winSxS));
+        Assert.All(results, result => Assert.True(result.Verification!.Passed));
     }
 
     /// <summary>
@@ -317,6 +348,23 @@ public sealed class LateRowsTests : IDisposable
         Assert.Equal([cache], UnansweredRows.JoinedTo([cache], [Last(cache)]));
     }
 
+    /// <summary>
+    /// The store's two rows share one analysis. Where one landed and the pass ended before the other did,
+    /// both are asked again, so the page never shows two readings of one store. Where both landed, neither is.
+    /// </summary>
+    [Fact]
+    public async Task ARowThatLandedJustBeforeTheOtherStoppedIsAskedAgainWithIt()
+    {
+        var cache = Cache();
+        var pass = await ReadyAsync(new CleanupPlanner([.. _store, cache]));
+        var waiting = Last(_store[1]);
+        _dism.Answer();
+        await pass.Whole.WaitAsync(Deadline, Ct);
+
+        Assert.Equal([cache, .. _store], UnansweredRows.JoinedTo([cache], [Last(cache), Last(_store[0]), waiting]));
+        Assert.Equal([cache], UnansweredRows.JoinedTo([cache], [Last(cache), .. _store.Select(Last)]));
+    }
+
     /// <summary>A scan has not measured everything while a row is still to land, and the sentence says so.</summary>
     [Fact]
     public async Task AScanWithRowsStillToLandIsNotWhole()
@@ -376,8 +424,8 @@ public sealed class LateRowsTests : IDisposable
 
     /// <summary>One folder the update hold governs, removed by the real executor on the test's machine.</summary>
     private sealed class HeldStepProvider(
-        IUserEnvironment environment, IWindowsServicing servicing, IProcessInspector inspector, string folder)
-        : CleanupProviderBase(environment, new FakeProcessRunner(), inspector, scanner: null, servicing: servicing)
+        IUserEnvironment environment, IWindowsServicing servicing, IProcessInspector inspector, string folder, TimeProvider? time = null)
+        : CleanupProviderBase(environment, new FakeProcessRunner(), inspector, scanner: null, servicing: servicing, time: time)
     {
         public override string Id => "held";
 

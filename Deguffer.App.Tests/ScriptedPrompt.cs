@@ -22,10 +22,18 @@ internal sealed class ScriptedPrompt : IConfirmationPrompt
     /// <summary>Run as each question is asked, so a test can look at the page while the dialog would be open.</summary>
     public Action? WhileAsking { get; set; }
 
-    public Task<IReadOnlyList<CleanConfirmationReply>?> AskAsync(CleanConfirmation confirmation, CancellationToken ct = default)
+    /// <summary>Awaited as each question is asked, with the page's thread free: what lands while the dialog is open.</summary>
+    public Func<Task>? BeforeAnswering { get; set; }
+
+    public async Task<IReadOnlyList<CleanConfirmationReply>?> AskAsync(CleanConfirmation confirmation, CancellationToken ct = default)
     {
         Asked.Add(confirmation);
         WhileAsking?.Invoke();
+
+        if (BeforeAnswering is { } waiting)
+        {
+            await waiting();
+        }
 
         if (Cancels)
         {
@@ -43,6 +51,6 @@ internal sealed class ScriptedPrompt : IConfirmationPrompt
             ]
             : null;
 
-        return Task.FromResult(replies);
+        return replies;
     }
 }

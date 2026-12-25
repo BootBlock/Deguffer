@@ -14,6 +14,8 @@ public sealed class CleanViewModelLateRowsTests
 {
     private const long Large = 64 * 1024;
 
+    private static readonly TimeSpan Deadline = TimeSpan.FromSeconds(10);
+
     private readonly TaskCompletionSource _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly FakeCleanupProvider _cache = new("cache");
     private readonly FakeCleanupProvider _late = new("late", SafetyTier.RegenerableWithCost) { AwaitsLongAnswer = true };
@@ -31,13 +33,21 @@ public sealed class CleanViewModelLateRowsTests
         return page;
     }
 
+    /// <summary>
+    /// Scan, and fail where the command does not return: every test here answers the late row only after
+    /// it, so a page that waited for that row would otherwise hold the test for good.
+    /// </summary>
+    private static Task ScanAsync(StoragePage page) => page.ViewModel.PreviewCommand.ExecuteAsync(null).WaitAsync(Deadline);
+
+    private static Task CleanAsync(StoragePage page) => page.ViewModel.CleanCommand.ExecuteAsync(null).WaitAsync(Deadline);
+
     /// <summary>The scan's command returns with the row still waiting. Clean is on, and the row can not be ticked.</summary>
     [Fact]
     public void CleanIsOnWhileALateRowWaits() => UiThread.Run(async () =>
     {
         using var page = Page();
 
-        await page.ViewModel.PreviewCommand.ExecuteAsync(null);
+        await ScanAsync(page);
 
         Assert.True(page.ViewModel.CanClean);
         Assert.False(page.ViewModel.IsBusy);
@@ -54,7 +64,7 @@ public sealed class CleanViewModelLateRowsTests
     public void TheLateRowLandsWhereItStands() => UiThread.Run(async () =>
     {
         using var page = Page();
-        await page.ViewModel.PreviewCommand.ExecuteAsync(null);
+        await ScanAsync(page);
         FindingViewModel[] before = [.. page.ViewModel.Findings];
 
         _answer.SetResult();
@@ -80,11 +90,11 @@ public sealed class CleanViewModelLateRowsTests
         using var page = Page();
         _late.AwaitsLongAnswer = false;
         _answer.SetResult();
-        await page.ViewModel.PreviewCommand.ExecuteAsync(null);
+        await ScanAsync(page);
         _late.AwaitsLongAnswer = true;
         _late.AwaitWhilePlanning = ct => Task.Delay(Timeout.Infinite, ct);
 
-        await page.ViewModel.PreviewCommand.ExecuteAsync(null);
+        await ScanAsync(page);
 
         Assert.Equal(["late", "cache"], page.ViewModel.Findings.Select(row => row.Finding.Provider.Id));
         Assert.Equal(FindingStatus.StillAnalysing, page.Row("late").Status);
@@ -99,11 +109,11 @@ public sealed class CleanViewModelLateRowsTests
     {
         using var page = Page();
         var store = ((DeleteDirectoryStep)_late.Steps[0]).Path;
-        await page.ViewModel.PreviewCommand.ExecuteAsync(null);
+        await ScanAsync(page);
         var asked = _late.PlanCount;
         _cache.AfterCleaning = () => _cache.Steps = [];
 
-        await page.ViewModel.CleanCommand.ExecuteAsync(null);
+        await CleanAsync(page);
 
         Assert.Single(Assert.Single(_cache.Executed).Steps);
         Assert.Empty(Assert.Single(_late.Executed).Steps);
@@ -115,6 +125,95 @@ public sealed class CleanViewModelLateRowsTests
 
         _answer.SetResult();
         await Eventually.HoldsAsync(() => page.Row("late").Status == FindingStatus.ReadyToClean, "the late row landed after the clean");
+    });
+
+    /// <summary>
+    /// A late row that lands while the clean's question is open is as if it had landed before Clean was
+    /// pressed: it keeps the tick it had, and the clean takes only what the question named.
+    /// </summary>
+    [Fact]
+    public void ARowThatLandsWhileTheQuestionIsOpenIsNotCleaned() => UiThread.Run(async () =>
+    {
+        using var page = Page();
+        var store = ((DeleteDirectoryStep)_late.Steps[0]).Path;
+        page.ViewModel.ConfirmBeforeCleaning = true;
+        await ScanAsync(page);
+        var asked = _late.PlanCount;
+        page.Prompt.BeforeAnswering = async () =>
+        {
+            _answer.SetResult();
+            await Eventually.HoldsAsync(() => page.Row("late").Status == FindingStatus.ReadyToClean, "the late row landed");
+            page.Row("late").SetTicked(true);
+        };
+        _cache.AfterCleaning = () => _cache.Steps = [];
+
+        await CleanAsync(page);
+
+        Assert.Equal(["cache"], Assert.Single(page.Prompt.Asked).Items.Select(item => item.ProviderId));
+        Assert.Single(Assert.Single(_cache.Executed).Steps);
+        Assert.Empty(_late.Executed);
+        Assert.True(Directory.Exists(store));
+        Assert.Equal(asked, _late.PlanCount);
+        Assert.Equal(FindingStatus.ReadyToClean, page.Row("late").Status);
+        Assert.True(page.ViewModel.CanClean);
+    });
+
+    /// <summary>
+    /// A late row whose answer comes at the moment the clean ends its pass has landed: it keeps what it
+    /// found and is not asked again, nothing of it is removed, and its folder is still proved standing.
+    /// </summary>
+    [Fact]
+    public void ARowThatLandsAsTheCleanEndsItsPassHasLanded() => UiThread.Run(async () =>
+    {
+        using var page = Page();
+        var store = ((DeleteDirectoryStep)_late.Steps[0]).Path;
+        _late.AwaitWhilePlanning = async ct =>
+        {
+            await using var _ = ct.Register(() => _answer.TrySetResult());
+            await _answer.Task;
+        };
+        await ScanAsync(page);
+        _cache.AfterCleaning = () => _cache.Steps = [];
+
+        await CleanAsync(page);
+
+        Assert.Equal(1, _late.PlanCount);
+        Assert.Equal(FindingStatus.ReadyToClean, page.Row("late").Status);
+        Assert.Single(page.Row("late").Steps);
+        Assert.Empty(Assert.Single(_late.Executed).Steps);
+        Assert.True(Directory.Exists(store));
+        Assert.True(Directory.Exists(page.ToolRoot));
+        Assert.NotNull(page.PlanTimes.MedianOf("late", elevated: false));
+        Assert.Equal(Large, Assert.Single(page.Sizes.Of("late")).Bytes);
+        Assert.True(page.ViewModel.HasPreview);
+    });
+
+    /// <summary>
+    /// A scan held by a row whose answer never comes ends when the user cancels it, whether or not the row
+    /// said that it might wait.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AScanThatNoAnswerComesToCanBeCancelled(bool declared) => UiThread.Run(async () =>
+    {
+        using var page = Page();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _late.AwaitsLongAnswer = declared;
+        _cache.AwaitWhilePlanning = ct =>
+        {
+            started.TrySetResult();
+            return Task.Delay(Timeout.Infinite, ct);
+        };
+
+        var scan = ScanAsync(page);
+        await started.Task.WaitAsync(Deadline);
+        page.ViewModel.CancelCommand.Execute(null);
+        await scan;
+
+        Assert.False(page.ViewModel.IsBusy);
+        Assert.False(page.ViewModel.HasPreview);
+        Assert.Equal("Scan cancelled. Nothing was changed.", page.ViewModel.Status);
     });
 
     /// <summary>A scan started meanwhile ends the wait first, so the location is never asked twice at once, and lists each row once.</summary>
@@ -136,9 +235,9 @@ public sealed class CleanViewModelLateRowsTests
                 Interlocked.Decrement(ref waiting);
             }
         };
-        await page.ViewModel.PreviewCommand.ExecuteAsync(null);
+        await ScanAsync(page);
 
-        await page.ViewModel.PreviewCommand.ExecuteAsync(null);
+        await ScanAsync(page);
 
         Assert.Equal(2, _late.PlanCount);
         Assert.Equal(1, most);
@@ -152,7 +251,7 @@ public sealed class CleanViewModelLateRowsTests
     {
         using var page = Page();
         _late.PlanFailure = new IOException("The device is not ready.");
-        await page.ViewModel.PreviewCommand.ExecuteAsync(null);
+        await ScanAsync(page);
 
         _answer.SetResult();
         await Eventually.HoldsAsync(() => page.ViewModel.StatusSeverity == Microsoft.UI.Xaml.Controls.InfoBarSeverity.Error, "the bar said that the row failed");
@@ -169,7 +268,7 @@ public sealed class CleanViewModelLateRowsTests
     {
         using var page = Page();
         var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await page.ViewModel.PreviewCommand.ExecuteAsync(null);
+        await ScanAsync(page);
         _late.AwaitWhilePlanning = async ct =>
         {
             await using var _ = ct.Register(() => stopped.TrySetResult());
@@ -184,7 +283,7 @@ public sealed class CleanViewModelLateRowsTests
             return true;
         };
 
-        await page.ViewModel.CleanCommand.ExecuteAsync(null);
+        await CleanAsync(page);
 
         await stopped.Task.WaitAsync(TimeSpan.FromSeconds(10));
     });
