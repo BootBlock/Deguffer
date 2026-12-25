@@ -22,7 +22,8 @@ purpose, which is what Deguffer clears away.
 
 This page describes the newest code on the `main` branch, which can be ahead of the version that you
 download. The [releases page](https://github.com/BootBlock/Deguffer/releases) has the newest release at
-the top. To read the description of one version, select its tag there and open the `README.md` file.
+the top. Each version has a tag, and the `README.md` file at that tag
+describes that version.
 
 Deguffer is free and open source under the MIT licence.
 
@@ -39,7 +40,7 @@ SSE4.2 and POPCNT, which every processor that Windows 11 supports has.
 1. Open the [releases page](https://github.com/BootBlock/Deguffer/releases).
 2. Download the zip for your processor. Most PCs need `win-x64`. Use `win-arm64` on an ARM processor,
    and `win-x86` only on 32-bit Windows.
-3. Extract the zip and run `Deguffer.App.exe`. There is nothing to install.
+3. Extract the zip. Then run `Deguffer.App.exe`. There is nothing to install.
 
 You can also [build it from source](#building).
 
@@ -51,8 +52,8 @@ with the checksum in the `SHA256SUMS.txt` file of the release before you run it.
 
 - **"Windows protected your PC".** Microsoft Defender SmartScreen can show this warning, because it does
   not know the file. If the checksum is correct and you trust the download, you can select
-  **Run anyway**. If you do not see that choice, select **More info** and look for it there. An
-  organisation can remove the choice from its computers.
+  **Run anyway**. If you do not see that choice, it can be behind **More info**. An organisation
+  can remove the choice from its computers.
 - **Smart App Control blocks Deguffer.** Smart App Control is a feature of Windows 11. When it is on, it
   can block a program that is not signed, and Windows has
   [no way to allow one program](https://support.microsoft.com/en-us/windows/smart-app-control-frequently-asked-questions-285ea03d-fa88-4d56-882e-6698afdb7003).

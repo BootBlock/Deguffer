@@ -64,7 +64,7 @@ $text = @"
 > [!WARNING]
 > Deguffer deletes files and folders, and a removal may not be reversible. Read the [disclaimer]($guide) and back up anything you cannot afford to lose before you use it.
 
-Download the zip for your processor, extract it, and run ``Deguffer.App.exe``. Deguffer needs no installation and includes its own .NET runtime. It runs on Windows 10 (version 1809 or later) and Windows 11. An Intel or AMD processor must have SSE4.2 and POPCNT.
+Download the zip for your processor. Extract it. Then run ``Deguffer.App.exe``. Deguffer needs no installation and includes its own .NET runtime. It runs on Windows 10 (version 1809 or later) and Windows 11. An Intel or AMD processor must have SSE4.2 and POPCNT.
 
 Most Windows PCs need ``win-x64``. Choose ``win-arm64`` for an ARM processor, and ``win-x86`` only for 32-bit Windows.
 
