@@ -15,12 +15,19 @@ public sealed class DispatcherFaultsTests : IDisposable
     private readonly TempDirectory _temp = new();
     private readonly CrashLog _faults;
 
+    /// <summary>Its own, because the other tests' work would decide when a timer on the compositor's thread ticks.</summary>
+    private readonly DispatcherThread _thread = new();
+
     public DispatcherFaultsTests()
     {
         _faults = new CrashLog(new FakeUserEnvironment(_temp.Path));
     }
 
-    public void Dispose() => _temp.Dispose();
+    public void Dispose()
+    {
+        _thread.Dispose();
+        _temp.Dispose();
+    }
 
     private string Logged() => File.Exists(_faults.FilePath) ? File.ReadAllText(_faults.FilePath) : string.Empty;
 
@@ -75,7 +82,7 @@ public sealed class DispatcherFaultsTests : IDisposable
     {
         // The timer is a native object that holds its handler as a root the collector cannot see past,
         // so a handler that reached the owner kept it for the life of the process (#737).
-        var (timer, owner) = CompositionThread.Run(GuardedTimer);
+        var (timer, owner) = _thread.Run(GuardedTimer);
 
         Assert.True(Collector.Reclaims(owner));
         GC.KeepAlive(timer);
@@ -84,17 +91,17 @@ public sealed class DispatcherFaultsTests : IDisposable
     [Fact]
     public async Task ATickThatFindsItsOwnerGoneStopsTheTimer()
     {
-        var (timer, owner) = CompositionThread.Run(GuardedTimer);
+        var (timer, owner) = _thread.Run(GuardedTimer);
 
         Assert.True(Collector.Reclaims(owner));
 
-        CompositionThread.Run(() =>
+        _thread.Run(() =>
         {
             timer.Start();
             return true;
         });
 
-        await Eventually.HoldsAsync(() => !CompositionThread.Run(() => timer.IsRunning), "the timer stopped");
+        await Eventually.HoldsAsync(() => !_thread.Run(() => timer.IsRunning), "the timer stopped");
     }
 
     [Fact]
@@ -102,8 +109,8 @@ public sealed class DispatcherFaultsTests : IDisposable
     {
         var ticks = 0;
 
-        var refused = CompositionThread.Run(() => Record.Exception(() =>
-            CompositionThread.Queue.CreateTimer().TickGuarded(new Owner(), _ => ticks++)));
+        var refused = _thread.Run(() => Record.Exception(() =>
+            _thread.Queue.CreateTimer().TickGuarded(new Owner(), _ => ticks++)));
 
         Assert.IsType<ArgumentException>(refused);
     }
@@ -113,9 +120,9 @@ public sealed class DispatcherFaultsTests : IDisposable
     /// own stack holds the owner.
     /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static (Microsoft.UI.Dispatching.DispatcherQueueTimer Timer, WeakReference Owner) GuardedTimer()
+    private (Microsoft.UI.Dispatching.DispatcherQueueTimer Timer, WeakReference Owner) GuardedTimer()
     {
-        var timer = CompositionThread.Queue.CreateTimer();
+        var timer = _thread.Queue.CreateTimer();
         var owner = new Owner();
 
         timer.Interval = TimeSpan.FromMilliseconds(1);

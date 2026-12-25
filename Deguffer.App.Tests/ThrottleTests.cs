@@ -7,12 +7,14 @@ namespace Deguffer.App.Tests;
 /// the field asks again whether it is covered once for the burst, not once for each move, and never
 /// misses the last.
 /// </summary>
-public sealed class ThrottleTests
+public sealed class ThrottleTests : IDisposable
 {
     private static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(40);
 
-    /// <summary>Long enough after the interval that a second run, were one coming, would have come.</summary>
-    private static readonly TimeSpan Quiet = TimeSpan.FromMilliseconds(300);
+    /// <summary>Its own, because the other tests' work would decide when a timer on the compositor's thread runs.</summary>
+    private readonly DispatcherThread _thread = new();
+
+    public void Dispose() => _thread.Dispose();
 
     [Fact]
     public async Task ABurstOfPokesRunsOnce()
@@ -23,7 +25,7 @@ public sealed class ThrottleTests
         Poke(throttle, times: 50);
 
         await Eventually.HoldsAsync(() => Volatile.Read(ref runs) == 1, "the burst ran");
-        await Task.Delay(Quiet, TestContext.Current.CancellationToken);
+        await AnyRunStillToComeAsync();
 
         Assert.Equal(1, Volatile.Read(ref runs));
         GC.KeepAlive(throttle);
@@ -68,30 +70,47 @@ public sealed class ThrottleTests
         GC.KeepAlive(throttle);
     }
 
-    /// <summary>A field unloaded calls off the run it asked for.</summary>
+    /// <summary>
+    /// A field unloaded calls off the run it asked for. Poked and stopped in one piece of work, because the
+    /// run cannot come between the two there, however long the thread is kept from its next piece.
+    /// </summary>
     [Fact]
     public async Task AStoppedThrottleDoesNotRun()
     {
         var runs = 0;
         var throttle = Make(() => Interlocked.Increment(ref runs));
 
-        Poke(throttle, times: 1);
-        CompositionThread.Run(() =>
+        _thread.Run(() =>
         {
+            throttle.Poke();
             throttle.Stop();
             return true;
         });
-        await Task.Delay(Quiet, TestContext.Current.CancellationToken);
+        await AnyRunStillToComeAsync();
 
         Assert.Equal(0, Volatile.Read(ref runs));
         GC.KeepAlive(throttle);
     }
 
-    private static Throttle Make(Action action) =>
-        CompositionThread.Run(() => new Throttle(CompositionThread.Queue, Interval, action));
+    /// <summary>
+    /// Wait until a run on its way when this is called has come: a throttle of twice the interval, poked now, is
+    /// due after it on the same thread. A wait of a fixed time could end before a late run.
+    /// </summary>
+    private async Task AnyRunStillToComeAsync()
+    {
+        var came = 0;
+        var later = _thread.Run(() => new Throttle(_thread.Queue, Interval * 2, () => Interlocked.Increment(ref came)));
 
-    private static void Poke(Throttle throttle, int times) =>
-        CompositionThread.Run(() =>
+        Poke(later, times: 1);
+        await Eventually.HoldsAsync(() => Volatile.Read(ref came) == 1, "the later throttle ran");
+        GC.KeepAlive(later);
+    }
+
+    private Throttle Make(Action action) =>
+        _thread.Run(() => new Throttle(_thread.Queue, Interval, action));
+
+    private void Poke(Throttle throttle, int times) =>
+        _thread.Run(() =>
         {
             for (var i = 0; i < times; i++)
             {
