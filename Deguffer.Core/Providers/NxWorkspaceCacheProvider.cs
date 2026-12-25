@@ -49,7 +49,8 @@ public sealed class NxWorkspaceCacheProvider : CleanupProviderBase
         IProcessRunner? runner = null,
         IProcessInspector? inspector = null,
         IDirectoryScanner? scanner = null,
-        IVolumeInventory? volumes = null)
+        IVolumeInventory? volumes = null,
+        TrackedFileCheck? tracked = null)
         : base(
             environment ?? UserEnvironment.Current,
             runner ?? ProcessRunner.Default,
@@ -63,7 +64,7 @@ public sealed class NxWorkspaceCacheProvider : CleanupProviderBase
         _liveTrees = liveTrees ?? LiveTreeInspector.Default;
         _discovery = discovery ?? new SourceDirectoryDiscovery(Scanner, Volumes);
         _discovery.Include(DirectoryNames);
-        _tracked = new TrackedFileCheck(Environment, Runner);
+        _tracked = tracked ?? new TrackedFileCheck(Environment, Runner);
     }
 
     public override string Id => "nx-workspace-cache";
@@ -105,6 +106,7 @@ public sealed class NxWorkspaceCacheProvider : CleanupProviderBase
 
         _liveTrees.Invalidate();
         _discovery.Invalidate();
+        _tracked.Invalidate();
 
         // Re-read on the next pass, so a root added in Settings is picked up without a restart.
         _approved.Forget();
@@ -201,20 +203,18 @@ public sealed class NxWorkspaceCacheProvider : CleanupProviderBase
 
         // Nx ignores its cache in every workspace it creates, so a cache git tracks a file in is
         // somebody's fixture. Asked of the cache, never the folder: the Nx wrapper's files beside it are
-        // committed on purpose.
-        var git = await _tracked.FindTrackedAsync([.. recognised.Select(folder => folder.Cache)], ct).ConfigureAwait(false);
-
-        foreach (var overruled in recognised.Where(folder => git.Tracked.Contains(folder.Cache) || git.Unanswered.Contains(folder.Cache)).ToList())
-        {
-            recognised.Remove(overruled);
-            declined.Add(overruled.Cache);
-        }
-
-        var live = await LiveTreeVeto.ApplyAsync(
-            _liveTrees,
-            [.. recognised.Select(folder => new RecognisedBuildDirectory(folder.Path, folder.Workspace))],
-            Questions,
+        // committed on purpose. The veto asks about the folder.
+        var (git, overruled, live) = await SourceTreeOpinions.AskAsync(
+            _tracked,
+            [.. recognised.Select(folder => (folder.Path, folder.Cache))],
+            () => LiveTreeVeto.ApplyAsync(
+                _liveTrees,
+                [.. recognised.Select(folder => new RecognisedBuildDirectory(folder.Path, folder.Workspace))],
+                Questions,
+                ct),
             ct).ConfigureAwait(false);
+
+        declined.AddRange(overruled);
 
         var cleared = live.Cleared.ToDictionary(c => c.Path, StringComparer.OrdinalIgnoreCase);
         var examined = recognised.Where(folder => cleared.ContainsKey(folder.Path)).ToList();

@@ -102,6 +102,11 @@ public sealed class FakeLiveTreeInspector : ILiveTreeInspector
     /// <summary>What the provider asked about, so a test can assert the project folder was passed.</summary>
     public IReadOnlyList<LiveTreeQuery> Asked { get; private set; } = [];
 
+    /// <summary>Completes once <see cref="FindLiveAsync"/> is asked, so a test can keep other work open until then.</summary>
+    public Task FirstAsked => _firstAsked.Task;
+
+    private readonly TaskCompletionSource _firstAsked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     /// <summary>
     /// Pretend a program is running from <paramref name="executable"/>, working in
     /// <paramref name="workingDirectory"/>, or both.
@@ -165,6 +170,7 @@ public sealed class FakeLiveTreeInspector : ILiveTreeInspector
     public Task<LiveTreeFindings> FindLiveAsync(IReadOnlyList<LiveTreeQuery> candidates, CancellationToken ct = default)
     {
         Asked = candidates;
+        _firstAsked.TrySetResult();
 
         var (table, match) = Snapshot();
         var unknown = new List<string>();

@@ -10,7 +10,7 @@ namespace Deguffer.Core.Providers;
 internal static class GitDirectory
 {
     /// <summary>
-    /// The most a <c>.git</c> file may hold. It is one path, and Windows' own longest is 32,767 characters.
+    /// The most a file that names a folder may hold. It is one path, and Windows' own longest is 32,767 characters.
     /// </summary>
     private const int LongestLinkFile = 128 * 1024;
 
@@ -29,10 +29,14 @@ internal static class GitDirectory
             return null;
         }
 
-        return isDirectory is true ? entry : NamedBy(entry, root);
+        return isDirectory is true ? entry : NamedBy(entry, LinkPrefix, root);
     }
 
-    private static string? NamedBy(string file, string root)
+    /// <summary>
+    /// The folder the one-line file at <paramref name="file"/> names after <paramref name="prefix"/>, relative
+    /// to <paramref name="from"/> as git takes it, or null where it does not read as one.
+    /// </summary>
+    public static string? NamedBy(string file, string prefix, string from)
     {
         if (BoundedFile.Read(file, LongestLinkFile) is not { } content)
         {
@@ -43,8 +47,8 @@ internal static class GitDirectory
         {
             var text = BoundedFile.StrictUtf8.GetString(content.Span).TrimEnd('\r', '\n');
 
-            return text.StartsWith(LinkPrefix, StringComparison.Ordinal) && text.Length > LinkPrefix.Length
-                ? Resolved(text[LinkPrefix.Length..], root)
+            return text.StartsWith(prefix, StringComparison.Ordinal) && text.Length > prefix.Length
+                ? Resolved(text[prefix.Length..], from)
                 : null;
         }
         catch (DecoderFallbackException)
@@ -55,17 +59,17 @@ internal static class GitDirectory
     }
 
     /// <summary>
-    /// A relative path is taken from where <paramref name="root"/> leads, as git takes it. From the spelling
+    /// A relative path is taken from where <paramref name="from"/> leads, as git takes it. From the spelling
     /// of a junction or a substituted drive, its <c>..</c> would name the folder around the link instead.
     /// </summary>
-    private static string? Resolved(string named, string root)
+    private static string? Resolved(string named, string from)
     {
         if (Path.IsPathFullyQualified(named))
         {
             return LongPath.Configured(named);
         }
 
-        return FileInformation.Default.FinalPath(root) is { } place
+        return FileInformation.Default.FinalPath(from) is { } place
             ? LongPath.Configured(Path.Combine(place, named))
             : null;
     }

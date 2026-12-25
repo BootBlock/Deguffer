@@ -299,6 +299,7 @@ public sealed class ProviderInvalidationTests : IDisposable
         : parameter == typeof(SourceDirectoryDiscovery)
             ? new SourceDirectoryDiscovery(new FakeDirectoryScanner(), new FakeVolumeInventory())
         : parameter == typeof(ILiveTreeInspector) ? FakeLiveTreeInspector.NothingLive
+        : parameter == typeof(TrackedFileCheck) ? new TrackedFileCheck(_environment, new FakeProcessRunner())
         : parameter == typeof(ProtectionScope) ? ProtectionScope.Everything
         : parameter == typeof(ClaudeCodeTranscriptAnswers) ? new ClaudeCodeTranscriptAnswers(ClaudeCodeTranscriptReader.Default)
         : parameter == typeof(SquirrelDiscovery) ? new SquirrelDiscovery(_environment)

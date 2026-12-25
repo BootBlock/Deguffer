@@ -46,7 +46,8 @@ public abstract class BuildDirectoryProvider : CleanupProviderBase
         IProcessRunner? runner = null,
         IProcessInspector? inspector = null,
         IDirectoryScanner? scanner = null,
-        IVolumeInventory? volumes = null)
+        IVolumeInventory? volumes = null,
+        TrackedFileCheck? tracked = null)
         : base(
             environment ?? UserEnvironment.Current,
             runner ?? ProcessRunner.Default,
@@ -66,7 +67,7 @@ public abstract class BuildDirectoryProvider : CleanupProviderBase
         // shared one ends up holding the union of what every provider looks for.
         _discovery = discovery ?? new SourceDirectoryDiscovery(Scanner, Volumes);
         _discovery.Include(Kind.DirectoryNames);
-        _tracked = new TrackedFileCheck(Environment, Runner);
+        _tracked = tracked ?? new TrackedFileCheck(Environment, Runner);
     }
 
     /// <summary>What proves a candidate directory is this toolchain's (§5.2).</summary>
@@ -102,6 +103,7 @@ public abstract class BuildDirectoryProvider : CleanupProviderBase
 
         LiveTrees.Invalidate();
         _discovery.Invalidate();
+        _tracked.Invalidate();
 
         // Re-read on the next pass, so a root added in Settings is picked up without a restart.
         _approved.Forget();
@@ -202,12 +204,22 @@ public abstract class BuildDirectoryProvider : CleanupProviderBase
             }
         }
 
+        // Asked after recognition, so both run over the handful recognised rather than every candidate.
+        var opinions = Kind.DeclinesTrackedDirectories
+            ? await SourceTreeOpinions.AskAsync(_tracked, [.. recognised.Select(r => (r.Path, r.Path))], VetoAsync, ct).ConfigureAwait(false)
+            : null;
+        var live = opinions?.Live ?? await VetoAsync().ConfigureAwait(false);
+
+        Task<LiveTreeVetoResult> VetoAsync() => LiveTreeVeto.ApplyAsync(LiveTrees, recognised, Questions, ct);
+
         // Counted before git's second opinion adds to the list, because each reason has its own
         // sentence, as DotNetObjProvider counts them.
         var unrecognised = declined.Count;
-        var git = await SecondOpinionAsync(recognised, declined, ct).ConfigureAwait(false);
 
-        var live = await LiveTreeVeto.ApplyAsync(LiveTrees, recognised, Questions, ct).ConfigureAwait(false);
+        if (opinions is not null)
+        {
+            declined.AddRange(opinions.Overruled);
+        }
 
         var parts = Kind.Parts is { } partsOf
             ? await DiskBoundWork.EachAsync([.. live.Cleared.Select(target => target.Path)], Scanner.Tuning, path => partsOf(path, ct), ct).ConfigureAwait(false)
@@ -238,7 +250,7 @@ public abstract class BuildDirectoryProvider : CleanupProviderBase
                 // its command line can move the log the veto asks about out of the project. Only
                 // where something is offered, as every cache provider says it.
                 [
-                    .. git is null ? [] : TrackedFilePlanNotes.ForGit(git.Tracked.Count, git.Unanswered.Count, git.Unasked.Count),
+                    .. opinions?.Git is { } git ? TrackedFilePlanNotes.ForGit(git.Tracked.Count, git.Unanswered.Count, git.Unasked.Count) : [],
                     .. steps.Count > 0 && BuildRunningProcessNote() is { } running ? [running] : Array.Empty<PlanNote>(),
                     .. unreadableParts.Select(UnreadableRoot.Note),
                 ]),
@@ -294,33 +306,6 @@ public abstract class BuildDirectoryProvider : CleanupProviderBase
         }
 
         return targets;
-    }
-
-    /// <summary>
-    /// Git's opinion on every recognised directory, for a kind that asks for it, with each one git
-    /// reports tracked or could not answer for moved from <paramref name="recognised"/> to
-    /// <paramref name="declined"/>. Null where the kind does not ask. Asked after recognition, so it
-    /// runs over the handful recognised rather than every candidate, and once per repository.
-    /// </summary>
-    private async Task<TrackedFileFindings?> SecondOpinionAsync(
-        List<RecognisedBuildDirectory> recognised,
-        List<string> declined,
-        CancellationToken ct)
-    {
-        if (!Kind.DeclinesTrackedDirectories)
-        {
-            return null;
-        }
-
-        var git = await _tracked.FindTrackedAsync([.. recognised.Select(r => r.Path)], ct).ConfigureAwait(false);
-
-        foreach (var overruled in recognised.Where(r => git.Tracked.Contains(r.Path) || git.Unanswered.Contains(r.Path)).ToList())
-        {
-            recognised.Remove(overruled);
-            declined.Add(overruled.Path);
-        }
-
-        return git;
     }
 
     /// <summary>
