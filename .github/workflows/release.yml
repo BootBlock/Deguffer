@@ -2,6 +2,7 @@ name: Release
 
 # Manual-only: this never runs on push, on a pull request, or on a schedule. Publish a release by
 # opening the repository's "Actions" tab, selecting this workflow, and clicking "Run workflow".
+# docs/releasing.md has the steps that come before it.
 #
 # There is no version box. The version a release carries is the <Version> that
 # Directory.Build.props already declares, because that is the number the build stamps into every
@@ -91,6 +92,14 @@ jobs:
             echo "tag=$tag"
             echo "version=$version"
           } >> "$GITHUB_OUTPUT"
+
+      # A page that names no change tells a user nothing, so a version without notes stops here, before
+      # anything is built or tagged.
+      - name: Check the version has release notes
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.resolve.outputs.version }}
+        run: ./scripts/write-release-text.ps1 -Version $env:VERSION -CheckOnly
 
   # The whole solution built and every test run against exactly the commit being released, on a
   # clean machine whose only state is the checkout. Release, because that is the configuration the
@@ -296,33 +305,15 @@ jobs:
           if [ "$state" = none ]; then
             # The release before this one is the highest tag sorting below it, not the highest other
             # tag. The two differ when this run finishes an older release, and the newer start tag
-            # would leave the notes empty. --refs drops the peeled ^{} entries annotated tags also
-            # publish. sort -V puts v1.0.0-rc.1 after v1.0.0, which at worst shortens the notes.
+            # would give the link to the commits nothing to show. --refs drops the peeled ^{} entries
+            # annotated tags also publish. sort -V puts v1.0.0-rc.1 after v1.0.0, which at worst
+            # shortens that list.
             remote_tags="$(git ls-remote --tags --refs origin 'refs/tags/v*' | awk '{print $2}' | sed 's#refs/tags/##')"
             previous="$({ echo "$remote_tags"; echo "$TAG"; } | sort -V -u | awk -v tag="$TAG" '$0 == tag { print prev; exit } { prev = $0 }')"
 
-            notes_args=(-f "tag_name=$TAG")
-            if [ -n "$previous" ]; then
-              notes_args+=(-f "previous_tag_name=$previous")
-            fi
-            gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" "${notes_args[@]}" --jq .body > "$RUNNER_TEMP/notes.md"
-
-            {
-              echo "> [!WARNING]"
-              echo "> Deguffer deletes files and folders, and a removal may not be reversible. Read the [disclaimer](https://github.com/$GITHUB_REPOSITORY#readme) and back up anything you cannot afford to lose before you use it."
-              echo
-              echo "Download the zip for your processor, extract it, and run \`Deguffer.App.exe\`. Deguffer needs no installation and includes its own .NET runtime. It runs on Windows 10 (version 1809 or later) and Windows 11. An Intel or AMD processor must have SSE4.2 and POPCNT."
-              echo
-              echo "Most Windows PCs need \`win-x64\`. Choose \`win-arm64\` for an ARM processor, and \`win-x86\` only for 32-bit Windows."
-              echo
-              echo "The files are not code-signed, so Windows SmartScreen may warn you the first time you run Deguffer. \`SHA256SUMS.txt\` lists each zip's SHA-256 checksum."
-              echo
-              echo "The MIT licence covers the code of Deguffer. The files of the Windows App SDK, Windows ML, Win2D and the Windows SDK are used under the Microsoft terms in the package. \`THIRD-PARTY-NOTICES.txt\` in the package has the licence of each component."
-              echo
-              echo "Built from commit $(git rev-parse HEAD) by run $GITHUB_RUN_ID."
-              echo
-              cat "$RUNNER_TEMP/notes.md"
-            } > "$RUNNER_TEMP/body.md"
+            pwsh -NoProfile -File scripts/write-release-text.ps1 -Version "$VERSION" \
+              -Repository "$GITHUB_REPOSITORY" -Commit "$(git rev-parse HEAD)" -Run "$GITHUB_RUN_ID" \
+              -PreviousTag "$previous" -Destination "$RUNNER_TEMP/body.md"
 
             prerelease=()
             case "$VERSION" in *-*) prerelease=(--prerelease) ;; esac
