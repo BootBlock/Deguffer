@@ -16,7 +16,8 @@ namespace Deguffer.App.Shell;
 /// <para>The navigation view also moves its own pane while it is built: it folds it, then opens it as
 /// it takes its template, over whatever was shown before. No reader can press the toggle until the
 /// view has loaded, so until <see cref="Settle"/> a report says only how the rail now stands, and the
-/// next fit puts back what it changed. Read as a choice, it replaced the stored one at every launch.</para>
+/// next fit puts back what it changed. Read as a choice, it would replace the stored one at every
+/// launch.</para>
 ///
 /// <para>The choice is held for the session whether or not it reaches the file, for the reason
 /// <see cref="DrawnSetting{T}"/> gives.</para>
