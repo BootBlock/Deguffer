@@ -20,6 +20,11 @@ namespace Deguffer.Core.Execution;
 /// change a store one plan measured can belong to any other plan in the clean. A reading never crosses
 /// from one clean to the next, because the time between two cleans is time Windows can service its
 /// store in.</para>
+///
+/// <para><b>The planning pass directly after the clean may start from its last reading.</b> That pass
+/// begins seconds after the run ends, and a plan's reading only sizes an offer: the clean that takes the
+/// offer up asks the tool afresh before it acts. The page hands this record to that one pass
+/// (<see cref="PassStart.Follows"/>), so a scan, or any later pass, asks for itself.</para>
 /// </summary>
 public sealed class RunActivity
 {

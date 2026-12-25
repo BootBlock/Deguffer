@@ -83,7 +83,35 @@ public sealed partial class WhenCompleteViewModel : ObservableObject
     /// <para>The choice is read here, when the clean ends, and not when it starts. Choosing to shut
     /// down part-way through a long clean is the ordinary way to use this.</para>
     /// </summary>
-    public async Task<string?> FollowAsync(RunOutcome outcome, CancellationToken ct)
+    public Task<string?> FollowAsync(RunOutcome outcome, CancellationToken ct) => FollowAsync(outcome, endReplan: null, ct);
+
+    /// <summary>
+    /// Whether the choice now is one the countdown need not wait for the re-plan to begin
+    /// (<see cref="WhenCleanComplete.EndsDeguffer"/>).
+    /// </summary>
+    public bool FollowsBesideReplan => WhenCleanComplete.EndsDeguffer(Selected);
+
+    /// <summary>
+    /// As <see cref="FollowAsync(RunOutcome, CancellationToken)"/>, while <paramref name="replan"/> is
+    /// still planning the rows the run changed, and returning once that has ended too.
+    ///
+    /// <para><paramref name="endReplan"/> is called as the action goes ahead and not before, so a
+    /// countdown the user cancels leaves the page on its way to being up to date. The action does not
+    /// wait for the re-plan to end, because a walk of a slow disk could then hold up a shut-down.</para>
+    /// </summary>
+    public async Task<string?> FollowBesideAsync(RunOutcome outcome, Task replan, Action endReplan, CancellationToken ct)
+    {
+        try
+        {
+            return await FollowAsync(outcome, endReplan, ct);
+        }
+        finally
+        {
+            await replan;
+        }
+    }
+
+    private async Task<string?> FollowAsync(RunOutcome outcome, Action? endReplan, CancellationToken ct)
     {
         var action = Selected;
 
@@ -92,10 +120,15 @@ public sealed partial class WhenCompleteViewModel : ObservableObject
             return null;
         }
 
-        if (!await confirm(new CompletionCountdown(action)))
+        // Asked again once the count has run out, because Cancel can be pressed while a re-plan runs
+        // under the countdown.
+        if (!await confirm(new CompletionCountdown(action))
+            || !WhenCleanComplete.Follows(action, outcome, ct.IsCancellationRequested))
         {
             return null;
         }
+
+        endReplan?.Invoke();
 
         if (action == CompletionAction.ExitDeguffer)
         {

@@ -9,7 +9,8 @@ namespace Deguffer.Core.Providers;
 ///
 /// <para><b>One analysis for both component store rows.</b> The analysis is read-only but takes a
 /// minute or more, and the cleanup and the reset ask it the same question, so the planner builds one
-/// and hands it to both. What a planning pass read is kept until the next pass clears it (G4). What
+/// and hands it to both. What a planning pass read is kept until the next pass clears it (G4), and the
+/// pass directly after a clean reads what that clean last read (see <see cref="ReadingAsync"/>). What
 /// a clean asks of <see cref="RunReadingAsync"/> is a figure subtracted from another, so it stands only
 /// until anything in the clean acts. A command acts, so the figure after it is always asked afresh, and
 /// a remembered figure can never make a command look as if it freed nothing.</para>
@@ -44,6 +45,8 @@ public sealed class ComponentStoreAnalysis(
 
     private KeptReading? _lastInRun;
 
+    private volatile RunActivity? _follows;
+
     /// <summary>DISM, as Windows ships it for this machine's architecture.</summary>
     public string Dism { get; } = NativeSystemTool.In(system, "Dism.exe");
 
@@ -53,8 +56,21 @@ public sealed class ComponentStoreAnalysis(
     /// <para>The analysis runs under the token of whoever asked first, which is the whole pass's where
     /// <see cref="ComponentStoreProviderBase.BeginPass"/> started it, and every caller waits until DISM
     /// has ended, cancelled or not, so none returns while it is still running.</para>
+    ///
+    /// <para><b>The pass that directly follows a clean asks nothing where the clean's last analysis still
+    /// describes the store.</b> The clean ends on that analysis, seconds before the pass begins, so asking
+    /// again would keep the page waiting for a minute or more to read what was just read. It stands on the
+    /// terms <see cref="RunReadingAsync"/> keeps it on: DISM gave a report, and nothing in the clean acted
+    /// afterwards. It sizes an offer and no more, because a clean always asks for itself before its command.</para>
     /// </summary>
-    public Task<ComponentStoreReading> ReadingAsync(CancellationToken ct) => _reading.Get(() => ReadAsync(ct));
+    public Task<ComponentStoreReading> ReadingAsync(CancellationToken ct) =>
+        _reading.Get(() => _follows is { } clean && StandingIn(clean) is { } last ? Task.FromResult(last) : ReadAsync(ct));
+
+    /// <summary>
+    /// Says which clean the pass that begins now directly follows, or null for none. Called as the pass
+    /// begins and before any row plans, so whichever row asks first is given the same answer.
+    /// </summary>
+    public void Follow(RunActivity? clean) => _follows = clean;
 
     /// <summary>Forgets the last pass's reading, for a planning pass that starts afresh.</summary>
     public void Invalidate() => _reading.Forget();
@@ -76,9 +92,9 @@ public sealed class ComponentStoreAnalysis(
     /// </summary>
     public async Task<ComponentStoreReading> RunReadingAsync(RunActivity run, CancellationToken ct)
     {
-        if (Volatile.Read(ref _lastInRun) is { } last && run.StillQuiet(last.Mark))
+        if (StandingIn(run) is { } last)
         {
-            return last.Reading;
+            return last;
         }
 
         // Taken before DISM starts, so a step that starts acting while DISM reads breaks the mark.
@@ -92,6 +108,10 @@ public sealed class ComponentStoreAnalysis(
 
         return reading;
     }
+
+    /// <summary>The last analysis <paramref name="run"/> asked, where nothing in it has acted since, or null.</summary>
+    private ComponentStoreReading? StandingIn(RunActivity run) =>
+        Volatile.Read(ref _lastInRun) is { } last && run.StillQuiet(last.Mark) ? last.Reading : null;
 
     private async Task<ComponentStoreReading> ReadAsync(CancellationToken ct)
     {

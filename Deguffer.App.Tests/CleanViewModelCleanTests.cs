@@ -88,6 +88,29 @@ public class CleanViewModelCleanTests
     }
 
     /// <summary>
+    /// The re-plan directly after a clean is told which clean it follows, so a row may start from what its
+    /// tool last told that clean. A scan follows none, even straight after one, and so asks afresh.
+    /// </summary>
+    [Fact]
+    public void OnlyTheRePlanAfterACleanIsToldWhichCleanItFollows()
+    {
+        var cache = new FakeCleanupProvider("cache");
+        using var page = new StoragePage([cache]);
+        cache.Steps = [page.Cache("taken", 1024)];
+        page.Scan();
+
+        page.Clean();
+
+        Assert.Equal(2, cache.PlanCount);
+        Assert.NotNull(cache.RanIn);
+        Assert.Same(cache.RanIn, cache.Followed);
+
+        page.Scan();
+
+        Assert.Null(cache.Followed);
+    }
+
+    /// <summary>
     /// While §7's confirmation is open nothing has been removed, so the clean is not yet recorded
     /// as running, and a window closed over the dialog goes without being held.
     /// </summary>

@@ -61,8 +61,8 @@ public sealed partial class CleanViewModel : ObservableObject
     /// </summary>
     private bool _barShowsPreviewSummary;
 
-    /// <summary>Stops the re-plan after a clean. See <see cref="ReplanRunChangesAsync"/>.</summary>
-    private CancellationTokenSource? _replanCancellation;
+    /// <summary>The re-plan after a clean, which <see cref="Cancel"/> and the action that follows the clean each stop.</summary>
+    private readonly RunReplan _replanAfterRun = new();
 
     /// <summary>
     /// The tool the clean under way is waiting on, as the planner last reported it, so a Cancel pressed
@@ -574,6 +574,9 @@ public sealed partial class CleanViewModel : ObservableObject
         // before it started or failed has nothing for the choice beside the button to follow.
         RunOutcome? finished = null;
 
+        // Why Windows refused the action that followed the clean, or null.
+        string? refusal = null;
+
         // Ended with IsBusy rather than at the end of the method, so the countdown that may follow
         // the run is not shown as work under way.
         var work = _work.Begin();
@@ -612,7 +615,7 @@ public sealed partial class CleanViewModel : ObservableObject
                 return;
             }
 
-            // From the confirmation to the report, so the window will not close and no page will elevate
+            // From the confirmation to the verdict, so the window will not close and no page will elevate
             // under the run. Not before the confirmation: until it is answered nothing has changed, and a
             // window closed over the dialog loses nothing.
             using var running = _running.Begin(RunningAction.StorageClean);
@@ -664,11 +667,12 @@ public sealed partial class CleanViewModel : ObservableObject
             // The planner is started whatever the token says, and never throws for it: a cancelled clean
             // returns what it did and its §5.6 verdict, which a Task.Run that never started would lose.
             IReadOnlyList<CleanupResult> results;
+            var activity = new RunActivity();
             try
             {
                 results = await Task.Run(
                     () => _planner.ExecuteAsync(
-                        (Finding[])[.. authorised, .. proving], confirmations, requireTypedPhrase, reporters, ct),
+                        (Finding[])[.. authorised, .. proving], confirmations, requireTypedPhrase, reporters, activity, ct),
                     CancellationToken.None).AfterReportsAsync();
             }
             finally
@@ -701,12 +705,25 @@ public sealed partial class CleanViewModel : ObservableObject
             Finding[] shown = [.. Findings.Select(row => row.Finding)];
             var stale = await Task.Run(() => RunChanges.Stale(shown, authorised, _volumes));
 
-            await ReplanRunChangesAsync(stale, ct);
+            // The run is over and the card holds its verdict, so nothing is lost where the process ends
+            // from here, and the countdown below does not wait for the re-plan as if it were the run.
+            running.Dispose();
+
+            var replan = _replanAfterRun.RunAsync(stop => ReplanAsync(stale, activity, stop), ct);
+
+            if (WhenComplete.FollowsBesideReplan)
+            {
+                refusal = await WhenComplete.FollowBesideAsync(outcome, replan, _replanAfterRun.Stop, ct);
+            }
+            else
+            {
+                await replan;
+                finished = outcome;
+            }
 
             // Last, so a re-plan's per-provider progress lines cannot be what the bar is left
             // showing. See ReportOutcome for which of the two sentences wins it.
             ReportOutcome(outcome);
-            finished = outcome;
         }
         catch (Exception ex) when (ex is IOException
                                       or UnauthorizedAccessException
@@ -729,7 +746,12 @@ public sealed partial class CleanViewModel : ObservableObject
 
         // Last, once the page shows everything the run has to say: the countdown is put over it, and
         // a locked or sleeping machine comes back to it.
-        if (finished is not null && await WhenComplete.FollowAsync(finished, ct) is { } refusal)
+        if (finished is not null)
+        {
+            refusal = await WhenComplete.FollowAsync(finished, ct);
+        }
+
+        if (refusal is not null)
         {
             Report(refusal, InfoBarSeverity.Error);
         }
@@ -799,7 +821,7 @@ public sealed partial class CleanViewModel : ObservableObject
             await Task.Run(
                 () => measured is null
                     ? _planner.PlanAllAsync(keep, progress, found, timed, ct)
-                    : _planner.PlanAsync(measured, keep, progress, found, timed, ct),
+                    : _planner.PlanAsync(measured, keep, progress, found, timed, ct: ct),
                 ct).AfterReportsAsync();
         }
         finally
@@ -824,7 +846,8 @@ public sealed partial class CleanViewModel : ObservableObject
     /// partly after it, and a re-plan that is cancelled or fails leaves it that way. Clean stays off
     /// until a scan describes the whole of it again.</para>
     /// </summary>
-    private async Task ReplanAsync(IReadOnlyList<ICleanupProvider> providers, CancellationToken ct)
+    /// <param name="follows">The clean this directly follows, or null for a re-plan that follows none.</param>
+    private async Task ReplanAsync(IReadOnlyList<ICleanupProvider> providers, RunActivity? follows, CancellationToken ct)
     {
         HasPreview = false;
         CanElevate = ElevationOffer.ShouldOffer(_isElevated);
@@ -857,7 +880,7 @@ public sealed partial class CleanViewModel : ObservableObject
 
         try
         {
-            await Task.Run(() => _planner.PlanAsync(providers, keep, progress, found, ct: ct), ct).AfterReportsAsync();
+            await Task.Run(() => _planner.PlanAsync(providers, keep, progress, found, follows: follows, ct: ct), ct).AfterReportsAsync();
         }
         finally
         {
@@ -866,40 +889,6 @@ public sealed partial class CleanViewModel : ObservableObject
 
         HasPreview = true;
         CanElevate = ElevationOffer.ShouldOffer(_isElevated, Findings.Select(f => f.Finding));
-    }
-
-    /// <summary>
-    /// The re-plan after a clean, of the rows it changed.
-    ///
-    /// <para>Under a token of its own, which <see cref="Cancel"/> stops, and which the clean's token
-    /// stops too while that one is live. A clean the user cancelled, part-way or after its last
-    /// deletion, has spent its token, and what it changed still has to be planned again. A re-plan
-    /// measures whole trees, so pressing Cancel again has to work.</para>
-    ///
-    /// <para>A re-plan stopped that way leaves the preview withdrawn, as <see cref="ReplanAsync"/>
-    /// says, so Clean stays off until a scan. The run's own sentence still stands, a §5.6 alarm
-    /// included, which is why the cancellation is caught here rather than reported over it.</para>
-    /// </summary>
-    private async Task ReplanRunChangesAsync(IReadOnlyList<ICleanupProvider> providers, CancellationToken ct)
-    {
-        using var replan = ct.IsCancellationRequested
-            ? new CancellationTokenSource()
-            : CancellationTokenSource.CreateLinkedTokenSource(ct);
-
-        _replanCancellation = replan;
-
-        try
-        {
-            await ReplanAsync(providers, replan.Token);
-        }
-        catch (OperationCanceledException) when (replan.IsCancellationRequested)
-        {
-            // Stopped by Cancel. The rows stay withdrawn, and the caller reports the run.
-        }
-        finally
-        {
-            _replanCancellation = null;
-        }
     }
 
     /// <summary>
@@ -933,7 +922,7 @@ public sealed partial class CleanViewModel : ObservableObject
             }
 
             work = _work.Begin();
-            await ReplanAsync(SourceFolderChanges.Stale((Finding[])[.. Findings.Select(row => row.Finding)]), ct);
+            await ReplanAsync(SourceFolderChanges.Stale((Finding[])[.. Findings.Select(row => row.Finding)]), follows: null, ct);
             ReportPreviewSummary();
         }
         catch (OperationCanceledException) when (work is not null)
@@ -1156,7 +1145,7 @@ public sealed partial class CleanViewModel : ObservableObject
             AddSourceFolderCancelCommand.Execute(null);
         }
 
-        _replanCancellation?.Cancel();
+        _replanAfterRun.Stop();
     }
 
     private bool CanCancel() => !IsCancellingClean;

@@ -452,7 +452,7 @@ public sealed class CleanupPlanner
         IProgress<Finding>? found = null,
         IProgress<ProviderPlanTime>? timed = null,
         CancellationToken ct = default) =>
-        PlanAsync(_providers, keep, status, found, timed, ct);
+        PlanAsync(_providers, keep, status, found, timed, follows: null, ct);
 
     /// <summary>
     /// Preview <paramref name="providers"/> alone, on the same terms <see cref="PlanAllAsync"/> previews
@@ -463,12 +463,14 @@ public sealed class CleanupPlanner
     /// its tree for an answer already on screen. See <see cref="RunChanges"/> for which those are.</para>
     /// </summary>
     /// <param name="timed">As <see cref="PlanAllAsync"/> takes it.</param>
+    /// <param name="follows">The clean this pass directly follows, or null. See <see cref="PassStart.Follows"/>.</param>
     public async Task<IReadOnlyList<Finding>> PlanAsync(
         IReadOnlyList<ICleanupProvider> providers,
         MinimumAge keep = default,
         IProgress<string>? status = null,
         IProgress<Finding>? found = null,
         IProgress<ProviderPlanTime>? timed = null,
+        RunActivity? follows = null,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(providers);
@@ -501,7 +503,7 @@ public sealed class CleanupPlanner
         // What a provider starts at the top of the pass, and the reading of the registered storage, end
         // with it, however it ends: a pass that fails or is cancelled must not leave a tool running beside
         // the next pass's own.
-        using var start = new PassStart(PassStart.ToolsAtOnce, ct);
+        using var start = new PassStart(PassStart.ToolsAtOnce, ct) { Follows = follows };
 
         try
         {
@@ -567,6 +569,7 @@ public sealed class CleanupPlanner
     /// strict rule, so a caller that says nothing about it fails closed.
     /// </param>
     /// <param name="reporters">Where the run reports as it goes. See <see cref="CleanReporters"/>.</param>
+    /// <param name="activity">This run's own record of what it sets acting, which the re-plan after it is handed. See <see cref="RunActivity"/>.</param>
     /// <param name="ct">
     /// Stops the run. <b>Never thrown:</b> the results hold every plan, the ones that finished, the
     /// one that was stopped and the ones never started, each <see cref="CleanupResult.Interrupted"/>
@@ -578,12 +581,14 @@ public sealed class CleanupPlanner
         IReadOnlyList<Confirmation>? confirmations = null,
         bool requireTypedPhrase = true,
         CleanReporters? reporters = null,
+        RunActivity? activity = null,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(selected);
 
         confirmations ??= [];
         reporters ??= CleanReporters.None;
+        activity ??= new RunActivity();
 
         // Every registered disk and machine folder is proved standing by every clean (§5.6), whichever
         // rows were scanned or chosen: an over-broad rule anywhere in the run is what could take one, and
@@ -617,11 +622,6 @@ public sealed class CleanupPlanner
         // provider promised to leave. Begun before the first deletion, because what had already gone
         // by then is what no removal in the run can have taken. See RunResidue.
         var residue = await RunResidue.BeginAsync([.. plans.Select(p => p.Plan)], _tuning).ConfigureAwait(false);
-
-        // What the run has set acting on the machine, one record for every plan, so a tool's reading one
-        // plan took can stand for the next plan's only where no step of any plan acted between them. See
-        // RunActivity.
-        var activity = new RunActivity();
 
         // §7's extra confirmation, for every plan before the first deletion. Asked inside the loop, the
         // refusal of a later plan arrived after an earlier one had deleted, and threw away that plan's

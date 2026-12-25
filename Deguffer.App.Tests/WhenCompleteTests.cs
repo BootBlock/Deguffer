@@ -103,6 +103,135 @@ public sealed class WhenCompleteTests
     }
 
     /// <summary>
+    /// Nobody comes back to the page after one of these, so the countdown opens while the rows the run
+    /// changed are still planned again, with the run's verdict already on the page and nothing left
+    /// running that would hold the count. The action ends that planning.
+    /// </summary>
+    [Theory]
+    [InlineData(CompletionAction.ExitDeguffer)]
+    [InlineData(CompletionAction.LogOff)]
+    [InlineData(CompletionAction.Restart)]
+    [InlineData(CompletionAction.ShutDown)]
+    public void AnActionThatEndsDegufferCountsDownBesideTheRePlanAndEndsIt(CompletionAction action)
+    {
+        var replan = new HeldRePlan();
+        using var page = replan.Page();
+        Choose(page, action);
+        var opened = new List<(bool HasVerdict, bool Replanning, bool MayEnd)>();
+        page.ViewModel.WhenComplete.ConfirmAsync = async _ =>
+        {
+            await replan.Started.WaitAsync(HeldRePlan.Limit);
+            opened.Add((
+                page.ViewModel.RunResult.SafetyCheck.Outcome is { VerificationFailed: false },
+                page.ViewModel.IsBusy && !replan.Ended,
+                page.Running.MayEndProcess));
+            return true;
+        };
+        var exits = 0;
+        page.ViewModel.WhenComplete.ExitRequested += (_, _) => exits++;
+
+        page.Clean();
+
+        Assert.Equal([(true, true, true)], opened);
+        Assert.True(replan.WasStopped);
+        Assert.Equal(action == CompletionAction.ExitDeguffer ? 1 : 0, exits);
+        Assert.Equal(action == CompletionAction.ExitDeguffer ? [] : [action], page.Session.Performed);
+        Assert.True(Directory.Exists(page.ToolRoot));
+    }
+
+    /// <summary>The machine comes back to the page after one of these, so the page is up to date first.</summary>
+    [Theory]
+    [InlineData(CompletionAction.Lock)]
+    [InlineData(CompletionAction.Sleep)]
+    [InlineData(CompletionAction.Hibernate)]
+    public void AnActionThatComesBackToThePageWaitsForTheRePlan(CompletionAction action)
+    {
+        using var page = Cleanable();
+        Choose(page, action);
+        var opened = new List<(bool HasPreview, bool Busy)>();
+        page.ViewModel.WhenComplete.ConfirmAsync = _ =>
+        {
+            opened.Add((page.ViewModel.HasPreview, page.ViewModel.IsBusy));
+            return Task.FromResult(true);
+        };
+
+        page.Clean();
+
+        Assert.Equal([(true, false)], opened);
+        Assert.Equal([action], page.Session.Performed);
+    }
+
+    /// <summary>Whoever cancelled the countdown is at the page, so the rows go on to be up to date, and it asks once.</summary>
+    [Fact]
+    public void ACancelledCountdownLeavesTheRePlanRunning()
+    {
+        var replan = new HeldRePlan();
+        using var page = replan.Page();
+        Choose(page, CompletionAction.ShutDown);
+        var countdowns = 0;
+        page.ViewModel.WhenComplete.ConfirmAsync = async _ =>
+        {
+            countdowns++;
+            await replan.Started.WaitAsync(HeldRePlan.Limit);
+            replan.Release();
+            return false;
+        };
+
+        page.Clean();
+
+        Assert.Equal(1, countdowns);
+        Assert.False(replan.WasStopped);
+        Assert.True(page.ViewModel.HasPreview);
+        Assert.Empty(page.Session.Performed);
+    }
+
+    /// <summary>The page's Cancel under the countdown is a user at the machine, as it is at any other point in a clean.</summary>
+    [Fact]
+    public void ACancelPressedUnderTheCountdownStopsTheAction()
+    {
+        var replan = new HeldRePlan();
+        using var page = replan.Page();
+        Choose(page, CompletionAction.ShutDown);
+        page.ViewModel.WhenComplete.ConfirmAsync = async _ =>
+        {
+            await replan.Started.WaitAsync(HeldRePlan.Limit);
+            page.ViewModel.CancelCommand.Execute(null);
+            return true;
+        };
+
+        page.Clean();
+
+        Assert.True(replan.WasStopped);
+        Assert.Empty(page.Session.Performed);
+    }
+
+    /// <summary>
+    /// Windows can refuse once the re-plan has ended for the action. The refusal is what the bar is left
+    /// saying, and Clean stays off, because the rows were not all planned again.
+    /// </summary>
+    [Fact]
+    public void ARefusalOfAnActionThatEndedTheRePlanIsReportedOverAPageThatNeedsAScan()
+    {
+        var replan = new HeldRePlan();
+        using var page = replan.Page();
+        Choose(page, CompletionAction.Restart);
+        page.Session.Refusal = "The device is not ready.";
+        page.ViewModel.WhenComplete.ConfirmAsync = async _ =>
+        {
+            await replan.Started.WaitAsync(HeldRePlan.Limit);
+            return true;
+        };
+
+        page.Clean();
+
+        Assert.Equal(
+            "The clean finished, but Deguffer could not restart this PC. The device is not ready.",
+            page.ViewModel.Status);
+        Assert.False(page.ViewModel.HasPreview);
+        Assert.False(page.ViewModel.IsBusy);
+    }
+
+    /// <summary>
     /// Cancel is still on screen while the rows the run changed are planned again, and pressing it
     /// there interrupts no deletion, so the run's own outcome is not a cancelled one.
     /// </summary>
@@ -115,7 +244,7 @@ public sealed class WhenCompleteTests
         cache.AfterCleaning = () => cache.WhilePlanning = page.PressCancel;
         page.Scan();
         var countdowns = Answer(page, true);
-        Choose(page, CompletionAction.ShutDown);
+        Choose(page, CompletionAction.Lock);
 
         page.Clean();
 
@@ -243,6 +372,54 @@ public sealed class WhenCompleteTests
         Assert.Equal(
             ["Do nothing", "Exit Deguffer", "Lock PC", "Log off", "Sleep", "Hibernate", "Restart PC", "Shut down PC"],
             page.ViewModel.WhenComplete.Labels);
+    }
+
+    /// <summary>
+    /// A page of one row to clean, whose re-plan waits until it is stopped or released. It waits for no
+    /// longer than <see cref="Limit"/>, so a countdown that waits for the re-plan fails its test rather
+    /// than hang it.
+    /// </summary>
+    private sealed class HeldRePlan
+    {
+        public static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
+
+        private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Started => _started.Task;
+
+        public bool WasStopped { get; private set; }
+
+        public bool Ended { get; private set; }
+
+        public void Release() => _released.TrySetResult();
+
+        public StoragePage Page()
+        {
+            var cache = new FakeCleanupProvider("cache");
+            var page = new StoragePage([cache]);
+            cache.Steps = [page.Cache("taken", 1024)];
+            cache.AfterCleaning = () => cache.AwaitWhilePlanning = HoldAsync;
+            page.Scan();
+
+            return page;
+        }
+
+        private async Task HoldAsync(CancellationToken ct)
+        {
+            _started.TrySetResult();
+
+            try
+            {
+                await Task.WhenAny(_released.Task, Task.Delay(Limit, ct));
+                WasStopped = ct.IsCancellationRequested;
+                ct.ThrowIfCancellationRequested();
+            }
+            finally
+            {
+                Ended = true;
+            }
+        }
     }
 
     private static StoragePage Cleanable()

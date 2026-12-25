@@ -52,6 +52,21 @@ public static class WhenCleanComplete
     public static bool Follows(CompletionAction action, RunOutcome outcome, bool cancelPressed) =>
         action != CompletionAction.Nothing && !outcome.Cancelled && !cancelPressed && !outcome.VerificationFailed;
 
+    /// <summary>
+    /// Whether <paramref name="action"/> ends Deguffer, so that no page is left to come back to.
+    ///
+    /// <para>The countdown to one of these starts as soon as the run's figures and its §5.6 verdict are
+    /// recorded, while the rows the run changed are still planned again, because nobody will read those
+    /// rows. A locked, sleeping or hibernated machine comes back to the page, so each of those waits
+    /// until the page is up to date.</para>
+    /// </summary>
+    public static bool EndsDeguffer(CompletionAction action) => action switch
+    {
+        CompletionAction.ExitDeguffer or CompletionAction.LogOff or CompletionAction.Restart or CompletionAction.ShutDown => true,
+        CompletionAction.Nothing or CompletionAction.Lock or CompletionAction.Sleep or CompletionAction.Hibernate => false,
+        _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
+    };
+
     /// <summary>What the box on the Storage page is for, and what keeps it from surprising anybody.</summary>
     public static string Explanation =>
         $"What Deguffer does once a clean has finished. It counts down for {CompletionCountdown.Seconds} "

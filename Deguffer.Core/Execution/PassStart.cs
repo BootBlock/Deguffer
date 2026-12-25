@@ -56,6 +56,13 @@ public sealed class PassStart : IDisposable
     public CancellationToken Token { get; }
 
     /// <summary>
+    /// The clean this pass directly follows, or null for every other pass. What a tool last told that
+    /// clean may stand for this pass where nothing in the clean acted after it was asked
+    /// (<see cref="RunActivity.StillQuiet"/>).
+    /// </summary>
+    public RunActivity? Follows { get; init; }
+
+    /// <summary>
     /// Starts <paramref name="query"/> under <see cref="Token"/> once a place is free, and keeps the place
     /// until the work it returns has ended. Returns without waiting for either.
     /// </summary>
