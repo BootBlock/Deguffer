@@ -84,7 +84,7 @@ internal sealed class StoragePage : IDisposable
                 PromptsBuilt++;
                 return Prompt;
             },
-            build: InventedBuild.Identity with { IsElevated = isElevated },
+            build: InventedBuild.Identity with { Machine = System.Runtime.InteropServices.Architecture.Arm64, IsElevated = isElevated },
             new WhenCompleteViewModel(Preferences, Session),
             new RetrimViewModel(
                 Volumes,
