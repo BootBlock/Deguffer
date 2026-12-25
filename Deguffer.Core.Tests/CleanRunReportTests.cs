@@ -11,8 +11,6 @@ namespace Deguffer.Core.Tests;
 /// </summary>
 public sealed class CleanRunReportTests : IDisposable
 {
-    private static readonly ReportOrigin Origin = new("1.2.3", "Microsoft Windows 10.0.26100 (X64)", Elevated: false);
-
     private readonly TempDirectory _temp = new();
 
     public void Dispose() => _temp.Dispose();
@@ -23,10 +21,10 @@ public sealed class CleanRunReportTests : IDisposable
         var environment = new FakeUserEnvironment(_temp.Path);
         var live = Path.Combine(environment.UserProfile, "AppData", "Local", "Temp", "kitprobe");
 
-        var report = CleanRunReport.Describe([Failed(live, "Clear the temporary folder", "Cleared.")], Origin, environment);
+        var report = CleanRunReport.Describe([Failed(live, "Clear the temporary folder", "Cleared.")], InventedBuild.Identity, environment);
 
-        Assert.Contains("- Deguffer: 1.2.3", report, StringComparison.Ordinal);
-        Assert.Contains("- Windows: Microsoft Windows 10.0.26100 (X64)", report, StringComparison.Ordinal);
+        Assert.Contains("- Deguffer: 1.2.3-beta+0123456789abcdef0123456789abcdef01234567" + Environment.NewLine, report, StringComparison.Ordinal);
+        Assert.Contains("- Windows: Windows 11 (10.0.26100), x64" + Environment.NewLine, report, StringComparison.Ordinal);
         Assert.Contains("- Running as administrator: no", report, StringComparison.Ordinal);
         Assert.Contains("verification failed for Temporary files", report, StringComparison.Ordinal);
         Assert.Contains("#### Temporary files (`temp-directories`)", report, StringComparison.Ordinal);
@@ -72,7 +70,7 @@ public sealed class CleanRunReportTests : IDisposable
 
         var report = CleanRunReport.Describe(
             [Failed(subject, $"Clear — {subject}", message: null), Failed(subject, "Clear", $"'{subject}' is denied.")],
-            Origin,
+            InventedBuild.Identity,
             environment);
 
         Assert.Contains($"- Failed: `{expected}`", report, StringComparison.Ordinal);
@@ -119,7 +117,7 @@ public sealed class CleanRunReportTests : IDisposable
 
         var report = CleanRunReport.Describe(
             [Failed(@"C:\Temp\x", "Clear", message.Replace("{profile}", environment.UserProfile, StringComparison.Ordinal))],
-            Origin,
+            InventedBuild.Identity,
             environment);
 
         Assert.Contains($"- Done: Clear — {expected}{Environment.NewLine}", report, StringComparison.Ordinal);
@@ -136,7 +134,7 @@ public sealed class CleanRunReportTests : IDisposable
         var environment = new FakeUserEnvironment(_temp.Path);
         environment.WithPersonalFolderAt(Path.Combine(environment.UserProfile, "OneDrive - User"));
 
-        var report = CleanRunReport.Describe([Failed(@"C:\Temp\x", "Clear", @"Skipped C:\Users\alice\x")], Origin, environment);
+        var report = CleanRunReport.Describe([Failed(@"C:\Temp\x", "Clear", @"Skipped C:\Users\alice\x")], InventedBuild.Identity, environment);
 
         Assert.Contains($@"- Done: Clear — Skipped C:\Users\<user>\x{Environment.NewLine}", report, StringComparison.Ordinal);
     }
@@ -159,7 +157,7 @@ public sealed class CleanRunReportTests : IDisposable
 
         var report = CleanRunReport.Describe(
             [Failed(@"D:\Profiles\Joe Smith", "Remove", @"Kept C:\Windows\system32\config\systemprofile and D:\Profiles\Ann Lee")],
-            Origin,
+            InventedBuild.Identity,
             environment);
 
         Assert.DoesNotContain("Joe Smith", report, StringComparison.Ordinal);
@@ -179,7 +177,7 @@ public sealed class CleanRunReportTests : IDisposable
         var environment = new FakeUserEnvironment(_temp.Path);
         var neighbour = environment.UserProfile + "by";
 
-        var report = CleanRunReport.Describe([Failed(Path.Combine(neighbour, "obj"), "Clear", "Cleared.")], Origin, environment);
+        var report = CleanRunReport.Describe([Failed(Path.Combine(neighbour, "obj"), "Clear", "Cleared.")], InventedBuild.Identity, environment);
 
         Assert.DoesNotContain("%USERPROFILE%by", report, StringComparison.Ordinal);
         Assert.Contains(@"\profileby\obj", report, StringComparison.Ordinal);
@@ -210,7 +208,7 @@ public sealed class CleanRunReportTests : IDisposable
             },
         };
 
-        var report = CleanRunReport.Describe([result], Origin, environment);
+        var report = CleanRunReport.Describe([result], InventedBuild.Identity, environment);
 
         Assert.Contains(@"- RemovedFromOutside: `%USERPROFILE%\.gradle\outside`", report, StringComparison.Ordinal);
         Assert.Contains(@"- Unverified: `%USERPROFILE%\.gradle\linked`", report, StringComparison.Ordinal);
@@ -249,7 +247,7 @@ public sealed class CleanRunReportTests : IDisposable
             ],
         };
 
-        var report = CleanRunReport.Describe([result], Origin, environment);
+        var report = CleanRunReport.Describe([result], InventedBuild.Identity, environment);
         var lines = report.Split(Environment.NewLine);
 
         Assert.Contains("Took 12.500 s.", lines);

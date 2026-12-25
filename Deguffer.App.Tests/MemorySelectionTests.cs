@@ -35,7 +35,7 @@ public sealed class MemorySelectionTests : IDisposable
     public MemorySelectionTests()
     {
         _facts = new HeldFactSource(_machine.Facts);
-        _faults = new CrashLog(new FakeUserEnvironment(_temp.Path));
+        _faults = new CrashLog(new FakeUserEnvironment(_temp.Path), InventedBuild.Identity);
         _tree = MemoryTreeBuilder.Build(_machine.Before);
     }
 

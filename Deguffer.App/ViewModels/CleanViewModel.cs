@@ -118,7 +118,7 @@ public sealed partial class CleanViewModel : ObservableObject
         RunningActions running,
         BusyWork work,
         Func<IConfirmationPrompt> prompt,
-        BuildDetails build,
+        BuildIdentity build,
         WhenCompleteViewModel whenComplete,
         RetrimViewModel retrim,
         ScanChoiceViewModel scanChoice,
@@ -147,7 +147,7 @@ public sealed partial class CleanViewModel : ObservableObject
         // Asked of the machine for this one path, as the free space above is, rather than read from
         // the volume list, which may not have been read yet.
         DriveHealth = new DriveHealthLine(driveHealth, volumes.MountPointOf(environment.UserProfile));
-        RunResult = new CleanRunResultViewModel(new ReportOrigin(build.Version, build.PlatformText, isElevated), environment);
+        RunResult = new CleanRunResultViewModel(build, environment);
 
         // Capacity cannot change while the app is open, so it is read once; only the free figure
         // is re-read after a run.

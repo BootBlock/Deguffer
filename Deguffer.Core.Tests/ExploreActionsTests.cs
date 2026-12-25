@@ -25,7 +25,7 @@ public sealed class ExploreActionsTests : IDisposable
     private readonly RunningActions _running = new();
     private FakeRecycleBin _recycleBin = new();
 
-    public ExploreActionsTests() => _faults = new CrashLog(new FakeUserEnvironment(_temp.Path));
+    public ExploreActionsTests() => _faults = new CrashLog(new FakeUserEnvironment(_temp.Path), InventedBuild.Identity);
 
     public void Dispose() => _temp.Dispose();
 

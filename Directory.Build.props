@@ -5,7 +5,8 @@
         SDK's default 1.0.0 and the About page reported that as the app's version.
 
         Only Version is stated: the SDK derives AssemblyVersion and FileVersion from it, and the
-        build appends the commit SHA to the informational version, which AboutPage trims back off.
+        build appends the commit SHA to the informational version. About's version card leaves the
+        commit out, and every report Deguffer writes gives it (BuildIdentity).
 
         The -beta suffix is what marks a build as a beta. The About page shows it, and the release
         workflow publishes any version with a suffix as a pre-release.

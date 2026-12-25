@@ -59,7 +59,7 @@ public sealed partial class CleanPage : Page
             App.Running,
             App.Work,
             () => new ContentDialogConfirmationPrompt(this),
-            BuildDetails.Current,
+            App.Build,
             new WhenCompleteViewModel(App.Preferences, WindowsSession.Current),
             new RetrimViewModel(
                 VolumeInventory.Current,

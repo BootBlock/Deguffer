@@ -32,8 +32,14 @@ public partial class App : Application
         InitializeComponent();
     }
 
+    /// <summary>
+    /// Which build this is, shared by every report the app writes. Above <see cref="Faults"/>, which
+    /// names it in each entry: these are made in the order they are written here.
+    /// </summary>
+    public static BuildIdentity Build { get; } = BuildIdentity.Of(typeof(App).Assembly, UserEnvironment.Current);
+
     /// <summary>Where an unhandled exception is recorded before the process ends.</summary>
-    public static CrashLog Faults { get; } = new(UserEnvironment.Current);
+    public static CrashLog Faults { get; } = new(UserEnvironment.Current, Build);
 
     /// <summary>
     /// Settings, read once at startup and shared by the window and every page. There is no

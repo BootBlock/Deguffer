@@ -52,7 +52,8 @@ The dividing line is whether someone other than the user can trigger it.
 ## What to include
 
 - Which provider or subsystem is affected, and whether the app was elevated.
-- The Windows version and the app version, shown on the About screen.
+- The Windows version, and the app version with its commit. **Copy details** on the About page
+  copies both.
 - The steps to reproduce, with every path redacted.
 - A minimal proof of concept, if you have one. Do not include one that destroys real data.
 

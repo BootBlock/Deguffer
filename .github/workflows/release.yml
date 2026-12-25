@@ -204,6 +204,12 @@ jobs:
         shell: pwsh
         run: ./scripts/check-notices.ps1 -Folder (Join-Path $env:RUNNER_TEMP $env:PACKAGE)
 
+      # What Windows names the program, which commit a report from it will name, and the symbols that
+      # give a crash report its line numbers, read from the files as published.
+      - name: Check the package says what it is
+        shell: pwsh
+        run: ./scripts/check-identity.ps1 -Folder (Join-Path $env:RUNNER_TEMP $env:PACKAGE) -Commit $env:GITHUB_SHA
+
       # The archive holds one folder named after itself, so extracting it never scatters the app's
       # several hundred files across whatever folder it was extracted into.
       - name: Package

@@ -1108,7 +1108,7 @@ public class CleanViewModelCleanTests
 
         var report = page.ViewModel.RunResult.SafetyCheck.Diagnostics;
 
-        Assert.Contains("- Deguffer: 0.0.0-test", report, StringComparison.Ordinal);
+        Assert.Contains($"- Deguffer: {InventedBuild.Identity.FullVersion}", report, StringComparison.Ordinal);
         Assert.Contains("- Windows: Windows 11 (10.0.26100), x64, on an ARM64 processor", report, StringComparison.Ordinal);
         Assert.Contains($"- Outcome: {Assert.IsType<RunOutcome>(page.ViewModel.RunResult.SafetyCheck.Outcome).Statement}", report, StringComparison.Ordinal);
         Assert.Contains("- Failed: `%USERPROFILE%", report, StringComparison.Ordinal);

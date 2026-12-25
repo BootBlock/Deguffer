@@ -44,6 +44,7 @@ public sealed class RailFoldingTests : IDisposable
         var rail = Rail();
 
         rail.Fit(Wide);
+        rail.Settle();
         rail.Fit(Narrow);
         rail.Fit(Wide);
 
@@ -70,6 +71,7 @@ public sealed class RailFoldingTests : IDisposable
         var second = first == Narrow ? Wide : Narrow;
 
         rail.Fit(first);
+        rail.Settle();
         rail.Fit(second);
         rail.Fit(first);
 
@@ -78,11 +80,67 @@ public sealed class RailFoldingTests : IDisposable
         Assert.Equal(written, File.GetLastWriteTimeUtc(PreferencesFile));
     }
 
+    /// <summary>
+    /// The launch as the navigation view reports it, measured on a real window: it folds its pane while
+    /// it is built, the window is fitted, and the view opens its pane as it takes its template, before
+    /// it has loaded. The rail is laid out once more before it loads, or is not.
+    /// </summary>
+    [Theory]
+    [InlineData(RailChoice.Automatic, Narrow, true)]
+    [InlineData(RailChoice.Automatic, Narrow, false)]
+    [InlineData(RailChoice.Automatic, Wide, true)]
+    [InlineData(RailChoice.Automatic, Wide, false)]
+    [InlineData(RailChoice.Open, Narrow, true)]
+    [InlineData(RailChoice.Open, Narrow, false)]
+    [InlineData(RailChoice.Open, Wide, true)]
+    [InlineData(RailChoice.Open, Wide, false)]
+    [InlineData(RailChoice.Collapsed, Narrow, true)]
+    [InlineData(RailChoice.Collapsed, Narrow, false)]
+    [InlineData(RailChoice.Collapsed, Wide, true)]
+    [InlineData(RailChoice.Collapsed, Wide, false)]
+    public void ALaunchKeepsTheStoredChoiceAndShowsIt(RailChoice stored, double width, bool laidOutAgain)
+    {
+        Assert.NotEqual(SaveOutcome.Refused, _preferences.Update(current => current with { Rail = stored }));
+        var changes = 0;
+        _preferences.Changed += (_, _) => changes++;
+        var rail = Rail();
+
+        MovesItself(rail, open: false);
+        rail.Fit(width);
+        MovesItself(rail, open: true);
+
+        if (laidOutAgain)
+        {
+            rail.Fit(width);
+        }
+
+        rail.Settle();
+
+        Assert.Equal(RailFold.IsOpen(stored, width), _shown[^1]);
+        Assert.Equal(stored, new PreferenceStore(_environment).Load().Rail);
+        Assert.Equal(0, changes);
+    }
+
+    /// <summary>The first press after a launch is a choice, whatever the view did to its pane while it loaded.</summary>
+    [Fact]
+    public void TheFirstPressAfterALaunchIsAChoice()
+    {
+        var rail = Rail();
+        rail.Fit(Wide);
+        MovesItself(rail, open: true);
+        rail.Settle();
+
+        rail.Changed(open: false);
+
+        Assert.Equal(RailChoice.Collapsed, new PreferenceStore(_environment).Load().Rail);
+    }
+
     [Fact]
     public void FoldingAWideWindowsRailKeepsItFoldedWhenTheWindowNarrowsAndWidens()
     {
         var rail = Rail();
         rail.Fit(Wide);
+        rail.Settle();
 
         rail.Changed(open: false);
         rail.Fit(Narrow);
@@ -97,6 +155,7 @@ public sealed class RailFoldingTests : IDisposable
     {
         var rail = Rail();
         rail.Fit(Narrow);
+        rail.Settle();
 
         rail.Changed(open: true);
         rail.Fit(Wide);
@@ -112,6 +171,7 @@ public sealed class RailFoldingTests : IDisposable
         Assert.Equal(SaveOutcome.Saved, _preferences.Update(current => current with { Rail = RailChoice.Open }));
         var rail = Rail();
         rail.Fit(Narrow);
+        rail.Settle();
 
         rail.Changed(open: false);
         rail.Fit(Wide);
@@ -121,6 +181,13 @@ public sealed class RailFoldingTests : IDisposable
     }
 
     private string PreferencesFile => Path.Combine(_environment.LocalAppData, "Deguffer", "preferences.json");
+
+    /// <summary>The navigation view moves its pane without being asked, and reports it as it reports every move.</summary>
+    private void MovesItself(RailFolding rail, bool open)
+    {
+        _shown.Add(open);
+        rail.Changed(open);
+    }
 
     private RailFolding Rail()
     {

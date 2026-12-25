@@ -27,6 +27,15 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <RootNamespace>Deguffer.App</RootNamespace>
 
+        <!-- The name Windows shows for the program, as the description of its file. Unset, it is the
+             project's name. -->
+        <AssemblyTitle>Deguffer</AssemblyTitle>
+
+        <!-- Deguffer.App.pdb and Deguffer.Core.pdb ship in the download on purpose. The program runs
+             without them, but they put the file and the line on each frame of a crash.log entry, and
+             that entry is all a report of a crash has. -->
+        <DebugType>portable</DebugType>
+
         <!-- Program.cs is the entry point, so the launch a trace times starts before App's statics
              read the stores: see LaunchTiming. -->
         <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>

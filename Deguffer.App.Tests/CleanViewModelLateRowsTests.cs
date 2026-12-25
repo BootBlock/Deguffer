@@ -37,7 +37,18 @@ public sealed class CleanViewModelLateRowsTests
     /// Scan, and fail where the command does not return: every test here answers the late row only after
     /// it, so a page that waited for that row would otherwise hold the test for good.
     /// </summary>
-    private static Task ScanAsync(StoragePage page) => page.ViewModel.PreviewCommand.ExecuteAsync(null).WaitAsync(Deadline);
+    private static Task PreviewAsync(StoragePage page) => page.ViewModel.PreviewCommand.ExecuteAsync(null).WaitAsync(Deadline);
+
+    /// <summary>
+    /// <see cref="PreviewAsync"/>, then the late row's question under way: the command returns without
+    /// waiting for the row even to be asked, and a test that counts the questions needs this one counted.
+    /// </summary>
+    private async Task ScanAsync(StoragePage page)
+    {
+        var asked = _late.PlanCount;
+        await PreviewAsync(page);
+        await Eventually.HoldsAsync(() => _late.PlanCount > asked, "the scan asked the late row");
+    }
 
     private static Task CleanAsync(StoragePage page) => page.ViewModel.CleanCommand.ExecuteAsync(null).WaitAsync(Deadline);
 
@@ -119,6 +130,7 @@ public sealed class CleanViewModelLateRowsTests
         Assert.Empty(Assert.Single(_late.Executed).Steps);
         Assert.True(Directory.Exists(store));
         Assert.True(Directory.Exists(page.ToolRoot));
+        await Eventually.HoldsAsync(() => _late.PlanCount > asked, "the clean asked the late row again");
         Assert.Equal(asked + 1, _late.PlanCount);
         Assert.Equal(FindingStatus.StillAnalysing, page.Row("late").Status);
         Assert.True(page.ViewModel.HasPreview);
@@ -206,7 +218,7 @@ public sealed class CleanViewModelLateRowsTests
             return Task.Delay(Timeout.Infinite, ct);
         };
 
-        var scan = ScanAsync(page);
+        var scan = PreviewAsync(page);
         await started.Task.WaitAsync(Deadline);
         page.ViewModel.CancelCommand.Execute(null);
         await scan;

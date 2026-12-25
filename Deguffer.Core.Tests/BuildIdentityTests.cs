@@ -1,22 +1,58 @@
-using Deguffer.App.Shell;
+using System.Reflection;
+using Deguffer.Core.Diagnostics;
+using Deguffer.Testing;
 using RuntimeArchitecture = System.Runtime.InteropServices.Architecture;
 
-namespace Deguffer.App.Tests;
+namespace Deguffer.Core.Tests;
 
 /// <summary>
 /// Copy details puts what the version card shows on the clipboard for a bug report, which is pasted
 /// into a public issue, so it carries every field the card shows and nothing that names the user or
 /// the machine. That the button puts it on the clipboard is observed by driving the page.
 /// </summary>
-public sealed class BuildDetailsTests
+public sealed class BuildIdentityTests
 {
-    private static readonly BuildDetails Native = new(
-        "1.2.3-beta",
-        new DateOnly(2026, 11, 24),
-        RuntimeArchitecture.X64,
-        RuntimeArchitecture.X64,
-        new Version(10, 0, 26100, 0),
-        IsElevated: false);
+    private static readonly BuildIdentity Native = InventedBuild.Identity;
+
+    /// <summary>
+    /// Every build of <c>main</c> between two releases has the version of the last one, so a report
+    /// has to name the commit, and the page keeps the short version as its headline.
+    /// </summary>
+    [Fact]
+    public void TheCardLeavesOutTheCommitThatTheCopiedTextGives()
+    {
+        Assert.Equal("1.2.3-beta", Native.Version);
+        Assert.Contains("1.2.3-beta+0123456789abcdef0123456789abcdef01234567", Native.ToClipboardText(), StringComparison.Ordinal);
+    }
+
+    /// <summary>A build made outside a repository has no commit to leave out.</summary>
+    [Fact]
+    public void AVersionWithNoCommitIsShownWhole() =>
+        Assert.Equal("1.2.3", (Native with { FullVersion = "1.2.3" }).Version);
+
+    /// <summary>The version comes from the assembly the caller names, whole, and the rights from the environment.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheIdentityIsReadFromTheProgramAndTheProcess(bool elevated)
+    {
+        using var temp = new TempDirectory();
+        var program = typeof(BuildIdentityTests).Assembly;
+
+        var environment = new FakeUserEnvironment(temp.Path);
+
+        if (elevated)
+        {
+            environment.AsAdministrator();
+        }
+
+        var identity = BuildIdentity.Of(program, environment);
+
+        Assert.Equal(program.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion, identity.FullVersion);
+        Assert.Equal(Environment.OSVersion.Version, identity.WindowsVersion);
+        Assert.Equal(elevated, identity.IsElevated);
+        Assert.Null(identity.BuildDate);
+    }
 
     [Fact]
     public void TheCopiedTextCarriesEveryFieldTheCardShows()
@@ -26,7 +62,7 @@ public sealed class BuildDetailsTests
         Assert.Equal(
             string.Join(
                 Environment.NewLine,
-                "Deguffer 1.2.3-beta",
+                "Deguffer 1.2.3-beta+0123456789abcdef0123456789abcdef01234567",
                 "Built: 2026-11-24",
                 "Architecture: x64",
                 "Windows: Windows 11 (10.0.26100)",
