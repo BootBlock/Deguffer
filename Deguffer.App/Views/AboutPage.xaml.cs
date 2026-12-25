@@ -80,7 +80,7 @@ public sealed partial class AboutPage : Page
     /// <inheritdoc cref="AboutStatements.Safeguards" />
     public IReadOnlyList<PageStatement> Safeguards => AboutStatements.Safeguards;
 
-    /// <inheritdoc cref="ThirdPartyNotices.Components" />
+    /// <summary>What ships in each build, which the build itself lists.</summary>
     public IReadOnlyList<ThirdPartyComponent> Components => ThirdPartyNotices.Components;
 
     /// <summary>
@@ -97,6 +97,19 @@ public sealed partial class AboutPage : Page
             AutomationNotificationProcessing.ImportantMostRecent,
             said,
             "CopyDetails");
+    }
+
+    private void OnOpenNotices(object sender, RoutedEventArgs e) => OpenLicenceFile(ThirdPartyNotices.NoticesPath);
+
+    private void OnOpenLicence(object sender, RoutedEventArgs e) => OpenLicenceFile(ThirdPartyNotices.LicencePath);
+
+    /// <summary>Opens the file in the reader's own program, and says why where Windows did not.</summary>
+    private void OpenLicenceFile(string path)
+    {
+        var fault = ShellActions.Open(path);
+
+        LicenceFault.Message = fault is null ? string.Empty : $"{fault} The file is {path}.";
+        LicenceFault.IsOpen = fault is not null;
     }
 
     private static string BuildArchitectureExplanation(BuildDetails details)
