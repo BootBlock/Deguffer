@@ -20,27 +20,52 @@ purpose, which is what Deguffer clears away.
 > any kind, and its authors accept no liability for any loss of data or other damage that results
 > from its use.
 
-Deguffer runs on Windows 10 (version 1809 or later) and Windows 11, and it is free and open source
-under the MIT licence. An Intel or AMD processor must have SSE4.2 and POPCNT, which every processor
-that Windows 11 supports has. Download the zip for your processor from the
-[releases page](https://github.com/BootBlock/Deguffer/releases), extract it and run
-`Deguffer.App.exe`. There is nothing to install. Most PCs need the `win-x64` zip; use `win-arm64` on
-an ARM processor, and `win-x86` only on 32-bit Windows. The release files are not code-signed, so
-Windows SmartScreen may warn you the first time you run Deguffer, and each release includes a
-`SHA256SUMS.txt` file you can check the download against. You can also
-[build it from source](#building).
+This page describes the newest code on the `main` branch, which can be ahead of the version that you
+download. The [releases page](https://github.com/BootBlock/Deguffer/releases) has the newest release at
+the top. Each version has a tag, and the `README.md` file at that tag
+describes that version.
+
+Deguffer is free and open source under the MIT licence.
 
 Here is the Explore page showing a drive as a treemap, with each folder's share of the space and the
 largest files inside it:
 
-![The Explore page drawing a 49 GB drive as a treemap, split into Archive, Media, Downloads and Projects folders](assets/screenshots/explore.png)
+![The Explore page showing 385 GB of folders and files on a drive as a treemap: Archive, Media, Downloads and Projects, with the free space and the space not accounted for beside them](assets/screenshots/explore.png)
+
+## Download
+
+Deguffer runs on Windows 10 (version 1809 or later) and Windows 11. An Intel or AMD processor must have
+SSE4.2 and POPCNT, which every processor that Windows 11 supports has.
+
+1. Open the [releases page](https://github.com/BootBlock/Deguffer/releases).
+2. Download the zip for your processor. Most PCs need `win-x64`. Use `win-arm64` on an ARM processor,
+   and `win-x86` only on 32-bit Windows.
+3. Extract the zip. Then run `Deguffer.App.exe`. There is nothing to install.
+
+You can also [build it from source](#building).
+
+### Windows warnings
+
+The release files are not code-signed, so Windows cannot tell you who made them. Compare your download
+with the checksum in the `SHA256SUMS.txt` file of the release before you run it. In PowerShell,
+`Get-FileHash` shows the checksum of a file.
+
+- **"Windows protected your PC".** Microsoft Defender SmartScreen can show this warning, because it does
+  not know the file. If the checksum is correct and you trust the download, you can select
+  **Run anyway**. If you do not see that choice, it can be behind **More info**. An organisation
+  can remove the choice from its computers.
+- **Smart App Control blocks Deguffer.** Smart App Control is a feature of Windows 11. When it is on, it
+  can block a program that is not signed, and Windows has
+  [no way to allow one program](https://support.microsoft.com/en-us/windows/smart-app-control-frequently-asked-questions-285ea03d-fa88-4d56-882e-6698afdb7003).
+  You cannot use Deguffer on that computer while Smart App Control blocks it. Do not turn off a
+  protection of Windows to run Deguffer.
 
 ## What it does
 
 Besides Settings and About, Deguffer has seven pages. Its rail groups them into the four about
 drives and the three about programs, and pointing at a page's name says what it is for:
 
-- [Storage](#storage) checks 124 sources of waste, from package-manager and browser caches to
+- [Storage](#storage) checks 137 sources of waste, from package-manager and browser caches to
   `Windows.old` and old restore points, and puts each one in a [safety tier](#safety-tiers). You
   choose what goes, and when the clean has finished Deguffer checks that everything it said it would
   leave alone is still there.
@@ -129,7 +154,7 @@ remove one by any route.
 
 ## Storage
 
-Each of the 137 sources has its own provider, which knows what that location is and what sits next
+Each source has its own provider, which knows what that location is and what sits next
 to it. Rows for tools you do not have are hidden unless you ask the Storage page to show them. Build
 output and project caches, such as `node_modules`, `obj`, Rust's `target`, Python's `.tox` and
 `.pytest_cache` folders, and the caches in Visual Studio's `.vs` folders, are only looked for
@@ -140,7 +165,7 @@ sources in more detail.
 After a scan, each row on the Storage page gives the location's size and safety tier, and says what
 you would lose by deleting it. By default, only Tier 1 rows that are not marked Researched start out selected:
 
-![The Storage page after a scan, listing rows such as the NuGet package cache and GPU shader caches with their sizes, tiers and what deleting each one costs](assets/screenshots/storage.png)
+![The Storage page after a scan: the free space of the drive, then rows such as the NuGet package cache and Playwright browsers, each with its size, its tier and what happens after you clean it. The rows that rebuild themselves are selected](assets/screenshots/storage.png)
 
 <details>
 <summary><b>Tier 1: rebuilds itself</b></summary>
@@ -363,7 +388,7 @@ each group is named by its file and says how many of its copies are marked, each
 it is marked or stays, and the part of each path that differs from the others in its group is
 highlighted. The search settings fold to one line once a search starts:
 
-![The Duplicates page with a content search finished: the figures over five groups, then a video and a group of four identical photos, with every copy but one in each marked for removal and the copy that stays labelled](assets/screenshots/duplicates.png)
+![The Duplicates page after a content search: the figures for five groups, then a video with one copy marked and one copy that stays, and a group of four identical photos with three marked](assets/screenshots/duplicates.png)
 
 Nothing is marked when a search finishes. You mark copies yourself or with a named rule, and every
 group always keeps at least one copy that can be relied on. That means a copy on an internal drive,
@@ -379,6 +404,8 @@ The Health page lists every drive with what it reports about its own condition. 
 stated in plain words, with the numbers the drive holds beside it. A drive's verdict is Good, Watch,
 Failing or Unknown, and it says why. Good means the drive reports no problems. Drives can fail with
 no warning, so keep backups whatever this page says.
+
+![The Health page with three drives, two marked Good and one marked Watch. The first drive is open, with its facts and its readings, such as critical warnings, temperature, reserve space and rated life used](assets/screenshots/health.png)
 
 A reading whose meaning differs from one maker to another is shown as the drive reports it, unless
 the maker documents it for that model family. Micron and Crucial client SATA drives covered by Micron's
@@ -511,6 +538,7 @@ copies with links.
 - [What Deguffer cleans, and what it costs you](docs/cache-locations.md): each location in detail
 - [Specification](docs/todo/_spec.md): the safety model and the evidence behind it
 - [Timing the shell with a trace](docs/tracing-the-shell.md): how long the window, Explore and Duplicates take, from a recorded trace
+- [How to release a version](docs/releasing.md): the notes, the pictures and the workflow
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to ask for a change (pull requests are not accepted)
 - [SECURITY.md](SECURITY.md): how to report a vulnerability privately
 

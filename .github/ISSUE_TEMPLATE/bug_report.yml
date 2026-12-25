@@ -38,14 +38,18 @@ body:
     id: surface
     attributes:
       label: Where did it happen?
+      description: The pages have the names that the program shows.
       multiple: true
       options:
-        - Scanning
-        - The scan, or the plan it described
-        - Executing a cleanup
-        - Elevated rescan
-        - Settings
         - Storage
+        - Explore
+        - Duplicates
+        - Health
+        - Installed apps
+        - Startup
+        - Memory
+        - Settings
+        - About
         - Starting or installing the app
         - Somewhere else
     validations:

@@ -239,6 +239,16 @@ internal static class CodeRuleBook
             CoreAndApp,
             "Ask WMI through WbemConnection, a Win32 call or WindowsPrincipal in process. Only a vendor's own clear command may start PowerShell (§5.1).",
             "runner.RunAsync(\"powershell.exe\", arguments, ct)"),
+        new(
+            "no-network-client",
+            Pattern(
+                @"\b(?:System\s*\.\s*Net|Windows\s*\.\s*(?:Networking|Web))\b|\b(?:HttpClient|HttpWebRequest|WebRequest|WebClient|TcpClient|UdpClient|ClientWebSocket)\b"
+                + @"|""(?:winhttp|wininet|urlmon|ws2_32|websocket)(?:\.dll)?""",
+                RegexOptions.IgnoreCase),
+            SourceView.CodeAndLiterals,
+            Product,
+            "Deguffer contacts nothing of its own accord. SECURITY.md lists each contact it can make, so a new one is the maintainer's decision and changes that list.",
+            "using var client = new HttpClient();"),
     ];
 
     private static Regex Pattern(string pattern, RegexOptions extra = RegexOptions.None) =>

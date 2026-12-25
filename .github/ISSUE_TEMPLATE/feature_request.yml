@@ -27,13 +27,17 @@ body:
       label: Which part of the app does this touch?
       multiple: true
       options:
-        - Scanning
-        - The scan, or the plan it describes
-        - Executing a cleanup
-        - A new cache source or tool to support
-        - User interface
-        - Settings
         - Storage
+        - Explore
+        - Duplicates
+        - Health
+        - Installed apps
+        - Startup
+        - Memory
+        - Settings
+        - About
+        - A new cache source or tool to support
+        - The look of the whole program
         - Packaging and distribution
         - Not sure
     validations:

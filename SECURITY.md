@@ -4,9 +4,26 @@ Deguffer deletes directories on your machine, and it can be relaunched with admi
 read the volume's master file table. That is a larger surface than most desktop tools have, so
 security reports are very welcome.
 
-It runs entirely locally. It makes no outbound network requests, it has no server, and it sends
-nothing anywhere. What it does do is run your installed toolchains as subprocesses to ask them where
-their caches are, read your filesystem, and delete the directories you confirm.
+Deguffer runs on your computer. It asks your installed tools where their caches are, reads your
+filesystem, and deletes the items that you confirm.
+
+## What Deguffer contacts
+
+Deguffer sends nothing to its author. It has no server, no telemetry, no account and no check for
+updates. These functions can contact other computers:
+
+- **Explore, when you use a network path.** The **Path…** box and **Browse the network** ask Windows
+  which computers are on your network. They ask a computer that you name for its shares and folders.
+  **Sign in** opens the Windows prompt for a password. Deguffer does not see or keep the password.
+- **A folder on another computer.** Deguffer reads a network folder if you scan it in Explore, if you add
+  it in Settings, or if one of your tools keeps its files there.
+- **A clean of old Git LFS files.** Deguffer runs `git lfs prune --verify-remote`. Git LFS asks the
+  server of the repository if it has each file, and removes none if the server does not answer.
+- **Your own tools.** A scan or a clean of Storage runs tools that you installed, such as npm, Docker and
+  Vagrant. A tool can use the network by its own rules. For example, Vagrant asks HashiCorp if a newer
+  version is available, unless you set `VAGRANT_CHECKPOINT_DISABLE`. Installed apps can also start the
+  uninstaller of a program, and that uninstaller can use the network.
+- **Links on the About page.** They open a web page in your browser.
 
 ## Reporting a vulnerability
 
