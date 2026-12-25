@@ -60,6 +60,36 @@ public static class UiThread
             ? context.WaitForPostAfter(release, timeout)
             : throw new InvalidOperationException("Only a body running inside UiThread.Run has a thread to post to.");
 
+    /// <summary>
+    /// Run <paramref name="action"/> on <paramref name="window"/>, behind everything posted to it so far,
+    /// and wait for it to have run. For work running beside the page, where a test presses a button or
+    /// reads the page part-way: a user does both on the page's thread, which reaches them only once the
+    /// press that started the work has returned and the reports made before them have been heard.
+    /// </summary>
+    public static void RunOn(SynchronizationContext window, Action action)
+    {
+        using var ran = new ManualResetEventSlim();
+
+        window.Post(
+            _ =>
+            {
+                try
+                {
+                    action();
+                }
+                finally
+                {
+                    ran.Set();
+                }
+            },
+            null);
+
+        if (!ran.Wait(TimeSpan.FromSeconds(30)))
+        {
+            throw new TimeoutException("The page's thread never reached what was posted to it.");
+        }
+    }
+
     private sealed class SingleThreadContext : SynchronizationContext, IDisposable
     {
         private readonly BlockingCollection<(SendOrPostCallback Callback, object? State)> _queue = [];

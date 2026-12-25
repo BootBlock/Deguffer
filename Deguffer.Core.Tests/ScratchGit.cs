@@ -11,7 +11,7 @@ namespace Deguffer.Core.Tests;
 /// </summary>
 internal static class ScratchGit
 {
-    private static readonly string Git = UserEnvironment.Current.FindExecutable("git")
+    public static readonly string Git = UserEnvironment.Current.FindExecutable("git")
         ?? throw new InvalidOperationException("These tests run a real git, and none was found on PATH.");
 
     private const string Isolated =
@@ -59,11 +59,15 @@ internal static class ScratchGit
         return root;
     }
 
+    /// <summary>Run git in <paramref name="repository"/>, which must succeed.</summary>
     public static async Task RunAsync(string repository, string arguments)
     {
-        var outcome = await ProcessRunner.Default
-            .RunAsync(Git, $"{Isolated} -C \"{repository}\" {arguments}", GitRun.Query, TestContext.Current.CancellationToken);
+        var outcome = await AskAsync(repository, arguments);
 
         Assert.True(outcome.Succeeded, $"git {arguments} failed: {outcome.StandardError}");
     }
+
+    /// <summary>What git answers in <paramref name="repository"/>, whether it succeeds or not.</summary>
+    public static Task<CommandOutcome> AskAsync(string repository, string arguments) =>
+        ProcessRunner.Default.RunAsync(Git, $"{Isolated} -C \"{repository}\" {arguments}", GitRun.Query, TestContext.Current.CancellationToken);
 }

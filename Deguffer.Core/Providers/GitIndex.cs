@@ -1,46 +1,73 @@
+using Deguffer.Core.Execution;
 using Deguffer.Core.Safety;
 
 namespace Deguffer.Core.Providers;
 
 /// <summary>
-/// Keeps a missing index from being read as a repository that tracks nothing.
+/// The index of one repository as it stood at one moment, so that a missing one is never read as a
+/// repository that tracks nothing.
 ///
 /// <para>Git takes an index that is not there for an empty one. Observed with git 2.56 for Windows: in a
 /// repository with a commit and no index, <c>ls-files</c> listed nothing and exited 0. A damaged copy or a
 /// repair that was stopped half-way leaves that, and the files are still committed. An index git cannot
 /// read makes it fail, and so does a split one whose shared part is gone.</para>
+///
+/// <para><b>Two readings are compared</b>, one from before git started and one from after it answered. A repair
+/// deletes the index and writes another, so a listing taken between the two is empty although an index is
+/// there on both sides of it. Git replaces the file for an ordinary change as well, and from here the two
+/// look the same.</para>
 /// </summary>
-internal static class GitIndex
+/// <param name="Presence">
+/// Whether git finds an index there. <see cref="PathPresence.Refused"/> where that could not be established.
+/// </param>
+/// <param name="File">Which file it is, or null where the file system does not say.</param>
+/// <param name="Created">When it was created, which is all that tells two files apart where <paramref name="File"/> is null.</param>
+internal readonly record struct GitIndex(PathPresence Presence, FileIdentity? File, long Created)
 {
-    /// <summary>
-    /// Whether an empty listing from the repository at <paramref name="root"/> means that it tracks nothing:
-    /// its index is there, or git confirms that nothing was ever added to it. False where neither could be
-    /// established, a git that failed included.
-    /// </summary>
-    /// <param name="own">The folder the repository keeps its own files in (<see cref="GitDirectory.Of"/>).</param>
-    /// <param name="run">What <see cref="GitRepositoryBound.QueryAt"/> gave for <paramref name="root"/>.</param>
-    public static async Task<bool> CanBeBelievedAsync(
-        IProcessRunner runner,
-        string git,
-        string root,
-        string own,
-        ToolRun run,
-        CancellationToken ct)
+    /// <summary>The index in <paramref name="own"/>, the folder a repository keeps its own files in (<see cref="GitDirectory.Of"/>).</summary>
+    public static GitIndex In(string own)
     {
-        var index = Path.Combine(own, "index");
-        var presence = LongPath.ProbeEntry(index, out _, out bool? isLink);
+        var path = Path.Combine(own, "index");
+        var presence = LongPath.ProbeEntry(path, out _, out bool? isLink);
 
-        if (presence is not PathPresence.Absent)
+        if (presence is not PathPresence.Present)
         {
-            // Git follows a link, and one that leads nowhere is a missing index to it.
-            return presence is PathPresence.Present
-                && (isLink is false || FileInformation.Default.FinalPath(index) is not null);
+            return new(presence, null, 0);
         }
 
+        // Git follows a link, and one that leads nowhere is a missing index to it.
+        if (isLink is not false)
+        {
+            if (FileInformation.Default.FinalPath(path) is not { } target)
+            {
+                return new(PathPresence.Refused, null, 0);
+            }
+
+            path = target;
+        }
+
+        var stamp = InputStamp.Identified(path);
+
+        if (stamp.Presence is PathPresence.Refused)
+        {
+            stamp = InputStamp.Of(path);
+        }
+
+        return new(stamp.Presence, stamp.Identity, stamp.Created);
+    }
+
+    /// <summary>
+    /// Whether git confirms that nothing was ever added to a repository with no index, as <c>git init</c>
+    /// leaves one, which is the only one an empty listing is true of. False where git did not say so clearly, a
+    /// git that failed included.
+    /// </summary>
+    /// <param name="ask">Runs one git command in the repository.</param>
+    public static async Task<bool> NothingWasEverAddedAsync(Func<string, Task<CommandOutcome>> ask)
+    {
         // Both, because either alone can miss what was tracked. A branch that was lost with the index leaves
         // its objects and no commit to reach, and a repository copied without its objects still has its refs.
-        var commits = runner.RunAsync(git, $"{GitRun.In(root)} rev-list --max-count=1 --all --reflog", run, ct);
-        var objects = runner.RunAsync(git, $"{GitRun.In(root)} count-objects -v", run, ct);
+        var commits = ask("rev-list --max-count=1 --all --reflog");
+        var objects = ask("count-objects -v");
 
         await Task.WhenAll(commits, objects).ConfigureAwait(false);
 

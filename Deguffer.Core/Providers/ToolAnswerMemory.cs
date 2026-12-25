@@ -5,25 +5,26 @@ using Deguffer.Core.Safety;
 namespace Deguffer.Core.Providers;
 
 /// <summary>
-/// Where each tool said it keeps something, kept for as long as everything the tool read to say so
-/// reads the same (#447).
+/// What a tool answered, most often where it keeps something, kept for as long as everything the tool
+/// read to say so reads the same (#447).
 ///
 /// <para><b>Why it outlives a pass.</b> Starting a package manager costs from a tenth of a second to
 /// a second, and every preview, every rescan, every Explore scan and every duplicate search asked each
 /// one again. Explore builds a fresh set of providers for each policy, so a memory kept by a provider
 /// would die with it: one memory serves every provider that asks through the same runner.</para>
 ///
-/// <para><b>Only where, never what.</b> A question about a cache's contents (a dry run, a listing)
-/// changes whenever the tool is used, and nothing here could notice. Those stay in the provider's
-/// <see cref="PassMemo{T}"/>.</para>
+/// <para><b>Only an answer its inputs decide.</b> What a cache holds (a dry run, a listing) changes
+/// whenever the tool is used, and nothing here could notice, so those questions stay in the provider's
+/// <see cref="PassMemo{T}"/>. What a repository tracks is written in its index, which is an input like
+/// any other, so git's answer is kept (<see cref="GitIndexInputs"/>).</para>
 ///
 /// <para><b>An answer is trusted only once its inputs read the same before the tool started and after
 /// it answered.</b> A file the tool read can be edited, deleted, or moved in or away while it runs,
 /// and only a reading from before the start can show that: a deleted file leaves no time to compare,
 /// and a moved one keeps its old times. Nor do the folders above the inputs say it reliably, because
 /// tools write in them as they answer (pnpm leaves an entry in its home folder and in the folder it
-/// runs in). The inputs to read beforehand are those the last answer named, so the first answer to a
-/// question is held untrusted, and the next ask confirms it only by giving the same answer: an answer
+/// runs in). Where only an answer names the inputs, those to read beforehand are the last answer's, so the
+/// first answer to a question is held untrusted, and the next ask confirms it only by giving the same answer: an answer
 /// given from a state that came and went during the ask, or that changed while every declared input
 /// stayed the same, is not one the inputs account for.</para>
 ///
@@ -38,7 +39,8 @@ namespace Deguffer.Core.Providers;
 ///
 /// <para><b>Two askers at once both ask.</b> Sharing one ask between them would hand one caller the
 /// cancellation of another, and two Explore builds rarely overlap. Either answer is right, so the
-/// later one stands.</para>
+/// later one stands, joined with the other's where each asked about its own parts
+/// (<see cref="AskForEachAsync{T}"/>).</para>
 /// </summary>
 public sealed class ToolAnswerMemory
 {
@@ -118,6 +120,76 @@ public sealed class ToolAnswerMemory
         _answers.TryGetValue(question.Key, out var held) && held.Answer is T last
             ? AskAndHoldAsync(question, last, question.InputsOf(last).Read(question.Environment), ct)
             : AskAndHoldAsync(question, last: default, before: null, ct);
+
+    /// <summary>
+    /// The tool's answer for each of <paramref name="parts"/>: the remembered one where the tool's inputs
+    /// read as they did when it gave it, and the tool's own now for every other, asked in one go. The result
+    /// may hold parts nobody asked for this time, and leaves out each one the tool did not answer for.
+    ///
+    /// <para><b>The first answer is trusted here</b>, where <see cref="AskAsync{T}"/> waits for a second.
+    /// That one learns what the tool reads from its answer, so nothing was read before the first ask to
+    /// compare with. Here the inputs are found before the tool starts
+    /// (<see cref="ToolPartsQuestion{T}.ReadInputs"/>). Everything else that keeps an answer from being
+    /// trusted holds: inputs that differ after the ask, that could not all be read, or that were written
+    /// within <see cref="CoarseTimes"/> of its start.</para>
+    ///
+    /// <para><b>Callers with different parts add to one another.</b> Each row asks about its own folders in
+    /// the same repository, so an answer joins those held for the same inputs rather than replacing
+    /// them.</para>
+    /// </summary>
+    internal async Task<IReadOnlyDictionary<string, T>> AskForEachAsync<T>(
+        ToolPartsQuestion<T> question, IReadOnlyList<string> parts, CancellationToken ct)
+    {
+        var started = (_time.GetUtcNow() - CoarseTimes).ToFileTime();
+        var before = question.ReadInputs()?.Read(question.Environment);
+
+        var known = before is not null && _answers.TryGetValue(question.Key, out var held) ? PartsOf<T>(held, before) : null;
+        var missing = known is null ? parts : [.. parts.Where(part => !known.ContainsKey(part))];
+
+        if (missing.Count == 0)
+        {
+            return known ?? new Dictionary<string, T>();
+        }
+
+        var given = await question.Ask(missing, ct).ConfigureAwait(false);
+
+        if (given.Count > 0
+            && before is { IsComplete: true }
+            && before.Newest < started
+            && question.ReadInputs()?.Read(question.Environment) is { } after
+            && before.Matches(after))
+        {
+            _answers.AddOrUpdate(
+                question.Key,
+                _ => new Remembered(given, after, Trusted: true),
+                (_, held) => new Remembered(Joined(PartsOf<T>(held, after), given), after, Trusted: true));
+        }
+
+        return Joined(known, given);
+    }
+
+    /// <summary>The parts <paramref name="held"/> answers for, or null where the inputs no longer read as they did.</summary>
+    private static IReadOnlyDictionary<string, T>? PartsOf<T>(Remembered held, ToolFingerprint now) =>
+        held is { Trusted: true, Answer: IReadOnlyDictionary<string, T> parts } && now.Matches(held.Fingerprint) ? parts : null;
+
+    /// <summary>Both sets of parts, <paramref name="given"/> standing where they share one. A new set, because a held one is read by others.</summary>
+    private static IReadOnlyDictionary<string, T> Joined<T>(IReadOnlyDictionary<string, T>? known, IReadOnlyDictionary<string, T> given)
+    {
+        if (known is null)
+        {
+            return given;
+        }
+
+        // Paths, so a part asked for in another case is the same part.
+        var joined = new Dictionary<string, T>(known, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var (part, answer) in given)
+        {
+            joined[part] = answer;
+        }
+
+        return joined;
+    }
 
     /// <param name="last">The answer held before this ask, which the new one must equal to be trusted.</param>
     /// <param name="before">What the inputs <paramref name="last"/> named read before the tool started, or null where none is held.</param>

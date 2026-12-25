@@ -436,7 +436,7 @@ public sealed class TrackedFileCheckTests : IDisposable
 
         var findings = await Create(runner).FindTrackedAsync(candidates, TestContext.Current.CancellationToken);
 
-        Assert.Equal(candidates, findings.Unanswered);
+        Assert.True(findings.Unanswered.SetEquals(candidates));
     }
 
     /// <summary>
@@ -461,9 +461,11 @@ public sealed class TrackedFileCheckTests : IDisposable
         }
 
         var candidates = Candidates(1);
-        var findings = await Create(GitListingNothing()).FindTrackedAsync(candidates, TestContext.Current.CancellationToken);
+        var runner = GitListingNothing();
+        var findings = await Create(runner).FindTrackedAsync(candidates, TestContext.Current.CancellationToken);
 
-        Assert.Equal(candidates, findings.Unanswered);
+        Assert.True(findings.Unanswered.SetEquals(candidates));
+        Assert.Empty(runner.Invocations);
     }
 
     /// <summary>The listing and the question of which repository git reads start together, so neither waits for the other.</summary>

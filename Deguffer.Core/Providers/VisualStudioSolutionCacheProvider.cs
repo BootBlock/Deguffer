@@ -48,8 +48,9 @@ public sealed class VisualStudioSolutionCacheProvider : CleanupProviderBase
         IProcessRunner? runner = null,
         IProcessInspector? inspector = null,
         IDirectoryScanner? scanner = null,
-        IVolumeInventory? volumes = null)
-        : this(roots, VisualStudioCacheReader.Default, discovery, liveTrees, environment, runner, inspector, scanner, volumes)
+        IVolumeInventory? volumes = null,
+        TrackedFileCheck? tracked = null)
+        : this(roots, VisualStudioCacheReader.Default, discovery, liveTrees, environment, runner, inspector, scanner, volumes, tracked)
     {
     }
 
@@ -63,7 +64,8 @@ public sealed class VisualStudioSolutionCacheProvider : CleanupProviderBase
         IProcessRunner? runner = null,
         IProcessInspector? inspector = null,
         IDirectoryScanner? scanner = null,
-        IVolumeInventory? volumes = null)
+        IVolumeInventory? volumes = null,
+        TrackedFileCheck? tracked = null)
         : base(
             environment ?? UserEnvironment.Current,
             runner ?? ProcessRunner.Default,
@@ -78,7 +80,7 @@ public sealed class VisualStudioSolutionCacheProvider : CleanupProviderBase
         _liveTrees = liveTrees ?? LiveTreeInspector.Default;
         _discovery = discovery ?? new SourceDirectoryDiscovery(Scanner, Volumes);
         _discovery.Include(DirectoryNames);
-        _tracked = new TrackedFileCheck(Environment, Runner);
+        _tracked = tracked ?? new TrackedFileCheck(Environment, Runner);
     }
 
     public override string Id => "visual-studio-solution-cache";
@@ -122,6 +124,7 @@ public sealed class VisualStudioSolutionCacheProvider : CleanupProviderBase
 
         _liveTrees.Invalidate();
         _discovery.Invalidate();
+        _tracked.Invalidate();
 
         // Re-read on the next pass, so a root added in Settings is picked up without a restart.
         _approved.Forget();
@@ -195,26 +198,18 @@ public sealed class VisualStudioSolutionCacheProvider : CleanupProviderBase
         // sentence, as DotNetObjProvider counts them.
         var unrecognised = declined.Count;
 
+        // Filled by the veto, whose question reads each folder first.
+        var readings = new Dictionary<string, VisualStudioListing>(StringComparer.OrdinalIgnoreCase);
+
         // A .vs folder git tracks a file in is somebody's committed fixture, whatever is inside it.
         // Visual Studio's own templates ignore the folder, so its own output is never committed.
-        var git = await _tracked.FindTrackedAsync([.. recognised.Select(folder => folder.Path)], ct).ConfigureAwait(false);
-
-        foreach (var overruled in recognised.Where(folder => git.Tracked.Contains(folder.Path) || git.Unanswered.Contains(folder.Path)).ToList())
-        {
-            recognised.Remove(overruled);
-            declined.Add(overruled.Path);
-        }
-
-        // One reading of each folder, which the veto's question and the examination both read, so the
-        // preview lists nothing in it twice. The check at the clean reads it again (Questions).
-        var readings = recognised.ToDictionary(folder => folder.Path, folder => _reader.Read(folder.Path, ct), StringComparer.OrdinalIgnoreCase);
-
-        var live = await LiveTreeVeto.ApplyAsync(
-            _liveTrees,
-            [.. recognised.Select(folder => new RecognisedBuildDirectory(folder.Path, folder.Folder))],
-            new LiveTreeQuestion(candidate => VisualStudioCacheFiles.Query(candidate, readings[candidate.Path])),
-            Questions,
+        var (git, overruled, live) = await SourceTreeOpinions.AskAsync(
+            _tracked,
+            [.. recognised.Select(folder => (folder.Path, folder.Path))],
+            () => ReadAndVetoAsync(recognised, readings, ct),
             ct).ConfigureAwait(false);
+
+        declined.AddRange(overruled);
 
         var cleared = live.Cleared.ToDictionary(c => c.Path, StringComparer.OrdinalIgnoreCase);
         var examined = recognised.Where(folder => cleared.ContainsKey(folder.Path)).ToList();
@@ -266,6 +261,27 @@ public sealed class VisualStudioSolutionCacheProvider : CleanupProviderBase
             // must not render as "Already clear".
             WasNotExamined = steps.Count == 0 && discovered.RefusedRoots.Count > 0,
         };
+    }
+
+    /// <summary>
+    /// The veto's answer, from one reading of each folder kept in <paramref name="readings"/>. The
+    /// examination reads it there too, so the preview lists nothing in a folder twice. The check at the
+    /// clean reads it again (<see cref="Questions"/>).
+    /// </summary>
+    private async Task<LiveTreeVetoResult> ReadAndVetoAsync(
+        IReadOnlyList<VisualStudioSolutionFolder> recognised, Dictionary<string, VisualStudioListing> readings, CancellationToken ct)
+    {
+        foreach (var folder in recognised)
+        {
+            readings.Add(folder.Path, _reader.Read(folder.Path, ct));
+        }
+
+        return await LiveTreeVeto.ApplyAsync(
+            _liveTrees,
+            [.. recognised.Select(folder => new RecognisedBuildDirectory(folder.Path, folder.Folder))],
+            new LiveTreeQuestion(candidate => VisualStudioCacheFiles.Query(candidate, readings[candidate.Path])),
+            Questions,
+            ct).ConfigureAwait(false);
     }
 
     /// <summary>

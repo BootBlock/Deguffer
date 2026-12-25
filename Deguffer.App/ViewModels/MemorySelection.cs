@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Deguffer.App.Shell;
 using Deguffer.Core.Diagnostics;
 using Deguffer.Core.Memory;
 using Deguffer.Core.Memory.Acting;
@@ -303,7 +304,7 @@ public sealed partial class MemorySelection : ObservableObject
             });
 
             var attempt = await _actions.CloseAsync(
-                target, verdict.Windows, pick.PickedFrom.Services.Listing, watching, watch.Token);
+                target, verdict.Windows, pick.PickedFrom.Services.Listing, watching, watch.Token).AfterReportsAsync();
 
             // A report the user took down while the close went on stays down: putting the answer back
             // would undo the dismissal.

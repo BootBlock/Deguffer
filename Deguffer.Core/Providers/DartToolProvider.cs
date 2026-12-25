@@ -67,8 +67,9 @@ public sealed class DartToolProvider : BuildDirectoryProvider
         IProcessRunner? runner = null,
         IProcessInspector? inspector = null,
         IDirectoryScanner? scanner = null,
-        IVolumeInventory? volumes = null)
-        : base(DartTool, roots, discovery, liveTrees, environment, runner, inspector, scanner, volumes)
+        IVolumeInventory? volumes = null,
+        TrackedFileCheck? tracked = null)
+        : base(DartTool, roots, discovery, liveTrees, environment, runner, inspector, scanner, volumes, tracked)
     {
     }
 

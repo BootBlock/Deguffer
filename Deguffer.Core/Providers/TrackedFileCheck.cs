@@ -1,4 +1,4 @@
-using System.Text;
+using Deguffer.Core.Execution;
 using Deguffer.Core.Safety;
 
 namespace Deguffer.Core.Providers;
@@ -18,7 +18,15 @@ namespace Deguffer.Core.Providers;
 public sealed record TrackedFileFindings(
     IReadOnlySet<string> Tracked,
     IReadOnlySet<string> Unanswered,
-    IReadOnlySet<string> Unasked);
+    IReadOnlySet<string> Unasked)
+{
+    /// <summary>
+    /// Whether the check keeps <paramref name="candidate"/> out of a plan: git tracks a file in it, or could
+    /// not be asked. Both are "the second opinion did not clear this", and only the reason the user is told
+    /// differs.
+    /// </summary>
+    public bool Declines(string candidate) => Tracked.Contains(candidate) || Unanswered.Contains(candidate);
+}
 
 /// <summary>
 /// Asks git whether any candidate directory contains a tracked file.
@@ -29,24 +37,27 @@ public sealed record TrackedFileFindings(
 /// rule answers, and it is the one that would catch a repository which deliberately commits
 /// generated files.
 ///
-/// Invocations are per repository, split only where the command line demands it, and never per
-/// directory. Candidates are passed as pathspecs, so a source root holding fifty projects across
-/// three repositories costs three listings — a per-directory check would cost more than the walk
-/// it is protecting. Beside the listing, each repository is asked once whether it is the one git
-/// reads (<see cref="GitRepositoryBound"/>), and one with no index whether it ever held anything
-/// (<see cref="GitIndex"/>).
+/// <para><b>What a repository answered is remembered</b> while everything git read to say it reads the same
+/// (<see cref="GitIndexInputs"/>), because starting git is the whole cost and the index alone decides the
+/// answer. Everything else is asked, each repository beside the others
+/// (<see cref="TrackedFileListing"/>).</para>
+///
+/// <para>One of these serves every source-tree row that asks, so the rows share the walk up to each
+/// repository and one bound on the git processes running at once.</para>
 /// </summary>
-public sealed class TrackedFileCheck(IUserEnvironment environment, IProcessRunner runner)
+/// <param name="memory">What git has already said, or null for the memory that belongs to <paramref name="runner"/>.</param>
+public sealed class TrackedFileCheck(IUserEnvironment environment, IProcessRunner runner, ToolAnswerMemory? memory = null)
 {
+    private readonly ToolAnswerMemory _memory = memory ?? ToolAnswerMemory.For(runner);
+    private readonly TrackedFileListing _listing = new(runner, new SemaphoreSlim(PassStart.ToolsAtOnce, PassStart.ToolsAtOnce));
+
+    private volatile GitRepositoryRoots _roots = new();
+
     /// <summary>
-    /// How many characters of pathspecs one invocation may carry.
-    ///
-    /// CreateProcess caps a command line at 32,767 characters, and overrunning it fails the launch
-    /// outright rather than truncating. The ~2,700 held back covers the fixed prefix — the flags,
-    /// <c>ls-files</c>, the <c>--</c> separator — and the quoted repository root, which is the only
-    /// other part of the command line that varies in length.
+    /// Forget where each repository is, so a pass finds one created or removed since the last. What git
+    /// said stays, because it is compared with the repository's own files each time.
     /// </summary>
-    private const int PathspecBudget = 30_000;
+    public void Invalidate() => _roots = new GitRepositoryRoots();
 
     /// <summary>
     /// What git could be told about <paramref name="candidates"/>, compared case-insensitively by
@@ -72,245 +83,80 @@ public sealed class TrackedFileCheck(IUserEnvironment environment, IProcessRunne
         var unanswered = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var unasked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var git = candidates.Count == 0 ? null : environment.FindExecutable("git");
-        var roots = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-        var refused = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var repositories = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        var roots = _roots;
 
-        foreach (var repository in candidates.GroupBy(
-                     candidate => FindRepositoryRoot(candidate, roots, refused),
-                     StringComparer.OrdinalIgnoreCase))
+        foreach (var candidate in candidates)
         {
-            // Before the null-key test, not after it: grouping is lazy, so FindRepositoryRoot's walk
-            // up the ancestors runs during this enumeration. A source folder that is not a
-            // repository at all would otherwise stat its way through every candidate with no check
-            // at all, the batch loop below never being reached.
             ct.ThrowIfCancellationRequested();
 
-            // Candidates outside any repository have nothing to ask about.
-            if (repository.Key is not { } root)
+            // Candidates outside any repository have nothing to ask about. Looked for even without git,
+            // so that one is not reported as a check that failed to run.
+            if (roots.Of(candidate) is not { } root)
             {
                 continue;
             }
 
-            // Grouped even without git, so that a candidate outside any repository, which git would
-            // not have been asked about either, is not reported as a check that failed to run.
             if (git is null)
             {
-                unasked.UnionWith(repository);
-                continue;
+                unasked.Add(candidate);
             }
-
-            // A .git Windows would not describe may be this candidate's repository, so whatever an
-            // outer repository says about it, or no repository at all, would be an answer about the
-            // wrong question. It is declined as a question that could not be put.
-            if (refused.Contains(root))
+            else if (root.Refused)
             {
-                unanswered.UnionWith(repository);
-                continue;
+                // A .git Windows would not describe may be this candidate's repository, so whatever an
+                // outer repository says about it, or no repository at all, would be an answer about the
+                // wrong question. It is declined as a question that could not be put.
+                unanswered.Add(candidate);
             }
-
-            // A .git file that names no folder leaves nothing to hold git's answer against.
-            if (GitDirectory.Of(root) is not { } own)
+            else if (repositories.TryGetValue(root.Path, out var beside))
             {
-                unanswered.UnionWith(repository);
-                continue;
+                beside.Add(candidate);
             }
-
-            var run = GitRepositoryBound.QueryAt(root);
-            var bound = GitRepositoryBound.HoldsAsync(runner, git, root, own, run, ct);
-            var believed = GitIndex.CanBeBelievedAsync(runner, git, root, own, run, ct);
-            var listing = ListAsync(git, root, run, [.. repository], ct);
-
-            await Task.WhenAll(bound, believed, listing).ConfigureAwait(false);
-
-            // A listing from any other repository, or from an index that is not there, says nothing about
-            // these, whatever it lists, so they are declined as a question git would not answer.
-            if (!await bound.ConfigureAwait(false) || !await believed.ConfigureAwait(false))
+            else
             {
-                unanswered.UnionWith(repository);
-                continue;
+                repositories.Add(root.Path, [candidate]);
             }
-
-            var listed = await listing.ConfigureAwait(false);
-            tracked.UnionWith(listed.Tracked);
-            unanswered.UnionWith(listed.Unanswered);
         }
 
-        return new TrackedFileFindings(tracked, unanswered, unasked);
-    }
-
-    /// <summary>
-    /// What git lists as tracked in <paramref name="candidates"/>, all of them in the repository at
-    /// <paramref name="root"/>, and the ones it would not answer for.
-    /// </summary>
-    private async Task<(HashSet<string> Tracked, HashSet<string> Unanswered)> ListAsync(
-        string git,
-        string root,
-        ToolRun run,
-        IReadOnlyList<string> candidates,
-        CancellationToken ct)
-    {
-        var tracked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var unanswered = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        var relative = candidates.ToDictionary(
-            candidate => ToGitPath(root, candidate),
-            candidate => candidate,
-            StringComparer.OrdinalIgnoreCase);
-
-        foreach (var batch in Batch(relative))
+        if (git is null || repositories.Count == 0)
         {
-            ct.ThrowIfCancellationRequested();
-
-            // --no-literal-pathspecs, because GIT_LITERAL_PATHSPECS=1 inherited from the user's
-            // environment stops git reading the magic GitPathspec writes. Every pathspec is
-            // then taken as a path beginning ":(", matches nothing, and git answers "nothing
-            // tracked" successfully for every candidate.
-            var outcome = await runner.RunAsync(
-                git,
-                $"--no-literal-pathspecs {GitRun.In(root)} ls-files -z --{batch.Pathspecs}",
-                run,
-                ct).ConfigureAwait(false);
-
-            if (!outcome.Succeeded)
-            {
-                // A batch git would not answer for — a broken index, a partial clone, a launch
-                // that failed. Reporting "no tracked files" for directories that were never
-                // examined is precisely the failure this check exists to prevent, so they are
-                // declined rather than passed.
-                unanswered.UnionWith(batch.ByPath.Values);
-                continue;
-            }
-
-            MarkTracked(outcome.StandardOutput, batch.ByPath, tracked);
+            return new TrackedFileFindings(tracked, unanswered, unasked);
         }
 
-        return (tracked, unanswered);
-    }
+        var answers = new IReadOnlyDictionary<string, bool>[repositories.Count];
 
-    /// <summary>
-    /// Split the candidates into invocations whose pathspecs each fit <see cref="PathspecBudget"/>,
-    /// each with its pathspecs already written as arguments.
-    ///
-    /// A repository contributing a few hundred deep paths overruns a single command line, and the
-    /// launch failure that follows is indistinguishable at the call site from a clean "nothing is
-    /// tracked". Grouping by repository is preserved: batching exists to keep the command line
-    /// legal, not to reintroduce the process-per-directory cost that grouping avoids.
-    /// </summary>
-    private static IEnumerable<(Dictionary<string, string> ByPath, string Pathspecs)> Batch(
-        IReadOnlyDictionary<string, string> byPath)
-    {
-        var batch = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        var pathspecs = new StringBuilder();
-
-        foreach (var (path, candidate) in byPath)
-        {
-            var pathspec = GitPathspec.For(path);
-
-            // The separating space, and the two quotes the argument string wraps the pathspec in.
-            var cost = pathspec.Length + 3;
-
-            // A single pathspec over the budget on its own still goes out alone rather than being
-            // dropped: git is then the one that refuses it, and a refusal declines the candidate.
-            if (batch.Count > 0 && pathspecs.Length + cost > PathspecBudget)
+        // The files git reads are read here as well as git being started, so the repositories are
+        // bounded too. The listing's own bound is what holds across the rows.
+        await Parallel.ForEachAsync(
+            repositories.Index(),
+            new ParallelOptions { MaxDegreeOfParallelism = PassStart.ToolsAtOnce, CancellationToken = ct },
+            async (repository, token) =>
             {
-                yield return (batch, pathspecs.ToString());
-                batch = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                pathspecs.Clear();
-            }
+                var (index, (root, held)) = repository;
+                answers[index] = await _memory.AskForEachAsync(QuestionFor(git, root), held, token).ConfigureAwait(false);
+            }).ConfigureAwait(false);
 
-            batch.Add(path, candidate);
-            pathspecs.Append(" \"").Append(pathspec).Append('"');
-        }
-
-        if (batch.Count > 0)
+        foreach (var (index, (_, held)) in repositories.Index())
         {
-            yield return (batch, pathspecs.ToString());
-        }
-    }
-
-    /// <summary>
-    /// Attribute each tracked path git listed back to the candidate that contains it. Output is NUL
-    /// separated (<c>-z</c>) because git otherwise quotes and escapes any path with a non-ASCII or
-    /// unusual character, and a mangled path would silently fail to match its candidate.
-    /// </summary>
-    private static void MarkTracked(
-        string output,
-        IReadOnlyDictionary<string, string> byPath,
-        HashSet<string> tracked)
-    {
-        foreach (var line in output.Split('\0', StringSplitOptions.RemoveEmptyEntries))
-        {
-            // Ignoring case in every letter, as Windows does: this is also what discards the paths a
-            // GitPathspec glob matches beyond its candidate.
-            foreach (var (path, candidate) in byPath)
+            foreach (var candidate in held)
             {
-                if (line.StartsWith(path + '/', StringComparison.OrdinalIgnoreCase))
+                if (!answers[index].TryGetValue(candidate, out var holdsTracked))
+                {
+                    unanswered.Add(candidate);
+                }
+                else if (holdsTracked)
                 {
                     tracked.Add(candidate);
                 }
             }
         }
+
+        return new TrackedFileFindings(tracked, unanswered, unasked);
     }
 
-    /// <summary>A repository-relative path in the form git speaks: forward slashes, no drive.</summary>
-    private static string ToGitPath(string repositoryRoot, string candidate) =>
-        LongPath.Relative(repositoryRoot, candidate).Replace(Path.DirectorySeparatorChar, '/');
-
-    /// <summary>
-    /// The repository containing <paramref name="candidate"/>, or null if it is not in one.
-    ///
-    /// Found by walking up for <c>.git</c> rather than by asking git: this runs per candidate, and
-    /// the whole point of grouping is to avoid a process per directory. <c>.git</c> is matched as
-    /// either a directory or a file, because a worktree and a submodule both record it as a file.
-    ///
-    /// <para>The walk stops at a <c>.git</c> Windows would not describe, and adds the directory
-    /// holding it to <paramref name="refused"/>. Walking past it would find an outer repository, or
-    /// none, and answer "nothing tracked" for a candidate that repository does not hold.</para>
-    ///
-    /// Every directory the walk passes is remembered in <paramref name="known"/> with the answer it
-    /// led to, because sibling projects share almost all of their ancestors, and without it each
-    /// candidate would probe the same directories again. The answer for a directory is the nearest
-    /// repository at or above it, so it holds for every candidate beneath that directory.
-    /// </summary>
-    private static string? FindRepositoryRoot(
-        string candidate,
-        Dictionary<string, string?> known,
-        HashSet<string> refused)
-    {
-        var visited = new List<string>();
-        string? root = null;
-
-        for (var directory = Path.GetDirectoryName(candidate.TrimEnd(Path.DirectorySeparatorChar));
-             !string.IsNullOrEmpty(directory);
-             directory = Path.GetDirectoryName(directory))
-        {
-            if (known.TryGetValue(directory, out root))
-            {
-                break;
-            }
-
-            visited.Add(directory);
-            var git = Path.Combine(directory, ".git");
-
-            var presence = LongPath.ProbeEntry(git);
-
-            if (presence is PathPresence.Refused)
-            {
-                refused.Add(directory);
-            }
-
-            if (presence is not PathPresence.Absent)
-            {
-                root = directory;
-                break;
-            }
-        }
-
-        foreach (var directory in visited)
-        {
-            known[directory] = root;
-        }
-
-        return root;
-    }
+    private ToolPartsQuestion<bool> QuestionFor(string git, string root) => new(
+        $"git ls-files|{git}|{root}",
+        environment.ToolEnvironment,
+        () => GitIndexInputs.Of(git, root),
+        (candidates, ct) => _listing.AskAsync(git, root, candidates, ct));
 }

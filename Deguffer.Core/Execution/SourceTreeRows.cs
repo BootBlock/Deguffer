@@ -32,10 +32,14 @@ internal static class SourceTreeRows
         // two Godot 4 ones dividing its data folder between them as the Rust rows divide a target.
         var godotProjects = new GodotProjectSurvey();
 
+        // One check for the rows that ask git what it tracks, so they share the walk up to each
+        // repository and one bound on how many git processes run at once.
+        var tracked = new TrackedFileCheck(environment, ProcessRunner.Default);
+
         return
         [
-            new DotNetObjProvider(roots, sourceTrees, liveTrees, environment, scanner: scanner),
-            new VisualStudioSolutionCacheProvider(roots, sourceTrees, liveTrees, environment, scanner: scanner),
+            new DotNetObjProvider(roots, sourceTrees, liveTrees, environment, scanner: scanner, tracked: tracked),
+            new VisualStudioSolutionCacheProvider(roots, sourceTrees, liveTrees, environment, scanner: scanner, tracked: tracked),
             new UnityLibraryProvider(roots, sourceTrees, liveTrees, environment, scanner: scanner),
             new UnrealIntermediateProvider(roots, sourceTrees, liveTrees, environment, scanner: scanner),
             new UnrealProjectDerivedDataProvider(roots, sourceTrees, liveTrees, environment, scanner: scanner),
@@ -51,8 +55,8 @@ internal static class SourceTreeRows
             new RuffCacheProvider(roots, sourceTrees, liveTrees, environment, scanner: scanner),
             new ToxEnvironmentProvider(roots, sourceTrees, liveTrees, environment, scanner: scanner),
             new NoxEnvironmentProvider(roots, sourceTrees, liveTrees, environment, scanner: scanner),
-            new DartToolProvider(roots, sourceTrees, liveTrees, environment, scanner: scanner),
-            new NxWorkspaceCacheProvider(roots, sourceTrees, liveTrees, environment, scanner: scanner),
+            new DartToolProvider(roots, sourceTrees, liveTrees, environment, scanner: scanner, tracked: tracked),
+            new NxWorkspaceCacheProvider(roots, sourceTrees, liveTrees, environment, scanner: scanner, tracked: tracked),
             new GitLfsObjectProvider(roots, sourceTrees, liveTrees, environment, scanner: scanner),
         ];
     }

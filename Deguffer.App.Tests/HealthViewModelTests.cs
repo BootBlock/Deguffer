@@ -74,6 +74,26 @@ public sealed class HealthViewModelTests
             [new HealthAttribute("temperature", "Temperature", reading, "meaning", AttributeStanding.Normal, "raw")],
             moreWhenElevated);
 
+    /// <summary>A read that ends at once has shown every drive by the time the page says it has ended.</summary>
+    [Fact]
+    public void AReadHasShownEveryDriveWhenItEnds() => UiThread.Run(async () =>
+    {
+        var page = Page();
+        List<bool> shown = [];
+        page.PropertyChanged += (_, changed) =>
+        {
+            if (changed.PropertyName == nameof(page.IsReading) && !page.IsReading)
+            {
+                shown.AddRange(page.Rows.Select(row => row.Report is not null));
+            }
+        };
+
+        page.EnsureRead();
+        await Eventually.HoldsAsync(() => shown.Count > 0, "the read ending");
+
+        Assert.Equal([true, true], shown);
+    });
+
     [Fact]
     public void EnsureReadReadsOnceHoweverOftenThePageArrives() => UiThread.Run(async () =>
     {

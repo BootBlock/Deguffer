@@ -76,6 +76,18 @@ public sealed record LiveTreeVetoResult(
 
     /// <summary>Every directory the veto held back, for a caller that leaves them out by path.</summary>
     public IReadOnlyList<string> Held => [.. Vetoed.Select(vetoed => vetoed.Directory), .. Unchecked];
+
+    /// <summary>
+    /// The same answer without <paramref name="declined"/>, for a caller that asked the veto beside
+    /// another check. A directory that check declined is reported once, for that check's reason, and is
+    /// never cleared by this one.
+    /// </summary>
+    public LiveTreeVetoResult Without(IReadOnlySet<string> declined) => declined.Count == 0
+        ? this
+        : new(
+            [.. Cleared.Where(cleared => !declined.Contains(cleared.Path))],
+            [.. Vetoed.Where(vetoed => !declined.Contains(vetoed.Directory))],
+            [.. Unchecked.Where(path => !declined.Contains(path))]);
 }
 
 /// <summary>

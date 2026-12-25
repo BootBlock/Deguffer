@@ -137,7 +137,7 @@ public sealed class CleanViewModelSourceFolderTests
 
         builds.AwaitWhilePlanning = async ct =>
         {
-            page.ViewModel.CancelCommand.Execute(null);
+            page.PressCancel();
             await Task.Delay(Timeout.Infinite, ct);
         };
         page.SourceFolderPrompt.Picked = Path.Combine(page.Environment.UserProfile, "src");

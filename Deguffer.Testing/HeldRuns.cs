@@ -8,7 +8,8 @@ namespace Deguffer.Testing;
 ///
 /// <para>Once the set has started, every held run is released, and any run that arrives after that
 /// replies at once. <see cref="MostAtOnce"/> counts every run the hold matched, from its start to its
-/// reply, so a test can assert an upper bound as well.</para>
+/// reply, so a test can assert an upper bound as well. A run beyond the bound can arrive just after the
+/// release, so such a test also asks for the set to be held a moment longer once it has started.</para>
 /// </summary>
 public sealed class HeldRuns
 {
@@ -17,16 +18,21 @@ public sealed class HeldRuns
 
     private readonly TaskCompletionSource _allStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TimeSpan _deadline;
+    private readonly TimeSpan _settle;
     private int _started;
     private int _running;
     private int _mostAtOnce;
 
-    public HeldRuns(int together, TimeSpan? deadline = null)
+    /// <param name="together">How many runs must have started before any is released.</param>
+    /// <param name="deadline">How long a run waits for the set, or null for <see cref="DefaultDeadline"/>.</param>
+    /// <param name="settle">How much longer the set is held once it has started, for a run beyond it to arrive.</param>
+    public HeldRuns(int together, TimeSpan? deadline = null, TimeSpan settle = default)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(together, 1);
 
         Together = together;
         _deadline = deadline ?? DefaultDeadline;
+        _settle = settle;
     }
 
     /// <summary>How many runs must have started before any is released.</summary>
@@ -57,9 +63,9 @@ public sealed class HeldRuns
             seen = was;
         }
 
-        if (Interlocked.Increment(ref _started) >= Together)
+        if (Interlocked.Increment(ref _started) == Together)
         {
-            _allStarted.TrySetResult();
+            _ = ReleaseAsync();
         }
 
         try
@@ -72,6 +78,12 @@ public sealed class HeldRuns
             throw new TimeoutException(
                 $"Only {Started} of {Together} held runs started within {_deadline.TotalSeconds:0} s, so they were run one after another.");
         }
+    }
+
+    private async Task ReleaseAsync()
+    {
+        await Task.Delay(_settle).ConfigureAwait(false);
+        _allStarted.TrySetResult();
     }
 
     /// <summary>Counts a released run as having replied.</summary>

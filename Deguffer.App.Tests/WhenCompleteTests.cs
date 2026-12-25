@@ -91,7 +91,7 @@ public sealed class WhenCompleteTests
         using var page = new StoragePage([first, second]);
         first.Steps = [page.Cache("first", 1024)];
         second.Steps = [page.Cache("second", 1024)];
-        first.AfterCleaning = () => page.ViewModel.CancelCommand.Execute(null);
+        first.AfterCleaning = page.PressCancel;
         page.Scan();
         var countdowns = Answer(page, true);
         Choose(page, CompletionAction.LogOff);
@@ -112,7 +112,7 @@ public sealed class WhenCompleteTests
         var cache = new FakeCleanupProvider("cache");
         using var page = new StoragePage([cache]);
         cache.Steps = [page.Cache("taken", 1024)];
-        cache.AfterCleaning = () => cache.WhilePlanning = () => page.ViewModel.CancelCommand.Execute(null);
+        cache.AfterCleaning = () => cache.WhilePlanning = page.PressCancel;
         page.Scan();
         var countdowns = Answer(page, true);
         Choose(page, CompletionAction.ShutDown);
@@ -151,7 +151,7 @@ public sealed class WhenCompleteTests
         var cache = new FakeCleanupProvider("cache");
         using var page = new StoragePage([cache]);
         cache.Steps = [page.Cache("taken", 1024)];
-        cache.AfterCleaning = () => Choose(page, CompletionAction.Lock);
+        cache.AfterCleaning = () => page.OnThePagesThread(() => Choose(page, CompletionAction.Lock));
         page.Scan();
         Answer(page, true);
 

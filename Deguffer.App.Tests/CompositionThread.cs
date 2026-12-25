@@ -28,6 +28,12 @@ internal static class CompositionThread
     [ThreadStatic]
     private static bool _activated;
 
+    /// <summary>Guards <see cref="_commits"/>, and is pulsed when the last commit awaited has been heard.</summary>
+    private static readonly object Intake = new();
+
+    /// <summary>How many commits are being awaited. See <see cref="CommitAsync"/>.</summary>
+    private static int _commits;
+
     public static Compositor Compositor => Shared.Value.Compositor;
 
     /// <summary>The dispatcher queue of the compositor's thread, for a timer that runs on it.</summary>
@@ -43,6 +49,14 @@ internal static class CompositionThread
         }
 
         Activate();
+
+        lock (Intake)
+        {
+            while (_commits > 0)
+            {
+                Monitor.Wait(Intake);
+            }
+        }
 
         return Run(Shared.Value.Queue, work);
     }
@@ -61,16 +75,43 @@ internal static class CompositionThread
     /// asks whether the owner can be collected must not ask while one is running. The finish is queued
     /// behind that work at a lower priority.</para>
     ///
+    /// <para>The compositor reports a commit only once its thread runs out of work, and every composition
+    /// test hands work to that one thread. So <see cref="Run"/> takes no new work while a commit is
+    /// awaited, or the other tests decide how long this one waits.</para>
+    ///
     /// <para>The test resumes on the thread pool rather than inside the compositor's callback: a test that
     /// has already resumed once has no context to return to, and inside the callback its next
     /// <see cref="Run"/> would wait on the thread it is itself holding.</para>
     /// </summary>
     /// <exception cref="TimeoutException">The compositor did not report the commit within <see cref="CommitPatience"/>.</exception>
-    public static Task CommitAsync()
+    public static async Task CommitAsync()
+    {
+        Activate();
+
+        lock (Intake)
+        {
+            _commits++;
+        }
+
+        try
+        {
+            await RequestCommit().WaitAsync(CommitPatience).ConfigureAwait(false);
+        }
+        finally
+        {
+            lock (Intake)
+            {
+                _commits--;
+                Monitor.PulseAll(Intake);
+            }
+        }
+    }
+
+    private static Task RequestCommit()
     {
         var committed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        _ = Run(() =>
+        _ = Run(Shared.Value.Queue, () =>
         {
             var commit = Compositor.RequestCommitAsync();
             commit.Completed = (action, status) =>
@@ -88,7 +129,7 @@ internal static class CompositionThread
             return commit;
         });
 
-        return committed.Task.WaitAsync(CommitPatience);
+        return committed.Task;
     }
 
     /// <summary>Far longer than a commit takes, so a commit not reported fails its test rather than holding the run.</summary>
