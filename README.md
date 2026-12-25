@@ -30,7 +30,7 @@ Deguffer is free and open source under the MIT licence.
 Here is the Explore page showing a drive as a treemap, with each folder's share of the space and the
 largest files inside it:
 
-![The Explore page drawing a 49 GB drive as a treemap, split into Archive, Media, Downloads and Projects folders](assets/screenshots/explore.png)
+![The Explore page showing 385 GB of folders and files on a drive as a treemap: Archive, Media, Downloads and Projects, with the free space and the space not accounted for beside them](assets/screenshots/explore.png)
 
 ## Download
 
@@ -165,7 +165,7 @@ sources in more detail.
 After a scan, each row on the Storage page gives the location's size and safety tier, and says what
 you would lose by deleting it. By default, only Tier 1 rows that are not marked Researched start out selected:
 
-![The Storage page after a scan, listing rows such as the NuGet package cache and GPU shader caches with their sizes, tiers and what deleting each one costs](assets/screenshots/storage.png)
+![The Storage page after a scan: the free space of the drive, then rows such as the NuGet package cache and Playwright browsers, each with its size, its tier and what happens after you clean it. The rows that rebuild themselves are selected](assets/screenshots/storage.png)
 
 <details>
 <summary><b>Tier 1: rebuilds itself</b></summary>
@@ -388,7 +388,7 @@ each group is named by its file and says how many of its copies are marked, each
 it is marked or stays, and the part of each path that differs from the others in its group is
 highlighted. The search settings fold to one line once a search starts:
 
-![The Duplicates page with a content search finished: the figures over five groups, then a video and a group of four identical photos, with every copy but one in each marked for removal and the copy that stays labelled](assets/screenshots/duplicates.png)
+![The Duplicates page after a content search: the figures for five groups, then a video with one copy marked and one copy that stays, and a group of four identical photos with three marked](assets/screenshots/duplicates.png)
 
 Nothing is marked when a search finishes. You mark copies yourself or with a named rule, and every
 group always keeps at least one copy that can be relied on. That means a copy on an internal drive,
@@ -404,6 +404,8 @@ The Health page lists every drive with what it reports about its own condition. 
 stated in plain words, with the numbers the drive holds beside it. A drive's verdict is Good, Watch,
 Failing or Unknown, and it says why. Good means the drive reports no problems. Drives can fail with
 no warning, so keep backups whatever this page says.
+
+![The Health page with three drives, two marked Good and one marked Watch. The first drive is open, with its facts and its readings, such as critical warnings, temperature, reserve space and rated life used](assets/screenshots/health.png)
 
 A reading whose meaning differs from one maker to another is shown as the drive reports it, unless
 the maker documents it for that model family. Micron and Crucial client SATA drives covered by Micron's
