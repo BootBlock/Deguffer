@@ -262,6 +262,31 @@ public sealed class CleanViewModelLateRowsTests
         Assert.Null(page.PlanTimes.MedianOf("cache", elevated: false));
     });
 
+    /// <summary>
+    /// A late row that fails while the page's thread still builds the rows before it is a failed scan, not
+    /// one whose failure nobody is told of.
+    /// </summary>
+    [Fact]
+    public void ALateRowThatFailsBeforeThePageIsHandedOverFailsTheScan() => UiThread.Run(async () =>
+    {
+        using var page = Page();
+        _late.PlanFailure = new IOException("The device is not ready.");
+        page.ViewModel.Findings.CollectionChanged += (_, _) =>
+        {
+            // The pass gives up what it held last of all, so it is over once nothing is held.
+            if (page.ViewModel.Findings.Any(row => row.Status == FindingStatus.StillAnalysing) && _answer.TrySetResult())
+            {
+                Assert.True(SpinWait.SpinUntil(() => _late.Holds == 0, Deadline));
+            }
+        };
+
+        await ScanAsync(page);
+
+        Assert.Equal("Scan failed: The device is not ready.", page.ViewModel.Status);
+        Assert.Equal(FindingStatus.NotExamined, page.Row("late").Status);
+        Assert.False(page.ViewModel.CanClean);
+    });
+
     /// <summary>An action that ends Deguffer after a clean ends the wait of the re-plan beside it too.</summary>
     [Fact]
     public void AnActionThatEndsDegufferEndsTheWait() => UiThread.Run(async () =>

@@ -5,6 +5,17 @@ using Deguffer.Core.Scanning;
 
 namespace Deguffer.Core.Execution;
 
+/// <summary>What one pass is asked to plan, and where it reports.</summary>
+/// <param name="Registrars">Every row whose registered storage the pass reads. See <see cref="PassTerms"/>.</param>
+/// <param name="Follows">The clean the pass directly follows, or null. See <see cref="PassStart.Follows"/>.</param>
+internal sealed record PassRequest(
+    IReadOnlyList<ICleanupProvider> Providers,
+    IReadOnlyList<ICleanupProvider> Registrars,
+    MinimumAge Keep,
+    IProgress<string>? Status,
+    RowReports Rows,
+    RunActivity? Follows);
+
 /// <summary>
 /// Starts a planner's passes, one at a time: prepares each, runs it (<see cref="PlanningPass"/>), hands it
 /// over once the page can be used, and ends everything it started when it is over.
@@ -21,18 +32,10 @@ internal sealed class PlanningPasses(
     private ReadyPass? _landing;
 
     /// <summary>
-    /// Plans <paramref name="providers"/> and returns once the page can be used. See
+    /// Plans <paramref name="request"/>'s rows and returns once the page can be used. See
     /// <see cref="CleanupPlanner.PlanUntilReadyAsync"/>.
     /// </summary>
-    /// <param name="registrars">Every row whose registered storage the pass reads. See <see cref="PassTerms"/>.</param>
-    public async Task<ReadyPass> StartAsync(
-        IReadOnlyList<ICleanupProvider> providers,
-        IReadOnlyList<ICleanupProvider> registrars,
-        MinimumAge keep,
-        IProgress<string>? status,
-        RowReports rows,
-        RunActivity? follows,
-        CancellationToken ct)
+    public async Task<ReadyPass> StartAsync(PassRequest request, CancellationToken ct)
     {
         // Before anything the last pass's rows read is dropped, and before this pass asks the same long
         // question: DISM must never analyse the store twice at once.
@@ -40,7 +43,7 @@ internal sealed class PlanningPasses(
 
         var stop = new CancellationTokenSource();
         var usable = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var whole = PlanWholeAsync(providers, registrars, keep, status, rows, follows, usable, stop.Token, ct);
+        var whole = PlanWholeAsync(request, usable, stop.Token, ct);
 
         if (await Task.WhenAny(whole, usable.Task).ConfigureAwait(false) == whole)
         {
@@ -70,16 +73,10 @@ internal sealed class PlanningPasses(
     /// <param name="usable">Completed once the page can be used, where rows are still to land by then.</param>
     /// <param name="stop">Ends the pass as <paramref name="ct"/> does, for the pass or the clean that follows it.</param>
     private async Task<IReadOnlyList<Finding>> PlanWholeAsync(
-        IReadOnlyList<ICleanupProvider> providers,
-        IReadOnlyList<ICleanupProvider> registrars,
-        MinimumAge keep,
-        IProgress<string>? status,
-        RowReports rows,
-        RunActivity? follows,
-        TaskCompletionSource usable,
-        CancellationToken stop,
-        CancellationToken ct)
+        PassRequest request, TaskCompletionSource usable, CancellationToken stop, CancellationToken ct)
     {
+        var providers = request.Providers;
+
         // Every offset is from here, so what the pass does before the first slot is part of what the first
         // provider's start says it waited for.
         var clock = new PassClock(time);
@@ -88,7 +85,7 @@ internal sealed class PlanningPasses(
         // this up front rather than per-provider matters: the providers share collaborators by
         // default, so invalidating inside the loop would throw away the snapshot the previous
         // provider just paid for.
-        foreach (var provider in providers.Union(registrars))
+        foreach (var provider in providers.Union(request.Registrars))
         {
             provider.InvalidateCaches();
         }
@@ -104,7 +101,7 @@ internal sealed class PlanningPasses(
         // What a provider starts at the top of the pass, and the reading of the registered storage, end
         // with it, however it ends: a pass that fails or is cancelled must not leave a tool running beside
         // the next pass's own.
-        using var start = new PassStart(PassStart.ToolsAtOnce, ending.Token) { Follows = follows };
+        using var start = new PassStart(PassStart.ToolsAtOnce, ending.Token) { Follows = request.Follows };
 
         try
         {
@@ -129,10 +126,10 @@ internal sealed class PlanningPasses(
             }
 
             // The account's folders are followed to their mounts once for the pass.
-            var terms = new PassTerms(registrars, AnotherAccountPlan.For(account, volumes), keep);
+            var terms = new PassTerms(request.Registrars, AnotherAccountPlan.For(account, volumes), request.Keep);
 
-            using var pass = new PlanningPass(providers, terms, volumes, time, clock, start, rows, ending.Token);
-            var run = pass.RunAsync(status);
+            using var pass = new PlanningPass(providers, terms, volumes, time, clock, start, request.Rows, ending.Token);
+            var run = pass.RunAsync(request.Status);
 
             if (await Task.WhenAny(run, pass.Ready).ConfigureAwait(false) != run)
             {

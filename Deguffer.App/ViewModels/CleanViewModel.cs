@@ -969,12 +969,9 @@ public sealed partial class CleanViewModel : ObservableObject
     /// What <see cref="StorageRowOrder"/> places <paramref name="row"/> by. The row's own figure
     /// rather than the finding the scan reported, so a kept item does not place a row by space it will
     /// never offer.
-    ///
-    /// <para>A row still waiting for its answer is placed by its figure from the scan before. It lands
-    /// where it stands, so that no row moves under the reader, and that is then close to its place.</para>
     /// </summary>
     private OrderedRow OrderedRowOf(FindingViewModel row) =>
-        new(row.Name, row.Finding.Plan is { LacksItsAnswer: true } ? Sizes.Before(row) : row.Finding.EstimatedBytes, row.Facts.Tier, _planner.PlaceOf(row.Finding.Provider));
+        new(row.Name, OrderedRow.SizeOf(row.Finding, Sizes.Before(row)), row.Facts.Tier, _planner.PlaceOf(row.Finding.Provider));
 
     /// <summary>
     /// Each row's bar is drawn relative to the largest finding, so the biggest cause fills the bar

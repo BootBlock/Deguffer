@@ -121,8 +121,7 @@ internal sealed class StoragePasses
             await _page.Sizes.EndAsync();
         }
 
-        _page.OfferPreview();
-        await LandInTurnAsync(_pass, timed);
+        await HandOverAsync(_pass, timed);
     }
 
     /// <summary>
@@ -148,15 +147,28 @@ internal sealed class StoragePasses
     public void StopLanding() => _pass?.Stop();
 
     /// <summary>
-    /// Finish <paramref name="pass"/>, waited for only where it is over already: its command returns
-    /// while rows are still to land, so that the page can be used.
+    /// Offer what <paramref name="pass"/> found, and finish it. Waited for only where it is over already:
+    /// its command returns while rows are still to land, so that the page can be used.
+    ///
+    /// <para>A row that failed before the page was handed over fails the command, as any other row does. The
+    /// bar does not yet say anything a later failure could be written over.</para>
     /// </summary>
-    private Task LandInTurnAsync(ReadyPass pass, PlanTimeLog? timed)
+    private async Task HandOverAsync(ReadyPass pass, PlanTimeLog? timed)
     {
-        var over = pass.Whole.IsCompleted;
+        if (pass.Whole.IsFaulted)
+        {
+            await pass.Whole;
+        }
+
+        _page.OfferPreview();
+
+        var landed = pass.Whole.IsCompletedSuccessfully;
         _landing = LandAsync(pass, timed);
 
-        return over ? _landing : Task.CompletedTask;
+        if (landed)
+        {
+            await _landing;
+        }
     }
 
     /// <summary>
@@ -246,7 +258,6 @@ internal sealed class StoragePasses
             await _page.Sizes.EndAsync();
         }
 
-        _page.OfferPreview();
-        await LandInTurnAsync(_pass, timed: null);
+        await HandOverAsync(_pass, timed: null);
     }
 }

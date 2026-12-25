@@ -29,9 +29,9 @@ public readonly record struct SizePoint(
 
     /// <summary>
     /// What a scan measured of <paramref name="finding"/>'s provider, or null where it measured
-    /// nothing: the tool is not here, nowhere is approved to look, or the location was not examined
-    /// could not be listed, or has no answer yet. Each of those states a zero that is not a size, and kept as one it would
-    /// read as the cause being emptied.
+    /// nothing: the tool is not here, nowhere is approved to look, the location was not examined,
+    /// could not be listed, or has no answer yet. Each of those states a zero that is not a size, and kept
+    /// as one it would read as the cause being emptied.
     /// </summary>
     public static SizePoint? Of(Finding finding, DateTime takenUtc, bool elevated)
     {

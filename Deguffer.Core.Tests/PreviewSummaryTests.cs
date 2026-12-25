@@ -40,6 +40,7 @@ public sealed class PreviewSummaryTests
     [InlineData(FindingStatus.UpdateInProgress)]
     [InlineData(FindingStatus.VirtualMachineKept)]
     [InlineData(FindingStatus.AnotherAccountKept)]
+    [InlineData(FindingStatus.StillAnalysing)]
     [InlineData(FindingStatus.AwaitingSourceFolders)]
     [InlineData(FindingStatus.ReportOnly)]
     public void DoesNotCallTheCachesClearOverARowThatIsNotClear(FindingStatus unclear)
@@ -61,6 +62,7 @@ public sealed class PreviewSummaryTests
     [InlineData(FindingStatus.UpdateInProgress, "a Windows update that has not finished")]
     [InlineData(FindingStatus.VirtualMachineKept, "a virtual machine's disk or folder")]
     [InlineData(FindingStatus.AnotherAccountKept, "belong to the account Deguffer is running as")]
+    [InlineData(FindingStatus.StillAnalysing, "Windows is still analysing")]
     [InlineData(FindingStatus.AwaitingSourceFolders, "need a source folder")]
     [InlineData(FindingStatus.ReportOnly, "only the tool that owns it can free")]
     public void NamesTheCauseWhenOnlyOneKindOfRowIsUnclear(FindingStatus unclear, string expected)

@@ -5,7 +5,7 @@ namespace Deguffer.Core.Providers;
 /// <summary>
 /// A row whose plan waits on one long answer from Windows or a tool that no other row needs, so a pass
 /// can hand over the rest of the preview without it. DISM's analysis of the component store is the case:
-/// it lasted 16 to 60 seconds past every other row of a scan, and Clean was off for all of them.
+/// it can take a minute or more, far longer than every other row together.
 ///
 /// <para><b>Declaring it is the whole of what a row does.</b> The pass plans the row beside its slots,
 /// says that it waits once every other row has landed, and reports it again when its plan ends. See

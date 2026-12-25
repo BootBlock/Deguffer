@@ -308,7 +308,7 @@ public sealed class CleanupPlanner
         // few rows included: the refusal is the run's, and a re-planned row whose location holds a
         // disk must be held to it whether or not the report's own row is planned again.
         return await _passes
-            .StartAsync(providers, RegistrarsAmong(providers), keep, status, new RowReports(providers.Count, found, timed), follows, ct)
+            .StartAsync(new PassRequest(providers, RegistrarsAmong(providers), keep, status, new RowReports(providers.Count, found, timed), follows), ct)
             .ConfigureAwait(false);
     }
 

@@ -1763,10 +1763,10 @@ what a clean freed is DISM's figure immediately before and after the command. Th
 directly after a clean uses the clean's last analysis where nothing in the clean acted after it. Every
 other pass asks DISM again, and so does every clean before its command. The analysis can take a minute or
 more and no other row needs it, so an administrator's scan does not wait for it. The preview is ready
-once every other row has landed. Until then these two rows say that Windows is still analysing the
-store, offer nothing and count as not scanned, and each lands where it stands when DISM answers. A
-clean or another scan that starts first ends the analysis, and waits for DISM to exit before it
-deletes or asks anything, because the clean would make the reading out of date and DISM keeps the
+once every other row has landed. From then until DISM answers, these two rows say that Windows is
+still analysing the store, offer nothing and count as not scanned, and then each lands where it
+stands. A clean or another scan that starts first ends the analysis and waits for DISM to exit, the
+clean before its first deletion and the scan before it asks DISM again, because the clean would make the reading out of date and DISM keeps the
 servicing stack busy. Such a clean runs no command on the store, still proves it standing (§5.6),
 and plans both rows again afterwards. Neither is planned or run while an update is unfinished.
 Windows starts its servicing stack for Deguffer's own analysis too

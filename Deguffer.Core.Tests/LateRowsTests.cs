@@ -3,6 +3,7 @@ using Deguffer.Core.Execution.Timing;
 using Deguffer.Core.Providers;
 using Deguffer.Core.Safety;
 using Deguffer.Core.Scanning;
+using Deguffer.Core.Viewing;
 using Deguffer.Testing;
 
 namespace Deguffer.Core.Tests;
@@ -26,8 +27,8 @@ public sealed class LateRowsTests : IDisposable
     private readonly HeldDism _dism;
     private readonly ICleanupProvider[] _store;
     private readonly string _winSxS;
-    private readonly Collected<Finding> _found = new();
-    private readonly Collected<ProviderPlanTime> _timed = new();
+    private readonly ProgressRecorder<Finding> _found = new();
+    private readonly ProgressRecorder<ProviderPlanTime> _timed = new();
 
     public LateRowsTests()
     {
@@ -66,7 +67,7 @@ public sealed class LateRowsTests : IDisposable
         return new FakeCleanupProvider(id) { Steps = [new DeleteDirectoryStep(folder, id) { Estimated = ScanSize.FromLengths(16) }] };
     }
 
-    private Finding Last(ICleanupProvider row) => _found.Items.Last(finding => finding.Provider == row);
+    private Finding Last(ICleanupProvider row) => _found.Reports.Last(finding => finding.Provider == row);
 
     /// <summary>
     /// The pass is handed over with DISM still running. Every other row has its plan, and the store's two
@@ -87,7 +88,7 @@ public sealed class LateRowsTests : IDisposable
             Assert.Equal(FindingStatus.StillAnalysing, Last(row).ToStatus(isElevated: true));
             Assert.Empty(Last(row).Plan!.Steps);
         });
-        Assert.Equal([cache], _timed.Items.Select(time => time.Provider));
+        Assert.Equal([cache], _timed.Reports.Select(time => time.Provider));
     }
 
     /// <summary>The rows then land as they always did, each once, from the one analysis, and the pass is whole.</summary>
@@ -106,8 +107,8 @@ public sealed class LateRowsTests : IDisposable
         {
             Assert.Equal(FindingStatus.ReadyToClean, Last(row).ToStatus(isElevated: true));
             Assert.Same(Last(row), Assert.Single(findings, finding => finding.Provider == row));
-            Assert.Equal(2, _found.Items.Count(finding => finding.Provider == row));
-            Assert.Single(_timed.Items, time => time.Provider == row);
+            Assert.Equal(2, _found.Reports.Count(finding => finding.Provider == row));
+            Assert.Single(_timed.Reports, time => time.Provider == row);
         });
     }
 
@@ -379,6 +380,17 @@ public sealed class LateRowsTests : IDisposable
         Assert.Equal(all, all.Of(await pass.Whole.WaitAsync(Deadline, Ct)));
     }
 
+    /// <summary>A row still waiting is placed by its figure from the scan before, and every other row by its own.</summary>
+    [Fact]
+    public async Task AWaitingRowIsPlacedByItsFigureFromTheScanBefore()
+    {
+        var cache = Cache();
+        await ReadyAsync(new CleanupPlanner([.. _store, cache]));
+
+        Assert.Equal(4096, OrderedRow.SizeOf(Last(_store[0]), before: 4096));
+        Assert.Equal(16, OrderedRow.SizeOf(Last(cache), before: 4096));
+    }
+
     /// <summary>The clean the page starts: the ticked row, and the proof owed by every other row on it.</summary>
     private Task<IReadOnlyList<CleanupResult>> CleanAsync(CleanupPlanner planner, ICleanupProvider ticked)
     {
@@ -394,31 +406,6 @@ public sealed class LateRowsTests : IDisposable
         {
             Assert.True(tries < 1000, "It never came to pass.");
             await Task.Delay(10, Ct);
-        }
-    }
-
-    /// <summary>Reports heard at once, on the thread that made them, so an assertion reads every one so far.</summary>
-    private sealed class Collected<T> : IProgress<T>
-    {
-        private readonly List<T> _items = [];
-
-        public IReadOnlyList<T> Items
-        {
-            get
-            {
-                lock (_items)
-                {
-                    return [.. _items];
-                }
-            }
-        }
-
-        public void Report(T value)
-        {
-            lock (_items)
-            {
-                _items.Add(value);
-            }
         }
     }
 

@@ -187,13 +187,13 @@ public static class FindingStatusExtensions
     /// <summary>
     /// The two or three words the row states beside its size.
     ///
-    /// <para>"Already clear" is a claim about the folder, and the ten states above it must not be
+    /// <para>"Already clear" is a claim about the folder, and the states above it must not be
     /// reported as that: a folder Windows would not let Deguffer list, a location Deguffer declined
     /// to look at, a cache held back by the guard window, a folder whose contents Windows would not
     /// let a clean take, a location holding what the user keeps, a location holding Outlook data
     /// files, a location an unfinished update is holding back, a location holding a virtual machine's
     /// storage, a location Windows is still analysing, and a location Deguffer only reports
-    /// on. Each of the ten measures zero and none of them is clear.</para>
+    /// on. Each of them measures zero and none of them is clear.</para>
     ///
     /// <para>A row that is absent for want of an approved folder needs its own words for the same
     /// reason. Saying "not installed" or "already clear" there names the wrong problem and offers
