@@ -107,13 +107,23 @@ public abstract class ComponentStoreProviderBase : CleanupProviderBase
     /// whose minutes are spent waiting on the servicing stack rather than loading, and it is an elevated
     /// pass's longest chain, so queued behind every package manager's query it would lengthen the pass
     /// by however long they took.</para>
+    ///
+    /// <para><b>The pass directly after a clean starts from the clean's own last analysis</b> where that
+    /// still describes the store, so DISM is not asked a third time for one clean
+    /// (<see cref="ComponentStoreAnalysis.ReadingAsync"/>).</para>
     /// </summary>
-    public override Task BeginPass(PassStart start) => start.AskAtOnce(ct =>
-        !Environment.IsAdministrator
-        || !LongPath.DirectoryMayExist(_store)
-        || UnfinishedUpdate.HoldsEverything(ServicingThisPass.State, _servicingCalls) is not null
-            ? Task.CompletedTask
-            : _analysis.ReadingAsync(ct));
+    public override Task BeginPass(PassStart start)
+    {
+        // Here rather than in the question below, which runs off this thread and can be overtaken by a plan.
+        _analysis.Follow(start.Follows);
+
+        return start.AskAtOnce(ct =>
+            !Environment.IsAdministrator
+            || !LongPath.DirectoryMayExist(_store)
+            || UnfinishedUpdate.HoldsEverything(ServicingThisPass.State, _servicingCalls) is not null
+                ? Task.CompletedTask
+                : _analysis.ReadingAsync(ct));
+    }
 
     /// <summary>The store's folder. DISM is part of every Windows that has one.</summary>
     public override Task<bool> IsPresentAsync(CancellationToken ct = default) =>

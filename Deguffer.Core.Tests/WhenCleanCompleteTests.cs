@@ -36,6 +36,18 @@ public sealed class WhenCleanCompleteTests
         Assert.Equal(7, offered.Count);
     }
 
+    /// <summary>
+    /// Every action is named, so one added later is placed on purpose: placed wrongly, a machine would
+    /// come back to a page left half planned, or a shut-down would wait for rows nobody reads.
+    /// </summary>
+    [Fact]
+    public void NamesTheActionsThatLeaveNoPageToComeBackTo()
+    {
+        Assert.Equal(
+            [CompletionAction.ExitDeguffer, CompletionAction.LogOff, CompletionAction.Restart, CompletionAction.ShutDown],
+            Enum.GetValues<CompletionAction>().Where(WhenCleanComplete.EndsDeguffer));
+    }
+
     [Fact]
     public void FindsAStoredChoiceInTheList()
     {

@@ -134,7 +134,18 @@ public sealed class FakeCleanupProvider(string id, SafetyTier tier = SafetyTier.
     /// </summary>
     public Func<CancellationToken, Task>? EarlyQuery { get; set; }
 
-    public Task BeginPass(PassStart start) => EarlyQuery is null ? Task.CompletedTask : start.Ask(EarlyQuery);
+    /// <summary>The clean its last pass directly followed, as the planner said, or null where it followed none.</summary>
+    public RunActivity? Followed { get; private set; }
+
+    /// <summary>The record of the last clean it ran in, or null before it ran in one.</summary>
+    public RunActivity? RanIn { get; private set; }
+
+    public Task BeginPass(PassStart start)
+    {
+        Followed = start.Follows;
+
+        return EarlyQuery is null ? Task.CompletedTask : start.Ask(EarlyQuery);
+    }
 
     public Task<bool> IsPresentAsync(CancellationToken ct = default) => Task.FromResult(IsPresent);
 
@@ -186,6 +197,7 @@ public sealed class FakeCleanupProvider(string id, SafetyTier tier = SafetyTier.
         ArgumentNullException.ThrowIfNull(plan);
 
         Executed.Add(plan);
+        RanIn = activity;
 
         List<StepOutcome> outcomes = [];
         var interrupted = false;

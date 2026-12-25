@@ -88,6 +88,80 @@ public class CleanViewModelCleanTests
     }
 
     /// <summary>
+    /// The clean ended and its verdict is on the card, so a re-plan that fails says that the rows are out
+    /// of date and never that the clean failed. Clean stays off until a scan.
+    /// </summary>
+    [Fact]
+    public void ARePlanThatFailsIsNotReportedAsAFailedClean()
+    {
+        var cache = new FakeCleanupProvider("cache");
+        using var page = new StoragePage([cache]);
+        var taken = page.Cache("taken", 1024);
+        cache.Steps = [taken];
+        cache.AfterCleaning = () => cache.PlanFailure = new IOException("The device is not ready.");
+        page.Scan();
+        var failures = 0;
+        page.Work.Failed += (_, _) => failures++;
+
+        page.Clean();
+
+        Assert.False(Directory.Exists(taken.Path));
+        Assert.True(Directory.Exists(page.ToolRoot));
+        Assert.Equal(
+            "The clean finished, but Deguffer could not scan again the rows it changed. The device is not ready. Scan to see what is there now.",
+            page.ViewModel.Status);
+        Assert.Equal(InfoBarSeverity.Error, page.ViewModel.StatusSeverity);
+        Assert.True(page.ViewModel.RunResult.HasRunResult);
+        Assert.False(page.ViewModel.HasPreview);
+        Assert.Equal(1, failures);
+    }
+
+    /// <summary>
+    /// The run's own alarm is what must be read before the next clean, so a re-plan that also fails does
+    /// not take the bar from it.
+    /// </summary>
+    [Fact]
+    public void ARePlanThatFailsLeavesAFailedSafetyCheckInTheBar()
+    {
+        var cache = new FakeCleanupProvider("cache");
+        using var page = new StoragePage([cache]);
+        var tree = page.Cache("tree", 1024);
+        cache.Steps = [tree];
+        cache.ProtectedPaths = [new ProtectedPath(Path.Combine(tree.Path, "entry.bin"), "Must survive.", PathPresence.Present)];
+        cache.AfterCleaning = () => cache.PlanFailure = new IOException("The device is not ready.");
+        page.Scan();
+
+        page.Clean();
+
+        Assert.True(page.ViewModel.RunResult.SafetyCheck.Outcome!.VerificationFailed);
+        Assert.Equal(page.ViewModel.RunResult.SafetyCheck.Outcome.Statement, page.ViewModel.Status);
+        Assert.Equal(InfoBarSeverity.Error, page.ViewModel.StatusSeverity);
+    }
+
+    /// <summary>
+    /// The re-plan directly after a clean is told which clean it follows, so a row may start from what its
+    /// tool last told that clean. A scan follows none, even straight after one, and so asks afresh.
+    /// </summary>
+    [Fact]
+    public void OnlyTheRePlanAfterACleanIsToldWhichCleanItFollows()
+    {
+        var cache = new FakeCleanupProvider("cache");
+        using var page = new StoragePage([cache]);
+        cache.Steps = [page.Cache("taken", 1024)];
+        page.Scan();
+
+        page.Clean();
+
+        Assert.Equal(2, cache.PlanCount);
+        Assert.NotNull(cache.RanIn);
+        Assert.Same(cache.RanIn, cache.Followed);
+
+        page.Scan();
+
+        Assert.Null(cache.Followed);
+    }
+
+    /// <summary>
     /// While §7's confirmation is open nothing has been removed, so the clean is not yet recorded
     /// as running, and a window closed over the dialog goes without being held.
     /// </summary>

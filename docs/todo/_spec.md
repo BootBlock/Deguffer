@@ -586,9 +586,12 @@ Deliberate points, and the traps that come with them:
   machine can do them. The choice is stored, so it can be carried out days after it was made, and it
   is therefore never carried out without a 30-second countdown that names it and can be cancelled.
   The countdown starts again while anything else in Deguffer is changing the machine, because ending
-  the process under a run loses its §5.6 check. Nothing follows a clean that was cancelled, declined
-  or failed, or one whose §5.6 verification failed, because that verdict must be read before the next
-  run. Logging off, restarting and shutting down ask Windows to do it, which asks every program to
+  the process under a run loses its §5.6 check. Locking, sleeping and hibernating come back to the
+  page, so their countdown starts once the rows the run changed are planned again. The other actions
+  leave no page to read, so their countdown starts as soon as the run's figures and its §5.6 verdict
+  are on the page, and the action ends that planning. Nothing follows a clean that was cancelled,
+  declined or failed, or one whose §5.6 verification failed, because that verdict must be read before
+  the next run. Logging off, restarting and shutting down ask Windows to do it, which asks every program to
   close and lets any of them refuse. Deguffer never forces it. That is the one call outside §7.2.1
   that ends other programs, and a test holds it to that one file and to those flags. The tools
   Deguffer starts itself (§5.1) are not other programs: ending one ends a job object Deguffer made
@@ -1756,7 +1759,9 @@ waits 30 days per component and stops after an hour, so a run through it can fre
 say so. `/ResetBase` removes the means to uninstall every update installed so far, so it is a
 Tier 3 row of its own rather than a switch on the first. Both are sized by DISM's
 `/AnalyzeComponentStore`, whose actual size counts the store's hard links into Windows once, and
-what a clean freed is DISM's figure immediately before and after the command. Neither is planned or
+what a clean freed is DISM's figure immediately before and after the command. The planning pass
+directly after a clean uses the clean's last analysis where nothing in the clean acted after it. Every
+other pass asks DISM again, and so does every clean before its command. Neither is planned or
 run while an update is unfinished. Windows starts its servicing stack for Deguffer's own analysis too
 and keeps it running for minutes, so a servicing process created while one of Deguffer's DISM calls
 ran is not taken for an update, and one of unknown creation time is. For as long as DISM runs,
