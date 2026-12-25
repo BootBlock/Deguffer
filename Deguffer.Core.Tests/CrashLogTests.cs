@@ -19,7 +19,7 @@ public class CrashLogTests
     public void RecordsTheTypeMessageAndStackOfTheException()
     {
         using var temp = new TempDirectory();
-        var log = new CrashLog(new FakeUserEnvironment(temp.Path));
+        var log = new CrashLog(new FakeUserEnvironment(temp.Path), InventedBuild.Identity);
 
         Assert.True(log.Record("Application.UnhandledException", Thrown("binding evaluation failed")));
 
@@ -31,6 +31,78 @@ public class CrashLogTests
     }
 
     /// <summary>
+    /// Several builds write to the one file, so an entry that does not name its build cannot be
+    /// matched to the code it came from.
+    /// </summary>
+    [Fact]
+    public void EachEntryNamesTheBuildThatWroteIt()
+    {
+        using var temp = new TempDirectory();
+        var environment = new FakeUserEnvironment(temp.Path);
+        var newer = InventedBuild.Identity with
+        {
+            FullVersion = "1.2.4+fedcba9876543210fedcba9876543210fedcba98",
+            Machine = System.Runtime.InteropServices.Architecture.Arm64,
+            IsElevated = true,
+        };
+
+        new CrashLog(environment, InventedBuild.Identity).Record("first", Thrown("earlier fault"));
+        var log = new CrashLog(environment, newer);
+        log.Record("second", exception: null);
+
+        var entries = File.ReadAllText(log.FilePath).Split("=====" + Environment.NewLine);
+        Assert.Equal(3, entries.Length);
+        Assert.StartsWith(
+            "Deguffer 1.2.3-beta+0123456789abcdef0123456789abcdef01234567, x64, Windows 11 (10.0.26100), without administrator rights" + Environment.NewLine,
+            entries[1],
+            StringComparison.Ordinal);
+        Assert.StartsWith(
+            "Deguffer 1.2.4+fedcba9876543210fedcba9876543210fedcba98, x64, on an ARM64 processor, Windows 11 (10.0.26100), as administrator" + Environment.NewLine,
+            entries[2],
+            StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The log is posted in public, so what it adds to the fault names nobody: with no exception to
+    /// quote, the entry holds no path and neither the account's name nor the machine's.
+    /// </summary>
+    [Fact]
+    public void WhatAnEntryAddsToTheFaultNamesNobody()
+    {
+        using var temp = new TempDirectory();
+        var environment = new FakeUserEnvironment(temp.Path);
+        var log = new CrashLog(environment, InventedBuild.Identity);
+
+        log.Record("Application.UnhandledException", exception: null);
+
+        var written = File.ReadAllText(log.FilePath);
+        Assert.DoesNotContain('\\', written);
+        Assert.DoesNotContain(environment.UserName, written, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(environment.MachineName, written, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(environment.DomainName, written, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>About opens the log only where there may be one, and a file Windows refuses to answer for may be one.</summary>
+    [Fact]
+    public void TheLogMayExistOnceAFaultIsRecordedOrWindowsWillNotSay()
+    {
+        using var temp = new TempDirectory();
+        var log = new CrashLog(new FakeUserEnvironment(temp.Path), InventedBuild.Identity);
+
+        Assert.False(log.MayExist());
+
+        log.Record("Application.UnhandledException", Thrown("fault"));
+        Assert.True(log.MayExist());
+
+        using (DeniedDirectory.WithUnreadableFile(log.FilePath))
+        {
+            Assert.True(log.MayExist());
+        }
+
+        Assert.False(new CrashLog(new UnusableProfileEnvironment(string.Empty), InventedBuild.Identity).MayExist());
+    }
+
+    /// <summary>
     /// The bug class this was built for nests the real cause inside a framework wrapper, so an
     /// entry that stops at the outer exception records nothing useful.
     /// </summary>
@@ -38,7 +110,7 @@ public class CrashLogTests
     public void RecordsTheInnerExceptionThatCarriesTheRealCause()
     {
         using var temp = new TempDirectory();
-        var log = new CrashLog(new FakeUserEnvironment(temp.Path));
+        var log = new CrashLog(new FakeUserEnvironment(temp.Path), InventedBuild.Identity);
 
         log.Record(
             "TaskScheduler.UnobservedTaskException",
@@ -52,7 +124,7 @@ public class CrashLogTests
     public void AppendsRatherThanReplacingEarlierEntries()
     {
         using var temp = new TempDirectory();
-        var log = new CrashLog(new FakeUserEnvironment(temp.Path));
+        var log = new CrashLog(new FakeUserEnvironment(temp.Path), InventedBuild.Identity);
 
         log.Record("first", Thrown("earlier fault"));
         log.Record("second", Thrown("later fault"));
@@ -71,7 +143,7 @@ public class CrashLogTests
     {
         using var temp = new TempDirectory();
         var environment = new FakeUserEnvironment(temp.Path);
-        var log = new CrashLog(environment);
+        var log = new CrashLog(environment, InventedBuild.Identity);
 
         Directory.CreateDirectory(Path.Combine(environment.LocalAppData, "Deguffer"));
         File.WriteAllText(log.FilePath, new string('x', 256 * 1024) + "ancient fault");
@@ -93,7 +165,7 @@ public class CrashLogTests
     {
         using var temp = new TempDirectory();
         var environment = new FakeUserEnvironment(temp.Path);
-        var log = new CrashLog(environment);
+        var log = new CrashLog(environment, InventedBuild.Identity);
 
         Directory.CreateDirectory(LongPath.Extended(log.FilePath));
 
@@ -120,7 +192,7 @@ public class CrashLogTests
         }
 
         Directory.CreateDirectory(LongPath.Extended(deep));
-        var log = new CrashLog(new FakeUserEnvironment(deep));
+        var log = new CrashLog(new FakeUserEnvironment(deep), InventedBuild.Identity);
 
         Assert.True(log.FilePath.Length > 260);
         Assert.True(log.Record("Application.UnhandledException", Thrown("deep profile fault")));
@@ -137,7 +209,7 @@ public class CrashLogTests
     public void StillRecordsAnEntryWhenTheHandlerSuppliesNoException()
     {
         using var temp = new TempDirectory();
-        var log = new CrashLog(new FakeUserEnvironment(temp.Path));
+        var log = new CrashLog(new FakeUserEnvironment(temp.Path), InventedBuild.Identity);
 
         Assert.True(log.Record("AppDomain.UnhandledException", exception: null));
         Assert.Contains("AppDomain.UnhandledException", File.ReadAllText(log.FilePath));
@@ -150,7 +222,7 @@ public class CrashLogTests
     [Fact]
     public void ReportsFailureRatherThanThrowingWhenTheProfilePathIsEmpty()
     {
-        var log = new CrashLog(new UnusableProfileEnvironment(string.Empty));
+        var log = new CrashLog(new UnusableProfileEnvironment(string.Empty), InventedBuild.Identity);
 
         Assert.False(log.Record("Application.UnhandledException", Thrown("fault on a broken profile")));
     }
@@ -163,7 +235,7 @@ public class CrashLogTests
     [Fact]
     public void ReportsFailureRatherThanThrowingWhenWindowsRefusesTheProfilePath()
     {
-        var log = new CrashLog(new UnusableProfileEnvironment(@"C:\Users\testuser\App" + "\0" + @"Data\Local"));
+        var log = new CrashLog(new UnusableProfileEnvironment(@"C:\Users\testuser\App" + "\0" + @"Data\Local"), InventedBuild.Identity);
 
         Assert.False(log.Record("Application.UnhandledException", Thrown("fault on a broken profile")));
     }

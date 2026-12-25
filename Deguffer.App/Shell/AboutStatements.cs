@@ -16,6 +16,15 @@ public static class AboutStatements
         "when you sign in. Storage recognises what each location it offers is, and tells you what " +
         "it costs to lose before you agree to lose it.";
 
+    /// <summary>What the page says where there is no crash log to open.</summary>
+    public const string NoCrashLog = "There is no crash log. Deguffer writes one only when it records a fault.";
+
+    /// <summary>
+    /// What the page says once the crash log is open. An entry quotes what Windows said, which can
+    /// name a folder, and the report it is wanted for is public.
+    /// </summary>
+    public const string CrashLogOpened = "The crash log is open. Remove your user name and folder names before you post it.";
+
     /// <summary>The heading of the card that says what each page is for.</summary>
     public const string PurposesHeading = "What each page is for";
 

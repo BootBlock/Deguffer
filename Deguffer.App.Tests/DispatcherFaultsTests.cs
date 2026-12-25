@@ -20,7 +20,7 @@ public sealed class DispatcherFaultsTests : IDisposable
 
     public DispatcherFaultsTests()
     {
-        _faults = new CrashLog(new FakeUserEnvironment(_temp.Path));
+        _faults = new CrashLog(new FakeUserEnvironment(_temp.Path), InventedBuild.Identity);
     }
 
     public void Dispose()

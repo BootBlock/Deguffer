@@ -1,43 +1,56 @@
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using Deguffer.Core.Safety;
 using RuntimeArchitecture = System.Runtime.InteropServices.Architecture;
 
-namespace Deguffer.App.Shell;
+namespace Deguffer.Core.Diagnostics;
 
 /// <summary>
-/// Which build of Deguffer this is and what it is running on: what About's version card shows, and
-/// what Copy details puts on the clipboard for a bug report. Read once, because none of it changes
-/// while the process runs.
+/// Which build of Deguffer this is and what it is running on, read once because none of it changes
+/// while the process runs. The one identity behind everything a report starts from: About's version
+/// card, Copy details, the report of a clean and each entry in the crash log.
+///
+/// <para>Nothing in it is a path, a user name or a machine name, so what it writes can be pasted
+/// into a public issue as it stands.</para>
 /// </summary>
-/// <param name="Version">The version, without the build's commit suffix.</param>
+/// <param name="FullVersion">The version with the commit it was built from, as <c>1.2.3-beta+sha</c>.</param>
 /// <param name="BuildDate">The date the build stamped into the assembly, or null where it did not.</param>
 /// <param name="Process">The processor family this build was made for.</param>
 /// <param name="Machine">The processor family Windows itself runs on.</param>
 /// <param name="WindowsVersion">The operating system's version number.</param>
 /// <param name="IsElevated">Whether this process holds administrator rights, which decides how it scans (§5.5).</param>
-public sealed record BuildDetails(
-    string Version,
+public sealed record BuildIdentity(
+    string FullVersion,
     DateOnly? BuildDate,
     RuntimeArchitecture Process,
     RuntimeArchitecture Machine,
     Version WindowsVersion,
     bool IsElevated)
 {
-    /// <summary>The key the build stamps the date under; see the AssemblyMetadata item in the project file.</summary>
+    /// <summary>The key the build stamps the date under; see the AssemblyMetadata item in the App's project file.</summary>
     private const string BuildDateKey = "BuildDate";
 
     /// <summary>The first build number of Windows 11, which still reports itself as version 10.0.</summary>
     private const int FirstWindows11Build = 22000;
 
-    /// <summary>This process's details.</summary>
-    public static BuildDetails Current { get; } = new(
-        AppVersion.Current,
-        ReadStampedBuildDate(),
+    /// <summary>The identity of the process running now.</summary>
+    /// <param name="application">The program's own assembly, which carries its version and its build date.</param>
+    /// <param name="environment">Says whether the process is elevated.</param>
+    public static BuildIdentity Of(Assembly application, IUserEnvironment environment) => new(
+        application.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "not known",
+        StampedBuildDate(application),
         RuntimeInformation.ProcessArchitecture,
         RuntimeInformation.OSArchitecture,
         Environment.OSVersion.Version,
-        ElevatedRelaunch.IsElevated);
+        environment.IsAdministrator);
+
+    /// <summary>
+    /// The version without its commit, which is what someone reading an about box wants. A report
+    /// gives <see cref="FullVersion"/>: every build of <c>main</c> between two releases has the same
+    /// short version, so only the commit tells them apart.
+    /// </summary>
+    public string Version => FullVersion.Split('+')[0];
 
     /// <summary>
     /// The build date in the reader's own culture, or "not known" for an unstamped assembly rather
@@ -76,16 +89,19 @@ public sealed record BuildDetails(
         ? "From the volume's file table, as administrator"
         : "By walking each location, without administrator rights";
 
+    /// <summary>The whole identity on one line, for an entry in a log that several builds write to.</summary>
+    public string LogLine =>
+        $"Deguffer {FullVersion}, {ArchitectureSummary}, {WindowsText}, {(IsElevated ? "as administrator" : "without administrator rights")}";
+
     /// <summary>
-    /// Everything the version card shows, as plain text to paste into a bug report. Nothing in it is a
-    /// path, a user name or a machine name, so it can be pasted into a public issue as it stands. The
-    /// date is ISO 8601 (the round-trip form) rather than the reader's culture, so every report reads
-    /// it the same way whoever pasted it.
+    /// Everything the version card shows, as plain text to paste into a bug report, with the commit
+    /// the card leaves out. The date is ISO 8601 (the round-trip form) rather than the reader's
+    /// culture, so every report reads it the same way whoever pasted it.
     /// </summary>
     public string ToClipboardText() =>
         string.Join(
             Environment.NewLine,
-            $"Deguffer {Version}",
+            $"Deguffer {FullVersion}",
             $"Built: {BuildDate?.ToString("O", CultureInfo.InvariantCulture) ?? "not known"}",
             $"Architecture: {ArchitectureSummary}",
             $"Windows: {WindowsText}",
@@ -103,9 +119,9 @@ public sealed record BuildDetails(
             _ => architecture.ToString(),
         };
 
-    private static DateOnly? ReadStampedBuildDate()
+    private static DateOnly? StampedBuildDate(Assembly application)
     {
-        var stamped = Assembly.GetExecutingAssembly()
+        var stamped = application
             .GetCustomAttributes<AssemblyMetadataAttribute>()
             .FirstOrDefault(attribute => attribute.Key == BuildDateKey)
             ?.Value;

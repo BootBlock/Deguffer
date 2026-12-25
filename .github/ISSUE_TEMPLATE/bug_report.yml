@@ -64,7 +64,8 @@ body:
     id: environment
     attributes:
       label: Windows version and app version
-      description: The app version is shown on the About screen.
+      description: >-
+        "Copy details" on the About page copies both, with the commit that the app was built from.
       placeholder: e.g. Windows 11 26100, Deguffer 0.70.0
     validations:
       required: false
@@ -83,7 +84,8 @@ body:
     attributes:
       label: Anything else?
       description: >-
-        A screenshot or a crash log helps. Redact every path first, and crop out your user name and
-        machine name.
+        A screenshot or a crash log helps. The crash log is `%LOCALAPPDATA%\Deguffer\crash.log`, and
+        "Open the crash log" on the About page opens it. Deguffer writes it only when it records a
+        fault. Redact every path first, and crop out your user name and machine name.
     validations:
       required: false

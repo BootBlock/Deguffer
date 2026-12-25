@@ -141,16 +141,24 @@
                                        TextWrapping="Wrap" />
                         </Grid>
 
-                        <!-- What a bug report needs, as plain text with no path in it. -->
+                        <!-- What a bug report needs: the details as plain text with no path in it, and the
+                             file a crash leaves. -->
                         <controls:FlowRow ColumnSpacing="{StaticResource ControlGap}" RowSpacing="{StaticResource ControlGap}">
                             <Button x:Name="CopyDetailsButton"
                                     Content="Copy details"
-                                    AutomationProperties.HelpText="Copies the version, build date, architecture, Windows version and scanning mode, to paste into a bug report."
+                                    AutomationProperties.HelpText="Copies the version with its commit, build date, architecture, Windows version and scanning mode, to paste into a bug report."
                                     Click="OnCopyDetails" />
-                            <TextBlock x:Name="CopyDetailsResult"
+                            <Button x:Name="OpenCrashLogButton"
+                                    Content="Open the crash log"
+                                    AutomationProperties.HelpText="Opens the file where Deguffer records its faults, to copy into a bug report."
+                                    Click="OnOpenCrashLog" />
+                            <TextBlock x:Name="DetailsResult"
                                        VerticalAlignment="Center"
                                        Style="{StaticResource SecondaryText}" />
                         </controls:FlowRow>
+                        <InfoBar x:Name="CrashLogFault"
+                                 Severity="Error"
+                                 Title="The crash log did not open" />
 
                         <!-- The issue tracker leads, because a problem is why most readers look for a
                              link here, and its new-issue page offers the report forms. -->

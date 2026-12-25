@@ -17,9 +17,9 @@ namespace Deguffer.App.ViewModels;
 /// <para>Every decision is Core's: <see cref="RunFigures"/>, <see cref="FreeSpaceMove"/>,
 /// <see cref="RunOutcome"/> and <see cref="RunRows"/>. This type holds what they said for the page.</para>
 /// </summary>
-/// <param name="origin">Which build ran the clean, and with what rights, which the report names.</param>
+/// <param name="build">Which build ran the clean, and with what rights, which the report names.</param>
 /// <param name="environment">The profile the report writes its paths against.</param>
-public sealed partial class CleanRunResultViewModel(ReportOrigin origin, IUserEnvironment environment) : ObservableObject
+public sealed partial class CleanRunResultViewModel(BuildIdentity build, IUserEnvironment environment) : ObservableObject
 {
     /// <summary>The volume's free space read before the run, or null where no run's result is on screen.</summary>
     private long? _freeBefore;
@@ -118,7 +118,7 @@ public sealed partial class CleanRunResultViewModel(ReportOrigin origin, IUserEn
         Track(freeAfter);
 
         var outcome = RunOutcome.For(results);
-        SafetyCheck.Show(outcome, figures.Checks, CleanRunReport.Describe(results, origin, environment));
+        SafetyCheck.Show(outcome, figures.Checks, CleanRunReport.Describe(results, build, environment));
 
         var rows = RunRows.For(results);
 

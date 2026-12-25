@@ -52,7 +52,7 @@ public sealed class MemoryViewModelTests : IDisposable
 
         return new MemoryViewModel(
             new MemoryFeed(source, _clock),
-            new MemorySelection(actions, new CrashLog(new FakeUserEnvironment(_temp.Path))));
+            new MemorySelection(actions, new CrashLog(new FakeUserEnvironment(_temp.Path), InventedBuild.Identity)));
     }
 
     /// <summary>A page whose readings are these, in order, with the last repeating.</summary>

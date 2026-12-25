@@ -76,7 +76,7 @@ public sealed class MapNavigatorTests : IDisposable
             new MemoryFeed(new QueuedMemorySource(Reading()), clock),
             new MemorySelection(
                 new MemoryActions(machine.Policy(), machine.Closer(), () => new ScriptedMemoryPrompt(answer: false)),
-                new CrashLog(new FakeUserEnvironment(temp.Path))));
+                new CrashLog(new FakeUserEnvironment(temp.Path), InventedBuild.Identity)));
         using var leave = new CancellationTokenSource();
         IMapNavigator map = page;
 

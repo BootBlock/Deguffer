@@ -5,12 +5,6 @@ using Deguffer.Core.Safety;
 
 namespace Deguffer.Core.Diagnostics;
 
-/// <summary>The build and the machine a report comes from, without naming either.</summary>
-/// <param name="AppVersion">Deguffer's own version, as the About page states it.</param>
-/// <param name="OperatingSystem">Windows, its version number and the build's architecture, as About names them.</param>
-/// <param name="Elevated">Whether Deguffer ran as administrator, which changes what it may reach.</param>
-public sealed record ReportOrigin(string AppVersion, string OperatingSystem, bool Elevated);
-
 /// <summary>
 /// A finished clean written out for a GitHub issue: the verdict, every §5.6 check the run has to
 /// answer for, and what each step did and how long it took.
@@ -26,19 +20,19 @@ public sealed record ReportOrigin(string AppVersion, string OperatingSystem, boo
 /// </summary>
 public static class CleanRunReport
 {
-    public static string Describe(IReadOnlyList<CleanupResult> results, ReportOrigin origin, IUserEnvironment environment)
+    public static string Describe(IReadOnlyList<CleanupResult> results, BuildIdentity build, IUserEnvironment environment)
     {
         ArgumentNullException.ThrowIfNull(results);
-        ArgumentNullException.ThrowIfNull(origin);
+        ArgumentNullException.ThrowIfNull(build);
         ArgumentNullException.ThrowIfNull(environment);
 
         var text = new StringBuilder();
 
         text.AppendLine("### Deguffer clean report")
             .AppendLine()
-            .AppendLine($"- Deguffer: {origin.AppVersion}")
-            .AppendLine($"- Windows: {origin.OperatingSystem}")
-            .AppendLine($"- Running as administrator: {(origin.Elevated ? "yes" : "no")}")
+            .AppendLine($"- Deguffer: {build.FullVersion}")
+            .AppendLine($"- Windows: {build.PlatformText}")
+            .AppendLine($"- Running as administrator: {(build.IsElevated ? "yes" : "no")}")
             .AppendLine($"- Outcome: {RunOutcome.For(results).Statement}")
             .AppendLine()
             .AppendLine("Your user folder is shown as `%USERPROFILE%`, and account, machine and organisation "

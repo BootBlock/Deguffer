@@ -10,6 +10,8 @@ namespace Deguffer.Core.Diagnostics;
 /// something writes the detail out before the process dies, there is nothing left to diagnose it
 /// from.
 ///
+/// Several builds write to the one file, so each entry says which of them it came from.
+///
 /// This lives in Core rather than the app so the formatting and the failure paths are testable
 /// against a fake environment — none of it is reachable through the WinUI shell.
 /// </summary>
@@ -24,15 +26,25 @@ public sealed class CrashLog
 
     private readonly Lock _writeGate = new();
     private readonly string _directory;
+    private readonly string _build;
 
-    public CrashLog(IUserEnvironment environment)
+    /// <param name="environment">Whose local application data the file is in.</param>
+    /// <param name="build">The build each entry names, read before anything can fault.</param>
+    public CrashLog(IUserEnvironment environment, BuildIdentity build)
     {
+        _build = build.LogLine;
         _directory = Path.Combine(environment.LocalAppData, "Deguffer");
         FilePath = Path.Combine(_directory, "crash.log");
     }
 
     /// <summary>Where entries are written.</summary>
     public string FilePath { get; }
+
+    /// <summary>
+    /// Whether there may be a file to open. A file Windows will not answer for counts, so that opening
+    /// it says why it did not open rather than the page saying that there is none.
+    /// </summary>
+    public bool MayExist() => Path.IsPathRooted(FilePath) && LongPath.FileMayExist(FilePath);
 
     /// <summary>
     /// Record <paramref name="exception"/>, labelled with the <paramref name="source"/> handler
@@ -93,12 +105,13 @@ public sealed class CrashLog
 
     /// <summary>
     /// <see cref="Exception.ToString"/> already carries the type, message, stack and every inner
-    /// exception; the timestamp and source are what the Application log entry lacks.
+    /// exception; the timestamp, source and build are what the Application log entry lacks.
     /// </summary>
-    private static string Entry(string source, Exception? exception) =>
+    private string Entry(string source, Exception? exception) =>
         $"""
 
         ===== {DateTimeOffset.UtcNow:yyyy-MM-dd HH:mm:ss} UTC — {source} =====
+        {_build}
         {exception?.ToString() ?? "No exception object was supplied by the handler."}
 
         """;

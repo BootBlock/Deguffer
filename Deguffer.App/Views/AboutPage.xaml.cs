@@ -1,4 +1,5 @@
 using Deguffer.App.Shell;
+using Deguffer.Core.Diagnostics;
 using Deguffer.Core.Viewing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -32,14 +33,14 @@ public sealed partial class AboutPage : Page
     }
 
     /// <summary>Which build this is and what it runs on, which the version card shows and Copy details copies.</summary>
-    public BuildDetails Details => BuildDetails.Current;
+    public BuildIdentity Details => App.Build;
 
     /// <summary>
     /// What the architecture actually means for the reader. The app ships self-contained per
     /// architecture (§6.3), so this build runs on one processor family and no other, and the
     /// explanation says which and why that matters rather than leaving a bare "x64" on the page.
     /// </summary>
-    public string ArchitectureExplanation { get; } = BuildArchitectureExplanation(BuildDetails.Current);
+    public string ArchitectureExplanation { get; } = BuildArchitectureExplanation(App.Build);
 
     /// <summary>
     /// What the Scanning row's value means, under it. §5.5: the fast path reads the volume's file
@@ -55,7 +56,7 @@ public sealed partial class AboutPage : Page
     /// that says so where it applies. A promise the machine can contradict is worse than no
     /// promise.</para>
     /// </summary>
-    public string ScanModeExplanation { get; } = BuildDetails.Current.IsElevated
+    public string ScanModeExplanation { get; } = App.Build.IsElevated
         ? "Locations the table accounts for are measured from it instead of being walked. Anything it does not account for is walked, and the plan says which happened."
         : "The sizes are the same either way. The Storage, Explore and Duplicates pages each offer to restart as administrator, and Installed apps offers it for entries that apply to all users.";
 
@@ -91,28 +92,64 @@ public sealed partial class AboutPage : Page
     {
         var said = await ClipboardText.PutAsync(Details.ToClipboardText(), CancellationToken.None) ?? "Copied. Paste it into your report.";
 
-        CopyDetailsResult.Text = said;
-        FrameworkElementAutomationPeer.FromElement(CopyDetailsButton)?.RaiseNotificationEvent(
-            AutomationNotificationKind.ActionCompleted,
-            AutomationNotificationProcessing.ImportantMostRecent,
-            said,
-            "CopyDetails");
+        SayBeside(CopyDetailsButton, said, "CopyDetails");
+    }
+
+    /// <summary>
+    /// Opens the crash log, which a report of a crash needs beside the details. Most copies of
+    /// Deguffer have none, so the page looks first and says that rather than failing to open it.
+    /// </summary>
+    private async void OnOpenCrashLog(object sender, RoutedEventArgs e)
+    {
+        var log = App.Faults;
+
+        if (!await Task.Run(log.MayExist))
+        {
+            CrashLogFault.Show(false);
+            SayBeside(OpenCrashLogButton, AboutStatements.NoCrashLog, "OpenCrashLog");
+            return;
+        }
+
+        var fault = OpenFile(log.FilePath, CrashLogFault);
+        SayBeside(OpenCrashLogButton, fault ? string.Empty : AboutStatements.CrashLogOpened, "OpenCrashLog");
+    }
+
+    /// <summary>What a button of the version card did, in words beside it and to a screen reader.</summary>
+    private void SayBeside(Button button, string said, string activity)
+    {
+        DetailsResult.Text = said;
+
+        if (said.Length > 0)
+        {
+            FrameworkElementAutomationPeer.FromElement(button)?.RaiseNotificationEvent(
+                AutomationNotificationKind.ActionCompleted,
+                AutomationNotificationProcessing.ImportantMostRecent,
+                said,
+                activity);
+        }
     }
 
     private void OnOpenNotices(object sender, RoutedEventArgs e) => OpenLicenceFile(ThirdPartyNotices.NoticesPath);
 
     private void OnOpenLicence(object sender, RoutedEventArgs e) => OpenLicenceFile(ThirdPartyNotices.LicencePath);
 
-    /// <summary>Opens the file in the reader's own program, and says why where Windows did not.</summary>
-    private void OpenLicenceFile(string path)
+    private void OpenLicenceFile(string path) =>
+        OpenFile(path, LicenceFault, " If it is missing, extract the Deguffer zip again.");
+
+    /// <summary>
+    /// Opens the file in the reader's own program, and says why in <paramref name="notice"/> where
+    /// Windows did not. True where it did not open.
+    /// </summary>
+    private static bool OpenFile(string path, InfoBar notice, string advice = "")
     {
         var fault = ShellActions.Open(path);
 
-        LicenceFault.Message = fault is null ? string.Empty : $"{fault} The file is {path}. If it is missing, extract the Deguffer zip again.";
-        LicenceFault.Show(fault is not null);
+        notice.Message = fault is null ? string.Empty : $"{fault} The file is {path}.{advice}";
+        notice.Show(fault is not null);
+        return fault is not null;
     }
 
-    private static string BuildArchitectureExplanation(BuildDetails details)
+    private static string BuildArchitectureExplanation(BuildIdentity details)
     {
         var built = details.ArchitectureText;
         var machine = details.MachineText;

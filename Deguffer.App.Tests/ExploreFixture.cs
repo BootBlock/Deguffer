@@ -24,7 +24,7 @@ internal sealed class ExploreFixture : IDisposable
     public ExploreFixture()
     {
         Environment = new FakeUserEnvironment(Temp.Path);
-        Faults = new CrashLog(Environment);
+        Faults = new CrashLog(Environment, InventedBuild.Identity);
         Guide = ItemGuide.For(new FakeSystemDirectories(Temp.Path), Environment, Volumes);
         _disk = new ConfinedFileSystem(WindowsFileSystem.Default, Temp.Path);
         Build = _ => Task.FromResult(Policy());
