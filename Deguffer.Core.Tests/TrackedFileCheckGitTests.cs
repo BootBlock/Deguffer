@@ -18,16 +18,6 @@ namespace Deguffer.Core.Tests;
 /// </summary>
 public sealed class TrackedFileCheckGitTests : IDisposable
 {
-    private static readonly string Git = UserEnvironment.Current.FindExecutable("git")
-        ?? throw new InvalidOperationException("These tests run a real git, and none was found on PATH.");
-
-    /// <summary>
-    /// Settings that keep the machine's own git configuration out of the scratch repository: an
-    /// identity to commit with, no signing, and no line-ending conversion.
-    /// </summary>
-    private const string Isolated =
-        "-c user.name=test -c user.email=test@example.com -c commit.gpgsign=false -c core.autocrlf=false";
-
     private const string LiteralPathspecs = "GIT_LITERAL_PATHSPECS";
 
     private readonly TempDirectory _temp = new();
@@ -179,7 +169,7 @@ public sealed class TrackedFileCheckGitTests : IDisposable
     {
         await CommitAsync(Path.Combine("Proj", "obj", "committed.props"));
         var worktree = Path.Combine(_temp.Path, "linked");
-        await GitAsync($"worktree add --quiet \"{worktree}\"");
+        await ScratchGit.RunAsync(_repository, $"worktree add --quiet \"{worktree}\"");
         Assert.True(File.Exists(Path.Combine(worktree, ".git")), "The linked worktree has no .git file.");
         var candidate = Path.Combine(worktree, "Proj", "obj");
         var elsewhere = await AnotherRepositoryAsync();
@@ -191,7 +181,7 @@ public sealed class TrackedFileCheckGitTests : IDisposable
     }
 
     private Task<TrackedFileFindings> CheckAsync(IReadOnlyList<string> candidates) =>
-        new TrackedFileCheck(new FakeUserEnvironment(_temp.Path).WithExecutable("git", Git), ProcessRunner.Default)
+        new TrackedFileCheck(new FakeUserEnvironment(_temp.Path).WithExecutable("git", ScratchGit.Git), ProcessRunner.Default)
             .FindTrackedAsync(candidates);
 
     /// <summary>
@@ -218,9 +208,9 @@ public sealed class TrackedFileCheckGitTests : IDisposable
     {
         var other = _temp.CreateDirectory("other");
         File.WriteAllText(Path.Combine(other, "readme.txt"), "other");
-        await GitAsync(other, "init --quiet --template=");
-        await GitAsync(other, "add --all");
-        await GitAsync(other, "commit --quiet -m other");
+        await ScratchGit.RunAsync(other, "init --quiet --template=");
+        await ScratchGit.RunAsync(other, "add --all");
+        await ScratchGit.RunAsync(other, "commit --quiet -m other");
         return other;
     }
 
@@ -228,15 +218,15 @@ public sealed class TrackedFileCheckGitTests : IDisposable
     private async Task CommitAsync(params string[] files)
     {
         // An empty template, so the machine's own hooks are not installed into the scratch repository.
-        await GitAsync("init --quiet --template=");
+        await ScratchGit.RunAsync(_repository, "init --quiet --template=");
 
         foreach (var file in files)
         {
             Write(file);
         }
 
-        await GitAsync("add --all");
-        await GitAsync("commit --quiet -m fixture");
+        await ScratchGit.RunAsync(_repository, "add --all");
+        await ScratchGit.RunAsync(_repository, "commit --quiet -m fixture");
     }
 
     private void Write(string relative)
@@ -255,15 +245,5 @@ public sealed class TrackedFileCheckGitTests : IDisposable
         var through = Path.Combine(_repository, "renaming");
         Directory.Move(Path.Combine(_repository, from), through);
         Directory.Move(through, Path.Combine(_repository, to));
-    }
-
-    private Task GitAsync(string arguments) => GitAsync(_repository, arguments);
-
-    private static async Task GitAsync(string repository, string arguments)
-    {
-        var outcome = await ProcessRunner.Default
-            .RunAsync(Git, $"{Isolated} -C \"{repository}\" {arguments}", ToolRun.Query, TestContext.Current.CancellationToken);
-
-        Assert.True(outcome.Succeeded, $"git {arguments} failed: {outcome.StandardError}");
     }
 }

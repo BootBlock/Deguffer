@@ -14,6 +14,10 @@ internal static class ScratchGit
     public static readonly string Git = UserEnvironment.Current.FindExecutable("git")
         ?? throw new InvalidOperationException("These tests run a real git, and none was found on PATH.");
 
+    /// <summary>
+    /// Settings that keep the machine's own git configuration out of the scratch repository: an
+    /// identity to commit with, no signing, and no line-ending conversion.
+    /// </summary>
     private const string Isolated =
         "-c user.name=test -c user.email=test@example.com -c commit.gpgsign=false -c core.autocrlf=false";
 

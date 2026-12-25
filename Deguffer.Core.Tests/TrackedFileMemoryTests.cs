@@ -280,12 +280,14 @@ public sealed class TrackedFileMemoryTests : IDisposable
     /// <summary>
     /// A repair deletes the index and writes another. A listing taken between the two is empty, with an index
     /// there before git started and after it answered, so nothing it says is used or remembered. The same
-    /// holds for one that is still missing when git has answered.
+    /// holds for one moved away and back, which is one file throughout, and for one that is still missing when
+    /// git has answered.
     /// </summary>
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task DeclinesWhereTheIndexWasTakenAwayWhileGitListed(bool writtenAgain)
+    [InlineData("written again")]
+    [InlineData("moved back")]
+    [InlineData("still missing")]
+    public async Task DeclinesWhereTheIndexWasTakenAwayWhileGitListed(string then)
     {
         var repairing = true;
         var content = File.ReadAllBytes(_index);
@@ -296,11 +298,19 @@ public sealed class TrackedFileMemoryTests : IDisposable
                 return null;
             }
 
-            File.Delete(_index);
-
-            if (writtenAgain)
+            switch (then)
             {
-                File.WriteAllBytes(_index, content);
+                case "moved back":
+                    File.Move(_index, _index + ".aside");
+                    File.Move(_index + ".aside", _index);
+                    break;
+                case "written again":
+                    File.Delete(_index);
+                    File.WriteAllBytes(_index, content);
+                    break;
+                default:
+                    File.Delete(_index);
+                    break;
             }
 
             return new CommandOutcome(0, string.Empty, string.Empty);
@@ -348,7 +358,7 @@ public sealed class TrackedFileMemoryTests : IDisposable
         Assert.Equal(4, runner.Invocations.Count);
     }
 
-    /// <summary>A commit that lands while git answers leaves an answer that may be about either index.</summary>
+    /// <summary>A commit that lands while git answers leaves an answer that may be about either index, so neither folder has one.</summary>
     [Fact]
     public async Task AsksAgainWhereTheIndexChangedWhileGitAnswered()
     {
@@ -365,7 +375,7 @@ public sealed class TrackedFileMemoryTests : IDisposable
         });
         var check = Create(runner);
 
-        await AssertAnswersAsync(check);
+        Assert.True((await FindAsync(check, _committed, _ignored)).Unanswered.SetEquals([_committed, _ignored]));
         await AssertAnswersAsync(check);
 
         Assert.Equal(4, runner.Invocations.Count);

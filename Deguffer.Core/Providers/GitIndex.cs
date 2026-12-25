@@ -13,47 +13,34 @@ namespace Deguffer.Core.Providers;
 /// read makes it fail, and so does a split one whose shared part is gone.</para>
 ///
 /// <para><b>Two readings are compared</b>, one from before git started and one from after it answered. A repair
-/// deletes the index and writes another, so a listing taken between the two is empty although an index is
-/// there on both sides of it. Git replaces the file for an ordinary change as well, and from here the two
-/// look the same.</para>
+/// deletes the index and writes another, or moves it away and back, so a listing taken in between is empty
+/// although an index is there on both sides of it. Git replaces the file for an ordinary change as well, and
+/// from here the two look the same.</para>
 /// </summary>
-/// <param name="Presence">
-/// Whether git finds an index there. <see cref="PathPresence.Refused"/> where that could not be established.
-/// </param>
-/// <param name="File">Which file it is, or null where the file system does not say.</param>
-/// <param name="Created">When it was created, which is all that tells two files apart where <paramref name="File"/> is null.</param>
-internal readonly record struct GitIndex(PathPresence Presence, FileIdentity? File, long Created)
+internal static class GitIndex
 {
-    /// <summary>The index in <paramref name="own"/>, the folder a repository keeps its own files in (<see cref="GitDirectory.Of"/>).</summary>
-    public static GitIndex In(string own)
+    /// <summary>
+    /// The index in <paramref name="own"/>, the folder a repository keeps its own files in
+    /// (<see cref="GitDirectory.Of"/>), as it stands now. Refused where Windows would not say whether git finds
+    /// one there.
+    /// </summary>
+    public static InputStamp In(string own)
     {
         var path = Path.Combine(own, "index");
-        var presence = LongPath.ProbeEntry(path, out _, out bool? isLink);
-
-        if (presence is not PathPresence.Present)
-        {
-            return new(presence, null, 0);
-        }
 
         // Git follows a link, and one that leads nowhere is a missing index to it.
-        if (isLink is not false)
+        if (LongPath.ProbeEntry(path, out _, out bool? isLink) is PathPresence.Present && isLink is not false)
         {
             if (FileInformation.Default.FinalPath(path) is not { } target)
             {
-                return new(PathPresence.Refused, null, 0);
+                return InputStamp.Unreadable(path);
             }
 
             path = target;
         }
 
-        var stamp = InputStamp.Identified(path);
-
-        if (stamp.Presence is PathPresence.Refused)
-        {
-            stamp = InputStamp.Of(path);
-        }
-
-        return new(stamp.Presence, stamp.Identity, stamp.Created);
+        // A file system that cannot say which file it is still gives its size and times.
+        return InputStamp.Identified(path) is { Presence: not PathPresence.Refused } index ? index : InputStamp.Of(path);
     }
 
     /// <summary>
