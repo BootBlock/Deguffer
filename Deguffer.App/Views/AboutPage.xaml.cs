@@ -108,7 +108,7 @@ public sealed partial class AboutPage : Page
     {
         var fault = ShellActions.Open(path);
 
-        LicenceFault.Message = fault is null ? string.Empty : $"{fault} The file is {path}.";
+        LicenceFault.Message = fault is null ? string.Empty : $"{fault} The file is {path}. If it is missing, extract the Deguffer zip again.";
         LicenceFault.Show(fault is not null);
     }
 
