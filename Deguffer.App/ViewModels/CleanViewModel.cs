@@ -574,6 +574,9 @@ public sealed partial class CleanViewModel : ObservableObject
         // before it started or failed has nothing for the choice beside the button to follow.
         RunOutcome? finished = null;
 
+        // Set as soon as the run has its verdict, so a failure after that is not reported as the clean's.
+        RunOutcome? recorded = null;
+
         // Why Windows refused the action that followed the clean, or null.
         string? refusal = null;
 
@@ -692,7 +695,7 @@ public sealed partial class CleanViewModel : ObservableObject
             // The card takes the run's figures and its §5.6 verdict the moment the run ends, before
             // the rescan below: it is the durable record, and leaving it showing the previous run
             // for the length of a scan would describe a machine that no longer exists.
-            var outcome = RunResult.Record(results, freeBefore, FreeSpaceOfProfile());
+            var outcome = recorded = RunResult.Record(results, freeBefore, FreeSpaceOfProfile());
             await Retrim.OfferAsync(volumesBefore, ct);
 
             if (outcome.VerificationFailed)
@@ -713,7 +716,15 @@ public sealed partial class CleanViewModel : ObservableObject
 
             if (WhenComplete.FollowsBesideReplan)
             {
-                refusal = await WhenComplete.FollowBesideAsync(outcome, replan, _replanAfterRun.Stop, ct);
+                // Assigned before the re-plan is waited for, so one that fails does not lose it.
+                try
+                {
+                    refusal = await WhenComplete.FollowAsync(outcome, _replanAfterRun.Stop, ct);
+                }
+                finally
+                {
+                    await replan;
+                }
             }
             else
             {
@@ -734,7 +745,7 @@ public sealed partial class CleanViewModel : ObservableObject
             // type. ConfirmationRequiredException means this view-model failed to collect an answer
             // the planner then demanded: a bug rather than a user outcome, but the planner refusing
             // to delete is the correct half of it — so report it instead of crashing mid-deletion.
-            Report($"Clean failed: {ex.Message}", InfoBarSeverity.Error);
+            Report(recorded?.StatementAfterFailedReplan(ex.Message) ?? $"Clean failed: {ex.Message}", InfoBarSeverity.Error);
             work.Fail();
         }
         finally
@@ -748,7 +759,7 @@ public sealed partial class CleanViewModel : ObservableObject
         // a locked or sleeping machine comes back to it.
         if (finished is not null)
         {
-            refusal = await WhenComplete.FollowAsync(finished, ct);
+            refusal = await WhenComplete.FollowAsync(finished, endReplan: null, ct);
         }
 
         if (refusal is not null)

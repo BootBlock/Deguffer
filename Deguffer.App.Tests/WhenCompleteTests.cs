@@ -231,6 +231,27 @@ public sealed class WhenCompleteTests
         Assert.False(page.ViewModel.IsBusy);
     }
 
+    /// <summary>A re-plan that fails beside the countdown is not the clean's failure, and does not hide that Windows refused.</summary>
+    [Fact]
+    public void ARefusalIsReportedWhereTheRePlanFailedToo()
+    {
+        var cache = new FakeCleanupProvider("cache");
+        using var page = new StoragePage([cache]);
+        cache.Steps = [page.Cache("taken", 1024)];
+        cache.AfterCleaning = () => cache.PlanFailure = new UnauthorizedAccessException("Access is denied.");
+        page.Scan();
+        Answer(page, true);
+        Choose(page, CompletionAction.Restart);
+        page.Session.Refusal = "The device is not ready.";
+
+        page.Clean();
+
+        Assert.Equal([CompletionAction.Restart], page.Session.Performed);
+        Assert.Equal(
+            "The clean finished, but Deguffer could not restart this PC. The device is not ready.",
+            page.ViewModel.Status);
+    }
+
     /// <summary>
     /// Cancel is still on screen while the rows the run changed are planned again, and pressing it
     /// there interrupts no deletion, so the run's own outcome is not a cancelled one.

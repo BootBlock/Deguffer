@@ -9,7 +9,7 @@ namespace Deguffer.Core.Tests;
 
 /// <summary>
 /// The planning pass directly after a clean of the component store, which starts from the analysis the
-/// clean ended on rather than wait a minute or more for DISM to read the same store again.
+/// clean ended on rather than wait for DISM to read the same store again.
 ///
 /// <para>Each analysis answers with a figure of its own, so a plan's figure says which one it was made
 /// from as well as how many were asked.</para>

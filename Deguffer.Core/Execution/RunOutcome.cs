@@ -83,6 +83,15 @@ public sealed record RunOutcome(RunVerdict Verdict, string Detail, string Eviden
     public string Statement => Detail.Length == 0 ? Heading : $"{Heading} {Detail}";
 
     /// <summary>
+    /// What the page says where the run ended and the rows it changed could then not be planned again,
+    /// for the <paramref name="reason"/> given. The run's own account keeps the bar where it has to be
+    /// read (<see cref="NeedsReporting"/>). The clean itself did not fail, so this never says it did.
+    /// </summary>
+    public string StatementAfterFailedReplan(string reason) => NeedsReporting
+        ? Statement
+        : $"The clean finished, but Deguffer could not scan again the rows it changed. {reason} Scan to see what is there now.";
+
+    /// <summary>
     /// Whether the check passed outright, which is the one verdict that asks nothing of the reader. A
     /// page keeps what serves a fault report, such as the copy of the run's diagnostics, out of the
     /// way of a pass, where offering it suggests something went wrong.

@@ -59,7 +59,7 @@ public sealed class ComponentStoreAnalysis(
     ///
     /// <para><b>The pass that directly follows a clean asks nothing where the clean's last analysis still
     /// describes the store.</b> The clean ends on that analysis, seconds before the pass begins, so asking
-    /// again would keep the page waiting for a minute or more to read what was just read. It stands on the
+    /// again would keep the page waiting, for half a minute or more on some machines, to read what was just read. It stands on the
     /// terms <see cref="RunReadingAsync"/> keeps it on: DISM gave a report, and nothing in the clean acted
     /// afterwards. It sizes an offer and no more, because a clean always asks for itself before its command.</para>
     /// </summary>
