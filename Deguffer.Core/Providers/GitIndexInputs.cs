@@ -84,7 +84,7 @@ internal static class GitIndexInputs
 
     /// <summary>A link there, or one Windows would not say about. Nothing there is not a link.</summary>
     private static bool IsLink(string path) =>
-        LongPath.ProbeEntry(path) is not PathPresence.Absent && LongPath.IsReparsePoint(path);
+        LongPath.ProbeEntry(path, out _, out bool? isLink) is not PathPresence.Absent && isLink is not false;
 
     /// <summary>The shared indexes beside the index in name order, or null where the folder would not list.</summary>
     private static IReadOnlyList<string>? SharedIndexesIn(string folder)
