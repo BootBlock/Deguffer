@@ -554,7 +554,7 @@ public sealed class VisualStudioSolutionCacheProviderTests : IDisposable
     public async Task AVsFolderGitTracksAFileInIsLeftAlone()
     {
         var repository = Path.Combine(ApproveRoot(), "repo");
-        Directory.CreateDirectory(Path.Combine(repository, ".git"));
+        GitFolderFixture.Create(repository);
         var committed = VisualStudioFolderFixture.Create(Path.Combine(repository, "fixtures", "committed"));
         var ignored = VisualStudioFolderFixture.Create(Path.Combine(repository, "app"));
 

@@ -217,17 +217,114 @@ public sealed class TrackedFileMemoryTests : IDisposable
         Assert.Equal(4, runner.Invocations.Count);
     }
 
-    /// <summary>Without an index to compare there is nothing to say that an answer still stands.</summary>
+    /// <summary>
+    /// Without an index to compare there is nothing to say that an answer still stands. Git confirms that
+    /// nothing was ever added here, so each pass has an answer it could have kept.
+    /// </summary>
     [Fact]
     public async Task AsksEveryTimeWhereThereIsNoIndex()
     {
         File.Delete(_index);
-        var runner = GitTrackingTheCommitted();
+        var runner = GitWithNothingAdded();
         var check = Create(runner);
 
-        await AssertAnswersAsync(check);
-        await AssertAnswersAsync(check);
+        for (var pass = 1; pass <= 2; pass++)
+        {
+            var findings = await FindAsync(check, _ignored);
 
+            Assert.False(findings.Declines(_ignored));
+            Assert.Empty(findings.Unasked);
+            Assert.Equal(4 * pass, runner.Invocations.Count);
+        }
+    }
+
+    /// <summary>
+    /// An index that goes between two passes takes the remembered answer with it. Git then lists nothing for
+    /// every folder, so the folder it cleared before is declined beside the one it did not. The index put back
+    /// is another file, so git is asked again and answers for both.
+    /// </summary>
+    [Fact]
+    public async Task DeclinesWhereARememberedIndexHasGoneAndAsksAgainOnceItIsBack()
+    {
+        var runner = GitTrackingTheCommitted(arguments => File.Exists(_index) || arguments.Contains("rev-parse", StringComparison.Ordinal)
+            ? null
+            : new CommandOutcome(
+                0,
+                arguments.Contains("rev-list", StringComparison.Ordinal) ? "0123456789abcdef0123456789abcdef01234567\n" : string.Empty,
+                string.Empty));
+        var check = Create(runner);
+        await AssertAnswersAsync(check);
+        await AssertAnswersAsync(check);
+        Assert.Equal(2, runner.Invocations.Count);
+        var content = File.ReadAllBytes(_index);
+
+        File.Delete(_index);
+
+        for (var pass = 1; pass <= 2; pass++)
+        {
+            var findings = await FindAsync(check, _committed, _ignored);
+
+            Assert.True(findings.Unanswered.SetEquals([_committed, _ignored]));
+            Assert.Empty(findings.Tracked);
+            Assert.Equal(2 + (4 * pass), runner.Invocations.Count);
+        }
+
+        File.WriteAllBytes(_index, content);
+
+        await AssertAnswersAsync(check);
+        Assert.Equal(12, runner.Invocations.Count);
+        await AssertAnswersAsync(check);
+        Assert.Equal(12, runner.Invocations.Count);
+    }
+
+    /// <summary>
+    /// A repair deletes the index and writes another. A listing taken between the two is empty, with an index
+    /// there before git started and after it answered, so nothing it says is used or remembered. The same
+    /// holds for one moved away and back, which is one file throughout, and for one that is still missing when
+    /// git has answered.
+    /// </summary>
+    [Theory]
+    [InlineData("written again")]
+    [InlineData("moved back")]
+    [InlineData("still missing")]
+    public async Task DeclinesWhereTheIndexWasTakenAwayWhileGitListed(string then)
+    {
+        var repairing = true;
+        var content = File.ReadAllBytes(_index);
+        var runner = GitTrackingTheCommitted(arguments =>
+        {
+            if (!repairing || !arguments.Contains("ls-files", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            switch (then)
+            {
+                case "moved back":
+                    File.Move(_index, _index + ".aside");
+                    File.Move(_index + ".aside", _index);
+                    break;
+                case "written again":
+                    File.Delete(_index);
+                    File.WriteAllBytes(_index, content);
+                    break;
+                default:
+                    File.Delete(_index);
+                    break;
+            }
+
+            return new CommandOutcome(0, string.Empty, string.Empty);
+        });
+        var check = Create(runner);
+
+        var findings = await FindAsync(check, _committed, _ignored);
+
+        Assert.True(findings.Unanswered.SetEquals([_committed, _ignored]));
+        Assert.Equal(2, runner.Invocations.Count);
+
+        repairing = false;
+        File.WriteAllBytes(_index, content);
+        await AssertAnswersAsync(check);
         Assert.Equal(4, runner.Invocations.Count);
     }
 
@@ -261,7 +358,7 @@ public sealed class TrackedFileMemoryTests : IDisposable
         Assert.Equal(4, runner.Invocations.Count);
     }
 
-    /// <summary>A commit that lands while git answers leaves an answer that may be about either index.</summary>
+    /// <summary>A commit that lands while git answers leaves an answer that may be about either index, so neither folder has one.</summary>
     [Fact]
     public async Task AsksAgainWhereTheIndexChangedWhileGitAnswered()
     {
@@ -278,7 +375,7 @@ public sealed class TrackedFileMemoryTests : IDisposable
         });
         var check = Create(runner);
 
-        await AssertAnswersAsync(check);
+        Assert.True((await FindAsync(check, _committed, _ignored)).Unanswered.SetEquals([_committed, _ignored]));
         await AssertAnswersAsync(check);
 
         Assert.Equal(4, runner.Invocations.Count);
@@ -347,6 +444,10 @@ public sealed class TrackedFileMemoryTests : IDisposable
                 : arguments.Contains("Committed/obj", StringComparison.Ordinal) ? "Committed/obj/committed.props\0"
                 : string.Empty,
             string.Empty));
+
+    /// <summary>Git in a repository as <c>git init</c> leaves it: it lists nothing, reaches no commit and holds no object.</summary>
+    private FakeProcessRunner GitWithNothingAdded() =>
+        new FakeProcessRunner().ReadingTheRepositoryAsked(Git).Responding(Git, "count-objects", "count: 0\nin-pack: 0\ngarbage: 0\n");
 
     /// <summary>The files of a repository this compares, holding nothing git could read.</summary>
     private static void WriteRepository(string folder)

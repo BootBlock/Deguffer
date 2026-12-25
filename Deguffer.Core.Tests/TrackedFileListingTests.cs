@@ -93,12 +93,15 @@ public sealed class TrackedFileListingTests : IDisposable
     /// <summary>
     /// Two rows asking at once share one bound, so many repositories never start many processes in the same
     /// instant. The first runs are held until as many as the bound allows are open, and then a moment longer, so
-    /// a run beyond the bound is open beside them.
+    /// a run beyond the bound is open beside them. A repository with no index is asked two questions more, and
+    /// they count too.
     /// </summary>
-    [Fact]
-    public async Task RunsNoMoreGitProcessesAtOnceThanTheBoundAcrossTheRows()
+    [Theory]
+    [InlineData(true, 2)]
+    [InlineData(false, 4)]
+    public async Task RunsNoMoreGitProcessesAtOnceThanTheBoundAcrossTheRows(bool indexed, int runsEach)
     {
-        string[] candidates = [.. Enumerable.Range(0, PassStart.ToolsAtOnce * 2).Select(i => Repository($"repo{i}"))];
+        string[] candidates = [.. Enumerable.Range(0, PassStart.ToolsAtOnce * 2).Select(i => Repository($"repo{i}", indexed))];
         var runs = new HeldRuns(PassStart.ToolsAtOnce, settle: TimeSpan.FromMilliseconds(500));
         var runner = new FakeProcessRunner().ReadingTheRepositoryAsked(Git).Responding(Git, "ls-files", string.Empty).Holding(Git, "-C", runs);
         var check = new TrackedFileCheck(_environment, runner);
@@ -106,7 +109,7 @@ public sealed class TrackedFileListingTests : IDisposable
 
         await Task.WhenAll(check.FindTrackedAsync(candidates, ct), check.FindTrackedAsync(candidates, ct));
 
-        Assert.Equal(candidates.Length * 4, runs.Started);
+        Assert.Equal(candidates.Length * 2 * runsEach, runs.Started);
         Assert.Equal(PassStart.ToolsAtOnce, runs.MostAtOnce);
     }
 
@@ -125,9 +128,15 @@ public sealed class TrackedFileListingTests : IDisposable
         Assert.Equal(2, runner.Invocations.Count);
     }
 
-    private string Repository(string name)
+    private string Repository(string name, bool indexed = true)
     {
-        _temp.CreateDirectory(name, ".git");
+        GitFolderFixture.Create(Path.Combine(_temp.Path, name));
+
+        if (!indexed)
+        {
+            File.Delete(Path.Combine(_temp.Path, name, ".git", "index"));
+        }
+
         return Path.Combine(_temp.Path, name, "src", "obj");
     }
 

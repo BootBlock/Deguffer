@@ -8,7 +8,8 @@ namespace Deguffer.Core.Providers;
 ///
 /// <para>Candidates are passed as pathspecs, so a repository costs one listing, split only where the
 /// command line demands it, and never one per directory. Beside the listing, git is asked once which
-/// repository it reads (<see cref="GitRepositoryBound"/>).</para>
+/// repository it reads (<see cref="GitRepositoryBound"/>), and one with no index whether anything was ever
+/// added to it (<see cref="GitIndex"/>).</para>
 /// </summary>
 /// <param name="places">
 /// How many git processes run at once, shared by every row that asks, because the cost of a query is
@@ -29,7 +30,8 @@ internal sealed class TrackedFileListing(IProcessRunner runner, SemaphoreSlim pl
     /// <summary>
     /// Whether git tracks a file in each of <paramref name="candidates"/>, all of them in the repository at
     /// <paramref name="root"/>. A candidate git would not answer for is left out: every one of them where
-    /// the listing came from another repository, because that says nothing about these.
+    /// the listing came from another repository, or from an index that was not there throughout, because
+    /// that says nothing about these.
     /// </summary>
     public async Task<IReadOnlyDictionary<string, bool>> AskAsync(
         string git,
@@ -37,15 +39,32 @@ internal sealed class TrackedFileListing(IProcessRunner runner, SemaphoreSlim pl
         IReadOnlyList<string> candidates,
         CancellationToken ct)
     {
-        var run = GitRepositoryBound.QueryAt(root);
-        var bound = InPlaceAsync(() => GitRepositoryBound.HoldsAsync(runner, git, root, run, ct), ct);
-        var listings = Task.WhenAll(Batch(root, candidates).Select(batch => ListAsync(git, root, run, batch, ct)));
-
-        await Task.WhenAll(bound, listings).ConfigureAwait(false);
-
         var answers = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 
-        if (!await bound.ConfigureAwait(false))
+        // A .git file that names no folder leaves nothing to hold git's answer against.
+        if (GitDirectory.Of(root) is not { } own)
+        {
+            return answers;
+        }
+
+        var index = GitIndex.In(own);
+
+        if (index.Presence is PathPresence.Refused)
+        {
+            return answers;
+        }
+
+        var run = GitRepositoryBound.QueryAt(root);
+        var bound = InPlaceAsync(() => GitRepositoryBound.HoldsAsync(runner, git, root, own, run, ct), ct);
+        var believed = index.Presence is PathPresence.Present
+            ? Task.FromResult(true)
+            : GitIndex.NothingWasEverAddedAsync(
+                arguments => InPlaceAsync(() => runner.RunAsync(git, $"{GitRun.In(root)} {arguments}", run, ct), ct));
+        var listings = Task.WhenAll(Batch(root, candidates).Select(batch => ListAsync(git, root, run, batch, ct)));
+
+        await Task.WhenAll(bound, believed, listings).ConfigureAwait(false);
+
+        if (!await bound.ConfigureAwait(false) || !await believed.ConfigureAwait(false) || GitIndex.In(own) != index)
         {
             return answers;
         }

@@ -30,7 +30,8 @@ internal static class GitIndexInputs
     /// be established, so that the answer is asked for every time.
     ///
     /// <para>Null, never a guess, wherever this and git could read different files: a <c>.git</c> file that
-    /// does not read as git writes it, and an index that is not where this looked for it. Null for a link
+    /// does not read as git writes it, and an index that is not where this looked for it, which git takes for
+    /// an empty one (<see cref="GitIndex"/>). Null for a link
     /// too, because a link's own times stay the same while the file it leads to is written.</para>
     /// </summary>
     /// <param name="git">The git asked.</param>
