@@ -109,7 +109,7 @@ public sealed partial class AboutPage : Page
         var fault = ShellActions.Open(path);
 
         LicenceFault.Message = fault is null ? string.Empty : $"{fault} The file is {path}.";
-        LicenceFault.IsOpen = fault is not null;
+        LicenceFault.Show(fault is not null);
     }
 
     private static string BuildArchitectureExplanation(BuildDetails details)

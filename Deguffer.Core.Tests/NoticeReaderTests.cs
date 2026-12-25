@@ -43,8 +43,12 @@ public sealed class NoticeReaderTests : IDisposable
     }
 
     [Fact]
-    public void AnEmptyLicenceTextStopsTheBuild() =>
-        Assert.Throws<InvalidDataException>(() => Reader().Read([Package("Blank", "<license type=\"file\">license.txt</license>", ("license.txt", "\r\n"))]));
+    public void AnEmptyLicenceTextStopsTheBuild()
+    {
+        var blank = Package("Blank", "<license type=\"file\">license.txt</license>", ("license.txt", "\r\n"));
+
+        Assert.Contains("Blank 1.2.3 is empty", Assert.Throws<InvalidDataException>(() => Reader().Read([blank])).Message, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void ALicenceTextOfNoKnownNameStopsTheBuild()

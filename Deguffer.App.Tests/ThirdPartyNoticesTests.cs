@@ -15,16 +15,27 @@ public sealed class ThirdPartyNoticesTests
     [Fact]
     public void EveryLibraryTheAppIncludesIsInTheNotices()
     {
-        using var dependencies = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Deguffer.App.deps.json")));
-
-        // A project is Deguffer's own code. A reference is an assembly out of a package that is listed too.
-        var included = dependencies.RootElement.GetProperty("libraries").EnumerateObject()
-            .Where(library => library.Value.GetProperty("type").GetString() is "package" or "runtimepack")
-            .Select(library => library.Name.Replace("runtimepack.", "", StringComparison.Ordinal).Replace('/', ' '))
-            .ToArray();
+        var included = Included();
 
         Assert.NotEmpty(included);
         Assert.Empty(included.Except(Notices, StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// The SDK resolves the runtime packs of ASP.NET and Windows Forms too, which the app does not include.
+    /// Held by component and not by package, because deps.json leaves out a package of native files alone.
+    /// </summary>
+    [Fact]
+    public void EveryComponentInTheNoticesHasALibraryTheAppIncludes()
+    {
+        var included = Included();
+        var components = Notices.Index()
+            .Where(line => line.Item == "Packages:")
+            .Select(line => Notices.Skip(line.Index + 1).TakeWhile(package => package.Length > 0).ToArray())
+            .ToArray();
+
+        Assert.Equal(ThirdPartyNotices.Components.Count, components.Length);
+        Assert.All(components, packages => Assert.NotEmpty(packages.Intersect(included, StringComparer.Ordinal)));
     }
 
     [Fact]
@@ -50,4 +61,15 @@ public sealed class ThirdPartyNoticesTests
     [Fact]
     public void DeguffersOwnLicenceShipsWithIt() =>
         Assert.StartsWith("MIT License", File.ReadAllText(ThirdPartyNotices.LicencePath), StringComparison.Ordinal);
+
+    /// <summary>The packages deps.json names, as the notices write them.</summary>
+    private static string[] Included()
+    {
+        using var dependencies = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Deguffer.App.deps.json")));
+
+        // A project is Deguffer's own code. A reference is an assembly out of a package that is listed too.
+        return [.. dependencies.RootElement.GetProperty("libraries").EnumerateObject()
+            .Where(library => library.Value.GetProperty("type").GetString() is "package" or "runtimepack")
+            .Select(library => library.Name.Replace("runtimepack.", "", StringComparison.Ordinal).Replace('/', ' '))];
+    }
 }

@@ -63,7 +63,8 @@
             BeforeTargets="BeforeBuild;AssignTargetPaths;GetCopyToOutputDirectoryItems;CoreCompile"
             DependsOnTargets="ResolveFrameworkReferences;ResolveRuntimePackAssets;RunResolvePackageDependencies">
         <!-- The SDK's own reading of project.assets.json. It lists what the restore resolved for every
-             processor, and each package once. Its own target runs it only for an old project format. -->
+             processor, and each package once. The SDK's own targets run it only with EmitLegacyAssetsFileItems,
+             which also lists every file of every package. -->
         <ResolvePackageDependencies ProjectPath="$(MSBuildProjectFullPath)"
                                     ProjectAssetsFile="$(ProjectAssetsFile)"
                                     ProjectLanguage="$(Language)"
