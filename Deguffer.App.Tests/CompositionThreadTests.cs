@@ -47,7 +47,7 @@ public class CompositionThreadTests
     {
         using var release = new ManualResetEventSlim();
         using var heard = new ManualResetEventSlim();
-        var heardFirst = false;
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         async Task HearAsync()
         {
@@ -55,43 +55,45 @@ public class CompositionThreadTests
             heard.Set();
         }
 
-        Assert.True(CompositionThread.Queue.TryEnqueue(() => release.Wait()));
+        var holding = Started(() => CompositionThread.Run(() =>
+        {
+            held.SetResult();
+            release.Wait();
 
-        Task? hearing = null;
-        Task asking;
-        Task handing;
+            return true;
+        }));
+
+        await held.Task;
+
+        Task<Task> asking;
+        Task<bool> handing;
 
         try
         {
-            asking = await BlockedAsync(() => hearing = HearAsync());
-            handing = await BlockedAsync(
-                () => heardFirst = CompositionThread.Run(() => heard.Wait(TimeSpan.FromSeconds(5))));
+            asking = await BlockedAsync(HearAsync);
+            handing = await BlockedAsync(() => CompositionThread.Run(() => heard.Wait(TimeSpan.FromSeconds(5))));
         }
         finally
         {
             release.Set();
+            await holding;
         }
 
-        await asking;
-        await handing;
-        await hearing!;
+        await await asking;
 
-        Assert.True(heardFirst, "The work ran while the commit was still awaited.");
+        Assert.True(await handing, "The work ran while the commit was still awaited.");
     }
 
     /// <summary>Start <paramref name="work"/> on a thread of its own, and answer with it once that thread waits for something.</summary>
-    private static async Task<Task> BlockedAsync(Action work)
+    private static async Task<Task<T>> BlockedAsync<T>(Func<T> work)
     {
         Thread? thread = null;
-        var started = Task.Factory.StartNew(
-            () =>
-            {
-                Volatile.Write(ref thread, Thread.CurrentThread);
-                work();
-            },
-            CancellationToken.None,
-            TaskCreationOptions.LongRunning,
-            TaskScheduler.Default);
+        var started = Started(() =>
+        {
+            Volatile.Write(ref thread, Thread.CurrentThread);
+
+            return work();
+        });
 
         await Eventually.HoldsAsync(
             () => Volatile.Read(ref thread)?.ThreadState.HasFlag(ThreadState.WaitSleepJoin) ?? false,
@@ -99,6 +101,10 @@ public class CompositionThreadTests
 
         return started;
     }
+
+    /// <summary>Start <paramref name="work"/> on a thread of its own, which it may block without keeping one from the pool.</summary>
+    private static Task<T> Started<T>(Func<T> work) =>
+        Task.Factory.StartNew(work, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
     /// <summary>
     /// Work handed to the compositor from its own thread is queued behind the work doing the handing, and
