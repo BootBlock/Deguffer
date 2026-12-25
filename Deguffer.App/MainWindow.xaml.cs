@@ -146,6 +146,7 @@ public sealed partial class MainWindow : Window
             NavigationView.IsPaneOpenProperty,
             (_, _) => _rail.Changed(Navigation.IsPaneOpen));
         Navigation.SizeChanged += (_, e) => _rail.Fit(e.NewSize.Width);
+        Navigation.Loaded += (_, _) => _rail.Settle();
 
         var start = LaunchDestination();
         _history = new LinkHistory(start, destination => Move(destination));
