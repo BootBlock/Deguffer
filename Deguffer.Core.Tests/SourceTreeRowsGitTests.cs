@@ -58,7 +58,8 @@ public sealed class SourceTreeRowsGitTests : IDisposable
     }
 
     /// <summary>
-    /// A folder git declines and a program is using is reported once, for git's reason. The one beside it that only a program is using is held back by the veto.
+    /// A folder git declines and a program is using is reported once, for git's reason. The one beside it
+    /// that only a program is using is held back by the veto.
     /// </summary>
     [Theory]
     [MemberData(nameof(Rows))]

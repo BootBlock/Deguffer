@@ -92,13 +92,14 @@ public sealed class TrackedFileListingTests : IDisposable
 
     /// <summary>
     /// Two rows asking at once share one bound, so many repositories never start many processes in the same
-    /// instant. The first runs are held until as many as the bound allows are open.
+    /// instant. The first runs are held until as many as the bound allows are open, and then a moment longer, so
+    /// a run beyond the bound is open beside them.
     /// </summary>
     [Fact]
     public async Task RunsNoMoreGitProcessesAtOnceThanTheBoundAcrossTheRows()
     {
         string[] candidates = [.. Enumerable.Range(0, PassStart.ToolsAtOnce * 2).Select(i => Repository($"repo{i}"))];
-        var runs = new HeldRuns(PassStart.ToolsAtOnce);
+        var runs = new HeldRuns(PassStart.ToolsAtOnce, settle: TimeSpan.FromMilliseconds(500));
         var runner = new FakeProcessRunner().ReadingTheRepositoryAsked(Git).Responding(Git, "ls-files", string.Empty).Holding(Git, "-C", runs);
         var check = new TrackedFileCheck(_environment, runner);
         var ct = TestContext.Current.CancellationToken;

@@ -7,6 +7,9 @@ namespace Deguffer.Core.Tests;
 /// <summary>
 /// The remembered answer (#1104) against a real git: that the files compared are the ones git writes when
 /// what it tracks changes. The fake can only say which files Deguffer compares.
+///
+/// <para>Every git here starts through <see cref="GitRun"/>, because <see cref="TrackedFileCheckGitTests"/>
+/// sets the variables it leaves out on this process while these run.</para>
 /// </summary>
 public sealed class TrackedFileMemoryGitTests : IDisposable
 {
@@ -124,5 +127,5 @@ public sealed class TrackedFileMemoryGitTests : IDisposable
     }
 
     private static Task<CommandOutcome> RunAsync(string repository, string arguments) =>
-        ProcessRunner.Default.RunAsync(Git, $"{Isolated} -C \"{repository}\" {arguments}", ToolRun.Query, TestContext.Current.CancellationToken);
+        ProcessRunner.Default.RunAsync(Git, $"{Isolated} -C \"{repository}\" {arguments}", GitRun.Query, TestContext.Current.CancellationToken);
 }
