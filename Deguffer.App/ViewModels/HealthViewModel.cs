@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Deguffer.App.Shell;
 using Deguffer.Core.Execution;
 using Deguffer.Core.Health;
 using Deguffer.Core.Viewing;
@@ -132,7 +133,7 @@ public sealed partial class HealthViewModel : ObservableObject
                 }
             });
 
-            await _read(drives, health, volumes, reads.Token);
+            await _read(drives, health, volumes, reads.Token).AfterReportsAsync();
         }
         catch (OperationCanceledException) when (reads.IsCancellationRequested)
         {

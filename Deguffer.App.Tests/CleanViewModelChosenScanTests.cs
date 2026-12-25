@@ -348,7 +348,7 @@ public class CleanViewModelChosenScanTests
 
         temp.WhilePlanning = () =>
         {
-            page.ViewModel.CancelCommand.Execute(null);
+            page.PressCancel();
             cancelled.Set();
         };
 

@@ -658,7 +658,7 @@ public sealed partial class CleanViewModel : ObservableObject
                 FreeSpaceNow = FreeSpaceOfProfile();
             });
 
-            var reporters = new CleanReporters { Status = progress, Progress = completed, Finished = landed, Underway = underway, Started = CleanProgress.Start(Findings) };
+            var reporters = new CleanReporters { Status = progress, Progress = completed, Finished = landed, Underway = underway, Started = new Progress<PlanUnderway>(CleanProgress.Start(Findings)) };
             IsCleaning = true;
 
             // The planner is started whatever the token says, and never throws for it: a cancelled clean
@@ -669,7 +669,7 @@ public sealed partial class CleanViewModel : ObservableObject
                 results = await Task.Run(
                     () => _planner.ExecuteAsync(
                         (Finding[])[.. authorised, .. proving], confirmations, requireTypedPhrase, reporters, ct),
-                    CancellationToken.None);
+                    CancellationToken.None).AfterReportsAsync();
             }
             finally
             {
@@ -741,8 +741,8 @@ public sealed partial class CleanViewModel : ObservableObject
     ///
     /// §5.5: rows appear as each provider finishes rather than all at once at the end. Both
     /// callbacks are <see cref="Progress{T}"/>, so the planner reports from the worker and they
-    /// arrive here on the UI thread; the dispatcher runs them in the order they were posted, which
-    /// is what lets the rows be built here and the totals in the continuation below.
+    /// arrive here on the UI thread, in the order they were posted. The pass is awaited through
+    /// <see cref="ProgressReports"/>, so every row is built before the totals below are read from them.
     /// </summary>
     private async Task LoadPreviewAsync(ProviderChoice? chosen, CancellationToken ct)
     {
@@ -800,7 +800,7 @@ public sealed partial class CleanViewModel : ObservableObject
                 () => measured is null
                     ? _planner.PlanAllAsync(keep, progress, found, timed, ct)
                     : _planner.PlanAsync(measured, keep, progress, found, timed, ct),
-                ct);
+                ct).AfterReportsAsync();
         }
         finally
         {
@@ -857,7 +857,7 @@ public sealed partial class CleanViewModel : ObservableObject
 
         try
         {
-            await Task.Run(() => _planner.PlanAsync(providers, keep, progress, found, ct: ct), ct);
+            await Task.Run(() => _planner.PlanAsync(providers, keep, progress, found, ct: ct), ct).AfterReportsAsync();
         }
         finally
         {

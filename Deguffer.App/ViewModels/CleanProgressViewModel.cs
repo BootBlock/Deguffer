@@ -52,19 +52,19 @@ public sealed partial class CleanProgressViewModel : ObservableObject
     private PlanUnderway? _plan;
 
     /// <summary>
-    /// Start again from nothing, for a clean about to run over <paramref name="rows"/>. Returns what the
-    /// run reports each plan it reaches to, which finds the plan's row and is heard on the thread this
-    /// is called on. Matched by provider rather than by finding: the run is handed narrowed findings,
-    /// and the proof of a registered disk is a finding the planner makes for itself.
+    /// Start again from nothing, for a clean about to run over <paramref name="rows"/>. Returns what
+    /// hears each plan the run reaches, which finds the plan's row. Matched by provider rather than by
+    /// finding: the run is handed narrowed findings, and the proof of a registered disk is a finding the
+    /// planner makes for itself.
     /// </summary>
-    public IProgress<PlanUnderway> Start(IReadOnlyList<FindingViewModel> rows)
+    public Action<PlanUnderway> Start(IReadOnlyList<FindingViewModel> rows)
     {
         _removedSoFar.Clear();
         Percent = 0;
         RemovedSoFarLabel = FreeSpace.Format(RunFigures.For(_removedSoFar).Removed);
         Finish();
 
-        return new Progress<PlanUnderway>(plan => Begin(plan, rows.FirstOrDefault(row => row.Finding.Provider == plan.Provider)));
+        return plan => Begin(plan, rows.FirstOrDefault(row => row.Finding.Provider == plan.Provider));
     }
 
     /// <summary>The run has reached <paramref name="plan"/>, which is <paramref name="row"/>'s.</summary>
