@@ -3,9 +3,10 @@
 The [release workflow](../.github/workflows/release.yml) builds, tests and publishes a version. These
 steps come before it. Land each change on `main`.
 
-1. **Set the version.** Change `<Version>` in `Directory.Build.props`.
-2. **Write the notes.** Put them in `docs/release-notes/<version>.md`. The workflow stops if the file is
-   absent. [What the notes contain](#what-the-notes-contain) gives the rules.
+1. **Set the version.** The maintainer picks the number. Change `<Version>` in `Directory.Build.props` to
+   it.
+2. **Write the notes.** Put them in `docs/release-notes/<version>.md`. If notes were written before the
+   number was picked, rename their file to match. The workflow stops if the version has no file. [What the notes contain](#what-the-notes-contain) gives the rules.
 3. **Take the pictures again.** Do this if a page in `assets/screenshots` looks different from the
    program. [How to take the pictures](#how-to-take-the-pictures) gives the rules.
 4. **Read the README and `SECURITY.md`.** Compare each statement with the program.

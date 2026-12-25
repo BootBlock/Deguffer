@@ -45,7 +45,9 @@ $file = Join-Path $PSScriptRoot ".." $relative
 $notes = (Test-Path -LiteralPath $file) ? "$(Get-Content -LiteralPath $file -Raw)".Trim() : ''
 
 if (-not $notes) {
-    Write-Output "::error title=No release notes::$relative is absent or empty. Write what changed for users, as docs/releasing.md says, and land it on main."
+    $others = @(Get-ChildItem (Split-Path $file) -Filter *.md -ErrorAction Ignore | ForEach-Object BaseName)
+    $found = $others ? "The notes there are for $($others -join ', ')." : 'There are no notes there.'
+    Write-Output "::error title=The version has no release notes::Directory.Build.props declares $Version, but $relative is absent or empty. $found Make the version and the name of the file match, as docs/releasing.md says, and land it on main."
     exit 1
 }
 

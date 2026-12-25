@@ -50,8 +50,9 @@ with the checksum in the `SHA256SUMS.txt` file of the release before you run it.
 `Get-FileHash` shows the checksum of a file.
 
 - **"Windows protected your PC".** Microsoft Defender SmartScreen can show this warning, because it does
-  not know the file. If the checksum is correct and you trust the download, select **More info**, then
-  **Run anyway**. An organisation can remove that choice from its computers.
+  not know the file. If the checksum is correct and you trust the download, you can select
+  **Run anyway**. If you do not see that choice, select **More info** and look for it there. An
+  organisation can remove the choice from its computers.
 - **Smart App Control blocks Deguffer.** Smart App Control is a feature of Windows 11. When it is on, it
   can block a program that is not signed, and Windows has
   [no way to allow one program](https://support.microsoft.com/en-us/windows/smart-app-control-frequently-asked-questions-285ea03d-fa88-4d56-882e-6698afdb7003).
