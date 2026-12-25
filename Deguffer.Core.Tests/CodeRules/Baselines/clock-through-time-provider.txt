@@ -2,7 +2,6 @@
 # line or raise one: that is the maintainer's decision, not a way to pass.
 1 Deguffer.App/Controls/ExploreMap.cs
 1 Deguffer.App/Diagnostics/LaunchTiming.cs
-2 Deguffer.App/ViewModels/CleanViewModel.cs
 1 Deguffer.App/ViewModels/StepViewModel.cs
 1 Deguffer.App/ViewModels/StorageSizeChanges.cs
 1 Deguffer.Core/Providers/ClaudeCodeConversationProvider.cs
