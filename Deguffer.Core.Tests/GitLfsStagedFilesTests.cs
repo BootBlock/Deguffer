@@ -71,7 +71,7 @@ public sealed class GitLfsStagedFilesTests : IDisposable
         var repository = await ScratchGit.RepositoryAsync(_temp.CreateDirectory("repo"));
         await ScratchGit.RunAsync(repository, $"config core.worktree \"{GitLfsCheckout.Forward(repository)}\"");
         await ConflictAsync(repository, repository);
-        var inside = new InheritingRunner(new ProcessRunner(Path.Combine(repository, "obj")), "GIT_LITERAL_PATHSPECS", literalPathspecs);
+        var inside = new InheritingRunner(RealToolRunner.In(Path.Combine(repository, "obj")), "GIT_LITERAL_PATHSPECS", literalPathspecs);
 
         var reading = await GitLfsStagedFiles.ReadAsync(inside, ScratchGit.Git, StoreOf(repository), TestContext.Current.CancellationToken);
 
@@ -87,7 +87,7 @@ public sealed class GitLfsStagedFilesTests : IDisposable
         await ScratchGit.RepositoryAsync(_temp.CreateDirectory(Path.Combine("repo", "engine")));
         await ScratchGit.RunAsync(repository, "add engine");
         File.WriteAllText(Path.Combine(repository, ".gitmodules"), "[submodule \"the engine\"]\n\tpath = engine\n");
-        var inside = new ProcessRunner(Path.Combine(repository, "obj"));
+        var inside = RealToolRunner.In(Path.Combine(repository, "obj"));
 
         var reading = await GitLfsSubmodules.NamedAsync(
             inside, ScratchGit.Git, new GitLfsCheckout(StoreOf(repository), repository, []), TestContext.Current.CancellationToken);

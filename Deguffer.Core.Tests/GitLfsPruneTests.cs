@@ -69,7 +69,7 @@ public sealed class GitLfsPruneTests : IDisposable
         var store = new GitLfsStore(Path.Combine(repository, ".git"), Submodule: null);
         var prune = new GitLfsPrune(new GitLfsCheckout(store, repository, ["origin"]), "origin");
 
-        return await ProcessRunner.Default.RunAsync(
+        return await RealToolRunner.Default.RunAsync(
             ScratchGit.Git, $"{prune.PrunePreamble} {prune.PruneArguments}", GitRun.Query, TestContext.Current.CancellationToken);
     }
 
