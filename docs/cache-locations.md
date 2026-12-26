@@ -8183,9 +8183,11 @@ recent commit or branch uses.
 The repository's `lfs.fetchrecentrefsdays`, `lfs.fetchrecentcommitsdays` and `lfs.pruneoffsetdays`
 settings say how recent. Deguffer does not decide which versions go. Git LFS does.
 
-The clean runs prune with `--verify-remote`. Before Git LFS removes anything, it asks the
+The clean runs prune with `--verify-remote` and `lfs.pruneverifyunreachablealways=true`. Before Git LFS removes anything, it asks the
 repository's server whether it still has every file it would remove. If one is missing there, or the
-server does not answer, nothing is removed from that repository. Git LFS is told never to ask you to
+server does not answer, nothing is removed from that repository. This includes a file that no commit names any
+more, such as one from a commit you amended before pushing, or from changes that a rebase or a merge has put
+aside until it ends. Git LFS is told never to ask you to
 sign in, so a server that needs you to sign in leaves the repository as it was. Prune also removes
 Git LFS's own unfinished downloads that are more than an hour old, at the preview and at the clean.
 
@@ -8228,6 +8230,8 @@ so stopping it leaves fewer old versions and no damaged store.
   Commit the file, and then scan again.
 - A repository where a file is in conflict, in the checkout or in a linked worktree. Git LFS does not
   see the versions of that file. Resolve the conflict, and then scan again.
+- A repository with a linked worktree that Git does not list, because the file that says where it is went
+  missing, or whose record is on a drive that is not connected. Git LFS cannot tell which files that worktree needs.
 
 Deguffer reads only folder names inside a `.git` folder, to find the stores and the worktrees, and the
 file that says where each worktree is. Nothing inside one is

@@ -23,7 +23,7 @@ public sealed class GitWorktreesTests : IDisposable
 
         var reading = GitWorktrees.Of(gitDirectory);
 
-        Assert.Null(reading.Unreadable);
+        Assert.Null(reading.WhyIncomplete);
         var linked = Assert.Single(reading.Linked);
         Assert.Equal("side", linked.Name);
         Assert.Equal(Path.Combine(gitDirectory, "worktrees", "side"), linked.GitDirectory);
@@ -41,7 +41,7 @@ public sealed class GitWorktreesTests : IDisposable
 
         var reading = GitWorktrees.Of(gitDirectory);
 
-        Assert.Equal(location, reading.Unreadable);
+        Assert.Contains($"'{location}'", reading.WhyIncomplete, StringComparison.Ordinal);
         Assert.Null(Assert.Single(reading.Linked).Folder);
     }
 
@@ -51,6 +51,41 @@ public sealed class GitWorktreesTests : IDisposable
         var reading = GitWorktrees.Of(_temp.CreateDirectory(".git"));
 
         Assert.Empty(reading.Linked);
-        Assert.Null(reading.Unreadable);
+        Assert.Null(reading.WhyIncomplete);
+    }
+
+    /// <summary>
+    /// git passes over a worktree that lost the file saying where it is, and so over a commit only that worktree is on. An
+    /// entry that holds nothing of a worktree is a leftover, and says nothing.
+    /// </summary>
+    [Theory]
+    [InlineData("HEAD", true)]
+    [InlineData("index", true)]
+    [InlineData("locked", false)]
+    public void ReportsAWorktreeThatGitDoesNotList(string holds, bool reported)
+    {
+        var gitDirectory = _temp.CreateDirectory(".git");
+        var entry = Directory.CreateDirectory(Path.Combine(gitDirectory, "worktrees", "side")).FullName;
+        File.WriteAllText(Path.Combine(entry, holds), "text");
+
+        var why = GitWorktrees.Of(gitDirectory).WhyIncomplete;
+
+        Assert.Equal(reported, why is not null);
+        Assert.True(why is null || why.Contains(entry, StringComparison.Ordinal), why);
+    }
+
+    /// <summary>A path below a link whose target is gone reads as absent, which is no sign that nothing is staged there.</summary>
+    [Fact]
+    public void ReportsAWorktreeWhoseEntryIsALinkToAPlaceThatIsNotThere()
+    {
+        var worktrees = _temp.CreateDirectory(Path.Combine(".git", "worktrees"));
+        var target = _temp.CreateDirectory("elsewhere");
+        var entry = Path.Combine(worktrees, "side");
+        Junction.ToDirectory(entry, target);
+        Assert.Null(GitWorktrees.Of(Path.GetDirectoryName(worktrees)!).WhyIncomplete);
+
+        Directory.Delete(target);
+
+        Assert.Contains($"'{entry}'", GitWorktrees.Of(Path.GetDirectoryName(worktrees)!).WhyIncomplete, StringComparison.Ordinal);
     }
 }

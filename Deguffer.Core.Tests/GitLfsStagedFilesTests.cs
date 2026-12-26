@@ -52,19 +52,69 @@ public sealed class GitLfsStagedFilesTests : IDisposable
     public async Task APruneThatWouldRemoveAVersionOfAFileInConflictIsHeldBack()
     {
         var (repository, side) = await RepositoryWithAWorktreeAsync();
-        Store(repository, side, 'a');
-        await ScratchGit.RunAsync(side, "add art.bin");
-        await ScratchGit.RunAsync(side, "commit --quiet -m first");
-        var stashed = Store(repository, side, 'b');
-        await ScratchGit.RunAsync(side, "stash push --quiet");
-        Store(repository, side, 'c');
-        await ScratchGit.RunAsync(side, "commit --quiet -a -m second");
-        Assert.False((await ScratchGit.AskAsync(side, "stash pop --quiet")).Succeeded);
-        await ScratchGit.RunAsync(side, "stash drop --quiet");
+        var stashed = await ConflictAsync(repository, side);
 
         Assert.True(Assert.Single((await ReadAsync(repository)).Indexes).InConflict);
 
         await AssertHeldBackAsync(repository, stashed, "The worktree 'side' of repo has a file in conflict");
+    }
+
+    /// <summary>
+    /// git lists the entries of the folder it is started in, where that is inside the work tree. Deguffer's own is
+    /// inside the profile, which can be one. The user's environment can make git take the name of the top for a file's.
+    /// </summary>
+    [Theory]
+    [InlineData("0")]
+    [InlineData("1")]
+    public async Task AFileInConflictIsFoundFromAFolderInsideTheWorkTree(string literalPathspecs)
+    {
+        var repository = await ScratchGit.RepositoryAsync(_temp.CreateDirectory("repo"));
+        await ScratchGit.RunAsync(repository, $"config core.worktree \"{GitLfsCheckout.Forward(repository)}\"");
+        await ConflictAsync(repository, repository);
+        var inside = new InheritingRunner(new ProcessRunner(Path.Combine(repository, "obj")), "GIT_LITERAL_PATHSPECS", literalPathspecs);
+
+        var reading = await GitLfsStagedFiles.ReadAsync(inside, ScratchGit.Git, StoreOf(repository), TestContext.Current.CancellationToken);
+
+        Assert.Null(reading.WhyUnread);
+        Assert.True(Assert.Single(reading.Indexes).InConflict);
+    }
+
+    /// <summary>A repository inside the checkout is found from every folder too, because the clean must be told not to look into it.</summary>
+    [Fact]
+    public async Task ASubmoduleIsFoundFromAFolderInsideTheWorkTree()
+    {
+        var repository = await ScratchGit.RepositoryAsync(_temp.CreateDirectory("repo"));
+        await ScratchGit.RepositoryAsync(_temp.CreateDirectory(Path.Combine("repo", "engine")));
+        await ScratchGit.RunAsync(repository, "add engine");
+        File.WriteAllText(Path.Combine(repository, ".gitmodules"), "[submodule \"the engine\"]\n\tpath = engine\n");
+        var inside = new ProcessRunner(Path.Combine(repository, "obj"));
+
+        var reading = await GitLfsSubmodules.NamedAsync(
+            inside, ScratchGit.Git, new GitLfsCheckout(StoreOf(repository), repository, []), TestContext.Current.CancellationToken);
+
+        Assert.True(reading.Checkout is not null, reading.WhyNot);
+        Assert.Equal(["the engine"], reading.Checkout.Submodules);
+    }
+
+    /// <summary>Runs every tool as if Deguffer had been started with <paramref name="variable"/> set.</summary>
+    private sealed class InheritingRunner(IProcessRunner inner, string variable, string value) : IProcessRunner
+    {
+        public Task<CommandOutcome> RunAsync(string fileName, string arguments, ToolRun run, CancellationToken ct) =>
+            inner.RunAsync(fileName, arguments, run.Setting(variable, value), ct);
+    }
+
+    private static async Task<string> ConflictAsync(string repository, string checkout)
+    {
+        Store(repository, checkout, 'a');
+        await ScratchGit.RunAsync(checkout, "add art.bin");
+        await ScratchGit.RunAsync(checkout, "commit --quiet -m first");
+        var stashed = Store(repository, checkout, 'b');
+        await ScratchGit.RunAsync(checkout, "stash push --quiet");
+        Store(repository, checkout, 'c');
+        await ScratchGit.RunAsync(checkout, "commit --quiet -a -m second");
+        Assert.False((await ScratchGit.AskAsync(checkout, "stash pop --quiet")).Succeeded);
+        await ScratchGit.RunAsync(checkout, "stash drop --quiet");
+        return stashed;
     }
 
     private async Task<(string Repository, string Side)> RepositoryWithAWorktreeAsync()

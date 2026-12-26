@@ -15,13 +15,14 @@ namespace Deguffer.Core.Providers;
 /// inside its recent window (<c>lfs.fetchrecentrefsdays</c> and the rest, configured per
 /// repository). Its dry run names each object it would remove, and Deguffer measures those files. Where
 /// one of them is staged in any worktree, the store is not offered (<see cref="GitLfsPreview"/>). The
-/// clean is <c>git lfs prune --verify-remote</c>, which asks the remote for every object first and
-/// removes nothing if one is missing there. Git LFS trusts a remote that is a folder without asking
+/// clean is <c>git lfs prune --verify-remote</c>, told to ask the remote for every object first and to
+/// remove nothing if one is missing there (<see cref="GitLfsPrune"/>). Git LFS trusts a remote that is a folder without asking
 /// it, so a store whose remote is not a server is not offered (<see cref="GitLfsRemote"/>).</para>
 ///
 /// <para><b>§5.2: nothing in a git directory is a path target.</b> The source search seeks
 /// <c>.git</c> and never enters it (<see cref="SourceTreeBoundary"/>). What is read inside one is
-/// folder names, to find the stores (<see cref="GitLfsStores"/>), and git reads the rest. A folder
+/// folder names, to find the stores (<see cref="GitLfsStores"/>), and the file that says where each linked worktree is
+/// (<see cref="GitWorktrees"/>), and git reads the rest. A folder
 /// named <c>.git</c> with no <c>HEAD</c> is declined, and a store reached through a link, or moved by
 /// <c>lfs.storage</c>, is not offered, because a store several repositories share must not be
 /// pruned.</para>
