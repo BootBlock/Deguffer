@@ -34,7 +34,7 @@ public sealed class RegistryBackupsTests : IDisposable
             entry.CreateSubKey("Child").Dispose();
         }
 
-        var backups = new RegistryBackups(new ProcessRunner(_temp.CreateDirectory("tools")), Folder, RegExe, AdministratorFolder, TimeProvider.System);
+        var backups = new RegistryBackups(RealToolRunner.In(_temp.CreateDirectory("tools")), Folder, RegExe, AdministratorFolder, TimeProvider.System);
         var keyPath = $@"HKEY_CURRENT_USER\{scratch.Path}\Tool";
 
         var exported = await backups.ExportAsync(keyPath, "Tool", TestContext.Current.CancellationToken);
@@ -57,7 +57,7 @@ public sealed class RegistryBackupsTests : IDisposable
     [Fact]
     public async Task AMissingKeyIsAFailedBackupWithNoFile()
     {
-        var backups = new RegistryBackups(new ProcessRunner(_temp.CreateDirectory("tools")), Folder, RegExe, AdministratorFolder, TimeProvider.System);
+        var backups = new RegistryBackups(RealToolRunner.In(_temp.CreateDirectory("tools")), Folder, RegExe, AdministratorFolder, TimeProvider.System);
 
         var exported = await backups.ExportAsync(@"HKEY_CURRENT_USER\Software\Deguffer.Tests.Missing\Nothing", "Nothing", TestContext.Current.CancellationToken);
 

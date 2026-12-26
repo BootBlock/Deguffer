@@ -53,5 +53,5 @@ public sealed class PartCommandTests : IDisposable
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(30), $"The command ran for {clock.Elapsed} after the run was cancelled.");
     }
 
-    private PartCommand Command(string command) => new(new ProcessRunner(_temp.CreateDirectory("work")), Shell, command);
+    private PartCommand Command(string command) => new(RealToolRunner.In(_temp.CreateDirectory("work")), Shell, command);
 }

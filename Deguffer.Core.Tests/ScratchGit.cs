@@ -49,7 +49,7 @@ internal static class ScratchGit
     }
 
     private static Task<TrackedFileFindings> CheckAsync(string candidate) =>
-        new TrackedFileCheck(new FakeUserEnvironment(Path.GetPathRoot(candidate)!).WithExecutable("git", Git), ProcessRunner.Default)
+        new TrackedFileCheck(new FakeUserEnvironment(Path.GetPathRoot(candidate)!).WithExecutable("git", Git), RealToolRunner.Default)
             .FindTrackedAsync([candidate], TestContext.Current.CancellationToken);
 
     /// <summary>Make <paramref name="root"/> a repository with one committed file in its <paramref name="folder"/>.</summary>
@@ -73,5 +73,5 @@ internal static class ScratchGit
 
     /// <summary>What git answers in <paramref name="repository"/>, whether it succeeds or not.</summary>
     public static Task<CommandOutcome> AskAsync(string repository, string arguments) =>
-        ProcessRunner.Default.RunAsync(Git, $"{Isolated} -C \"{repository}\" {arguments}", GitRun.Query, TestContext.Current.CancellationToken);
+        RealToolRunner.Default.RunAsync(Git, $"{Isolated} -C \"{repository}\" {arguments}", GitRun.Query, TestContext.Current.CancellationToken);
 }

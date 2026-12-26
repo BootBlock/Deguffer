@@ -39,7 +39,7 @@ public sealed class ToolOutputEncodingTests : IDisposable
     private readonly ConsoleCodePage _console = ConsoleCodePage.Set(Oem850);
     private readonly ProcessRunner _runner;
 
-    public ToolOutputEncodingTests() => _runner = new ProcessRunner(Path.Combine(_temp.Path, "tools"));
+    public ToolOutputEncodingTests() => _runner = RealToolRunner.In(Path.Combine(_temp.Path, "tools"));
 
     public void Dispose()
     {

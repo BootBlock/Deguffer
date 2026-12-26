@@ -22,7 +22,7 @@ public sealed class ShellStarter : IShellStarter
         OrdinaryRights.Current,
         ShellExecution.RunAsync,
         new DesktopRelay(
-            Environment.ProcessPath ?? string.Empty, NativeSystemTool.In(SystemDirectories.Current, string.Empty), DesktopShell.Open).RunAsync);
+            Environment.ProcessPath ?? string.Empty, NativeSystemTool.StartFolder(SystemDirectories.Current), DesktopShell.Open).RunAsync);
 
     private readonly OrdinaryRights _ordinary;
     private readonly Func<ShellStart, CancellationToken, Task<ShellStartOutcome>> _fromHere;
