@@ -98,6 +98,24 @@ public sealed class OrdinaryRightsTests : IDisposable
         Assert.Contains(MarkedLevel, outcome.StandardOutput, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// What a run sets and unsets reaches the tool whichever rights and environment it starts with, because
+    /// it can be what keeps a tool from doing more than was asked.
+    /// </summary>
+    [Theory]
+    [InlineData(ToolRights.Ordinary)]
+    [InlineData(ToolRights.Administrator)]
+    public async Task TheVariablesARunSetsAndUnsetsHoldWithEitherRights(ToolRights rights)
+    {
+        var run = ToolRun.Query.With(rights).Setting("DEGUFFER_SET_TEST", "set").Without(new HashSet<string> { "ProgramData" });
+
+        var outcome = await Runner(Marked).RunAsync(Cmd, "/d /c set", run, TestContext.Current.CancellationToken);
+
+        Assert.True(outcome.Succeeded, outcome.Message);
+        Assert.Contains("DEGUFFER_SET_TEST=set", outcome.StandardOutput, StringComparison.Ordinal);
+        Assert.DoesNotContain("ProgramData=", outcome.StandardOutput, StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>Never started with Deguffer's own rights instead.</summary>
     [Fact]
     public async Task ATokenWindowsWouldNotMakeIsAFailedRun()

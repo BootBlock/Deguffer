@@ -50,6 +50,20 @@ internal static partial class ShellCalls
         }
     }
 
+    /// <summary>A reference that counts itself in <paramref name="users"/>, and posts this thread a message when nobody holds it.</summary>
+    [LibraryImport("shcore.dll")]
+    internal static unsafe partial int SHCreateThreadRef(int* users, out nint reference);
+
+    /// <summary>Gives this process the reference that the shell's threads take while they work, or takes it away.</summary>
+    [LibraryImport("shcore.dll")]
+    internal static partial void SetProcessReference(nint reference);
+
+    [LibraryImport("user32.dll", EntryPoint = "GetMessageW", SetLastError = true)]
+    internal static partial int GetMessage(out ThreadMessage message, nint window, uint first, uint last);
+
+    [LibraryImport("user32.dll", EntryPoint = "DispatchMessageW")]
+    internal static partial nint DispatchMessage(in ThreadMessage message);
+
     /// <summary>Lets <paramref name="processId"/> bring its window in front of this process's.</summary>
     [LibraryImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -58,6 +72,19 @@ internal static partial class ShellCalls
     [LibraryImport("shell32.dll", EntryPoint = "ShellExecuteExW", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool ShellExecuteEx(ref ExecuteInfo info);
+
+    /// <summary><c>MSG</c>.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct ThreadMessage
+    {
+        public nint Window;
+        public uint Message;
+        public nint WParam;
+        public nint LParam;
+        public uint Time;
+        public int X;
+        public int Y;
+    }
 
     /// <summary><c>SHELLEXECUTEINFOW</c>.</summary>
     [StructLayout(LayoutKind.Sequential)]

@@ -21,7 +21,14 @@ public sealed class InstalledAppsReaderTests
 
     private readonly FakePackageDependencies _dependencies = new();
 
-    private InstalledAppsReader Reader => new(_registry, _installer, _paths, FixedSystemDirectories.Standard, _dependencies, new FakeVolumeInventory(), _ => null);
+    /// <summary>Every program a command named with no folder that was looked for, in order.</summary>
+    private readonly List<string> _lookedFor = [];
+
+    private InstalledAppsReader Reader => new(_registry, _installer, _paths, FixedSystemDirectories.Standard, _dependencies, new FakeVolumeInventory(), name =>
+    {
+        _lookedFor.Add(name);
+        return $@"C:\Windows\System32\{name}";
+    });
 
     private InstalledAppsReading Read() => Reader.Read(TestContext.Current.CancellationToken);
 
@@ -40,6 +47,19 @@ public sealed class InstalledAppsReaderTests
         Assert.Equal(("Tool", "Example", "1.2"), (entry.Name, entry.Publisher, entry.Version));
         Assert.True(entry.IsListed);
         Assert.Equal(EntryStanding.Installed, entry.Standing.Standing);
+    }
+
+    /// <summary>Many entries name <c>rundll32.exe</c>, and one reading asks the disk for it once.</summary>
+    [Fact]
+    public void AProgramNamedWithNoFolderIsFoundOnceForTheWholeReading()
+    {
+        _registry.With(UninstallScope.Machine64, "One", ("DisplayName", "One"), ("UninstallString", "rundll32.exe one.dll,Remove"));
+        _registry.With(UninstallScope.CurrentUser, "Two", ("DisplayName", "Two"), ("UninstallString", "rundll32.exe two.dll,Remove"));
+
+        var programs = Read().Entries.Select(entry => Assert.IsType<NamedCommand>(entry.Command).Program).ToList();
+
+        Assert.Equal([@"C:\Windows\System32\rundll32.exe", @"C:\Windows\System32\rundll32.exe"], programs);
+        Assert.Equal(["rundll32.exe"], _lookedFor);
     }
 
     [Fact]

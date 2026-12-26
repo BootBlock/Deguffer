@@ -195,8 +195,8 @@ public sealed class RegistryBackups(IProcessRunner runner, string folder, string
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // Left for the next listing to ignore: its name is not a backup's, and it holds
-                // only what was just checked.
+                // Left where it is. It holds only what was just checked, and a listing of the backups
+                // ignores its name.
             }
         }
     }

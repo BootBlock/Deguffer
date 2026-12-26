@@ -41,7 +41,8 @@ public sealed class InstalledAppsReader(
     /// </summary>
     public InstalledAppsReading Read(CancellationToken ct)
     {
-        var evidence = NewEvidence();
+        var answers = NewAnswers();
+        var evidence = EvidenceFrom(answers);
         var entries = new List<InstalledEntry>();
         var refused = new List<UninstallScope>();
 
@@ -59,7 +60,7 @@ public sealed class InstalledAppsReader(
             foreach (var record in read.Records)
             {
                 ct.ThrowIfCancellationRequested();
-                entries.Add(Evaluate(record, evidence));
+                entries.Add(Evaluate(record, evidence, answers));
             }
         }
 
@@ -74,22 +75,25 @@ public sealed class InstalledAppsReader(
     {
         var (presence, values) = registry.ReadOne(key);
 
-        return presence is PathPresence.Absent
-            ? null
-            : Evaluate(new UninstallRecord(key, values, IsReadable: presence is PathPresence.Present), NewEvidence());
+        if (presence is PathPresence.Absent)
+        {
+            return null;
+        }
+
+        var answers = NewAnswers();
+
+        return Evaluate(new UninstallRecord(key, values, IsReadable: presence is PathPresence.Present), EvidenceFrom(answers), answers);
     }
 
-    private StaleEvidence NewEvidence()
-    {
-        var answers = new ReadingAnswers(registry, installer, probe, dependencies);
+    private ReadingAnswers NewAnswers() => new(registry, installer, probe, dependencies, findProgram);
 
-        return new StaleEvidence(answers, new InstalledPaths(answers, system, volumes), answers, answers.NonInstallerEntryNamed);
-    }
+    private StaleEvidence EvidenceFrom(ReadingAnswers answers) =>
+        new(answers, new InstalledPaths(answers, system, volumes), answers, answers.NonInstallerEntryNamed);
 
-    private InstalledEntry Evaluate(UninstallRecord record, StaleEvidence evidence)
+    private static InstalledEntry Evaluate(UninstallRecord record, StaleEvidence evidence, ReadingAnswers answers)
     {
         var values = record.Values;
-        var command = UninstallCommand.Parse(values.Text("UninstallString"), evidence.Paths.ProbeFile, findProgram);
+        var command = UninstallCommand.Parse(values.Text("UninstallString"), evidence.Paths.ProbeFile, answers.FindProgram);
         var standing = StaleRule.Decide(record, command, evidence);
         var visibility = standing.Standing is EntryStanding.OtherAccount
             ? EntryVisibility.OtherAccount

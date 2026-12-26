@@ -16,26 +16,24 @@ internal static class ShellExecution
     /// </summary>
     public static async Task<ShellStartOutcome> RunAsync(ShellStart start, CancellationToken ct)
     {
-        var opened = new TaskCompletionSource<(int Error, SafeProcessHandle? Process)>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() => opened.SetResult(Open(start))) { IsBackground = true };
-
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-
         if (start.Verb is ShellVerb.Properties)
         {
-            // The thread runs the sheet until the user closes it, so there is nothing to wait for.
+            // The sheet stays until the user closes it or Deguffer, so there is nothing to wait for.
+            RunApart(() => PropertiesSheet.Show(start));
             return new ShellStartOutcome.Opened();
         }
 
-        var (error, process) = await opened.Task.ConfigureAwait(false);
+        var opened = new TaskCompletionSource<(int Error, SafeProcessHandle? Process)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        RunApart(() => opened.SetResult(Open(start)));
 
-        if (error != 0)
-        {
-            return ShellStartOutcome.Of(error);
-        }
+        return await FinishAsync(opened.Task).WaitAsync(ct).ConfigureAwait(false);
+    }
 
-        return process is null ? new ShellStartOutcome.Opened() : await WatchAsync(process).WaitAsync(ct).ConfigureAwait(false);
+    private static void RunApart(ThreadStart work)
+    {
+        var thread = new Thread(work) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
     }
 
     /// <summary>
@@ -45,11 +43,7 @@ internal static class ShellExecution
     /// </summary>
     public static (int Error, SafeProcessHandle? Process) Open(ShellStart start)
     {
-        var (mask, verb) = start.Verb is ShellVerb.Properties
-            ? (ShellCalls.InvokeItem, "properties")
-            : (ShellCalls.OpenAndHandBack, null);
-
-        if (!ShellCalls.Execute(mask, verb, start.File, start.Arguments, start.Folder, out var handle))
+        if (!ShellCalls.Execute(ShellCalls.OpenAndHandBack, verb: null, start.File, start.Arguments, start.Folder, out var handle))
         {
             // Never zero for a refusal, so one Windows gave no reason for is not read as success.
             return (Marshal.GetLastPInvokeError() is var error and not 0 ? error : Win32Error.InvalidFunction, null);
@@ -72,11 +66,23 @@ internal static class ShellExecution
     }
 
     /// <summary>
-    /// What <paramref name="process"/> exited with. It closes the handle itself, and only then, because a
-    /// caller that stops waiting leaves this one waiting on it.
+    /// What came of the start once the shell has answered and a watched process has exited. It closes the
+    /// process's handle itself, because a caller that stops waiting leaves this one to finish.
     /// </summary>
-    private static async Task<ShellStartOutcome> WatchAsync(SafeProcessHandle process)
+    private static async Task<ShellStartOutcome> FinishAsync(Task<(int Error, SafeProcessHandle? Process)> opened)
     {
+        var (error, process) = await opened.ConfigureAwait(false);
+
+        if (error != 0)
+        {
+            return ShellStartOutcome.Of(error);
+        }
+
+        if (process is null)
+        {
+            return new ShellStartOutcome.Opened();
+        }
+
         using (process)
         {
             await ProcessExit.Of(process).ConfigureAwait(false);

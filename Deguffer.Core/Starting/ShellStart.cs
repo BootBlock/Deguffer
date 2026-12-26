@@ -20,8 +20,8 @@ public enum ShellVerb
     Open,
 
     /// <summary>
-    /// Show its Windows properties. The shell runs the sheet on the thread that asked and returns when the
-    /// user closes it, and reports a failure itself.
+    /// Show its Windows properties. Nobody waits for the user to close them, and the shell reports a failure
+    /// itself (<see cref="PropertiesSheet"/>).
     /// </summary>
     Properties,
 }

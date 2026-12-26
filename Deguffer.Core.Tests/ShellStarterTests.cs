@@ -114,6 +114,21 @@ public sealed class ShellStarterTests
         Assert.IsType<ShellStartOutcome.Refused>(RelayReply.Read(RelayReply.ForError(-2147467259), AfterStart.Watched));
     }
 
+    /// <summary>
+    /// A second Deguffer never has administrator rights where this one started it. One that has them was
+    /// started by another program, and opens nothing.
+    /// </summary>
+    [Theory]
+    [InlineData(ShellVerb.Open)]
+    [InlineData(ShellVerb.Properties)]
+    public void ASecondDegufferWithAdministratorRightsOpensNothing(ShellVerb verb)
+    {
+        // A file that is not there, so a request that was served anyway shows nothing either.
+        var start = new ShellStart(@"C:\Deguffer.Tests.gone.txt", string.Empty, @"C:\", AfterStart.LeftRunning) { Verb = verb };
+
+        Assert.Equal(RelayReply.ForError(AccessDenied), RelayedStart.Serve(start, isElevated: true));
+    }
+
     /// <summary>A crash of the second Deguffer is not a program that ran.</summary>
     [Fact]
     public void ASecondDegufferThatFailedOpenedNothing()
