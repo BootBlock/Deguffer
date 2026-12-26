@@ -46,7 +46,7 @@ public sealed class MachineWideProgramTests
     [InlineData(Program)]
     public void OneEntryOtherAccountsMayAddToFails(string path) => Assert.False(Passes((path, Inherited)));
 
-    /// <summary>The owner may always rewrite the access list, whatever the list says now.</summary>
+    /// <summary>An owner may rewrite the access list unless the list says otherwise, so an owner who is not trusted fails.</summary>
     [Theory]
     [InlineData(Prefix)]
     [InlineData(Folder)]

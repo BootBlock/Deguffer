@@ -16,6 +16,12 @@ namespace Deguffer.Core.Providers;
 /// installation can still have the access list the folder inherited, which lets any account add files
 /// beside conda, and is not started.</para>
 ///
+/// <para><b>What conda loads is judged with it.</b> <c>conda.exe</c> only starts the installation's
+/// <c>python.exe</c> on a script beside it, so each folder Python and conda load from is judged, with
+/// every entry directly in it: a file another account added while an older access list allowed it still
+/// belongs to that account after the list is corrected. What is deeper inside a package is not read. It
+/// inherits from a folder that passed, unless an administrator chose otherwise for it.</para>
+///
 /// <para>A candidate Windows will not describe is taken as found. Reading it as absent hid the row and
 /// told the plan conda is not installed. Running it then fails, and the plan says conda did not describe
 /// its caches.</para>
@@ -26,6 +32,12 @@ internal sealed class CondaDiscovery(
     MachineWideProgram machineWide)
 {
     private static readonly string[] Products = ["anaconda3", "miniconda3", "miniforge3"];
+
+    /// <summary>The folders in an installation that Python and conda load code from, each after the one holding it.</summary>
+    private static readonly string[] CodeFolders =
+    [
+        "Scripts", "DLLs", "Library", @"Library\bin", "Lib", @"Lib\site-packages", @"Lib\site-packages\conda",
+    ];
 
     /// <summary>Where the vendors' installers put conda for the current user and for all users.</summary>
     public IEnumerable<string> DefaultPrefixes() => [.. UserPrefixes(), .. AllUsersPrefixes()];
@@ -40,23 +52,46 @@ internal sealed class CondaDiscovery(
 
         if (chosen is not null)
         {
-            return new FoundConda(chosen, NotStarted: null);
+            return new FoundConda.Ready(chosen, StillKept: null);
         }
 
         string? notStarted = null;
 
         foreach (var conda in In(AllUsersPrefixes()))
         {
-            if (machineWide.OnlyAdministratorsCanChange(system.ProgramData, conda))
+            if (IsKeptByAdministrators(conda))
             {
-                return new FoundConda(conda, NotStarted: null);
+                return new FoundConda.Ready(conda, new CondaStillKept(IsKeptByAdministrators));
             }
 
             notStarted ??= conda;
         }
 
-        return new FoundConda(Program: null, notStarted);
+        return notStarted is null ? new FoundConda.Missing() : new FoundConda.NotStarted(notStarted);
     }
+
+    private bool IsKeptByAdministrators(string conda)
+    {
+        if (!machineWide.OnlyAdministratorsCanChange(system.ProgramData, conda))
+        {
+            return false;
+        }
+
+        var prefix = Path.GetDirectoryName(Path.GetDirectoryName(conda))!;
+
+        // Of the prefix itself only the files, python.exe and its libraries among them. Its folders hold
+        // the package cache and the environments too, which an administrator may open to every account.
+        return FolderEntries.Of(prefix) is { } beside
+            && beside.OfType<FileInfo>().All(file => machineWide.OnlyAdministratorsCanChangeEntry(file.FullName))
+            && CodeFolders.All(folder => IsKeptWithItsEntries(Path.Combine(prefix, folder)));
+    }
+
+    /// <summary>A folder that is not there passes, because the folder that would hold it has passed.</summary>
+    private bool IsKeptWithItsEntries(string folder) =>
+        LongPath.ProbeDirectory(folder) is PathPresence.Absent
+        || (machineWide.OnlyAdministratorsCanChangeEntry(folder)
+            && FolderEntries.Of(folder) is { } entries
+            && entries.All(entry => machineWide.OnlyAdministratorsCanChangeEntry(entry.FullName)));
 
     private IEnumerable<string> UserPrefixes() => Prefixes(environment.UserProfile, environment.LocalAppData);
 
@@ -70,11 +105,3 @@ internal sealed class CondaDiscovery(
             .Select(prefix => Path.Combine(prefix, "Scripts", "conda.exe"))
             .Where(LongPath.FileMayExistInDescribedDirectory);
 }
-
-/// <summary>What the search for conda found.</summary>
-/// <param name="Program">The conda Deguffer starts, or null where there is none.</param>
-/// <param name="NotStarted">
-/// A conda that is there and is not started, because an account other than an administrator may have put it
-/// there or changed it. Null where there is none, or where <paramref name="Program"/> is there to start.
-/// </param>
-internal sealed record FoundConda(string? Program, string? NotStarted);

@@ -289,7 +289,9 @@ A tool that Deguffer finds only by looking in a folder every account shares, suc
 `C:\ProgramData`, is started only where administrators or the system own it and each folder on the way
 to it, none of them is a link, and no other account may change any of them (`MachineWideProgram`).
 Windows lets a standard user create folders there, so anything else may be another account's program.
-Where that cannot be confirmed, the row says that the tool was found and not started.
+What the tool loads from beside itself is judged with it, and a command that removes anything asks
+again immediately before it runs. Where that cannot be confirmed, the row says that the tool was found
+and not started.
 
 ### 5.2 Config lives next to cache — target subfolders, never roots
 
