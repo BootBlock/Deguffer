@@ -1,4 +1,5 @@
 using System.Security.AccessControl;
+using System.Security.Principal;
 using Deguffer.Core.Execution;
 using Deguffer.Core.Providers;
 using Deguffer.Core.Safety;
@@ -38,6 +39,25 @@ public sealed class CondaAllUsersInstallationTests : IDisposable
         return conda;
     }
 
+    /// <summary>
+    /// A conda in a folder with the access Windows gives a new one in <c>C:\ProgramData</c>, where every user may
+    /// add files. Written out, because a test run as an administrator makes a folder nobody else may change.
+    /// </summary>
+    private string Plant(string product)
+    {
+        var conda = Install(_system.ProgramData, product);
+        var folder = new DirectoryInfo(Path.Combine(_system.ProgramData, product));
+        var security = folder.GetAccessControl(AccessControlSections.Access);
+        security.AddAccessRule(new FileSystemAccessRule(
+            new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null),
+            FileSystemRights.CreateFiles | FileSystemRights.CreateDirectories,
+            InheritanceFlags.ContainerInherit,
+            PropagationFlags.None,
+            AccessControlType.Allow));
+        folder.SetAccessControl(security);
+        return conda;
+    }
+
     /// <summary>conda's two answers, given by <paramref name="conda"/> alone.</summary>
     private static FakeProcessRunner Answering(string conda)
     {
@@ -54,13 +74,12 @@ public sealed class CondaAllUsersInstallationTests : IDisposable
         new(_environment, runner, FakeProcessInspector.NothingRunning, systemDirectories: _system, machineWide: machineWide);
 
     /// <summary>
-    /// The real check over a folder this test's own account made, which is what another account's folder is
-    /// to it: not administrators', and open to whoever made it.
+    /// The real check, over the access list a folder another account made would have.
     /// </summary>
     [Fact]
     public async Task ACondaAnOrdinaryAccountPutThereIsNeverStarted()
     {
-        var planted = Install(_system.ProgramData, "anaconda3");
+        var planted = Plant("anaconda3");
         var runner = Answering(planted);
         var provider = CreateProvider(runner);
 
@@ -77,7 +96,7 @@ public sealed class CondaAllUsersInstallationTests : IDisposable
     [Fact]
     public async Task TheRowSaysWhereCondaIsAndThatItWasNotStarted()
     {
-        var planted = Install(_system.ProgramData, "anaconda3");
+        var planted = Plant("anaconda3");
         var provider = CreateProvider(Answering(planted));
 
         Assert.True(await provider.IsPresentAsync(TestContext.Current.CancellationToken));
