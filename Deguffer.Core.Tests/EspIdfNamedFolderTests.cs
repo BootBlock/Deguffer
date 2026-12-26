@@ -96,6 +96,10 @@ public sealed class EspIdfNamedFolderTests : IDisposable
         var downloaded = Write(work, "dist", Toolchain);
         Write(work, "tools", "xtensa-esp-elf", "esp-14.2.0_20241119", "bin", "gcc.exe");
         Write(work, "project", "1.4.0", "readme.txt");
+
+        // A checkout of a tool ESP-IDF also uses, beside the tools folder rather than in it, proves nothing.
+        var built = Write(work, "dist", "ninja-1.12.1.zip");
+        Write(work, "ninja", "1.12.1", "build.ninja");
         Record(Path.Combine(work, "tools"));
 
         var provider = CreateProvider();
@@ -103,7 +107,7 @@ public sealed class EspIdfNamedFolderTests : IDisposable
 
         Assert.Equal([downloaded], plan.TargetedPaths);
         Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(mine, StringComparison.OrdinalIgnoreCase));
-        Assert.Contains(plan.Notes, n => n.Message.Contains("Leaving 2 archives", StringComparison.Ordinal));
+        Assert.Contains(plan.Notes, n => n.Message.Contains("Leaving 3 archives", StringComparison.Ordinal));
 
         var policy = new ExploreActionPolicy(
             [], [], new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
@@ -117,6 +121,7 @@ public sealed class EspIdfNamedFolderTests : IDisposable
         Assert.False(File.Exists(downloaded));
         Assert.True(File.Exists(mine));
         Assert.True(File.Exists(older));
+        Assert.True(File.Exists(built));
     }
 
     /// <summary>A folder reached through a link says nothing about the folder that was named.</summary>
