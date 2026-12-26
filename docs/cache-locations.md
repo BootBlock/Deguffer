@@ -2256,10 +2256,10 @@ Anaconda, Miniconda and Miniforge.
 
 Some of those install locations are in `C:\ProgramData`, where any account on the computer can create
 a folder. Deguffer starts a conda from there only if no account other than an administrator can change
-it. For that, administrators or Windows must own the `conda.exe`, each folder that holds it, and the
-files that it loads. No other account may have the right to change them. None of them may be a link.
-Deguffer reads the folders that Python and conda load from, and each entry directly in them. It does
-not read deeper inside a package. Deguffer checks again immediately before a clean.
+it. For that, administrators or Windows must own the `conda.exe`, each folder that holds it, and
+every file and folder of the installation. No other account may have the right to change them. None
+of them may be a link. Deguffer does not include `pkgs` and `envs` in this check, because conda runs
+nothing from them. Deguffer checks again immediately before a clean.
 
 The present all-users installers set their folder up in this way. An older installation can still let
 every account add files, and Deguffer does not start it. The row then says where conda is and that

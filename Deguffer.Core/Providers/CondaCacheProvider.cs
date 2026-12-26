@@ -42,7 +42,7 @@ public sealed class CondaCacheProvider : CleanupProviderBase
 
     private readonly CondaDiscovery _discovery;
 
-    private readonly PassMemo<FoundConda> _conda = new();
+    private readonly PassMemo<Task<FoundConda>> _conda = new();
     private readonly PassMemo<Task<CondaInstallation?>> _installation = new();
     private readonly PassMemo<Task<CheckedAnswer<CondaClean>>> _clean = new();
 
@@ -72,7 +72,7 @@ public sealed class CondaCacheProvider : CleanupProviderBase
     {
         _systemDirectories = systemDirectories ?? SystemDirectories.Current;
         _memory = memory ?? ToolAnswerMemory.For(runner);
-        _discovery = new CondaDiscovery(Environment, _systemDirectories, machineWide ?? MachineWideProgram.Default);
+        _discovery = new CondaDiscovery(Environment, _systemDirectories, machineWide ?? MachineWideProgram.Default, Scanner.Tuning);
     }
 
     public override string Id => "conda";
@@ -139,7 +139,7 @@ public sealed class CondaCacheProvider : CleanupProviderBase
     public override async Task<IReadOnlyList<ToolRoot>> DiscoverToolRootsAsync(
         CancellationToken ct = default)
     {
-        if (FindConda() is not { } conda
+        if (await FindCondaAsync(ct).ConfigureAwait(false) is not { } conda
             || await ResolveInstallationAsync(conda, ct).ConfigureAwait(false) is not { } installation)
         {
             return [];
@@ -192,7 +192,7 @@ public sealed class CondaCacheProvider : CleanupProviderBase
             Path.Combine(Environment.LocalAppData, "conda", "conda", "pkgs"),
         ];
 
-        if (FindConda() is { } conda
+        if (await FindCondaAsync(ct).ConfigureAwait(false) is { } conda
             && await ResolveInstallationAsync(conda, ct).ConfigureAwait(false) is { } installation)
         {
             if (installation.RootPrefix is { } prefix)
@@ -206,8 +206,8 @@ public sealed class CondaCacheProvider : CleanupProviderBase
         return [.. places.Distinct(StringComparer.OrdinalIgnoreCase).Select(CleanedPlace.Whole)];
     }
 
-    public override Task<bool> IsPresentAsync(CancellationToken ct = default) =>
-        Task.FromResult(LookForConda() is not FoundConda.Missing);
+    public override async Task<bool> IsPresentAsync(CancellationToken ct = default) =>
+        await LookForCondaAsync(ct).ConfigureAwait(false) is not FoundConda.Missing;
 
     /// <summary>
     /// Both answers are configuration: <c>CONDA_EXE</c> and <c>.condarc</c> move them, and a
@@ -231,7 +231,7 @@ public sealed class CondaCacheProvider : CleanupProviderBase
     public override Task BeginPass(PassStart start) =>
         start.Ask(async ct =>
         {
-            if (FindConda() is { } conda
+            if (await FindCondaAsync(ct).ConfigureAwait(false) is { } conda
                 && await ResolveInstallationAsync(conda, ct).ConfigureAwait(false) is { } installation)
             {
                 await ResolveCleanAsync(conda, installation, ct).ConfigureAwait(false);
@@ -240,7 +240,7 @@ public sealed class CondaCacheProvider : CleanupProviderBase
 
     protected override async Task<CleanupPlan> BuildPlanAsync(MinimumAge keep, CancellationToken ct)
     {
-        var found = LookForConda();
+        var found = await LookForCondaAsync(ct).ConfigureAwait(false);
         if (found is FoundConda.NotStarted { Program: var notStarted })
         {
             return UnexaminedPlan(
@@ -384,9 +384,10 @@ public sealed class CondaCacheProvider : CleanupProviderBase
     }
 
     /// <summary>The conda to ask and to run, or null where there is none Deguffer starts.</summary>
-    private string? FindConda() => (LookForConda() as FoundConda.Ready)?.Program;
+    private async Task<string?> FindCondaAsync(CancellationToken ct) =>
+        (await LookForCondaAsync(ct).ConfigureAwait(false) as FoundConda.Ready)?.Program;
 
-    private FoundConda LookForConda() => _conda.Get(_discovery.Find);
+    private Task<FoundConda> LookForCondaAsync(CancellationToken ct) => _conda.Get(() => _discovery.FindAsync(ct));
 
     /// <summary>
     /// conda's answer, remembered across passes while its inputs are unchanged. The plan reads it too,

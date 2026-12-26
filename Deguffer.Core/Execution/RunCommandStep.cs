@@ -117,7 +117,8 @@ public sealed record RunCommandStep(string FileName, string Arguments, string Wh
     /// <summary>
     /// Asked immediately before the command runs, where what its unchanged arguments reach can change
     /// between the preview and the clean: the tool names <see cref="Removes"/> by a handle it can give
-    /// to something else, or decides what to remove from what it finds when it runs. Null for a
+    /// to something else, decides what to remove from what it finds when it runs, or is in a folder where
+    /// another account could put a program in its place. Null for a
     /// command whose arguments reach only what the plan examined however the machine changes. See
     /// <see cref="ICommandTargetCheck"/>.
     /// </summary>

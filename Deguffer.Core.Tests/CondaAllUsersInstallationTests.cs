@@ -102,8 +102,8 @@ public sealed class CondaAllUsersInstallationTests : IDisposable
     }
 
     /// <summary>
-    /// <c>conda.exe</c> only starts Python, so one file another account can change in any folder Python and
-    /// conda load from is enough to refuse it, a file left there before the folder was corrected included.
+    /// <c>conda.exe</c> only starts Python, so one file another account can change anywhere in the
+    /// installation is enough to refuse it, a file left there before the folder was corrected included.
     /// </summary>
     [Theory]
     [InlineData("python.exe")]
@@ -114,6 +114,9 @@ public sealed class CondaAllUsersInstallationTests : IDisposable
     [InlineData(@"Lib\site-packages")]
     [InlineData(@"Lib\site-packages\added.pth")]
     [InlineData(@"Lib\site-packages\conda\__init__.py")]
+    [InlineData(@"Lib\site-packages\conda\base\context.pyd")]
+    [InlineData(@"Library\ssl\openssl.cnf")]
+    [InlineData(@"Lib\envs\activate.py")]
     public async Task ACondaThatLoadsWhatAnotherAccountCanChangeIsNotStarted(string loaded)
     {
         var conda = Install(_system.ProgramData, "anaconda3");

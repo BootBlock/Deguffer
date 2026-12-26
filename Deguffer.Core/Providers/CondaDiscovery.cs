@@ -1,4 +1,5 @@
 using Deguffer.Core.Safety;
+using Deguffer.Core.Scanning;
 
 namespace Deguffer.Core.Providers;
 
@@ -17,10 +18,12 @@ namespace Deguffer.Core.Providers;
 /// beside conda, and is not started.</para>
 ///
 /// <para><b>What conda loads is judged with it.</b> <c>conda.exe</c> only starts the installation's
-/// <c>python.exe</c> on a script beside it, so each folder Python and conda load from is judged, with
-/// every entry directly in it: a file another account added while an older access list allowed it still
-/// belongs to that account after the list is corrected. What is deeper inside a package is not read. It
-/// inherits from a folder that passed, unless an administrator chose otherwise for it.</para>
+/// <c>python.exe</c> on a script beside it, and Python, OpenSSL and conda's plug-ins load from many folders
+/// of the installation. So all of it is judged, file by file: a file another account added while an older
+/// access list allowed it still belongs to that account after the list is corrected. Two folders are left
+/// out, because conda runs nothing from them and an administrator may open them to every account: the
+/// package cache, <c>pkgs</c>, and the environments, <c>envs</c>. Only an installation found in the shared
+/// folder pays for the walk.</para>
 ///
 /// <para>A candidate Windows will not describe is taken as found. Reading it as absent hid the row and
 /// told the plan conda is not installed. Running it then fails, and the plan says conda did not describe
@@ -29,20 +32,24 @@ namespace Deguffer.Core.Providers;
 internal sealed class CondaDiscovery(
     IUserEnvironment environment,
     ISystemDirectories system,
-    MachineWideProgram machineWide)
+    MachineWideProgram machineWide,
+    ScanTuner tuning)
 {
     private static readonly string[] Products = ["anaconda3", "miniconda3", "miniforge3"];
 
-    /// <summary>The folders in an installation that Python and conda load code from, each after the one holding it.</summary>
-    private static readonly string[] CodeFolders =
-    [
-        "Scripts", "DLLs", "Library", @"Library\bin", "Lib", @"Lib\site-packages", @"Lib\site-packages\conda",
-    ];
+    /// <summary>The folders of an installation that conda runs nothing from.</summary>
+    private static readonly HashSet<string> DataFolders = new(["pkgs", "envs"], StringComparer.OrdinalIgnoreCase);
+
+    private static readonly HashSet<string> NoFolders = [];
 
     /// <summary>Where the vendors' installers put conda for the current user and for all users.</summary>
     public IEnumerable<string> DefaultPrefixes() => [.. UserPrefixes(), .. AllUsersPrefixes()];
 
-    public FoundConda Find()
+    /// <summary>
+    /// The conda to start. Asked on a thread of the walks' own only where an installation in the shared folder
+    /// has to be judged.
+    /// </summary>
+    public async Task<FoundConda> FindAsync(CancellationToken ct)
     {
         var configured = LongPath.Configured(environment.GetEnvironmentVariable("CONDA_EXE"));
 
@@ -59,9 +66,9 @@ internal sealed class CondaDiscovery(
 
         foreach (var conda in In(AllUsersPrefixes()))
         {
-            if (IsKeptByAdministrators(conda))
+            if (await IsKeptByAdministratorsAsync(conda, ct).ConfigureAwait(false))
             {
-                return new FoundConda.Ready(conda, new CondaStillKept(IsKeptByAdministrators));
+                return new FoundConda.Ready(conda, new CondaStillKept(IsKeptByAdministratorsAsync));
             }
 
             notStarted ??= conda;
@@ -70,28 +77,75 @@ internal sealed class CondaDiscovery(
         return notStarted is null ? new FoundConda.Missing() : new FoundConda.NotStarted(notStarted);
     }
 
-    private bool IsKeptByAdministrators(string conda)
+    private Task<bool> IsKeptByAdministratorsAsync(string conda, CancellationToken ct) =>
+        WorkerThreads.Shared.RunAsync(
+            () => machineWide.OnlyAdministratorsCanChange(system.ProgramData, conda)
+                && IsKeptThroughout(Path.GetDirectoryName(Path.GetDirectoryName(conda))!, ct),
+            ct);
+
+    /// <summary>
+    /// Whether everything conda can run in <paramref name="prefix"/> is administrators' too. Level by level, so a
+    /// folder is listed only after it passed, and nothing below it can then be replaced while it is read.
+    /// </summary>
+    private bool IsKeptThroughout(string prefix, CancellationToken ct)
     {
-        if (!machineWide.OnlyAdministratorsCanChange(system.ProgramData, conda))
+        IReadOnlyList<string> level = [prefix];
+
+        while (level.Count > 0)
         {
-            return false;
+            var judged = DiskBoundWork.Each(
+                level,
+                tuning,
+                ListingBudget.Shared,
+                folder => KeptFoldersIn(folder, ReferenceEquals(folder, prefix) ? DataFolders : NoFolders),
+                ct);
+
+            if (judged.Contains(null))
+            {
+                return false;
+            }
+
+            level = [.. judged.SelectMany(folders => folders!)];
         }
 
-        var prefix = Path.GetDirectoryName(Path.GetDirectoryName(conda))!;
-
-        // Of the prefix itself only the files, python.exe and its libraries among them. Its folders hold
-        // the package cache and the environments too, which an administrator may open to every account.
-        return FolderEntries.Of(prefix) is { } beside
-            && beside.OfType<FileInfo>().All(file => machineWide.OnlyAdministratorsCanChangeEntry(file.FullName))
-            && CodeFolders.All(folder => IsKeptWithItsEntries(Path.Combine(prefix, folder)));
+        return true;
     }
 
-    /// <summary>A folder that is not there passes, because the folder that would hold it has passed.</summary>
-    private bool IsKeptWithItsEntries(string folder) =>
-        LongPath.ProbeDirectory(folder) is PathPresence.Absent
-        || (machineWide.OnlyAdministratorsCanChangeEntry(folder)
-            && FolderEntries.Of(folder) is { } entries
-            && entries.All(entry => machineWide.OnlyAdministratorsCanChangeEntry(entry.FullName)));
+    /// <summary>
+    /// The folders in one folder, less those <paramref name="leftOut"/>, or null where any entry in it is not
+    /// administrators' or it will not be listed.
+    /// </summary>
+    private IReadOnlyList<string>? KeptFoldersIn(string folder, HashSet<string> leftOut)
+    {
+        if (FolderEntries.Of(folder) is not { } entries)
+        {
+            return null;
+        }
+
+        var folders = new List<string>();
+
+        foreach (var entry in entries)
+        {
+            var isFolder = entry.Attributes.HasFlag(FileAttributes.Directory);
+
+            if (isFolder && leftOut.Contains(entry.Name))
+            {
+                continue;
+            }
+
+            if (!machineWide.OnlyAdministratorsCanChangeEntry(entry.FullName))
+            {
+                return null;
+            }
+
+            if (isFolder)
+            {
+                folders.Add(entry.FullName);
+            }
+        }
+
+        return folders;
+    }
 
     private IEnumerable<string> UserPrefixes() => Prefixes(environment.UserProfile, environment.LocalAppData);
 
