@@ -166,6 +166,20 @@ public sealed record ToolRun
     /// <summary>This run, with the tool started with <paramref name="rights"/>.</summary>
     public ToolRun With(ToolRights rights) => this with { Rights = rights };
 
+    /// <summary>This run, with every one of <paramref name="variables"/> set as <see cref="Setting(string, string)"/> sets one.</summary>
+    public ToolRun Setting(IReadOnlyDictionary<string, string> variables)
+    {
+        ArgumentNullException.ThrowIfNull(variables);
+
+        // The same run where nothing is added, as Without gives.
+        return variables.Count == 0
+            ? this
+            : this with
+            {
+                Set = new Dictionary<string, string>([.. Set.Where(own => !variables.ContainsKey(own.Key)), .. variables], StringComparer.OrdinalIgnoreCase),
+            };
+    }
+
     /// <summary>This run, with the tool's output read as <paramref name="output"/>.</summary>
     public ToolRun WritingIn(ToolOutputEncoding output) => this with { Output = output };
 

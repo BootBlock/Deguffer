@@ -146,7 +146,7 @@ public sealed class TrackedFileCheckTests : IDisposable
 
         var asked = Assert.Single(Listings(runner));
         Assert.Equal(
-            $"--no-literal-pathspecs -C \"{_repository}\" ls-files -z --{string.Concat(candidates.Select(c => $" \"{Asked(c)}\""))}",
+            $"{GitRun.Settings} --no-literal-pathspecs -C \"{_repository}\" ls-files -z --{string.Concat(candidates.Select(c => $" \"{Asked(c)}\""))}",
             asked.Arguments);
     }
 

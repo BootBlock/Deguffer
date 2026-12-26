@@ -160,6 +160,22 @@ public sealed record RunCommandStep(string FileName, string Arguments, string Wh
     /// </summary>
     public IReadOnlySet<string> Unset { get; init; } = FrozenSet<string>.Empty;
 
+    /// <summary>
+    /// Variables the command starts with over its environment, for an instruction the tool takes only
+    /// from there (<see cref="ToolRun.Setting"/>). Empty for every tool that needs none.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Set { get; init; } = FrozenDictionary<string, string>.Empty;
+
+    /// <summary>
+    /// Arguments the tool is given before <see cref="Arguments"/>, for settings that every run of the tool
+    /// has. Empty for a tool with none. They are no part of <see cref="SelectionKey"/>, because a change to
+    /// them leaves the command on the same item, and the user's choice about it still applies.
+    /// </summary>
+    public string Preamble { get; init; } = string.Empty;
+
+    /// <summary>Everything the tool is started with.</summary>
+    public string CommandLine => Preamble.Length == 0 ? Arguments : $"{Preamble} {Arguments}";
+
     public override string Description => $"{What} ({Path.GetFileName(FileName)} {Arguments})";
 
     /// <summary>

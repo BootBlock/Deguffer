@@ -44,11 +44,19 @@ internal static class GitLfsPlanNotes
 
     public static PlanNote NotInstalled(int stores, string said) => new(
         PlanNoteSeverity.Warning,
-        Counted.Form(
-            stores,
-            "A repository in your source folders keeps files for Git LFS, ",
-            $"{stores:N0} repositories in your source folders keep files for Git LFS, ")
+        Keeping(stores)
         + $"but Git LFS did not answer, so it may not be installed, and nothing is offered. It said: {said}");
+
+    public static PlanNote TooOld(int stores, string said) => new(
+        PlanNoteSeverity.Warning,
+        Keeping(stores)
+        + $"but Deguffer uses only Git LFS {GitLfsVersion.Oldest} or later, so nothing is offered. Earlier versions can run a program "
+        + $"that a repository names. Update Git LFS, and then scan again. The installed version is: {said}");
+
+    private static string Keeping(int stores) => Counted.Form(
+        stores,
+        "A repository in your source folders keeps files for Git LFS, ",
+        $"{stores:N0} repositories in your source folders keep files for Git LFS, ");
 
     public static PlanNote DryRunFailed(GitLfsCheckout checkout, string said) => new(
         PlanNoteSeverity.Warning,

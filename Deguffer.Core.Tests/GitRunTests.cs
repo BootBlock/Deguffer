@@ -49,6 +49,6 @@ public sealed class GitRunTests
 
         await GitRepositoryBound.HoldsAsync(runner, Git, @"S:\", @"S:\.git", GitRun.Query, TestContext.Current.CancellationToken);
 
-        Assert.StartsWith(@"-C ""S:\."" rev-parse ", Assert.Single(runner.Invocations).Arguments, StringComparison.Ordinal);
+        Assert.StartsWith(GitRun.Settings + @" -C ""S:\."" rev-parse ", Assert.Single(runner.Invocations).Arguments, StringComparison.Ordinal);
     }
 }

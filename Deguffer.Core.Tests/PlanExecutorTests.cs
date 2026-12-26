@@ -332,25 +332,29 @@ public sealed class PlanExecutorTests : IDisposable
 
     /// <summary>
     /// A command that is to start without some variables is asked of the runner without them, so git's
-    /// prune reads the repository it was sent to rather than one an inherited <c>GIT_DIR</c> names.
+    /// prune reads the repository it was sent to rather than one an inherited <c>GIT_DIR</c> names. The
+    /// variables a step sets are asked for in the same way.
     /// </summary>
     [Fact]
-    public async Task RunsACommandWithoutTheVariablesItsStepUnsets()
+    public async Task RunsACommandWithoutTheVariablesItsStepUnsetsAndWithThoseItSets()
     {
         var unset = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "GIT_DIR", "GIT_INDEX_FILE" };
         var command = new RunCommandStep("git.exe", "lfs prune", "Prune")
         {
             WhenCancelled = CancelledCommand.Ended,
+            Preamble = "-c core.pager=",
             Unset = unset,
+            Set = new Dictionary<string, string> { ["GIT_NO_LAZY_FETCH"] = "1" },
         };
 
-        var runner = new FakeProcessRunner().Responding(command.FileName, command.Arguments, string.Empty);
+        var runner = new FakeProcessRunner().Responding(command.FileName, "-c core.pager= lfs prune", string.Empty);
         var executor = new PlanExecutor(runner, ParallelEnumerationScanner.Default, RefusalLog);
         await executor.ExecuteAsync(PlanDeleting(command), runReach: null, residue: null, activity: null, progress: null, underway: null, TestContext.Current.CancellationToken);
 
         var run = Assert.Single(runner.Invocations).Run;
 
         Assert.True(run.Unset.SetEquals(unset), $"The command was run without: {string.Join(", ", run.Unset)}.");
+        Assert.Equal(new Dictionary<string, string> { ["GIT_NO_LAZY_FETCH"] = "1" }, run.Set);
         Assert.Equal(CancelledCommand.Ended, run.WhenCancelled);
     }
 

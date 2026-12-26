@@ -29,6 +29,15 @@ namespace Deguffer.Core.Providers;
 /// <c>GIT_CONFIG_PARAMETERS</c> and <c>GIT_CONFIG_COUNT</c>, the settings a <c>git -c</c> further
 /// up handed down, because those too were meant for that other work. The user's own configuration
 /// files are read as ever.</para>
+///
+/// <para><b>git answers from its own files alone.</b> A repository's configuration can ask git to run a
+/// file system monitor, and to check the signature of each commit it lists, and a partial clone
+/// asks it to fetch what is missing. It can also ask git to show a change to a submodule as a comparison, for
+/// which git starts a second git that follows the submodule's own settings, and to show a merge by merging again, for
+/// which it starts the merge programs the settings name. Deguffer asks what git already
+/// knows, so every command names all of them as off (<see cref="Settings"/>, <see cref="Set"/>), whatever
+/// the repository or the user's own configuration says. git hands both on to the git-lfs it starts, and
+/// to every git that starts in turn.</para>
 /// </summary>
 internal static class GitRun
 {
@@ -54,6 +63,40 @@ internal static class GitRun
         "GIT_COMMON_DIR");
 
     /// <summary>
+    /// The settings every command is given before anything else, over the configuration git reads.
+    ///
+    /// <para>git has none for every submodule at once that Git LFS's own questions follow, so those are named one
+    /// by one (<see cref="GitLfsSubmodules"/>).</para>
+    ///
+    /// <para>As arguments rather than through <c>GIT_CONFIG_COUNT</c>, which a git before 2.31 ignores in
+    /// silence. <c>core.fsmonitor</c> is given empty rather than <c>false</c>, which a git before 2.36
+    /// takes for the name of a monitor to run.</para>
+    /// </summary>
+    public const string Settings = "-c core.fsmonitor= -c log.showSignature=false -c diff.submodule=short -c log.diffMerges=separate";
+
+    /// <summary>
+    /// The variables every command starts with. <c>GIT_NO_LAZY_FETCH</c> is git's own switch for fetching
+    /// what a partial clone lacks, and a git too old to know it is refused every protocol instead.
+    /// </summary>
+    public static readonly FrozenDictionary<string, string> Set = new Dictionary<string, string>
+    {
+        ["GIT_NO_LAZY_FETCH"] = "1",
+        ["GIT_ALLOW_PROTOCOL"] = "none",
+    }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Asks <paramref name="git"/> for <paramref name="command"/>. Every query Deguffer has for git is made
+    /// here, so none is made without <see cref="Settings"/>.
+    /// </summary>
+    /// <param name="run"><see cref="Query"/>, or a query made from it.</param>
+    public static Task<CommandOutcome> AskAsync(
+        IProcessRunner runner,
+        string git,
+        string command,
+        ToolRun run,
+        CancellationToken ct) => runner.RunAsync(git, $"{Settings} {command}", run, ct);
+
+    /// <summary>
     /// The argument that starts git in <paramref name="folder"/>. A drive's root ends in a <c>\</c>, which
     /// before the closing quote makes that quote part of the path, so git looks for a folder named after
     /// the rest of its own command line. It is named as the folder <c>.</c> there instead.
@@ -63,7 +106,7 @@ internal static class GitRun
 
     /// <summary>
     /// A read-only git query (<see cref="ToolRun.Query"/>) whose output is read as git writes it, and
-    /// which starts without <see cref="Unset"/>.
+    /// which starts without <see cref="Unset"/> and with <see cref="Set"/>.
     /// </summary>
-    public static readonly ToolRun Query = ToolRun.Query.WritingIn(Output).Without(Unset);
+    public static readonly ToolRun Query = ToolRun.Query.WritingIn(Output).Without(Unset).Setting(Set);
 }

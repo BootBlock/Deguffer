@@ -8228,6 +8228,19 @@ so stopping it leaves fewer old versions and no damaged store.
 - A repository that a program is working in, such as an editor, a terminal or Git itself. Prune
   takes no lock, and a file Git is adding at that moment could be removed. Deguffer asks again
   immediately before prune runs.
+- A repository whose own settings name a program for Git or Git LFS to run when it compares files,
+  signs in or asks the server: `core.sshCommand`, `core.askPass`, a credential helper, a transfer
+  agent or its arguments, a Git LFS extension, or a filter other than Git LFS's own. The same settings in your own
+  Git configuration do not matter. If you trust the program, run `git lfs prune --verify-remote` in
+  the repository yourself.
+- A repository with another Git repository in it that its `.gitmodules` file does not name, or whose
+  `.gitmodules` file is not in the checkout. Git would follow the settings of that other repository.
+- A repository whose remote has a quotation mark, a backslash or a control character in its name,
+  because Deguffer cannot give that name to Git safely.
+- A repository Git will not read, such as one another account owns, until you allow it with Git's
+  `safe.directory` setting.
+- Every repository, where Git LFS is older than version 3.8.1. Earlier versions can run a program that
+  a repository names. Update Git LFS, and then scan again.
 - Every repository, where Git LFS is not installed, or where its dry run fails or does not list
   every file it counts.
 
