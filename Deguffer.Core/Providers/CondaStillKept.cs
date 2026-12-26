@@ -8,10 +8,10 @@ namespace Deguffer.Core.Providers;
 /// a folder of that name.
 /// </summary>
 /// <param name="isKept">Judges a <c>conda.exe</c> afresh, as the search first did.</param>
-internal sealed class CondaStillKept(Func<string, bool> isKept) : ICommandTargetCheck
+internal sealed class CondaStillKept(Func<string, CancellationToken, Task<bool>> isKept) : ICommandTargetCheck
 {
-    public Task<string?> WhyNotAsync(RunCommandStep step, CancellationToken ct) => Task.FromResult(
-        isKept(step.FileName)
+    public async Task<string?> WhyNotAsync(RunCommandStep step, CancellationToken ct) =>
+        await isKept(step.FileName, ct).ConfigureAwait(false)
             ? null
-            : "Deguffer can no longer confirm that no account other than an administrator can change conda");
+            : "Deguffer can no longer confirm that no account other than an administrator can change conda";
 }
