@@ -20,6 +20,10 @@ namespace Deguffer.Core.Providers;
 /// <para><b>The repository's configuration is read again as well</b>, because prune reads it when it runs, and
 /// what the preview was offered on may no longer be what it says (<see cref="GitLfsSettings"/>). So is what is staged in each worktree, which prune does not see
 /// (<see cref="GitLfsStagedFiles"/>).</para>
+///
+/// <para><b>And the remote.</b> The command names the remote and not its address, and Git LFS takes the word of a folder
+/// for every file without looking (<see cref="GitLfsRemote"/>). A remote moved to a folder since the preview, or an
+/// <c>.lfsconfig</c> that a checkout brought, would leave prune with no server to ask.</para>
 /// </summary>
 internal sealed class GitLfsPruneTarget(
     ILiveTreeInspector inspector,
@@ -62,6 +66,19 @@ internal sealed class GitLfsPruneTarget(
         if (now.SubmoduleSettings != checkout.SubmoduleSettings)
         {
             return $"the submodules of {checkout.WorkTree} have changed since the preview";
+        }
+
+        var remote = await GitLfsRemote.ReadAsync(runner, git, now, ct).ConfigureAwait(false);
+
+        if (remote.Prune is not { } still)
+        {
+            return $"the remote is no longer one Deguffer can use. {remote.WhyNot.TrimEnd('.')}";
+        }
+
+        // The address just read is of the remote Git LFS would check now, and the command names the other one.
+        if (still.Remote != prune.Remote)
+        {
+            return $"Git LFS checked the remote '{prune.Remote}' of {checkout.WorkTree} at the preview, and now checks '{still.Remote}'";
         }
 
         // The table the preview or an earlier check read is dropped where it is past the limit, as a

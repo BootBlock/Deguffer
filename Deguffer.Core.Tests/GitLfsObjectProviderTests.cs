@@ -677,6 +677,46 @@ public sealed class GitLfsObjectProviderTests : IDisposable
     }
 
     /// <summary>
+    /// The command names the remote and not its address, and Git LFS asks a folder nothing, so the clean does not
+    /// run where the remote became one since the preview, or where Git LFS would now check another remote.
+    /// </summary>
+    [Theory]
+    [InlineData("Endpoint=file:///D:/backup/game.git (auth=none)\nPruneRemoteName=origin\n", "which is not a server")]
+    [InlineData("Endpoint=https://example.com/studio/game.git/info/lfs (auth=none)\nPruneRemoteName=\n", "did not say which remote")]
+    [InlineData(
+        "Endpoint=https://example.com/studio/game.git/info/lfs (auth=none)\nEndpoint (backup)=https://example.com/backup.git/info/lfs (auth=none)\nPruneRemoteName=backup\n",
+        "now checks 'backup'")]
+    public async Task TheCleanIsHeldBackWhereTheRemoteHasChangedSinceThePreview(string environment, string expected)
+    {
+        var old = Oid("old");
+        var gitDirectory = Path.Combine(CreateRepository(_root, "game", (old, 3_000)), ".git");
+        (string Key, string Value)[] remotes = [Origin, ("remote.backup.url", "https://example.com/backup.git")];
+        Configured(gitDirectory, remotes);
+        DryRunReports(gitDirectory, Report(1, old));
+
+        var step = TheStep(await CreateProvider(Runner()).PlanAsync(ct: TestContext.Current.CancellationToken));
+        Assert.Null(await step.TargetCheck!.WhyNotAsync(step, TestContext.Current.CancellationToken));
+
+        Described(gitDirectory, environment);
+
+        var why = await step.TargetCheck.WhyNotAsync(step, TestContext.Current.CancellationToken);
+        Assert.Contains(expected, why, StringComparison.Ordinal);
+        Assert.False(why!.EndsWith('.'), "The run ends the sentence itself.");
+    }
+
+    /// <summary>The command a user is told to run asks the server for every file, as Deguffer's own does.</summary>
+    [Fact]
+    public async Task TheCommandAUserIsToldToRunChecksEveryFile()
+    {
+        var gitDirectory = Path.Combine(CreateRepository(_root, "game", (Oid("old"), 3_000)), ".git");
+        Configured(gitDirectory, Origin, ("core.sshcommand", "program"));
+
+        var plan = await CreateProvider(Runner()).PlanAsync(ct: TestContext.Current.CancellationToken);
+
+        Assert.Contains(plan.Notes, n => n.Message.Contains("git lfs prune --verify-remote --verify-unreachable", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     /// §6.3: an approved folder given in the extended form still reaches git in the form git reads,
     /// because git takes no <c>\\?\</c> path.
     /// </summary>

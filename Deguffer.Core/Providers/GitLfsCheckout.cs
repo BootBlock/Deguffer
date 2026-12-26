@@ -162,7 +162,8 @@ internal static class GitLfsSettings
             return Refused(
                 $"The settings of the repository in {store.GitDirectory} name a program for Git or Git LFS to run ({program}). "
                 + "Deguffer does not run a program that a repository names, so nothing is offered for it. If you trust that "
-                + "program, run 'git lfs prune --verify-remote' in the repository yourself.");
+                + "program, run 'git lfs prune --verify-remote --verify-unreachable' in the repository yourself. Do not leave "
+                + "out the second option: without it, Git LFS can remove the only copy of a file.");
         }
 
         string? storage = null;

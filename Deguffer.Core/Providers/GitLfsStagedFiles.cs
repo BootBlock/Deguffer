@@ -17,8 +17,9 @@ internal sealed record GitLfsStagedReading(IReadOnlyList<GitLfsStagedIndex> Inde
 /// <para><b>Git LFS's prune does not see one that is staged in a linked worktree alone.</b> Prune starts a git in each
 /// worktree to compare its index, and that git inherits the git directory Deguffer names
 /// (<see cref="GitLfsCheckout"/>), so it compares the repository's own index every time. No commit names the
-/// object, so <c>--verify-remote</c> does not stop at it either, and the only stored copy goes. Observed with git 2.56
-/// and git-lfs 3.8.1.</para>
+/// object, so <c>--verify-remote</c> alone does not stop at it either, and the only stored copy goes. Observed with git
+/// 2.56 and git-lfs 3.8.1. The clean has every object checked (<see cref="GitLfsPrune"/>) and would stop at it, but then
+/// it removes nothing at all, so a repository in this state is not offered.</para>
 ///
 /// <para>So each index is asked for here, through its own git directory. The question compares the
 /// index with the last commit and never looks at a checkout, so it answers for a worktree whose folder is on a drive
