@@ -42,6 +42,13 @@ public sealed record LiveTreeQuery(string Directory, string Project, IReadOnlyLi
     public IReadOnlyList<string> Workspaces { get; init; } = [];
 
     /// <summary>
+    /// Folders outside <see cref="Project"/> where a program working anywhere below is using <see cref="Directory"/> too,
+    /// because the folder is another checkout of the same project: a linked worktree, which shares its repository's git
+    /// directory.
+    /// </summary>
+    public IReadOnlyList<string> OtherCheckouts { get; init; } = [];
+
+    /// <summary>
     /// Whether every one of <see cref="LockFileNames"/> was found as a file by a whole listing of its
     /// folder, made for this question, so Windows has described each already and is not asked about
     /// each one again before the Restart Manager is.

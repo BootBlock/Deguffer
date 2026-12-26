@@ -8177,8 +8177,9 @@ not reach. A linked worktree shares its repository's store, so it is pruned once
 repository.
 
 For each one it runs Git LFS's own prune as a dry run, which names every file it would remove, and
-measures those files. Prune keeps every file that each worktree's checkout and staged changes use,
-that a stash uses, that a commit you have not pushed uses, or that a recent commit or branch uses.
+measures those files. Prune keeps every file that the last commit of each worktree uses, that the
+repository's staged changes use, that a stash uses, that a commit you have not pushed uses, or that a
+recent commit or branch uses.
 The repository's `lfs.fetchrecentrefsdays`, `lfs.fetchrecentcommitsdays` and `lfs.pruneoffsetdays`
 settings say how recent. Deguffer does not decide which versions go. Git LFS does.
 
@@ -8202,7 +8203,8 @@ so stopping it leaves fewer old versions and no damaged store.
 - A repository whose remote is a folder or a drive rather than a server, or that has no remote. Git
   LFS does not ask a folder whether it still holds a file, so a version that was never pushed, such
   as one a commit you amended before pushing held, could be removed with no copy anywhere else.
-- A repository that a program is working in, such as an editor, a terminal or Git itself. Prune
+- A repository that a program is working in, such as an editor, a terminal or Git itself, also where it
+  works in a linked worktree. Prune
   takes no lock, and a file Git is adding at that moment could be removed. Deguffer asks again
   immediately before prune runs.
 - A repository whose own settings name a program for Git or Git LFS to run when it compares files,
@@ -8220,8 +8222,15 @@ so stopping it leaves fewer old versions and no damaged store.
   a repository names. Update Git LFS, and then scan again.
 - Every repository, where Git LFS is not installed, or where its dry run fails or does not list
   every file it counts.
+- A repository where Git LFS would remove a file that is staged and not committed. Git LFS does not see
+  a file that is staged in a linked worktree only, and its stored copy can be the only one. Deguffer
+  asks Git what is staged in every worktree, at the preview and again immediately before prune runs.
+  Commit the file, and then scan again.
+- A repository where a file is in conflict, in the checkout or in a linked worktree. Git LFS does not
+  see the versions of that file. Resolve the conflict, and then scan again.
 
-Deguffer reads only folder names inside a `.git` folder, to find the stores. Nothing inside one is
+Deguffer reads only folder names inside a `.git` folder, to find the stores and the worktrees, and the
+file that says where each worktree is. Nothing inside one is
 ever deleted by path, and the source search never goes inside one.
 
 ### What is protected

@@ -34,8 +34,8 @@ internal sealed record GitLfsCheckout(GitLfsStore Store, string WorkTree, IReadO
     /// </summary>
     public string EnvironmentArguments => Arguments("lfs env");
 
-    /// <summary>The argument that sends git to <paramref name="store"/>'s git directory, for this and for every query about it.</summary>
-    public static string GitDirectoryArgument(GitLfsStore store) => Quoted("--git-dir=" + Forward(store.GitDirectory));
+    /// <summary>The argument that sends git to <paramref name="gitDirectory"/>, a store's or a linked worktree's, for every query about it.</summary>
+    public static string GitDirectoryArgument(string gitDirectory) => Quoted("--git-dir=" + Forward(gitDirectory));
 
     /// <summary>The names of the repository's submodules (<see cref="GitLfsSubmodules"/>).</summary>
     public IReadOnlyList<string> Submodules { get; init; } = [];
@@ -48,7 +48,7 @@ internal sealed record GitLfsCheckout(GitLfsStore Store, string WorkTree, IReadO
 
     /// <summary><paramref name="command"/>, sent to this git directory, work tree and store.</summary>
     public string Arguments(string command) =>
-        $"{GitDirectoryArgument(Store)} {Quoted("--work-tree=" + Forward(WorkTree))} "
+        $"{GitDirectoryArgument(Store.GitDirectory)} {Quoted("--work-tree=" + Forward(WorkTree))} "
         + $"-c {Quoted("lfs.storage=" + Forward(Store.Storage))} {command}";
 
     /// <summary>
@@ -111,7 +111,7 @@ internal static class GitLfsSettings
         }
 
         var placing = await GitRun
-            .AskAsync(runner, git, $"{GitLfsCheckout.GitDirectoryArgument(store)} {GitSetting.Query}", GitRun.Query, ct)
+            .AskAsync(runner, git, $"{GitLfsCheckout.GitDirectoryArgument(store.GitDirectory)} {GitSetting.Query}", GitRun.Query, ct)
             .ConfigureAwait(false);
 
         if (!placing.Succeeded)

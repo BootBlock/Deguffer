@@ -140,6 +140,25 @@ public sealed class GitLfsObjectProviderTests : IDisposable
     /// <summary>git's answer to what the index holds.</summary>
     private CommandOutcome _index = new(0, string.Empty, string.Empty);
 
+    /// <summary>git's answer to what is staged in each git directory, a linked worktree's included.</summary>
+    private readonly Dictionary<string, CommandOutcome> _staged = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The git directories, a linked worktree's included, whose index has a file in conflict.</summary>
+    private readonly HashSet<string> _inConflict = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The worktree 'side' as git records one, checked out in <paramref name="folder"/>.</summary>
+    private static string CreateWorktree(string gitDirectory, string folder)
+    {
+        var entry = Directory.CreateDirectory(Path.Combine(gitDirectory, "worktrees", "side")).FullName;
+        File.WriteAllText(Path.Combine(entry, "gitdir"), Forward(Path.Combine(folder, ".git")) + "\n");
+        File.WriteAllText(Path.Combine(entry, "index"), "index");
+        return entry;
+    }
+
+    /// <summary>The change git shows where a large file is staged that no commit has.</summary>
+    private void Stages(string gitDirectory, string oid) => _staged[Forward(gitDirectory)] = new CommandOutcome(
+        0, $"diff --git a/art.bin b/art.bin\r\n@@ -0,0 +1,3 @@\r\n+version https://git-lfs.github.com/spec/v1\r\n+oid sha256:{oid}\r\n+size 9\r\n", string.Empty);
+
     /// <summary>What git says of a repository it will not read, by the folder it was started in.</summary>
     private readonly Dictionary<string, CommandOutcome> _unread = new(StringComparer.OrdinalIgnoreCase);
 
@@ -191,6 +210,16 @@ public sealed class GitLfsObjectProviderTests : IDisposable
             }
 
             var gitDirectory = GitDirectoryIn(arguments);
+
+            if (arguments.Contains(" diff-index --cached ", StringComparison.Ordinal))
+            {
+                return _staged.TryGetValue(gitDirectory, out var staged) ? staged : new CommandOutcome(0, string.Empty, string.Empty);
+            }
+
+            if (arguments.EndsWith(" ls-files -z --unmerged", StringComparison.Ordinal))
+            {
+                return new CommandOutcome(0, _inConflict.Contains(gitDirectory) ? "100644 aaaa 1\tart.bin\0\r\n" : "\r\n", string.Empty);
+            }
 
             if (arguments.EndsWith(" ls-files -z --stage", StringComparison.Ordinal))
             {
@@ -292,7 +321,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         var step = TheStep(await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.Equal(ToolOutputEncoding.Utf8, step.Output);
-        Assert.Equal(7, runner.Invocations.Count);
+        Assert.Equal(9, runner.Invocations.Count);
         Assert.All(runner.Invocations, invocation => Assert.Equal(ToolOutputEncoding.Utf8, invocation.Run.Output));
     }
 
@@ -918,6 +947,136 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         Assert.Contains(plan.Notes, n => n.Message.Contains("did not list every old file", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// A file staged in the checkout or in a linked worktree is in no commit, so its stored copy can be the only one, and
+    /// a prune that would remove it is not offered. The rest of the store stays with it, because prune takes no exceptions.
+    /// </summary>
+    [Theory]
+    [InlineData(false, "The checkout of game")]
+    [InlineData(true, "The worktree 'side' of game")]
+    public async Task LeavesARepositoryAloneWhereThePruneWouldRemoveAStagedFile(bool linked, string named)
+    {
+        var (old, staged) = (Oid("old"), Oid("staged"));
+        var gitDirectory = Path.Combine(CreateRepository(_root, "game", (old, 3_000), (staged, 5_000)), ".git");
+        DryRunReports(gitDirectory, Report(2, old, staged));
+        Stages(linked ? CreateWorktree(gitDirectory, Path.Combine(_root, "game-side")) : gitDirectory, staged);
+
+        var plan = await CreateProvider(Runner()).PlanAsync(ct: TestContext.Current.CancellationToken);
+
+        Assert.True(plan.IsEmpty);
+        Assert.False(plan.WasNotExamined);
+        Assert.Contains(plan.Notes, n => n.Message.StartsWith($"{named} has a file that is staged", StringComparison.Ordinal));
+        Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(Path.Combine(gitDirectory, "lfs"), StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>git lists no change for a file in conflict, so whether prune would remove a version of it is unknown.</summary>
+    [Theory]
+    [InlineData(false, "The checkout of game")]
+    [InlineData(true, "The worktree 'side' of game")]
+    public async Task LeavesARepositoryWithAFileInConflictAlone(bool linked, string named)
+    {
+        var old = Oid("old");
+        var gitDirectory = Path.Combine(CreateRepository(_root, "game", (old, 3_000)), ".git");
+        DryRunReports(gitDirectory, Report(1, old));
+        _inConflict.Add(Forward(linked ? CreateWorktree(gitDirectory, Path.Combine(_root, "game-side")) : gitDirectory));
+
+        var plan = await CreateProvider(Runner()).PlanAsync(ct: TestContext.Current.CancellationToken);
+
+        Assert.True(plan.IsEmpty);
+        Assert.False(plan.WasNotExamined);
+        Assert.Contains(plan.Notes, n => n.Message.StartsWith($"{named} has a file in conflict", StringComparison.Ordinal));
+    }
+
+    /// <summary>What a worktree that was not removed whole leaves behind has no index, so nothing is staged in it, and git is not asked.</summary>
+    [Fact]
+    public async Task OffersARepositoryWithAnEmptyFolderAmongItsWorktrees()
+    {
+        var old = Oid("old");
+        var gitDirectory = Path.Combine(CreateRepository(_root, "game", (old, 3_000)), ".git");
+        DryRunReports(gitDirectory, Report(1, old));
+        Directory.CreateDirectory(Path.Combine(gitDirectory, "worktrees", "left"));
+        var runner = Runner();
+
+        TheStep(await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken));
+
+        Assert.DoesNotContain(runner.Invocations, i => i.Arguments.Contains("/worktrees/left", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A program working in a linked worktree can be adding a file to the store, so it holds the repository back at the
+    /// preview and at the clean, as one working in the repository's own checkout does.
+    /// </summary>
+    [Fact]
+    public async Task LeavesARepositoryAloneWhileAProgramWorksInALinkedWorktree()
+    {
+        var old = Oid("old");
+        var gitDirectory = Path.Combine(CreateRepository(_root, "game", (old, 3_000)), ".git");
+        var side = Directory.CreateDirectory(Path.Combine(_temp.Path, "game-side", "art")).FullName;
+        CreateWorktree(gitDirectory, Path.GetDirectoryName(side)!);
+        DryRunReports(gitDirectory, Report(1, old));
+        var liveTrees = new FakeLiveTreeInspector();
+
+        var step = TheStep(await CreateProvider(Runner(), liveTrees).PlanAsync(ct: TestContext.Current.CancellationToken));
+        Assert.Null(await step.TargetCheck!.WhyNotAsync(step, TestContext.Current.CancellationToken));
+
+        liveTrees.WithProgram("git", workingDirectory: side).PassTheReadingLimit();
+
+        Assert.Contains("(git is working in game-side)", await step.TargetCheck.WhyNotAsync(step, TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        Assert.True((await CreateProvider(Runner(), liveTrees).PlanAsync(ct: TestContext.Current.CancellationToken)).IsEmpty);
+    }
+
+    /// <summary>A staged file that prune keeps is no reason against it, at the preview or at the clean.</summary>
+    [Fact]
+    public async Task OffersARepositoryWhereThePruneKeepsTheStagedFile()
+    {
+        var (old, staged) = (Oid("old"), Oid("staged"));
+        var gitDirectory = Path.Combine(CreateRepository(_root, "game", (old, 3_000), (staged, 5_000)), ".git");
+        DryRunReports(gitDirectory, Report(2, old));
+        Stages(CreateWorktree(gitDirectory, Path.Combine(_root, "game-side")), staged);
+
+        var step = TheStep(await CreateProvider(Runner()).PlanAsync(ct: TestContext.Current.CancellationToken));
+
+        Assert.Equal(3_000, step.EstimatedBytes);
+        Assert.Null(await step.TargetCheck!.WhyNotAsync(step, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Where git cannot say what a worktree has staged, whether prune would remove it is unknown.</summary>
+    [Theory]
+    [InlineData(128, "fatal: bad index file")]
+    [InlineData(0, "error: Could not read a tree")]
+    public async Task LeavesARepositoryWhoseStagedFilesGitCannotListAlone(int exitCode, string said)
+    {
+        var old = Oid("old");
+        var gitDirectory = Path.Combine(CreateRepository(_root, "game", (old, 3_000)), ".git");
+        DryRunReports(gitDirectory, Report(1, old));
+        _staged[Forward(CreateWorktree(gitDirectory, Path.Combine(_root, "game-side")))] = new CommandOutcome(exitCode, "part of a list", said);
+
+        var plan = await CreateProvider(Runner()).PlanAsync(ct: TestContext.Current.CancellationToken);
+
+        Assert.True(plan.IsEmpty);
+        Assert.True(plan.WasNotExamined);
+        Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.EndsWith($"It said: {said}", StringComparison.Ordinal));
+    }
+
+    /// <summary>What is staged is read again immediately before prune runs, and what prune would remove with it.</summary>
+    [Fact]
+    public async Task TheCleanIsHeldBackByAFileStagedSinceThePreview()
+    {
+        var (old, staged) = (Oid("old"), Oid("staged"));
+        var gitDirectory = Path.Combine(CreateRepository(_root, "game", (old, 3_000), (staged, 5_000)), ".git");
+        DryRunReports(gitDirectory, Report(1, old));
+
+        var step = TheStep(await CreateProvider(Runner()).PlanAsync(ct: TestContext.Current.CancellationToken));
+        Assert.Null(await step.TargetCheck!.WhyNotAsync(step, TestContext.Current.CancellationToken));
+
+        Stages(CreateWorktree(gitDirectory, Path.Combine(_root, "game-side")), staged);
+        DryRunReports(gitDirectory, Report(2, old, staged));
+
+        var why = await step.TargetCheck.WhyNotAsync(step, TestContext.Current.CancellationToken);
+        Assert.StartsWith("The worktree 'side' of game has a file that is staged", why, StringComparison.Ordinal);
+        Assert.False(why!.EndsWith('.'), "The run ends the sentence itself.");
+    }
+
     /// <summary>A repository something is working in is not pruned, and git-lfs is not asked about it.</summary>
     [Fact]
     public async Task LeavesARepositoryInUseAlone()
@@ -955,16 +1114,16 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         // A program started in the work tree after the preview, asked about once the reading is past the limit.
         liveTrees.WithProgram("git", workingDirectory: game).PassTheReadingLimit();
 
-        Assert.Contains($"is working in {game}", await check.WhyNotAsync(step, TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        Assert.Contains($"something is using {game} (", await check.WhyNotAsync(step, TestContext.Current.CancellationToken), StringComparison.Ordinal);
         Assert.Contains(IUseCheck.ReadingLimit, liveTrees.AgeLimits);
 
         Assert.Contains(
-            $"is working in {game}",
-            await new GitLfsPruneTarget(new FakeLiveTreeInspector(gitDirectory), Runner(), Git, CheckoutOf(game)).WhyNotAsync(step, TestContext.Current.CancellationToken),
+            $"something is using {game} (",
+            await new GitLfsPruneTarget(new FakeLiveTreeInspector(gitDirectory), Runner(), Git, PruneOf(game)).WhyNotAsync(step, TestContext.Current.CancellationToken),
             StringComparison.Ordinal);
         Assert.Contains(
             LiveTreeVeto.CannotTell,
-            await new GitLfsPruneTarget(FakeLiveTreeInspector.CannotTell, Runner(), Git, CheckoutOf(game)).WhyNotAsync(step, TestContext.Current.CancellationToken),
+            await new GitLfsPruneTarget(FakeLiveTreeInspector.CannotTell, Runner(), Git, PruneOf(game)).WhyNotAsync(step, TestContext.Current.CancellationToken),
             StringComparison.Ordinal);
 
         var store = Path.Combine(gitDirectory, "lfs");
@@ -975,8 +1134,8 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         Assert.Contains("reached through a link", await check.WhyNotAsync(step, TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
-    private static GitLfsCheckout CheckoutOf(string workTree) =>
-        new(new GitLfsStore(Path.Combine(workTree, ".git"), Submodule: null), workTree, ["origin"]);
+    private static GitLfsPrune PruneOf(string workTree) =>
+        new(new GitLfsCheckout(new GitLfsStore(Path.Combine(workTree, ".git"), Submodule: null), workTree, ["origin"]), "origin");
 
     /// <summary>
     /// Git LFS checks nothing before it removes a file when the remote is a folder, so an object only
