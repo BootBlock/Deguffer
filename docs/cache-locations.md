@@ -1889,7 +1889,7 @@ archives multiply with every version installed.
   activates sets `IDF_TOOLS_PATH` to the tools folder of that record (`idfToolsPath`). An
   `idf_tools.py` run in that environment downloads into the `dist` inside that tools folder. The
   Installation Manager's choice of drive moves its tools and its downloads together, for example to
-  `D:\Espressif	ools` and `D:\Espressif\dist`, while the record stays on drive C.
+  `D:\Espressif\tools` and `D:\Espressif\dist`, while the record stays on drive C.
 
 ### What Deguffer does
 
@@ -1901,6 +1901,16 @@ a download that did not finish, and is offered too. A folder, a link and a file 
 `IDF_TOOLS_PATH` and each recorded tools folder are followed only where the folder may be a tool's
 own: never the profile, a drive root, Documents or a folder holding a temporary folder, and never a
 value that is not a full path. Deguffer says which folder it left alone and why.
+
+A folder that a setting or a record names must also show that it is ESP-IDF's. Deguffer looks for the
+tools that ESP-IDF unpacked for that `dist`, each in a folder of its name and version, such as
+`tools\xtensa-esp-elf\esp-14.2.0_20241119`. It offers an archive only if its name holds the name and
+the version of one of those tools. The `esp` of a version can be absent. The name can also hold the
+words that ESP-IDF's archives use for the platform and the build, such as `win64` and `gcc`. It can
+hold no other word.
+If no such tool is there, Deguffer offers nothing from that folder. An archive of a tool that you
+uninstalled, and a download that did not finish, can therefore stay in such a folder. This check does
+not apply to `%USERPROFILE%\.espressif` and `C:\Espressif`, which are ESP-IDF's own locations.
 
 For each tools folder the record names, Deguffer examines the `dist` inside it, and, where the
 folder is named `tools`, the `dist` beside it. The Installation Manager can also be set to download
@@ -1923,11 +1933,12 @@ in Python, and Windows refuses its removal until Python closes it.
 
 ### What is protected
 
-Each tools folder, its `dist` folder, and everything in `dist` that is not an archive. Beside `dist`,
+Each tools folder, its `dist` folder, and everything in `dist` that is not an archive of
+ESP-IDF's. Beside `dist`,
 `tools`, `python_env`, `idf-env.json`, `eim_idf.json`, `frameworks`, every ESP-IDF checkout, every
 `espidf.constraints.*.txt` and anything unrecognised. Deguffer asserts that each survived the run.
-Never `.espressif` or `C:\Espressif` as a unit. Explore may remove only the archive files in
-`dist`, and refuses everything else in a tools folder, `dist` itself included.
+Never `.espressif` or `C:\Espressif` as a unit. Explore may remove only the archives that
+Deguffer would offer, and refuses everything else in a tools folder, `dist` itself included.
 
 ### What it costs you
 
@@ -2244,6 +2255,21 @@ shows you that figure. It deletes no path itself.
 Conda is not on your `PATH` by default, so Deguffer looks for it in three places: your `PATH`, the
 `CONDA_EXE` variable conda's own shell integration sets, and the documented install locations for
 Anaconda, Miniconda and Miniforge.
+
+Some of those install locations are in `C:\ProgramData`, where any account on the computer can create
+a folder. Deguffer starts a conda from there only if no account other than an administrator can change
+it. For that, administrators or Windows must own the `conda.exe`, each folder that holds it, and
+every file and folder of the installation. No other account may have the right to change them. None
+of them may be a link. Deguffer does not include `pkgs` and `envs` in this check, because conda runs
+nothing from them. Deguffer checks again immediately before a clean.
+
+The present all-users installers set their folder up in this way. An older installation can still let
+every account add files, and Deguffer does not start it. The row then says where conda is and that
+Deguffer did not start it, and nothing is offered. This check does not apply to a conda that is on
+your `PATH`, that `CONDA_EXE` names, or that is in your own profile.
+
+Conda runs with your ordinary rights, also when Deguffer runs as administrator. It can therefore
+probably not clean a package cache that only administrators can change. This was not tested.
 
 Deguffer remembers where conda said its caches are until one of these changes: the `conda.exe` it
 asked; the `conda-meta` folder of the installation, which changes whenever conda or a package in the
@@ -8177,14 +8203,17 @@ not reach. A linked worktree shares its repository's store, so it is pruned once
 repository.
 
 For each one it runs Git LFS's own prune as a dry run, which names every file it would remove, and
-measures those files. Prune keeps every file that each worktree's checkout and staged changes use,
-that a stash uses, that a commit you have not pushed uses, or that a recent commit or branch uses.
+measures those files. Prune keeps every file that the last commit of each worktree uses, that the
+repository's staged changes use, that a stash uses, that a commit you have not pushed uses, or that a
+recent commit or branch uses.
 The repository's `lfs.fetchrecentrefsdays`, `lfs.fetchrecentcommitsdays` and `lfs.pruneoffsetdays`
 settings say how recent. Deguffer does not decide which versions go. Git LFS does.
 
-The clean runs prune with `--verify-remote`. Before Git LFS removes anything, it asks the
+The clean runs prune with `--verify-remote` and `lfs.pruneverifyunreachablealways=true`. Before Git LFS removes anything, it asks the
 repository's server whether it still has every file it would remove. If one is missing there, or the
-server does not answer, nothing is removed from that repository. Git LFS is told never to ask you to
+server does not answer, nothing is removed from that repository. This includes a file that no commit names any
+more, such as one from a commit you amended before pushing, or from changes that a rebase or a merge has put
+aside until it ends. Git LFS is told never to ask you to
 sign in, so a server that needs you to sign in leaves the repository as it was. Prune also removes
 Git LFS's own unfinished downloads that are more than an hour old, at the preview and at the clean.
 
@@ -8202,13 +8231,37 @@ so stopping it leaves fewer old versions and no damaged store.
 - A repository whose remote is a folder or a drive rather than a server, or that has no remote. Git
   LFS does not ask a folder whether it still holds a file, so a version that was never pushed, such
   as one a commit you amended before pushing held, could be removed with no copy anywhere else.
-- A repository that a program is working in, such as an editor, a terminal or Git itself. Prune
+- A repository that a program is working in, such as an editor, a terminal or Git itself, also where it
+  works in a linked worktree. Prune
   takes no lock, and a file Git is adding at that moment could be removed. Deguffer asks again
-  immediately before prune runs.
+  immediately before prune runs. It also reads the settings and the address of the remote again then.
+- A repository whose own settings name a program for Git or Git LFS to run when it compares files,
+  signs in or asks the server: `core.sshCommand`, `core.askPass`, a credential helper, a transfer
+  agent or its arguments, a Git LFS extension, or a filter other than Git LFS's own. The same settings in your own
+  Git configuration do not matter. If you trust the program, and the
+  remote is a server, run `git lfs prune --verify-remote --verify-unreachable` in the repository
+  yourself. Do not leave out the second option. Without it, Git LFS can remove the only copy of a file.
+- A repository with another Git repository in it that its `.gitmodules` file does not name, or whose
+  `.gitmodules` file is not in the checkout. Git would follow the settings of that other repository.
+- A repository whose remote has a quotation mark, a backslash or a control character in its name,
+  because Deguffer cannot give that name to Git safely.
+- A repository Git will not read, such as one another account owns, until you allow it with Git's
+  `safe.directory` setting.
+- Every repository, where Git LFS is older than version 3.8.1. Earlier versions can run a program that
+  a repository names. Update Git LFS, and then scan again.
 - Every repository, where Git LFS is not installed, or where its dry run fails or does not list
   every file it counts.
+- A repository where Git LFS would remove a file that is staged and not committed. Git LFS does not see
+  a file that is staged in a linked worktree only, and its stored copy can be the only one. Deguffer
+  asks Git what is staged in every worktree, at the preview and again immediately before prune runs.
+  Commit the file, and then scan again.
+- A repository where a file is in conflict, in the checkout or in a linked worktree. Git LFS does not
+  see the versions of that file. Resolve the conflict, and then scan again.
+- A repository with a linked worktree that Git does not list, because the file that says where it is went
+  missing, or whose record is on a drive that is not connected. Git LFS cannot tell which files that worktree needs.
 
-Deguffer reads only folder names inside a `.git` folder, to find the stores. Nothing inside one is
+Deguffer reads only folder names inside a `.git` folder, to find the stores and the worktrees, and the
+file that says where each worktree is. Nothing inside one is
 ever deleted by path, and the source search never goes inside one.
 
 ### What is protected

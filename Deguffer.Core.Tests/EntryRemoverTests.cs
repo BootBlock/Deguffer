@@ -16,6 +16,8 @@ public sealed partial class EntryRemoverTests : IDisposable
 {
     private const string RegExe = @"C:\Windows\System32\reg.exe";
 
+    private string AdministratorFolder => _temp.CreateDirectory("administrator");
+
     private readonly TempDirectory _temp = new();
 
     private readonly FakeUninstallRegistry _registry = new();
@@ -38,7 +40,7 @@ public sealed partial class EntryRemoverTests : IDisposable
 
     public EntryRemoverTests()
     {
-        _backups = new RegistryBackups(_runner, Path.Combine(_temp.Path, "backups"), RegExe, TimeProvider.System);
+        _backups = new RegistryBackups(_runner, Path.Combine(_temp.Path, "backups"), RegExe, AdministratorFolder, TimeProvider.System);
 
         // reg.exe, as far as a removal can see it: a file appears where it was told to write one.
         _runner.Replying(RegExe, arguments =>
@@ -60,7 +62,7 @@ public sealed partial class EntryRemoverTests : IDisposable
     private UninstallKey Stale(UninstallScope scope, string name) => _registry.With(scope, name,
         ("DisplayName", name), ("UninstallString", $"\"{Path.Combine(_temp.Path, name, "unins000.exe")}\""));
 
-    private InstalledAppsReader Reader => new(_registry, _installer, _paths, FixedSystemDirectories.Standard, new FakePackageDependencies(), new FakeVolumeInventory());
+    private InstalledAppsReader Reader => new(_registry, _installer, _paths, FixedSystemDirectories.Standard, new FakePackageDependencies(), new FakeVolumeInventory(), _ => null);
 
     private InstalledEntry Current(UninstallKey key) => Reader.ReadAgain(key)!;
 

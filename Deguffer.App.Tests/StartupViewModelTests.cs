@@ -347,8 +347,8 @@ public sealed class StartupViewModelTests : IDisposable
             _work,
             folders.FolderOf,
             new ShellHandoff(
-                path => Hand(path),
-                path => Hand(path),
+                path => Task.FromResult(Hand(path)),
+                path => Task.FromResult(Hand(path)),
                 (text, _) => Task.FromResult(Hand(text))));
     }
 

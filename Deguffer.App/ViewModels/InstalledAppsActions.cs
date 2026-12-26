@@ -129,7 +129,7 @@ public sealed partial class InstalledAppsActions : ObservableObject
     }
 
     /// <summary>What <paramref name="entry"/>'s row shows beside its name.</summary>
-    public EntryMarks MarksFor(InstalledEntry entry) => EntryMarks.For(entry, _uninstaller.Judge(entry).Verdict, _isElevated);
+    public EntryMarks MarksFor(InstalledEntry entry) => EntryMarks.For(entry, _uninstaller.Judge(entry).Verdict, _isElevated, _uninstaller.AsksForRights);
 
     private bool CanRemove() => _stale.Count > 0 && !IsActing;
 

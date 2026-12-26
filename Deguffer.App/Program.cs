@@ -1,4 +1,5 @@
 using Deguffer.App.Diagnostics;
+using Deguffer.Core.Starting;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 
@@ -13,7 +14,14 @@ namespace Deguffer.App;
 internal static class Program
 {
     [STAThread]
-    private static void Main() =>
+    private static int Main(string[] arguments)
+    {
+        // Before anything of the window's: this process is there for one thing, and shows nothing.
+        if (RelayRequest.From(arguments) is { } start)
+        {
+            return RelayedStart.Serve(start);
+        }
+
         LaunchTiming.Run(ShellEvents.Log, LaunchTiming.SinceProcessStart, static () =>
         {
             // What the generated entry point does.
@@ -25,4 +33,7 @@ internal static class Program
                 new App();
             });
         });
+
+        return 0;
+    }
 }

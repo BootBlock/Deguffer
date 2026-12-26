@@ -1,5 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Security.Principal;
+using Deguffer.Core.Safety;
+using Microsoft.Win32.SafeHandles;
 
 namespace Deguffer.Core.Memory;
 
@@ -14,25 +16,17 @@ namespace Deguffer.Core.Memory;
 /// </summary>
 internal static partial class ProcessToken
 {
-    private const uint TokenQuery = 0x0008;
-
-    private const int TokenUser = 1;
-    private const int TokenIntegrityLevel = 25;
-
     public static TokenFacts Read(nint process)
     {
-        if (!OpenProcessToken(process, TokenQuery, out var token))
+        if (!TokenNative.OpenProcessToken(process, TokenNative.TokenQuery, out var token))
         {
+            token.Dispose();
             return default;
         }
 
-        try
+        using (token)
         {
             return new TokenFacts(User(token), Integrity(token));
-        }
-        finally
-        {
-            CloseHandle(token);
         }
     }
 
@@ -40,9 +34,9 @@ internal static partial class ProcessToken
     /// <c>TOKEN_USER</c> opens with a <c>SID_AND_ATTRIBUTES</c>, whose first member points at the
     /// security identifier inside the same buffer.
     /// </summary>
-    private static string? User(nint token)
+    private static string? User(SafeAccessTokenHandle token)
     {
-        var buffer = Information(token, TokenUser);
+        var buffer = TokenNative.Information(token, TokenNative.TokenUser);
 
         if (buffer == 0)
         {
@@ -66,9 +60,9 @@ internal static partial class ProcessToken
     /// D</see>). The subauthority is unsigned, so it is widened rather than kept in the signed integer
     /// it is read into: <see cref="IntegrityLevel"/> holds what that costs otherwise.
     /// </summary>
-    private static long? Integrity(nint token)
+    private static long? Integrity(SafeAccessTokenHandle token)
     {
-        var buffer = Information(token, TokenIntegrityLevel);
+        var buffer = TokenNative.Information(token, TokenNative.TokenIntegrityLevel);
 
         if (buffer == 0)
         {
@@ -90,48 +84,9 @@ internal static partial class ProcessToken
         }
     }
 
-    /// <summary>
-    /// One token information class, in unmanaged memory the caller frees, or zero where Windows would
-    /// not answer. It is unmanaged memory rather than an array because the structures Windows returns
-    /// point into their own buffer, and a pointer into a managed array is worth nothing once the call
-    /// has returned.
-    /// </summary>
-    private static nint Information(nint token, int informationClass)
-    {
-        // The documented protocol: the first call fails and reports the length it needed.
-        GetTokenInformation(token, informationClass, 0, 0, out var needed);
-
-        if (needed <= 0)
-        {
-            return 0;
-        }
-
-        var buffer = Marshal.AllocHGlobal(needed);
-
-        if (GetTokenInformation(token, informationClass, buffer, needed, out _))
-        {
-            return buffer;
-        }
-
-        Marshal.FreeHGlobal(buffer);
-        return 0;
-    }
-
-    [LibraryImport("advapi32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool OpenProcessToken(nint process, uint access, out nint token);
-
-    [LibraryImport("advapi32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool GetTokenInformation(nint token, int informationClass, nint information, int length, out int needed);
-
     [LibraryImport("advapi32.dll")]
     private static partial nint GetSidSubAuthorityCount(nint sid);
 
     [LibraryImport("advapi32.dll")]
     private static partial nint GetSidSubAuthority(nint sid, uint index);
-
-    [LibraryImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool CloseHandle(nint handle);
 }

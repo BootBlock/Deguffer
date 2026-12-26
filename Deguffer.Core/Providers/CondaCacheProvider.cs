@@ -40,7 +40,9 @@ public sealed class CondaCacheProvider : CleanupProviderBase
     private readonly ISystemDirectories _systemDirectories;
     private readonly ToolAnswerMemory _memory;
 
-    private readonly PassMemo<string?> _conda = new();
+    private readonly CondaDiscovery _discovery;
+
+    private readonly PassMemo<Task<FoundConda>> _conda = new();
     private readonly PassMemo<Task<CondaInstallation?>> _installation = new();
     private readonly PassMemo<Task<CheckedAnswer<CondaClean>>> _clean = new();
 
@@ -53,13 +55,15 @@ public sealed class CondaCacheProvider : CleanupProviderBase
     /// Where conda's <c>info --json</c> answer is remembered between passes; by default the memory for
     /// <paramref name="runner"/>, which is the process-wide one for the real runner.
     /// </param>
+    /// <param name="machineWide">Whether a conda installed for all users may be started.</param>
     public CondaCacheProvider(
         IUserEnvironment? environment = null,
         IProcessRunner? runner = null,
         IProcessInspector? inspector = null,
         IDirectoryScanner? scanner = null,
         ISystemDirectories? systemDirectories = null,
-        ToolAnswerMemory? memory = null)
+        ToolAnswerMemory? memory = null,
+        MachineWideProgram? machineWide = null)
         : base(
             environment ?? UserEnvironment.Current,
             runner ?? ProcessRunner.Default,
@@ -68,6 +72,7 @@ public sealed class CondaCacheProvider : CleanupProviderBase
     {
         _systemDirectories = systemDirectories ?? SystemDirectories.Current;
         _memory = memory ?? ToolAnswerMemory.For(runner);
+        _discovery = new CondaDiscovery(Environment, _systemDirectories, machineWide ?? MachineWideProgram.Default, Scanner.Tuning);
     }
 
     public override string Id => "conda";
@@ -134,7 +139,7 @@ public sealed class CondaCacheProvider : CleanupProviderBase
     public override async Task<IReadOnlyList<ToolRoot>> DiscoverToolRootsAsync(
         CancellationToken ct = default)
     {
-        if (FindConda() is not { } conda
+        if (await FindCondaAsync(ct).ConfigureAwait(false) is not { } conda
             || await ResolveInstallationAsync(conda, ct).ConfigureAwait(false) is not { } installation)
         {
             return [];
@@ -182,12 +187,12 @@ public sealed class CondaCacheProvider : CleanupProviderBase
     {
         List<string> places =
         [
-            .. DefaultPrefixes(),
+            .. _discovery.DefaultPrefixes(),
             Path.Combine(Environment.UserProfile, ".conda", "pkgs"),
             Path.Combine(Environment.LocalAppData, "conda", "conda", "pkgs"),
         ];
 
-        if (FindConda() is { } conda
+        if (await FindCondaAsync(ct).ConfigureAwait(false) is { } conda
             && await ResolveInstallationAsync(conda, ct).ConfigureAwait(false) is { } installation)
         {
             if (installation.RootPrefix is { } prefix)
@@ -201,8 +206,8 @@ public sealed class CondaCacheProvider : CleanupProviderBase
         return [.. places.Distinct(StringComparer.OrdinalIgnoreCase).Select(CleanedPlace.Whole)];
     }
 
-    public override Task<bool> IsPresentAsync(CancellationToken ct = default) =>
-        Task.FromResult(FindConda() is not null);
+    public override async Task<bool> IsPresentAsync(CancellationToken ct = default) =>
+        await LookForCondaAsync(ct).ConfigureAwait(false) is not FoundConda.Missing;
 
     /// <summary>
     /// Both answers are configuration: <c>CONDA_EXE</c> and <c>.condarc</c> move them, and a
@@ -226,7 +231,7 @@ public sealed class CondaCacheProvider : CleanupProviderBase
     public override Task BeginPass(PassStart start) =>
         start.Ask(async ct =>
         {
-            if (FindConda() is { } conda
+            if (await FindCondaAsync(ct).ConfigureAwait(false) is { } conda
                 && await ResolveInstallationAsync(conda, ct).ConfigureAwait(false) is { } installation)
             {
                 await ResolveCleanAsync(conda, installation, ct).ConfigureAwait(false);
@@ -235,8 +240,16 @@ public sealed class CondaCacheProvider : CleanupProviderBase
 
     protected override async Task<CleanupPlan> BuildPlanAsync(MinimumAge keep, CancellationToken ct)
     {
-        var conda = FindConda();
-        if (conda is null)
+        var found = await LookForCondaAsync(ct).ConfigureAwait(false);
+        if (found is FoundConda.NotStarted { Program: var notStarted })
+        {
+            return UnexaminedPlan(
+                $"Conda is at '{LongPath.Display(notStarted)}', but Deguffer did not start it. That folder is "
+                + "in a location that all accounts share. Deguffer starts a program there only if it can "
+                + "confirm that no account other than an administrator can change the program.");
+        }
+
+        if (found is not FoundConda.Ready { Program: var conda, StillKept: var stillKept })
         {
             return EmptyPlan("Conda is not installed on this machine.");
         }
@@ -317,6 +330,7 @@ public sealed class CondaCacheProvider : CleanupProviderBase
                     // conda reads a package folder's info directory as the package being there, so a clean ended
                     // part-way could leave a half-removed package it still links environments from. Left to finish.
                     WhenCancelled = CancelledCommand.Finishes,
+                    TargetCheck = stillKept,
                     Estimated = estimated,
                     MeasuredPaths = packageCaches,
                     MeasuredBefore = probed.TotalOf(..packageCaches.Count),
@@ -369,38 +383,11 @@ public sealed class CondaCacheProvider : CleanupProviderBase
         return ProtectAsync([.. candidates], ct);
     }
 
-    /// <summary>
-    /// Find conda without assuming it is on <c>PATH</c>, because its installer does not put it
-    /// there by default. In order: <c>PATH</c>; <c>CONDA_EXE</c>, which conda's own shell
-    /// integration sets and a user can set globally; then the vendors' documented default install
-    /// locations for the current user and for all users.
-    ///
-    /// <para>A candidate Windows will not describe is taken as found. Reading it as absent hid the
-    /// row and told the plan conda is not installed. Running it then fails, and the plan says conda
-    /// did not describe its caches.</para>
-    /// </summary>
-    private string? FindConda() => _conda.Get(LookForConda);
+    /// <summary>The conda to ask and to run, or null where there is none Deguffer starts.</summary>
+    private async Task<string?> FindCondaAsync(CancellationToken ct) =>
+        (await LookForCondaAsync(ct).ConfigureAwait(false) as FoundConda.Ready)?.Program;
 
-    private string? LookForConda()
-    {
-        var configured = LongPath.Configured(Environment.GetEnvironmentVariable("CONDA_EXE"));
-
-        return Environment.FindExecutable("conda")
-            ?? (configured is not null && LongPath.FileMayExistInDescribedDirectory(configured) ? configured : null)
-            ?? DefaultInstallations().FirstOrDefault(LongPath.FileMayExistInDescribedDirectory);
-    }
-
-    private IEnumerable<string> DefaultInstallations() =>
-        DefaultPrefixes().Select(prefix => Path.Combine(prefix, "Scripts", "conda.exe"));
-
-    /// <summary>Where the vendors' installers put conda for the current user and for all users.</summary>
-    private IEnumerable<string> DefaultPrefixes()
-    {
-        string[] products = ["anaconda3", "miniconda3", "miniforge3"];
-        string[] roots = [Environment.UserProfile, Environment.LocalAppData, _systemDirectories.ProgramData];
-
-        return roots.SelectMany(_ => products, (root, product) => Path.Combine(root, product));
-    }
+    private Task<FoundConda> LookForCondaAsync(CancellationToken ct) => _conda.Get(() => _discovery.FindAsync(ct));
 
     /// <summary>
     /// conda's answer, remembered across passes while its inputs are unchanged. The plan reads it too,

@@ -21,7 +21,7 @@ internal sealed class TrackedFileListing(IProcessRunner runner, SemaphoreSlim pl
     /// How many characters of pathspecs one invocation may carry.
     ///
     /// CreateProcess caps a command line at 32,767 characters, and overrunning it fails the launch
-    /// outright rather than truncating. The ~2,700 held back covers the fixed prefix — the flags,
+    /// outright rather than truncating. The ~2,700 held back covers the fixed prefix — the settings, the flags,
     /// <c>ls-files</c>, the <c>--</c> separator — and the quoted repository root, which is the only
     /// other part of the command line that varies in length.
     /// </summary>
@@ -59,8 +59,8 @@ internal sealed class TrackedFileListing(IProcessRunner runner, SemaphoreSlim pl
         var believed = index.Presence is PathPresence.Present
             ? Task.FromResult(true)
             : GitIndex.NothingWasEverAddedAsync(
-                arguments => InPlaceAsync(() => runner.RunAsync(git, $"{GitRun.In(root)} {arguments}", run, ct), ct));
-        var listings = Task.WhenAll(Batch(root, candidates).Select(batch => ListAsync(git, root, run, batch, ct)));
+                arguments => InPlaceAsync(() => GitRun.AskAsync(runner, git, $"{GitRun.In(root)} {arguments}", run, ct), ct));
+        var listings = Task.WhenAll(Batch(root, candidates).Select(batch => ListAsync(git, root, run.Setting("LC_ALL", "C"), batch, ct)));
 
         await Task.WhenAll(bound, believed, listings).ConfigureAwait(false);
 
@@ -101,15 +101,28 @@ internal sealed class TrackedFileListing(IProcessRunner runner, SemaphoreSlim pl
         // then taken as a path beginning ":(", matches nothing, and git answers "nothing
         // tracked" successfully for every candidate.
         var outcome = await InPlaceAsync(
-            () => runner.RunAsync(
+            () => GitRun.AskAsync(
+                runner,
                 git,
                 $"--no-literal-pathspecs {GitRun.In(root)} ls-files -z --{batch.Pathspecs}",
                 run,
                 ct),
             ct).ConfigureAwait(false);
 
-        return (batch, outcome.Succeeded ? HoldingTracked(outcome.StandardOutput, batch.ByPath) : null);
+        return (batch, outcome.Succeeded && !SaysItCouldNotRead(outcome) ? HoldingTracked(outcome.StandardOutput, batch.ByPath) : null);
     }
+
+    /// <summary>
+    /// Whether git listed what it could and said that it could not read the rest.
+    ///
+    /// <para>A sparse index names a folder outside the sparse checkout by its tree, and git reads the tree to
+    /// list what is below it. In a partial clone that does not have the tree, git 2.56 for Windows was observed
+    /// to write <c>error: Could not read</c>, list nothing for that folder and exit 0. Read in the C locale,
+    /// because git translates the word.</para>
+    /// </summary>
+    private static bool SaysItCouldNotRead(CommandOutcome outcome) =>
+        outcome.StandardError.StartsWith("error:", StringComparison.Ordinal)
+        || outcome.StandardError.Contains("\nerror:", StringComparison.Ordinal);
 
     private async Task<T> InPlaceAsync<T>(Func<Task<T>> ask, CancellationToken ct)
     {

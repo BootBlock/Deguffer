@@ -36,7 +36,7 @@ public sealed class BundleRuleTests
     /// <summary>Asked through the reader's own per-reading answers, so the entry-name check is the one it runs.</summary>
     private StandingVerdict Decide(UninstallRecord record, UninstallCommand command)
     {
-        var answers = new ReadingAnswers(_registry, _installer, _paths, _dependencies);
+        var answers = new ReadingAnswers(_registry, _installer, _paths, _dependencies, _ => null);
         var evidence = new StaleEvidence(
             answers, new InstalledPaths(answers, FixedSystemDirectories.Standard, new FakeVolumeInventory()), answers, answers.NonInstallerEntryNamed);
 

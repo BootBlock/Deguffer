@@ -50,15 +50,16 @@ public sealed class EspIdfArchiveProvider : CleanupProviderBase
         + "so the archives are left alone. Close the ESP-IDF Installation Manager, then scan again.";
 
     private const string DownloadsExploreReason =
-        "This is the folder ESP-IDF downloads its tool archives into. Only the archives inside it may be removed.";
+        "This is the folder ESP-IDF downloads its tool archives into. Only the archives that Deguffer knows are "
+        + "ESP-IDF's may be removed.";
 
     private const string ToolsExploreReason =
         "This is an ESP-IDF tools folder, with the tools every ESP-IDF version on this machine shares. Only "
-        + "the archives in its dist folder may be removed.";
+        + "the archives in its dist folder that Deguffer knows are ESP-IDF's may be removed.";
 
     private const string DeclinedExploreReason =
-        "ESP-IDF's tools are kept here. Deguffer does not treat this folder as ESP-IDF's own, so only "
-        + "the entries ESP-IDF writes in it are refused.";
+        "A setting or a record names this folder for ESP-IDF's tools. Deguffer cannot confirm that it is "
+        + "ESP-IDF's own. It refuses only the entries that have the names ESP-IDF uses.";
 
     private readonly ISystemDirectories _system;
     private readonly RunningProcessCheck _stillClosed;
@@ -135,7 +136,7 @@ public sealed class EspIdfArchiveProvider : CleanupProviderBase
     /// <summary>
     /// §5.2 for Explore. Each tools folder recognises only the way down to its <c>dist</c> and to any tools
     /// folder inside it, and each <c>dist</c> only the
-    /// archive files in it, or nothing while the Installation Manager runs. A declined folder refuses the
+    /// archives known to be ESP-IDF's, or nothing while the Installation Manager runs. A declined folder refuses the
     /// entries ESP-IDF writes in it.
     /// </summary>
     public override Task<IReadOnlyList<ToolRoot>> DiscoverToolRootsAsync(CancellationToken ct = default)
@@ -154,8 +155,8 @@ public sealed class EspIdfArchiveProvider : CleanupProviderBase
                 ToolsExploreReason)),
             .. layout.Folders.Select(folder => running
                 ? new ToolRoot(folder.Downloads, HeldReason, static _ => false)
-                : new ToolRoot(folder.Downloads, DownloadsExploreReason, static child =>
-                    child.Kind == ChildKind.File && EspIdfArchives.IsArchiveName(child.Name))),
+                : new ToolRoot(folder.Downloads, DownloadsExploreReason, child =>
+                    child.Kind == ChildKind.File && folder.Downloaded(child.Name))),
             .. layout.DeclinedFolders.Select(folder => ToolRoot.Sparing(folder, DeclinedExploreReason, EspIdfLayout.WrittenEntries)),
         ]);
     }

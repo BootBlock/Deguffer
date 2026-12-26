@@ -10,13 +10,15 @@ internal sealed class ReadingAnswers(
     IUninstallRegistry registry,
     IWindowsInstaller installer,
     IPathProbe probe,
-    IPackageDependencies dependencies) : IWindowsInstaller, IPathProbe, IPackageDependencies
+    IPackageDependencies dependencies,
+    Func<string, string?> findProgram) : IWindowsInstaller, IPathProbe, IPackageDependencies
 {
     private readonly Dictionary<Guid, InstallerProductState> _products = [];
     private readonly Dictionary<Guid, PathPresence> _entriesNamed = [];
     private readonly Dictionary<string, PathPresence> _files = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, PathPresence> _entries = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (PathPresence Presence, bool? IsLink)> _directories = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string?> _programs = new(StringComparer.OrdinalIgnoreCase);
     private InstallerPatches? _patches;
     private PackageDependencies? _dependencies;
 
@@ -37,6 +39,9 @@ internal sealed class ReadingAnswers(
         isLink = answer.IsLink;
         return answer.Presence;
     }
+
+    /// <summary>Where a program that a command names with no folder is, or null. See <see cref="BareProgramName"/>.</summary>
+    public string? FindProgram(string name) => Remembered(_programs, name, findProgram);
 
     /// <summary>See <see cref="StaleEvidence.NonInstallerEntryNamed"/>.</summary>
     public PathPresence NonInstallerEntryNamed(Guid code) => Remembered(_entriesNamed, code, AskEveryScope);

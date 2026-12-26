@@ -13,12 +13,12 @@ namespace Deguffer.App.Shell;
 /// <param name="Properties">Open a file's Windows properties.</param>
 /// <param name="Copy">Put text on the clipboard, which may wait a moment for another program to let go of it.</param>
 public sealed record ShellHandoff(
-    Func<string, string?> Reveal,
-    Func<string, string?> Properties,
+    Func<string, Task<string?>> Reveal,
+    Func<string, Task<string?>> Properties,
     Func<string, CancellationToken, Task<string?>> Copy)
 {
     public static ShellHandoff Windows { get; } = new(
-        path => ShellActions.Reveal(path, isDirectory: false),
-        ShellActions.Properties,
+        path => ShellActions.Default.RevealAsync(path, isDirectory: false),
+        ShellActions.Default.PropertiesAsync,
         ClipboardText.PutAsync);
 }

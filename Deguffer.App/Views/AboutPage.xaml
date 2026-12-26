@@ -165,21 +165,28 @@
                         <controls:FlowRow ColumnSpacing="{StaticResource RegionGap}" RowSpacing="{StaticResource ControlGap}">
                             <HyperlinkButton x:Name="ReportProblemLink"
                                              Content="Report a problem"
-                                             NavigateUri="https://github.com/BootBlock/Deguffer/issues/new/choose"
+                                             Tag="https://github.com/BootBlock/Deguffer/issues/new/choose"
+                                             Click="OnOpenLink"
                                              Padding="0" />
                             <HyperlinkButton x:Name="RepositoryLink"
                                              Content="GitHub repository"
-                                             NavigateUri="https://github.com/BootBlock/Deguffer"
+                                             Tag="https://github.com/BootBlock/Deguffer"
+                                             Click="OnOpenLink"
                                              Padding="0" />
                             <HyperlinkButton x:Name="AuthorSiteLink"
                                              Content="bootblock.co.uk"
-                                             NavigateUri="https://bootblock.co.uk"
+                                             Tag="https://bootblock.co.uk"
+                                             Click="OnOpenLink"
                                              Padding="0" />
                             <HyperlinkButton x:Name="AuthorProfileLink"
                                              Content="BootBlock on GitHub"
-                                             NavigateUri="https://github.com/BootBlock?tab=repositories"
+                                             Tag="https://github.com/BootBlock?tab=repositories"
+                                             Click="OnOpenLink"
                                              Padding="0" />
                         </controls:FlowRow>
+                        <InfoBar x:Name="LinkFault"
+                                 Severity="Error"
+                                 Title="The link did not open" />
                     </StackPanel>
                 </Border>
 

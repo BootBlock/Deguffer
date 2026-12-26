@@ -239,6 +239,26 @@ public sealed class PlanExecutorTests : IDisposable
         Assert.True(File.Exists(archive));
     }
 
+    /// <summary>A command has administrator rights only where its step says that the work needs them.</summary>
+    [Theory]
+    [InlineData(false, ToolRights.Ordinary)]
+    [InlineData(true, ToolRights.Administrator)]
+    public async Task ACommandHasOnlyTheRightsItsStepNeeds(bool requiresElevation, ToolRights rights)
+    {
+        var command = new RunCommandStep(@"C:\Windows\System32\tool.exe", "clean", "Clear a cache")
+        {
+            WhenCancelled = CancelledCommand.Ended,
+            Estimated = ScanSize.Zero,
+            RequiresElevation = requiresElevation,
+        };
+
+        var runner = new FakeProcessRunner().Responding(command.FileName, command.Arguments, string.Empty);
+        var executor = new PlanExecutor(runner, ParallelEnumerationScanner.Default, RefusalLog);
+        await executor.ExecuteAsync(PlanDeleting(command), runReach: null, residue: null, activity: null, progress: null, underway: null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(rights, Assert.Single(runner.Invocations).Run.Rights);
+    }
+
     /// <summary>
     /// A tool's own command may follow a link inside what it clears: pip's purge walks into a junction
     /// and deletes the files on the far side. So a command is not run over a tree that holds a link,
@@ -312,25 +332,29 @@ public sealed class PlanExecutorTests : IDisposable
 
     /// <summary>
     /// A command that is to start without some variables is asked of the runner without them, so git's
-    /// prune reads the repository it was sent to rather than one an inherited <c>GIT_DIR</c> names.
+    /// prune reads the repository it was sent to rather than one an inherited <c>GIT_DIR</c> names. The
+    /// variables a step sets are asked for in the same way.
     /// </summary>
     [Fact]
-    public async Task RunsACommandWithoutTheVariablesItsStepUnsets()
+    public async Task RunsACommandWithoutTheVariablesItsStepUnsetsAndWithThoseItSets()
     {
         var unset = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "GIT_DIR", "GIT_INDEX_FILE" };
         var command = new RunCommandStep("git.exe", "lfs prune", "Prune")
         {
             WhenCancelled = CancelledCommand.Ended,
+            Preamble = "-c core.pager=",
             Unset = unset,
+            Set = new Dictionary<string, string> { ["GIT_NO_LAZY_FETCH"] = "1" },
         };
 
-        var runner = new FakeProcessRunner().Responding(command.FileName, command.Arguments, string.Empty);
+        var runner = new FakeProcessRunner().Responding(command.FileName, "-c core.pager= lfs prune", string.Empty);
         var executor = new PlanExecutor(runner, ParallelEnumerationScanner.Default, RefusalLog);
         await executor.ExecuteAsync(PlanDeleting(command), runReach: null, residue: null, activity: null, progress: null, underway: null, TestContext.Current.CancellationToken);
 
         var run = Assert.Single(runner.Invocations).Run;
 
         Assert.True(run.Unset.SetEquals(unset), $"The command was run without: {string.Join(", ", run.Unset)}.");
+        Assert.Equal(new Dictionary<string, string> { ["GIT_NO_LAZY_FETCH"] = "1" }, run.Set);
         Assert.Equal(CancelledCommand.Ended, run.WhenCancelled);
     }
 

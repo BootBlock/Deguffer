@@ -16,7 +16,11 @@ namespace Deguffer.Core.Execution;
 /// names that day. A file saved into the cache, a version installed, a build started or a setting
 /// edited after the preview gives the same arguments something new to remove.</para>
 ///
-/// <para>Either way §5.6 could not notice, because what the plan never listed is not something it
+/// <para><b>And for a tool that may itself have been replaced.</b> A conda found in a folder every account
+/// shares is started only while no other account can change it (§5.1), and an installation removed after
+/// the preview leaves its name free for one to take.</para>
+///
+/// <para>In each case §5.6 could not notice, because what the plan never listed is not something it
 /// protects. The check is implemented by the provider that knows how its tool resolves what it
 /// removes, so the run holds no knowledge of any tool, for the reason <see cref="IUseCheck"/>
 /// gives.</para>
@@ -27,7 +31,7 @@ public interface ICommandTargetCheck
     /// Why <paramref name="step"/> must not run now, as a lower-case clause with no full stop that
     /// completes "Not run: …", or null where its arguments still reach only what the plan meant: the
     /// item <see cref="RunCommandStep.Removes"/> names, or what the plan listed where the command was
-    /// sent. Asked of the machine at the moment of the call, and more than once for one run: before
+    /// sent, and the program is still one that may be started. Asked of the machine at the moment of the call, and more than once for one run: before
     /// the run's look on the disk, and again immediately before the command, because the look can
     /// take minutes.
     /// </summary>

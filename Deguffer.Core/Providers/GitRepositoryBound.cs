@@ -45,8 +45,8 @@ internal static class GitRepositoryBound
         ToolRun run,
         CancellationToken ct)
     {
-        var place = await runner
-            .RunAsync(git, $"{GitRun.In(root)} rev-parse --is-inside-work-tree --show-prefix --git-dir", run, ct)
+        var place = await GitRun
+            .AskAsync(runner, git, $"{GitRun.In(root)} rev-parse --is-inside-work-tree --show-prefix --git-dir", run, ct)
             .ConfigureAwait(false);
 
         // The way down from the top is the second line, empty at the top. It is empty outside a work tree
@@ -55,6 +55,35 @@ internal static class GitRepositoryBound
         return place.Succeeded
             && place.StandardOutput.ReplaceLineEndings("\n").Split('\n') is ["true", "", { Length: > 0 } read, ""]
             && LeadToOnePlace(own, Path.Combine(root, read));
+    }
+
+    /// <summary>
+    /// Why git, started at <paramref name="folder"/> and left to find the repository, does not read the one
+    /// that keeps its files in <paramref name="own"/>, or null where it does. A sentence for the plan.
+    ///
+    /// <para>Asked before a repository is named with <c>--git-dir</c>, because git then reads one another
+    /// account owns without the refusal it gives here, and what the user allowed with
+    /// <c>safe.directory</c> decides only here.</para>
+    /// </summary>
+    public static async Task<string?> WhyNotReadAsync(
+        IProcessRunner runner,
+        string git,
+        string folder,
+        string own,
+        CancellationToken ct)
+    {
+        var outcome = await GitRun
+            .AskAsync(runner, git, $"{GitRun.In(folder)} rev-parse --git-dir", QueryAt(folder), ct)
+            .ConfigureAwait(false);
+
+        if (!outcome.Succeeded)
+        {
+            return $"Git would not read the repository in {own}, so nothing was asked of it. It said: {outcome.Message}";
+        }
+
+        return outcome.LastLine is { } read && LeadToOnePlace(own, Path.Combine(folder, read))
+            ? null
+            : $"Git does not read the repository in {own} when it looks for one there, so nothing was asked of it.";
     }
 
     /// <summary>

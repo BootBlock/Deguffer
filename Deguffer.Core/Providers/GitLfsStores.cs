@@ -65,7 +65,7 @@ internal sealed record GitLfsSurvey(
 ///
 /// <para>A linked worktree, whose <c>.git</c> is a file, shares its repository's git directory and so
 /// its store, which is found in the repository and pruned once there. Prune keeps what every
-/// worktree has checked out.</para>
+/// worktree's last commit uses, and <see cref="GitLfsStagedFiles"/> finds what each has staged.</para>
 /// </summary>
 internal static class GitLfsStores
 {

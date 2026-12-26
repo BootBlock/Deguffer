@@ -19,7 +19,7 @@ public sealed class UninstallCommandTests
     {
         _asked.Add(path);
         return _files.GetValueOrDefault(path, PathPresence.Absent);
-    });
+    }, name => $@"C:\Found\{name}");
 
     [Fact]
     public void NoCommandIsMissing()
@@ -100,11 +100,12 @@ public sealed class UninstallCommandTests
     [InlineData("winget uninstall --product-code x", "winget")]
     [InlineData("rundll32.exe dfshim.dll,ShArpMaintain app", "rundll32.exe")]
     [InlineData("MsiExec.exe /X", "MsiExec.exe")]
-    public void ABareNameIsANamedCommandThatIsNeverProbed(string text, string name)
+    public void ABareNameIsANamedCommandThatIsFoundAndNeverProbedAsWritten(string text, string name)
     {
         var command = Assert.IsType<NamedCommand>(Parse(text));
 
         Assert.Equal(name, command.Name);
+        Assert.Equal($@"C:\Found\{name}", command.Program);
         Assert.Empty(_asked);
     }
 

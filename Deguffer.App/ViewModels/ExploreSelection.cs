@@ -286,19 +286,19 @@ public sealed partial class ExploreSelection : ObservableObject
     private Task DeletePermanentlyAsync(CancellationToken ct) => RemoveAsync(ExploreRemovalMode.Permanent, ct);
 
     [RelayCommand(CanExecute = nameof(CanActOnOne))]
-    private void Open() => Announce(ShellActions.Open(_tree!.PathOf(_nodes[0])));
+    private async Task OpenAsync() => Announce(await ShellActions.Default.OpenAsync(_tree!.PathOf(_nodes[0])));
 
     [RelayCommand(CanExecute = nameof(CanActOnOne))]
-    private void Reveal()
+    private async Task RevealAsync()
     {
         if (_tree is { } tree && _nodes is [var node])
         {
-            Announce(ShellActions.Reveal(tree.PathOf(node), tree.IsDirectory(node)));
+            Announce(await ShellActions.Default.RevealAsync(tree.PathOf(node), tree.IsDirectory(node)));
         }
     }
 
     [RelayCommand(CanExecute = nameof(CanActOnOne))]
-    private void Properties() => Announce(ShellActions.Properties(_tree!.PathOf(_nodes[0])));
+    private async Task PropertiesAsync() => Announce(await ShellActions.Default.PropertiesAsync(_tree!.PathOf(_nodes[0])));
 
     private async Task RemoveAsync(ExploreRemovalMode mode, CancellationToken ct)
     {

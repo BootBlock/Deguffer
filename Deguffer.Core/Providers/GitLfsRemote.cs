@@ -15,15 +15,27 @@ internal sealed record GitLfsPrune(GitLfsCheckout Checkout, string Remote)
     /// makes it list them all (<see cref="GitLfsPruneReport"/>). A dry run never asks the remote, and
     /// removes nothing from the store.
     /// </summary>
-    public string DryRunArguments => Checkout.Arguments($"{RemoteArgument} -c lfs.forceprogress=true lfs prune --dry-run --verbose");
+    public string DryRunArguments => $"{Checkout.SubmoduleSettings} {Checkout.Arguments($"{RemoteArgument} -c lfs.forceprogress=true lfs prune --dry-run --verbose")}".TrimStart();
 
     /// <summary>
-    /// The clean. <c>--verify-remote</c> asks the remote's server for every object before any is
-    /// removed, and prune removes none if one is missing there or the server does not answer. Signing
+    /// The clean. <c>--verify-remote</c>, with <see cref="VerifyEveryObject"/>, asks the remote's server for every
+    /// object before any is removed, and prune removes none if one is missing there or the server does not answer. Signing
     /// in is never asked for: Git Credential Manager would open a window in the middle of a clean, so it
     /// is told not to, and a server that needs it leaves the store as it was.
     /// </summary>
     public string PruneArguments => Checkout.Arguments($"{RemoteArgument} -c credential.interactive=never lfs prune --verify-remote");
+
+    /// <summary>What the clean gives git before <see cref="PruneArguments"/>.</summary>
+    public string PrunePreamble => $"{GitRun.Settings} {VerifyEveryObject} {Checkout.SubmoduleSettings}".TrimEnd();
+
+    /// <summary>
+    /// Without this, prune asks the remote about an object that no commit it can reach names, and then removes it whatever
+    /// the answer was (<c>pruneGetVerifiedPrunableObjects</c>, git-lfs 3.8.1). A commit that was amended before it was pushed
+    /// leaves such an object, and so do the changes a rebase or a merge has put aside until it ends. It is a setting
+    /// rather than <c>--verify-unreachable</c> so that it is no part of what the user's choice is remembered by
+    /// (<see cref="Execution.RunCommandStep.Preamble"/>).
+    /// </summary>
+    private const string VerifyEveryObject = "-c lfs.pruneverifyunreachablealways=true";
 
     private string RemoteArgument => $"-c {GitLfsCheckout.Quoted("lfs.pruneremotetocheck=" + Remote)}";
 }
@@ -40,8 +52,8 @@ internal sealed record GitLfsPruneReading(GitLfsPrune? Prune, string WhyNot, boo
 /// <para><b>The Tier 2 claim rests on the check, and Git LFS skips it for a folder.</b> An object
 /// prune removes is a download again only if the remote still has it. Prune decides what was pushed
 /// from the local remote-tracking refs, and an object only the reflog names, as a commit amended
-/// before it was pushed leaves, is not kept. <c>--verify-remote</c> is what stops prune removing
-/// such an object, and for an endpoint that is a <c>file</c> URL Git LFS trusts its standalone
+/// before it was pushed leaves, is not kept. The check of every object (<see cref="GitLfsPrune"/>) is what
+/// stops prune removing such an object, and for an endpoint that is a <c>file</c> URL Git LFS trusts its standalone
 /// transfer agent instead of asking (<c>tq/transfer_queue.go</c>, git-lfs 3.8.1, observed against a
 /// folder remote with an object deleted from it). So a store is offered only where the remote prune
 /// checks has an endpoint that is a server, and where that remote is one the repository has: with no
@@ -74,7 +86,7 @@ internal static class GitLfsRemote
         CancellationToken ct)
     {
         var repository = GitLfsPlanNotes.Describe(checkout);
-        var outcome = await runner.RunAsync(git, checkout.EnvironmentArguments, GitRun.Query, ct).ConfigureAwait(false);
+        var outcome = await GitRun.AskAsync(runner, git, checkout.EnvironmentArguments, GitRun.Query, ct).ConfigureAwait(false);
 
         if (!outcome.Succeeded)
         {
@@ -94,6 +106,13 @@ internal static class GitLfsRemote
             return Declined(
                 $"{repository} has no remote called '{remote}', which is the one Git LFS would ask whether it still "
                 + "has each file, so removing one could lose the only copy. Nothing is offered for it.");
+        }
+
+        if (!GitLfsCheckout.CanBeQuoted(remote))
+        {
+            return Declined(
+                $"The remote Git LFS checks for {repository} is called '{remote}', which Deguffer cannot give to Git safely, so "
+                + "nothing is offered for it. Rename the remote, and then scan again.");
         }
 
         // A remote other than the default is listed by name, and the default is the one listed without.

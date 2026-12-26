@@ -39,7 +39,7 @@ public sealed class StaleRuleTests
     {
         _installer.With(Product, InstallerProductState.Unknown);
 
-        var verdict = Decide(Record(ProductKey, ("WindowsInstaller", 1)), new NamedCommand("MsiExec.exe /I", "MsiExec.exe", "/I"));
+        var verdict = Decide(Record(ProductKey, ("WindowsInstaller", 1)), new NamedCommand("MsiExec.exe /I", "MsiExec.exe", "/I", Program: null));
 
         Assert.Equal(EntryStanding.Stale, verdict.Standing);
         Assert.Contains("Windows Installer does not know this product", verdict.Reason, StringComparison.Ordinal);
@@ -164,7 +164,7 @@ public sealed class StaleRuleTests
     {
         Assert.Equal(EntryStanding.Unproven, Decide(Record("Tool"), MissingCommand.Instance).Standing);
         Assert.Equal(EntryStanding.Unproven, Decide(Record("Tool"), new UnparsedCommand("x")).Standing);
-        Assert.Equal(EntryStanding.Unproven, Decide(Record("Tool"), new NamedCommand("winget x", "winget", "x")).Standing);
+        Assert.Equal(EntryStanding.Unproven, Decide(Record("Tool"), new NamedCommand("winget x", "winget", "x", Program: null)).Standing);
     }
 
     [Fact]

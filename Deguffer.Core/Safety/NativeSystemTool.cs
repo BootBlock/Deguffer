@@ -16,4 +16,12 @@ public static class NativeSystemTool
         system.WindowsDirectory,
         Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess ? "Sysnative" : "System32",
         relativePath);
+
+    /// <summary>
+    /// Windows' system folder as the folder a program starts in. Always by its own name: the one a 32-bit
+    /// process reaches it by does not exist for the 64-bit program it starts, which would then start
+    /// somewhere else.
+    /// </summary>
+    /// <param name="system">Where Windows is.</param>
+    public static string StartFolder(ISystemDirectories system) => Path.Combine(system.WindowsDirectory, "System32");
 }

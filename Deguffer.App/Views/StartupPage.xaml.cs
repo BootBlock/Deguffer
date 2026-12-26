@@ -8,8 +8,8 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
-using Windows.Foundation;
 using Windows.System;
+using Windows.Foundation;
 
 namespace Deguffer.App.Views;
 
@@ -43,7 +43,7 @@ public sealed partial class StartupPage : Page
             entry => switcher.Switch(entry, ElevatedRelaunch.IsElevated),
             ElevatedRelaunch.IsElevated,
             ElevatedRelaunch.TryRelaunch,
-            async () => await Launcher.LaunchUriAsync(SettingsStartup),
+            async () => await ShellActions.Default.OpenAsync(SettingsStartup) is null,
             App.Running,
             App.Work,
             StartupFolderReader.Current.FolderOf,

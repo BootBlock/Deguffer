@@ -240,6 +240,13 @@ internal static class CodeRuleBook
             "Ask WMI through WbemConnection, a Win32 call or WindowsPrincipal in process. Only a vendor's own clear command may start PowerShell (§5.1).",
             "runner.RunAsync(\"powershell.exe\", arguments, ct)"),
         new(
+            "opens-through-the-shell-starter",
+            Pattern(@"\bLauncher\s*\.\s*Launch\w*\s*\("),
+            SourceView.Code,
+            Product,
+            "Open it through IShellStarter. Windows' launcher gives what it opens the rights Deguffer has.",
+            "await Launcher.LaunchUriAsync(address);"),
+        new(
             "no-network-client",
             Pattern(
                 @"\b(?:System\s*\.\s*Net|Windows\s*\.\s*(?:Networking|Web))\b|\b(?:HttpClient|HttpWebRequest|WebRequest|WebClient|TcpClient|UdpClient|ClientWebSocket)\b"

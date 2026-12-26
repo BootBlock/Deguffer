@@ -44,20 +44,40 @@ internal static class GitLfsPlanNotes
 
     public static PlanNote NotInstalled(int stores, string said) => new(
         PlanNoteSeverity.Warning,
-        Counted.Form(
-            stores,
-            "A repository in your source folders keeps files for Git LFS, ",
-            $"{stores:N0} repositories in your source folders keep files for Git LFS, ")
+        Keeping(stores)
         + $"but Git LFS did not answer, so it may not be installed, and nothing is offered. It said: {said}");
 
-    public static PlanNote DryRunFailed(GitLfsCheckout checkout, string said) => new(
+    public static PlanNote TooOld(int stores, string said) => new(
         PlanNoteSeverity.Warning,
-        $"Git LFS could not say which old files it would remove from {Describe(checkout)}, so none is offered. It said: {said}");
+        Keeping(stores)
+        + $"but Deguffer uses only Git LFS {GitLfsVersion.Oldest} or later, so nothing is offered. Earlier versions can run a program "
+        + $"that a repository names. Update Git LFS, and then scan again. The installed version is: {said}");
 
-    public static PlanNote Unread(GitLfsCheckout checkout) => new(
-        PlanNoteSeverity.Warning,
+    private static string Keeping(int stores) => Counted.Form(
+        stores,
+        "A repository in your source folders keeps files for Git LFS, ",
+        $"{stores:N0} repositories in your source folders keep files for Git LFS, ");
+
+    public static string DryRunFailed(GitLfsCheckout checkout, string said) =>
+        $"Git LFS could not say which old files it would remove from {Describe(checkout)}, so none is offered. It said: {said}";
+
+    public static string Unread(GitLfsCheckout checkout) =>
         $"Git LFS did not list every old file it would remove from {Describe(checkout)}, so none is offered. "
-        + "Measuring the store instead would count the files your checkout uses.");
+        + "Measuring the store instead would count the files your checkout uses.";
+
+    /// <param name="worktree">The linked worktree the file is staged in, by git's name for it, or null for the checkout itself.</param>
+    public static string WouldRemoveStaged(GitLfsCheckout checkout, string? worktree) =>
+        $"{Place(checkout, worktree)} has a file that is staged and not "
+        + "committed. Git LFS would remove its stored copy of that file, which can be the only one, so nothing is offered. Commit "
+        + "the file, and then scan again.";
+
+    /// <param name="worktree">The linked worktree with the conflict, by git's name for it, or null for the checkout itself.</param>
+    public static string InConflict(GitLfsCheckout checkout, string? worktree) =>
+        $"{Place(checkout, worktree)} has a file in conflict. Git LFS does not see the versions of that file, and could remove the "
+        + "only stored copy of one, so nothing is offered. Resolve the conflict, and then scan again.";
+
+    private static string Place(GitLfsCheckout checkout, string? worktree) =>
+        $"{(worktree is null ? "The checkout" : $"The worktree '{worktree}'")} of {Describe(checkout)}";
 
     /// <summary>The repository as the user knows it: the folder it is checked out in, and the submodule it is.</summary>
     public static string Describe(GitLfsCheckout checkout)

@@ -110,7 +110,7 @@ public sealed partial class AboutPage : Page
             return;
         }
 
-        var fault = OpenFile(log.FilePath, CrashLogFault);
+        var fault = await OpenFileAsync(log.FilePath, CrashLogFault);
         SayBeside(OpenCrashLogButton, fault ? string.Empty : AboutStatements.CrashLogOpened, "OpenCrashLog");
     }
 
@@ -129,20 +129,33 @@ public sealed partial class AboutPage : Page
         }
     }
 
-    private void OnOpenNotices(object sender, RoutedEventArgs e) => OpenLicenceFile(ThirdPartyNotices.NoticesPath);
+    /// <summary>
+    /// Opens a link's page through the shell rather than through the link's own address, which Windows
+    /// opens with the rights Deguffer has.
+    /// </summary>
+    private async void OnOpenLink(object sender, RoutedEventArgs e)
+    {
+        var address = (string)((HyperlinkButton)sender).Tag;
+        var fault = await ShellActions.Default.OpenAsync(new Uri(address));
 
-    private void OnOpenLicence(object sender, RoutedEventArgs e) => OpenLicenceFile(ThirdPartyNotices.LicencePath);
+        LinkFault.Message = fault is null ? string.Empty : $"{fault} The address is {address}.";
+        LinkFault.Show(fault is not null);
+    }
 
-    private void OpenLicenceFile(string path) =>
-        OpenFile(path, LicenceFault, " If it is missing, extract the Deguffer zip again.");
+    private async void OnOpenNotices(object sender, RoutedEventArgs e) => await OpenLicenceFileAsync(ThirdPartyNotices.NoticesPath);
+
+    private async void OnOpenLicence(object sender, RoutedEventArgs e) => await OpenLicenceFileAsync(ThirdPartyNotices.LicencePath);
+
+    private Task OpenLicenceFileAsync(string path) =>
+        OpenFileAsync(path, LicenceFault, " If it is missing, extract the Deguffer zip again.");
 
     /// <summary>
     /// Opens the file in the reader's own program, and says why in <paramref name="notice"/> where
     /// Windows did not. True where it did not open.
     /// </summary>
-    private static bool OpenFile(string path, InfoBar notice, string advice = "")
+    private static async Task<bool> OpenFileAsync(string path, InfoBar notice, string advice = "")
     {
-        var fault = ShellActions.Open(path);
+        var fault = await ShellActions.Default.OpenAsync(path);
 
         notice.Message = fault is null ? string.Empty : $"{fault} The file is {path}.{advice}";
         notice.Show(fault is not null);

@@ -1,5 +1,6 @@
 using Deguffer.Core.Execution;
 using Deguffer.Core.Safety;
+using Deguffer.Core.Text;
 
 namespace Deguffer.Core.Providers;
 
@@ -13,7 +14,9 @@ namespace Deguffer.Core.Providers;
 /// <c>.tar.gz</c>, <c>.tgz</c>, <c>.tar.xz</c> and <c>.tar.bz2</c>. It writes a download to the same name
 /// with <c>.tmp</c> added and renames it into place, so a <c>.tmp</c> of one of those names is a download
 /// that did not finish. The Installation Manager saves under the URL's file name too. A folder, a link
-/// and a file of any other name in <c>dist</c> are Tier 4.</para>
+/// and a file of any other name in <c>dist</c> are Tier 4. So is an archive in a folder known only because
+/// something names it, where no tool unpacked there agrees with its name
+/// (<see cref="EspIdfUnpackedTools"/>).</para>
 ///
 /// <para><b>Everything beside <c>dist</c> survives.</b> The tools folder is listed once, and each entry
 /// other than <c>dist</c> is named as a survivor: <c>tools</c>, which every ESP-IDF version on the
@@ -22,10 +25,14 @@ namespace Deguffer.Core.Providers;
 /// </summary>
 /// <param name="Scan">Each tools folder and its <c>dist</c>, checked for a link and a refusal on the way down.</param>
 /// <param name="Reached">Each <c>dist</c> that was listed, with the archives in it.</param>
-/// <param name="Kept">Every entry in and beside each <c>dist</c> that is not an archive, with why it survives.</param>
-/// <param name="Listed">What the user is told about a link in <c>dist</c>, or a <c>dist</c> that would not be listed.</param>
+/// <param name="Kept">Every entry in and beside each <c>dist</c> that is not offered, with why it survives.</param>
+/// <param name="Listed">
+/// What the user is told about a link in <c>dist</c>, archives no unpacked tool agrees with, or a <c>dist</c> that
+/// would not be listed.
+/// </param>
 /// <param name="Unlisted">Whether a <c>dist</c> was described and would not be listed.</param>
 /// <param name="DeclinedLinks">Whether a link in a <c>dist</c> was left alone.</param>
+/// <param name="Unmatched">Whether an archive was left alone because no unpacked tool agrees with its name.</param>
 /// <param name="Archives">Every archive in <paramref name="Reached"/>, in one list.</param>
 internal sealed record EspIdfArchives(
     DeclaredLocationScan Scan,
@@ -34,6 +41,7 @@ internal sealed record EspIdfArchives(
     IReadOnlyList<PlanNote> Listed,
     bool Unlisted,
     bool DeclinedLinks,
+    bool Unmatched,
     IReadOnlyList<DeletionTarget> Archives)
 {
     private const string PartialExtension = ".tmp";
@@ -51,6 +59,9 @@ internal sealed record EspIdfArchives(
 
     private const string UnrecognisedDownload =
         "Not a tool archive ESP-IDF downloads, so it is left alone.";
+
+    private const string UnmatchedArchive =
+        "Its name does not agree with a tool that ESP-IDF unpacked here, so it may not be ESP-IDF's and is left alone.";
 
     private const string UnrecognisedEntry =
         "Not one of ESP-IDF's downloaded archives, so it is left alone.";
@@ -86,8 +97,11 @@ internal sealed record EspIdfArchives(
     /// <summary>What the user is told: the scan's own notes, and any folder that would not be listed.</summary>
     public IEnumerable<PlanNote> Notes => Scan.Notes.Concat(Listed);
 
-    /// <summary>A folder declined as a link, an entry in <c>dist</c> declined as one, or a folder Windows would not describe or list.</summary>
-    public bool LeftSomethingOut => Scan.Declined.Count > 0 || DeclinedLinks || Unreadable;
+    /// <summary>
+    /// A folder declined as a link, an entry in <c>dist</c> declined as one, an archive no unpacked tool agrees
+    /// with, or a folder Windows would not describe or list.
+    /// </summary>
+    public bool LeftSomethingOut => Scan.Declined.Count > 0 || DeclinedLinks || Unmatched || Unreadable;
 
     public bool Unreadable => Scan.CouldNotBeReached || Unlisted;
 
@@ -112,6 +126,7 @@ internal sealed record EspIdfArchives(
         var listed = new List<PlanNote>();
         var unlisted = false;
         var linked = false;
+        var unmatched = false;
 
         foreach (var folder in folders.Where(folder => targeted.Contains(folder.Downloads)))
         {
@@ -124,7 +139,7 @@ internal sealed record EspIdfArchives(
                 continue;
             }
 
-            reached.Add((folder.Downloads, Classify(folder.Downloads, downloads, kept, listed, ref linked, ct)));
+            reached.Add((folder.Downloads, Classify(folder, downloads, kept, listed, ref linked, ref unmatched, ct)));
 
             // The tools folder itself is already a survivor. A listing that fails leaves the entries
             // beside dist unasserted, so the plan says so.
@@ -150,19 +165,21 @@ internal sealed record EspIdfArchives(
         // One tools folder can be another's dist, where IDF_TOOLS_PATH or the record names it. Its
         // entries are then that dist's, and an archive the other folder offers is not a survivor.
         return new EspIdfArchives(
-            scan, reached, [.. kept.Where(entry => !removed.Contains(entry.Path))], listed, unlisted, linked, archives);
+            scan, reached, [.. kept.Where(entry => !removed.Contains(entry.Path))], listed, unlisted, linked, unmatched, archives);
     }
 
     private static IReadOnlyList<DeletionTarget> Classify(
-        string downloads,
+        EspIdfToolsFolder folder,
         IReadOnlyList<FileSystemInfo> entries,
         List<(string Path, string Reason)> kept,
         List<PlanNote> notes,
         ref bool linked,
+        ref bool unmatched,
         CancellationToken ct)
     {
-        var heading = LongPath.Display(downloads);
+        var heading = LongPath.Display(folder.Downloads);
         var archives = new List<DeletionTarget>();
+        var left = 0;
 
         foreach (var entry in entries)
         {
@@ -178,7 +195,7 @@ internal sealed record EspIdfArchives(
                     PlanNoteSeverity.Information,
                     $"Leaving '{path}' alone: it is a link to somewhere else, and Deguffer does not look through a link."));
             }
-            else if (entry is FileInfo && IsArchiveName(entry.Name))
+            else if (entry is FileInfo && folder.Downloaded(entry.Name))
             {
                 archives.Add(new DeletionTarget(
                     path,
@@ -187,10 +204,24 @@ internal sealed record EspIdfArchives(
                     Kind: TargetKind.File,
                     Group: heading));
             }
+            else if (entry is FileInfo && IsArchiveName(entry.Name))
+            {
+                left++;
+                kept.Add((path, UnmatchedArchive));
+            }
             else
             {
                 kept.Add((path, UnrecognisedDownload));
             }
+        }
+
+        if (left > 0)
+        {
+            unmatched = true;
+            notes.Add(new PlanNote(
+                PlanNoteSeverity.Information,
+                $"Leaving {Counted.Of(left, "archive", "archives")} in '{heading}' alone: no tool that ESP-IDF "
+                + $"unpacked there agrees with {Counted.Form(left, "its name", "their names")}."));
         }
 
         return archives;

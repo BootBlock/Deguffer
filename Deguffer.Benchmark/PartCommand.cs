@@ -8,7 +8,8 @@ namespace Deguffer.Benchmark;
 /// what a cold result means.
 ///
 /// <para>Deguffer never empties a memory list itself (§2), so the command is the person's own tool,
-/// run through <c>cmd.exe</c> as they would type it, in the folder they ran the benchmark from. It is
+/// run through <c>cmd.exe</c> as they would type it, in the folder they ran the benchmark from and
+/// with the rights of their prompt, which emptying that cache needs. It is
 /// started through <see cref="IProcessRunner"/>, so <c>cmd.exe</c> is found by its full path,
 /// cancelling the run ends the command and whatever it started, and a command that fails stops the
 /// run: a part is never reported as having followed a command that did not do its work.</para>
@@ -31,7 +32,7 @@ internal sealed class PartCommand
 
     /// <summary><paramref name="command"/> on this machine, run from the current folder.</summary>
     public static PartCommand For(string command) => new(
-        new ProcessRunner(Environment.CurrentDirectory),
+        new ProcessRunner(Environment.CurrentDirectory, () => ToolJob.Lifetime, OrdinaryRights.SameAsThisProcess),
         NativeSystemTool.In(SystemDirectories.Current, "cmd.exe"),
         command);
 

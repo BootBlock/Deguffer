@@ -83,12 +83,22 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
             Write(Path.Combine(tools, "dist", "notes.txt")),
             Write(Path.Combine(tools, "dist", "toolchain.tar")),
             Write(Path.Combine(tools, "tools", "xtensa-esp-elf", "esp-14.2.0_20241119", "bin", "xtensa-esp32-elf-gcc.exe")),
+            Unpacked(Path.Combine(tools, "tools"), "openocd-esp32", "v0.12.0-esp32-20241016"),
+            Unpacked(Path.Combine(tools, "tools"), "qemu-xtensa", "esp_develop_9.0.0_20240606"),
+            Unpacked(Path.Combine(tools, "tools"), "cmake", "3.30.2"),
+            Unpacked(Path.Combine(tools, "tools"), "ninja", "1.12.1"),
+            Unpacked(Path.Combine(tools, "tools"), "dfu-util", "0.11"),
+            Unpacked(Path.Combine(tools, "tools"), "esp-rom-elfs", "20240305"),
             Write(Path.Combine(tools, "python_env", "idf5.4_py3.11_env", "Scripts", "python.exe")),
             Write(Path.Combine(tools, "idf-env.json"), 512),
             Write(Path.Combine(tools, "espidf.constraints.v5.4.txt"), 512),
             Write(Path.Combine(tools, "frameworks", "esp-idf-v5.4", "README.md")),
             Write(Path.Combine(tools, "v5.3", "esp-idf", "README.md")),
         ]);
+
+    /// <summary>One version of a tool as both installers unpack it: a folder per tool, then one per version.</summary>
+    private static string Unpacked(string toolFolder, string tool, string version) =>
+        Write(Path.Combine(toolFolder, tool, version, "tool.exe"));
 
     private void WriteRecord(params string[] toolsFolders) =>
         Write(Record, JsonSerializer.Serialize(new
@@ -254,6 +264,9 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
     public async Task DeclinesAVariableNamingTheProfileAndReachesNothingInIt()
     {
         var mine = Write(Path.Combine(_environment.UserProfile, "dist", Toolchain));
+
+        // The evidence a named folder needs, so that only where the folder is can decline it.
+        Unpacked(Path.Combine(_environment.UserProfile, "tools"), "xtensa-esp-elf", "esp-14.2.0_20241119");
         _environment.WithEnvironmentVariable(EspIdfLayout.ToolsPathVariable, _environment.UserProfile);
 
         var provider = CreateProvider();
@@ -263,6 +276,7 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains(EspIdfLayout.ToolsPathVariable, StringComparison.Ordinal));
+        Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("found no tool", StringComparison.Ordinal));
 
         var policy = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
@@ -283,6 +297,7 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
     {
         var managed = Write(Path.Combine(ManagerDist, Toolchain));
         var recorded = Write(Path.Combine(ManagerTools, "dist", Debugger));
+        Unpacked(Path.Combine(ManagerTools, "tools"), "openocd-esp32", "v0.12.0-esp32-20241016");
         var installed = Write(Path.Combine(ManagerTools, "xtensa-esp-elf", "esp-14.2.0_20241119", "bin", "xtensa-esp32-elf-gcc.exe"));
         WriteRecord(ManagerTools);
 
@@ -317,6 +332,7 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         var other = Path.Combine(_temp.Path, "drive-d", "Espressif");
         var beside = Write(Path.Combine(other, "dist", Toolchain));
         var inside = Write(Path.Combine(other, "tools", "dist", Debugger));
+        Unpacked(Path.Combine(other, "tools", "tools"), "openocd-esp32", "v0.12.0-esp32-20241016");
         var installed = Write(Path.Combine(other, "tools", "xtensa-esp-elf", "esp-14.2.0_20241119", "bin", "xtensa-esp32-elf-gcc.exe"));
         WriteRecord(Path.Combine(other, "tools"));
 
@@ -351,7 +367,9 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
     public async Task DeclinesTheDriveRootBesideARecordedToolsFolder()
     {
         var mine = Write(Path.Combine(_system.SystemDrive, "dist", Toolchain));
+        Unpacked(Path.Combine(_system.SystemDrive, "tools"), "xtensa-esp-elf", "esp-14.2.0_20241119");
         var recorded = Write(Path.Combine(_system.SystemDrive, "tools", "dist", Debugger));
+        Unpacked(Path.Combine(_system.SystemDrive, "tools"), "openocd-esp32", "v0.12.0-esp32-20241016");
         WriteRecord(Path.Combine(_system.SystemDrive, "tools"));
 
         var provider = CreateProvider();
@@ -378,6 +396,7 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
     {
         Write(Path.Combine(ManagerDist, Toolchain));
         var recorded = Write(Path.Combine(ManagerTools, "dist", Debugger));
+        Unpacked(Path.Combine(ManagerTools, "tools"), "openocd-esp32", "v0.12.0-esp32-20241016");
         var installed = Write(Path.Combine(ManagerTools, "xtensa-esp-elf", "esp-14.2.0_20241119", "bin", "xtensa-esp32-elf-gcc.exe"));
         WriteRecord(ManagerTools);
 
@@ -400,6 +419,7 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
     {
         var outer = Write(Path.Combine(DefaultDist, Toolchain));
         var inner = Write(Path.Combine(DefaultDist, "dist", Debugger));
+        Unpacked(Path.Combine(DefaultDist, "tools"), "openocd-esp32", "v0.12.0-esp32-20241016");
         var notes = Write(Path.Combine(DefaultDist, "notes.txt"));
         _environment.WithEnvironmentVariable(EspIdfLayout.ToolsPathVariable, DefaultDist);
 
@@ -463,6 +483,9 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
     public async Task DeclinesARecordedFolderThatIsRelativeOrTheProfile()
     {
         var mine = Write(Path.Combine(_environment.UserProfile, "dist", Toolchain));
+
+        // The evidence a named folder needs, so that only where the folder is can decline it.
+        Unpacked(Path.Combine(_environment.UserProfile, "tools"), "xtensa-esp-elf", "esp-14.2.0_20241119");
         WriteRecord(@"esp\tools", _environment.UserProfile);
 
         var provider = CreateProvider();
@@ -474,6 +497,7 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         Assert.Contains(plan.Notes, n => n.Message.Contains(@"'esp\tools'", StringComparison.Ordinal)
             && n.Message.Contains("not a full path", StringComparison.Ordinal));
         Assert.Contains(plan.Notes, n => n.Message.Contains(_environment.UserProfile, StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("found no tool", StringComparison.Ordinal));
 
         var policy = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 

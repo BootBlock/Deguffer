@@ -13,7 +13,8 @@ public abstract partial record UninstallCommand
     /// reads every command, and say which kind of command it is.
     /// </summary>
     /// <param name="probeFile">Asks whether a file is there, keeping a refusal apart from absence.</param>
-    public static UninstallCommand Parse(string? text, Func<string, PathPresence> probeFile)
+    /// <param name="findProgram">Finds a program named with no folder, or null where it is nowhere Windows keeps one.</param>
+    public static UninstallCommand Parse(string? text, Func<string, PathPresence> probeFile, Func<string, string?> findProgram)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -22,13 +23,13 @@ public abstract partial record UninstallCommand
 
         text = text.Trim();
 
-        return CommandLine.Read(text, probeFile) is { } command ? Classify(text, command) : new UnparsedCommand(text);
+        return CommandLine.Read(text, probeFile) is { } command ? Classify(text, command, findProgram) : new UnparsedCommand(text);
     }
 
     /// <summary>The command as the entry records it.</summary>
     public abstract string Text { get; }
 
-    private static UninstallCommand Classify(string text, CommandLine command)
+    private static UninstallCommand Classify(string text, CommandLine command, Func<string, string?> findProgram)
     {
         var (executable, arguments, presence) = command;
 
@@ -47,7 +48,7 @@ public abstract partial record UninstallCommand
         {
             return Path.IsPathFullyQualified(executable) || executable.Contains('\\') || executable.Contains('/')
                 ? new UnparsedCommand(text)
-                : new NamedCommand(text, executable, arguments);
+                : new NamedCommand(text, executable, arguments, findProgram(executable));
         }
 
         return new ProgramCommand(text, executable, arguments, probed);
@@ -81,10 +82,12 @@ public sealed record ProgramCommand(string CommandText, string Executable, strin
 }
 
 /// <summary>
-/// A bare name such as <c>winget</c> or <c>rundll32.exe</c>, which Windows resolves on the search
-/// path. It names a tool, not the program, so it proves nothing about whether the program is there.
+/// A bare name such as <c>winget</c> or <c>rundll32.exe</c>, which names no folder.
+/// It names a tool, not the program, so it proves nothing about
+/// whether the program is there.
 /// </summary>
-public sealed record NamedCommand(string CommandText, string Name, string Arguments) : UninstallCommand
+/// <param name="Program">The full path <see cref="BareProgramName"/> found it at, or null where it is in no such folder.</param>
+public sealed record NamedCommand(string CommandText, string Name, string Arguments, string? Program) : UninstallCommand
 {
     public override string Text => CommandText;
 }

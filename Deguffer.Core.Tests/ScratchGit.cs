@@ -21,6 +21,8 @@ internal static class ScratchGit
     private const string Isolated =
         "-c user.name=test -c user.email=test@example.com -c commit.gpgsign=false -c core.autocrlf=false";
 
+    private static readonly ToolRun Fixture = ToolRun.Query.WritingIn(GitRun.Output).Without(GitRun.Unset);
+
     public static async Task AssertTrackedAsync(string repository)
     {
         var candidate = Path.Combine(repository, "obj");
@@ -49,7 +51,7 @@ internal static class ScratchGit
     }
 
     private static Task<TrackedFileFindings> CheckAsync(string candidate) =>
-        new TrackedFileCheck(new FakeUserEnvironment(Path.GetPathRoot(candidate)!).WithExecutable("git", Git), ProcessRunner.Default)
+        new TrackedFileCheck(new FakeUserEnvironment(Path.GetPathRoot(candidate)!).WithExecutable("git", Git), RealToolRunner.Default)
             .FindTrackedAsync([candidate], TestContext.Current.CancellationToken);
 
     /// <summary>Make <paramref name="root"/> a repository with one committed file in its <paramref name="folder"/>.</summary>
@@ -71,7 +73,10 @@ internal static class ScratchGit
         Assert.True(outcome.Succeeded, $"git {arguments} failed: {outcome.StandardError}");
     }
 
-    /// <summary>What git answers in <paramref name="repository"/>, whether it succeeds or not.</summary>
+    /// <summary>
+    /// What git answers in <paramref name="repository"/>, whether it succeeds or not. Run without
+    /// <see cref="GitRun.Set"/>, which a fixture that clones cannot be made with.
+    /// </summary>
     public static Task<CommandOutcome> AskAsync(string repository, string arguments) =>
-        ProcessRunner.Default.RunAsync(Git, $"{Isolated} -C \"{repository}\" {arguments}", GitRun.Query, TestContext.Current.CancellationToken);
+        RealToolRunner.Default.RunAsync(Git, $"{Isolated} -C \"{repository}\" {arguments}", Fixture, TestContext.Current.CancellationToken);
 }

@@ -1,3 +1,4 @@
+using System.Buffers;
 using Deguffer.Core.Safety;
 
 namespace Deguffer.Core.Providers;
@@ -22,24 +23,45 @@ namespace Deguffer.Core.Providers;
 /// <param name="Remotes">The names of the repository's remotes, as git reads them from <c>remote.&lt;name&gt;.url</c>.</param>
 internal sealed record GitLfsCheckout(GitLfsStore Store, string WorkTree, IReadOnlyList<string> Remotes)
 {
+    /// <summary>What stands for bytes that are no UTF-8, so what git wrote is not known.</summary>
+    public const char Unreadable = '\uFFFD';
+
+    private static readonly SearchValues<char> NotInAnArgument = SearchValues.Create(['"', '\\', Unreadable]);
+
     /// <summary>
     /// What Git LFS reports about the repository, its endpoints and the remote prune checks among
     /// them, read with the pins every other command has (<see cref="GitLfsRemote"/>).
     /// </summary>
     public string EnvironmentArguments => Arguments("lfs env");
 
-    /// <summary>The argument that sends git to <paramref name="store"/>'s git directory, for this and for every query about it.</summary>
-    public static string GitDirectoryArgument(GitLfsStore store) => Quoted("--git-dir=" + Forward(store.GitDirectory));
+    /// <summary>The argument that sends git to <paramref name="gitDirectory"/>, a store's or a linked worktree's, for every query about it.</summary>
+    public static string GitDirectoryArgument(string gitDirectory) => Quoted("--git-dir=" + Forward(gitDirectory));
+
+    /// <summary>The names of the repository's submodules (<see cref="GitLfsSubmodules"/>).</summary>
+    public IReadOnlyList<string> Submodules { get; init; } = [];
+
+    /// <summary>
+    /// The settings with which git compares no submodule, one for each, over what the repository says. Empty
+    /// for a repository with none.
+    /// </summary>
+    public string SubmoduleSettings => string.Join(' ', Submodules.Select(name => $"-c {Quoted($"submodule.{name}.ignore=all")}"));
 
     /// <summary><paramref name="command"/>, sent to this git directory, work tree and store.</summary>
     public string Arguments(string command) =>
-        $"{GitDirectoryArgument(Store)} {Quoted("--work-tree=" + Forward(WorkTree))} "
+        $"{GitDirectoryArgument(Store.GitDirectory)} {Quoted("--work-tree=" + Forward(WorkTree))} "
         + $"-c {Quoted("lfs.storage=" + Forward(Store.Storage))} {command}";
+
+    /// <summary>
+    /// Whether <paramref name="name"/>, which a repository chose, is one argument once <see cref="Quoted"/>: a quote in it
+    /// would end the argument and start others, and a backslash can take the closing quote with it.
+    /// </summary>
+    public static bool CanBeQuoted(string name) => !name.AsSpan().ContainsAny(NotInAnArgument) && !name.Any(char.IsControl);
 
     /// <summary>One argument, quoted whole, so a path or a remote's name with spaces in it stays one.</summary>
     public static string Quoted(string argument) => $"\"{argument}\"";
 
-    private static string Forward(string path) => LongPath.Display(path).Replace('\\', '/');
+    /// <summary>A path as git is given it, with forward slashes.</summary>
+    public static string Forward(string path) => LongPath.Display(path).Replace('\\', '/');
 }
 
 /// <summary>A store's checkout, or why it is not offered.</summary>
@@ -52,7 +74,16 @@ internal sealed record GitLfsCheckoutReading(GitLfsCheckout? Checkout, string Wh
 
 /// <summary>
 /// What git's configuration says about a store: where it is checked out, whether git-lfs keeps its
-/// objects somewhere else, and which remotes the repository has. One <c>git config</c> per store.
+/// objects somewhere else, which remotes the repository has, and whether it would have git start a
+/// program of its own. Read once git has agreed to read the repository.
+///
+/// <para><b>The settings are read twice, and only the second reading decides.</b> A file can be included for one work
+/// tree alone (<c>includeIf "worktree:…"</c>), and git told of no work tree leaves it out. So the first reading says where
+/// the checkout is, and the second is made with the arguments every later command has.</para>
+///
+/// <para><b>A program the repository names is a reason not to prune</b> (<see cref="GitProgramSettings"/>).
+/// Setting the keys aside instead would compare the files, or ask the server, in a way the repository does not
+/// work with.</para>
 /// </summary>
 internal static class GitLfsSettings
 {
@@ -64,52 +95,86 @@ internal static class GitLfsSettings
 
     private const string RemoteSuffix = ".url";
 
-    /// <summary>
-    /// Every key at once, each separated from its value by a line feed and from the next by a null
-    /// character, so a value with spaces or line ends in it is read whole. git lower-cases a key's
-    /// section and name, and keeps a remote's name as written.
-    /// </summary>
-    private const string Query = $"config -z --get-regexp \"^(core\\.worktree|lfs\\.storage|remote\\..*\\.url)$\"";
-
     public static async Task<GitLfsCheckoutReading> ReadAsync(
         IProcessRunner runner,
         string git,
         GitLfsStore store,
         CancellationToken ct)
     {
-        var outcome = await runner.RunAsync(
-            git,
-            $"{GitLfsCheckout.GitDirectoryArgument(store)} {Query}",
-            GitRun.Query,
-            ct).ConfigureAwait(false);
+        // A submodule's git directory is asked for where it is, because only its configuration says where it
+        // is checked out, and that is not read until git agrees to.
+        var folder = store.Submodule is null ? Path.GetDirectoryName(store.GitDirectory)! : store.GitDirectory;
 
-        // git config exits 1 where no key matches, which here is the ordinary answer.
-        if (outcome.ExitCode is not (0 or 1))
+        if (await GitRepositoryBound.WhyNotReadAsync(runner, git, folder, store.GitDirectory, ct).ConfigureAwait(false) is { } unread)
         {
-            return Unanswered($"git could not read its configuration for {store.GitDirectory}. It said: {outcome.Message}");
+            return Unanswered(unread);
         }
 
-        string? workTree = null;
+        var placing = await GitRun
+            .AskAsync(runner, git, $"{GitLfsCheckout.GitDirectoryArgument(store.GitDirectory)} {GitSetting.Query}", GitRun.Query, ct)
+            .ConfigureAwait(false);
+
+        if (!placing.Succeeded)
+        {
+            return Unread(store, placing);
+        }
+
+        // The last value wins, as it does for git.
+        var configured = GitSetting.In(placing.StandardOutput).LastOrDefault(setting => setting.Key == WorkTreeKey)?.Value;
+
+        if (WorkTreeOf(configured, store) is not { } workTree)
+        {
+            return Refused(
+                $"git does not say where the submodule {store.Submodule} is checked out ({WorkTreeKey} is not set in "
+                + $"{store.GitDirectory}), so Git LFS cannot tell which of its objects the checkout needs.");
+        }
+
+        return LongPath.ProbeDirectory(workTree) switch
+        {
+            PathPresence.Present => await CheckedOutAsync(runner, git, new GitLfsCheckout(store, workTree, []), ct).ConfigureAwait(false),
+            PathPresence.Refused => Unanswered(UnreadableRoot.WhyItCouldNotBeReached(workTree)),
+            _ => Refused(
+                $"{store.GitDirectory} is checked out in {workTree}, which is not there, so Git LFS cannot tell which of "
+                + "its objects the checkout needs."),
+        };
+    }
+
+    /// <summary>What git's settings say with <paramref name="checkout"/> named, as every later command names it.</summary>
+    private static async Task<GitLfsCheckoutReading> CheckedOutAsync(
+        IProcessRunner runner,
+        string git,
+        GitLfsCheckout checkout,
+        CancellationToken ct)
+    {
+        var store = checkout.Store;
+        var outcome = await GitRun.AskAsync(runner, git, checkout.Arguments(GitSetting.Query), GitRun.Query, ct).ConfigureAwait(false);
+
+        if (!outcome.Succeeded)
+        {
+            return Unread(store, outcome);
+        }
+
+        // Deguffer's own arguments are listed too, and say nothing about the repository.
+        var settings = GitSetting.In(outcome.StandardOutput).Where(setting => setting.Scope != GitSetting.CommandScope).ToList();
+
+        if (GitProgramSettings.ProgramNamedIn(settings) is { } program)
+        {
+            return Refused(
+                $"The settings of the repository in {store.GitDirectory} name a program for Git or Git LFS to run ({program}). "
+                + "Deguffer does not run a program that a repository names, so nothing is offered for it. If you trust that "
+                + "program, run 'git lfs prune --verify-remote --verify-unreachable' in the repository yourself. Do not leave "
+                + "out the second option: without it, Git LFS can remove the only copy of a file.");
+        }
+
         string? storage = null;
         var remotes = new List<string>();
 
-        foreach (var entry in outcome.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var setting in settings)
         {
-            // The runner hands output over line by line, each line ended with a carriage return and a
-            // line feed (ToolProcess), so the line end after a key is two characters, and the line end
-            // after the last null character is an entry of its own.
-            var split = entry.IndexOf('\n', StringComparison.Ordinal);
-            var (key, value) = split < 0 ? (entry, string.Empty) : (entry[..split].Trim('\r', '\n'), entry[(split + 1)..]);
-
-            // The last value wins, as it does for git.
-            switch (key)
+            switch (setting.Key)
             {
-                case WorkTreeKey:
-                    workTree = value;
-                    break;
-
                 case StorageKey:
-                    storage = value;
+                    storage = setting.Value;
                     break;
 
                 case var remote when remote.Length > RemotePrefix.Length + RemoteSuffix.Length
@@ -127,21 +192,7 @@ internal static class GitLfsSettings
                 + "manual says not to prune a store that several repositories may share, so it is left alone.");
         }
 
-        if (WorkTreeOf(workTree, store) is not { } checkout)
-        {
-            return Refused(
-                $"git does not say where the submodule {store.Submodule} is checked out ({WorkTreeKey} is not set in "
-                + $"{store.GitDirectory}), so Git LFS cannot tell which of its objects the checkout needs.");
-        }
-
-        return LongPath.ProbeDirectory(checkout) switch
-        {
-            PathPresence.Present => new GitLfsCheckoutReading(new GitLfsCheckout(store, checkout, remotes), string.Empty, Unanswered: false),
-            PathPresence.Refused => Unanswered(UnreadableRoot.WhyItCouldNotBeReached(checkout)),
-            _ => Refused(
-                $"{store.GitDirectory} is checked out in {checkout}, which is not there, so Git LFS cannot tell which of "
-                + "its objects the checkout needs."),
-        };
+        return await GitLfsSubmodules.NamedAsync(runner, git, checkout with { Remotes = remotes }, ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -169,6 +220,9 @@ internal static class GitLfsSettings
     /// <summary>A configured path as git reads it: as it stands where it is absolute, and relative to the git directory where not.</summary>
     private static string? Resolved(string configured, GitLfsStore store) =>
         LongPath.Configured(Path.IsPathFullyQualified(configured) ? configured : Path.Combine(store.GitDirectory, configured));
+
+    private static GitLfsCheckoutReading Unread(GitLfsStore store, CommandOutcome outcome) =>
+        Unanswered($"git could not read its configuration for {store.GitDirectory}. It said: {outcome.Message}");
 
     private static GitLfsCheckoutReading Refused(string why) => new(null, why, Unanswered: false);
 

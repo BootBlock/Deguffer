@@ -1,5 +1,5 @@
-using System.ComponentModel;
-using System.Diagnostics;
+using Deguffer.Core.Safety;
+using Deguffer.Core.Starting;
 
 namespace Deguffer.Core.InstalledApps;
 
@@ -25,53 +25,25 @@ public interface IUninstallLauncher
 /// <c>CreateProcess</c> fails such a program with <c>ERROR_ELEVATION_REQUIRED</c>. And with no
 /// deadline, because an uninstaller's questions wait for a person (§7.3).
 /// </remarks>
-public sealed class ShellUninstallLauncher : IUninstallLauncher
+/// <param name="shell">Opens it with the rights the user's own programs have.</param>
+/// <param name="folder">
+/// Where it starts: Windows' system folder, as Windows' own list of programs starts it, so it loads
+/// nothing from a folder that only happened to be Deguffer's.
+/// </param>
+public sealed class ShellUninstallLauncher(IShellStarter shell, string folder) : IUninstallLauncher
 {
-    public static ShellUninstallLauncher Default { get; } = new();
+    public static ShellUninstallLauncher Default { get; } =
+        new(ShellStarter.Default, NativeSystemTool.StartFolder(SystemDirectories.Current));
 
-    private const int ErrorCancelled = 1223;
-
-    private ShellUninstallLauncher()
-    {
-    }
-
-    public async Task<LaunchOutcome> RunAsync(UninstallLaunch launch, CancellationToken ct)
-    {
-        Process? process;
-
-        try
+    public async Task<LaunchOutcome> RunAsync(UninstallLaunch launch, CancellationToken ct) =>
+        await shell.RunAsync(new ShellStart(launch.FileName, launch.Arguments, folder, AfterStart.Watched), ct).ConfigureAwait(false) switch
         {
-            process = Process.Start(new ProcessStartInfo(launch.FileName, launch.Arguments) { UseShellExecute = true });
-        }
-        catch (Win32Exception ex) when (ex.NativeErrorCode == ErrorCancelled)
-        {
-            return new LaunchOutcome(false, "The uninstaller did not start, because the administrator prompt was declined.");
-        }
-        catch (Win32Exception ex)
-        {
-            return new LaunchOutcome(false, $"Windows could not start the uninstaller: {ex.Message}");
-        }
+            ShellStartOutcome.Declined => new LaunchOutcome(false, "The uninstaller did not start, because the administrator prompt was declined."),
+            ShellStartOutcome.Refused refused => new LaunchOutcome(false, $"Windows could not start the uninstaller: {refused.Reason}"),
+            ShellStartOutcome.Exited { Code: { } code } => new LaunchOutcome(true, $"The uninstaller exited with code {code}."),
 
-        if (process is null)
-        {
-            // The shell handed the command to a process that was already running.
-            return new LaunchOutcome(true, "The uninstaller was handed to a program that was already running, so Deguffer could not watch it.");
-        }
-
-        using (process)
-        {
-            await process.WaitForExitAsync(ct).ConfigureAwait(false);
-
-            try
-            {
-                return new LaunchOutcome(true, $"The uninstaller exited with code {process.ExitCode}.");
-            }
-            catch (InvalidOperationException)
-            {
-                // An elevated uninstaller's exit code is not always readable through the handle
-                // the shell returned.
-                return new LaunchOutcome(true, "The uninstaller exited.");
-            }
-        }
-    }
+            // An elevated uninstaller's exit code is not always readable through the handle the shell returned.
+            ShellStartOutcome.Exited => new LaunchOutcome(true, "The uninstaller exited."),
+            _ => new LaunchOutcome(true, "The uninstaller was handed to a program that was already running, so Deguffer could not watch it."),
+        };
 }

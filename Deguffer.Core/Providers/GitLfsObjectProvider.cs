@@ -11,16 +11,18 @@ namespace Deguffer.Core.Providers;
 /// here is from its source, git-lfs at <c>debca01a</c>, and was observed against the 3.8.1 release.
 ///
 /// <para><b>§5.1: Git LFS's own prune decides and removes.</b> It keeps the objects of every
-/// worktree's checkout and index, of stashes, of every commit not yet pushed, and of refs and commits
+/// worktree's last commit, of the repository's index, of stashes, of every commit not yet pushed, and of refs and commits
 /// inside its recent window (<c>lfs.fetchrecentrefsdays</c> and the rest, configured per
-/// repository). Its dry run names each object it would remove, and Deguffer measures those files. The
-/// clean is <c>git lfs prune --verify-remote</c>, which asks the remote for every object first and
-/// removes nothing if one is missing there. Git LFS trusts a remote that is a folder without asking
+/// repository). Its dry run names each object it would remove, and Deguffer measures those files. Where
+/// one of them is staged in any worktree, the store is not offered (<see cref="GitLfsPreview"/>). The
+/// clean is <c>git lfs prune --verify-remote</c>, told to ask the remote for every object first and to
+/// remove nothing if one is missing there (<see cref="GitLfsPrune"/>). Git LFS trusts a remote that is a folder without asking
 /// it, so a store whose remote is not a server is not offered (<see cref="GitLfsRemote"/>).</para>
 ///
 /// <para><b>§5.2: nothing in a git directory is a path target.</b> The source search seeks
 /// <c>.git</c> and never enters it (<see cref="SourceTreeBoundary"/>). What is read inside one is
-/// folder names, to find the stores (<see cref="GitLfsStores"/>), and git reads the rest. A folder
+/// folder names, to find the stores (<see cref="GitLfsStores"/>), and the file that says where each linked worktree is
+/// (<see cref="GitWorktrees"/>), and git reads the rest. A folder
 /// named <c>.git</c> with no <c>HEAD</c> is declined, and a store reached through a link, or moved by
 /// <c>lfs.storage</c>, is not offered, because a store several repositories share must not be
 /// pruned.</para>
@@ -290,7 +292,7 @@ public sealed class GitLfsObjectProvider : CleanupProviderBase
 
     /// <summary>
     /// Where each store is checked out, and the prune of each one Git LFS can check against a server.
-    /// Git LFS is asked once whether it is installed, and nothing is offered without it.
+    /// Git LFS is asked once which release is installed, and nothing is offered without one that is new enough.
     /// </summary>
     /// <returns>Every store whose checkout git named, which the plan protects, and those of them it may prune.</returns>
     private async Task<(IReadOnlyList<GitLfsCheckout> Checkouts, IReadOnlyList<GitLfsPrune> Prunes)> ExamineAsync(
@@ -299,11 +301,13 @@ public sealed class GitLfsObjectProvider : CleanupProviderBase
         Findings found,
         CancellationToken ct)
     {
-        var version = await Runner.RunAsync(git, "lfs version", GitRun.Query, ct).ConfigureAwait(false);
+        var version = await GitRun.AskAsync(Runner, git, "lfs version", GitRun.Query, ct).ConfigureAwait(false);
 
-        if (!version.Succeeded)
+        if (!version.Succeeded || !GitLfsVersion.IsNewEnough(version.StandardOutput))
         {
-            found.Notes.Add(GitLfsPlanNotes.NotInstalled(stores.Count, version.Message));
+            found.Notes.Add(version.Succeeded
+                ? GitLfsPlanNotes.TooOld(stores.Count, version.Message)
+                : GitLfsPlanNotes.NotInstalled(stores.Count, version.Message));
 
             foreach (var store in stores)
             {
@@ -369,29 +373,25 @@ public sealed class GitLfsObjectProvider : CleanupProviderBase
         Findings found,
         CancellationToken ct)
     {
-        var outcomes = await EachStoreAsync(
+        var previews = await EachStoreAsync(
             prunes,
-            (prune, token) => Runner.RunAsync(git, prune.DryRunArguments, GitRun.Query, token),
+            (prune, token) => GitLfsPreview.AskAsync(Runner, git, prune, token),
             ct).ConfigureAwait(false);
 
         var offered = new List<OfferedStore>();
 
         for (var index = 0; index < prunes.Count; index++)
         {
-            var (prune, outcome) = (prunes[index], outcomes[index]);
-            var checkout = prune.Checkout;
+            var (prune, preview) = (prunes[index], previews[index]);
+            var store = prune.Checkout.Store;
 
-            if (!outcome.Succeeded)
+            if (preview.Objects is not { } objects)
             {
-                found.Unanswered(checkout.Store, GitLfsPlanNotes.DryRunFailed(checkout, outcome.Message));
+                found.Refuse(store, preview.WhyNot, preview.Unanswered);
             }
-            else if (GitLfsPruneReport.TryRead(outcome.StandardOutput) is not { } preview)
+            else if (objects.Count > 0)
             {
-                found.Unanswered(checkout.Store, GitLfsPlanNotes.Unread(checkout));
-            }
-            else if (preview.Objects.Count > 0)
-            {
-                offered.Add(new OfferedStore(prune, [.. preview.Objects.Select(oid => ObjectFile(checkout.Store, oid))]));
+                offered.Add(new OfferedStore(prune, [.. objects.Select(oid => ObjectFile(store, oid))]));
             }
         }
 
@@ -447,12 +447,14 @@ public sealed class GitLfsObjectProvider : CleanupProviderBase
                 // Prune removes one file at a time and nothing else, so ended part-way it leaves fewer
                 // old versions and no damaged store.
                 WhenCancelled = CancelledCommand.Ended,
+                Preamble = prune.PrunePreamble,
                 Unset = GitRun.Unset,
+                Set = GitRun.Set,
                 Output = GitRun.Output,
                 Estimated = measured.TotalOf((start + 1)..(start + 1 + objectFiles.Count)),
                 MeasuredPaths = [checkout.Store.Objects],
                 MeasuredBefore = measured.Sizes[start],
-                TargetCheck = new GitLfsPruneTarget(_liveTrees, checkout),
+                TargetCheck = new GitLfsPruneTarget(_liveTrees, Runner, git, prune),
                 Facets = [new ItemFacet("Repository", repository)],
                 Group = ApprovedRootHeading.For(ApprovedRoots, checkout.WorkTree),
             });
@@ -487,10 +489,10 @@ public sealed class GitLfsObjectProvider : CleanupProviderBase
         Path.Combine(store.Objects, oid[..2], oid[2..4], oid);
 
     /// <summary>
-    /// What the in-use check asks about a store: whether a program is working in its work tree or its
-    /// git directory. No lock file is named, because git holds none for longer than one command.
+    /// What the in-use check asks about a store: whether a program is working in its work tree, a linked
+    /// worktree or its git directory. No lock file is named, because git holds none for longer than one command.
     /// <see cref="GitLfsPruneTarget"/> asks the same at the clean.
     /// </summary>
     private static Task<LiveTreeQuestion> InUse(CancellationToken ct) =>
-        Task.FromResult(new LiveTreeQuestion(candidate => new LiveTreeQuery(candidate.Path, candidate.Project)));
+        Task.FromResult(new LiveTreeQuestion(candidate => GitWorktrees.InUseQuery(candidate.Path, candidate.Project)));
 }

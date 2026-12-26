@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using Deguffer.Core.Safety;
+using Microsoft.Win32.SafeHandles;
 
 namespace Deguffer.Core.Execution;
 
@@ -30,8 +32,6 @@ public sealed partial class WindowsSession : IWindowsSession
     /// <summary><c>SHTDN_REASON_FLAG_PLANNED</c>, with no major or minor reason: the user chose it.</summary>
     private const uint ReasonPlanned = 0x80000000;
 
-    private const uint TokenAdjustPrivileges = 0x0020;
-    private const uint TokenQuery = 0x0008;
     private const uint PrivilegeEnabled = 0x2;
     private const int ErrorNotAllAssigned = 1300;
 
@@ -74,12 +74,15 @@ public sealed partial class WindowsSession : IWindowsSession
     /// </summary>
     private static string? EnableShutdownPrivilege()
     {
-        if (!OpenProcessToken(GetCurrentProcess(), TokenAdjustPrivileges | TokenQuery, out var token))
+        if (!TokenNative.OpenProcessToken(
+                TokenNative.ThisProcess, TokenNative.TokenAdjustPrivileges | TokenNative.TokenQuery, out var token))
         {
-            return Outcome(false);
+            var refused = Outcome(false);
+            token.Dispose();
+            return refused;
         }
 
-        try
+        using (token)
         {
             if (!LookupPrivilegeValue(null, "SeShutdownPrivilege", out var luid))
             {
@@ -96,10 +99,6 @@ public sealed partial class WindowsSession : IWindowsSession
             var error = Marshal.GetLastPInvokeError();
 
             return error == ErrorNotAllAssigned ? new Win32Exception(error).Message : null;
-        }
-        finally
-        {
-            CloseHandle(token);
         }
     }
 
@@ -127,17 +126,6 @@ public sealed partial class WindowsSession : IWindowsSession
     [return: MarshalAs(UnmanagedType.U1)]
     private static partial bool IsPwrHibernateAllowed();
 
-    [LibraryImport("kernel32.dll")]
-    private static partial nint GetCurrentProcess();
-
-    [LibraryImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool CloseHandle(nint handle);
-
-    [LibraryImport("advapi32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool OpenProcessToken(nint process, uint access, out nint token);
-
     [LibraryImport("advapi32.dll", EntryPoint = "LookupPrivilegeValueW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool LookupPrivilegeValue(string? system, string name, out Luid luid);
@@ -145,7 +133,7 @@ public sealed partial class WindowsSession : IWindowsSession
     [LibraryImport("advapi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool AdjustTokenPrivileges(
-        nint token,
+        SafeAccessTokenHandle token,
         [MarshalAs(UnmanagedType.Bool)] bool disableAll,
         in TokenPrivileges newState,
         uint previousStateLength,

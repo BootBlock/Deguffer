@@ -111,7 +111,11 @@ internal sealed class CommandRun(IProcessRunner runner, IProcessInspector inspec
             return Retargeted(step, retargetedSince);
         }
 
-        var tool = ToolRun.Command(step.WhenCancelled).WritingIn(step.Output).Without(step.Unset);
+        var tool = ToolRun.Command(step.WhenCancelled)
+            .WritingIn(step.Output)
+            .Without(step.Unset)
+            .Setting(step.Set)
+            .With(step.RequiresElevation ? ToolRights.Administrator : ToolRights.Ordinary);
 
         // Around the tool alone, rather than the whole step: the look and the measurement above stop
         // when the clean is cancelled, and only the tool can hold the run past a press of Cancel.
@@ -126,8 +130,8 @@ internal sealed class CommandRun(IProcessRunner runner, IProcessInspector inspec
             try
             {
                 outcome = step.ServicingCalls is { } calls
-                    ? await calls.MakeAsync(() => runner.RunAsync(step.FileName, step.Arguments, tool, ct)).ConfigureAwait(false)
-                    : await runner.RunAsync(step.FileName, step.Arguments, tool, ct).ConfigureAwait(false);
+                    ? await calls.MakeAsync(() => runner.RunAsync(step.FileName, step.CommandLine, tool, ct)).ConfigureAwait(false)
+                    : await runner.RunAsync(step.FileName, step.CommandLine, tool, ct).ConfigureAwait(false);
             }
             finally
             {
