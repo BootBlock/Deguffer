@@ -2268,6 +2268,9 @@ every account add files, and Deguffer does not start it. The row then says where
 Deguffer did not start it, and nothing is offered. This check does not apply to a conda that is on
 your `PATH`, that `CONDA_EXE` names, or that is in your own profile.
 
+Conda runs with your ordinary rights, also when Deguffer runs as administrator. It can therefore
+probably not clean a package cache that only administrators can change. This was not tested.
+
 Deguffer remembers where conda said its caches are until one of these changes: the `conda.exe` it
 asked; the `conda-meta` folder of the installation, which changes whenever conda or a package in the
 base environment is updated; any variable Deguffer starts conda with; or any file on conda's
