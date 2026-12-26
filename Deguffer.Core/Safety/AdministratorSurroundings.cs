@@ -19,7 +19,7 @@ internal sealed class AdministratorSurroundings
         Folder = NativeSystemTool.In(system, string.Empty).TrimEnd(Path.DirectorySeparatorChar);
 
         var windows = system.WindowsDirectory;
-        var temporary = TemporaryFolder(windows);
+        TemporaryFolder = TemporaryFolderIn(windows);
 
         // The name the tool itself will find Windows' folder by, which is never the redirected one.
         var native = Path.Combine(windows, "System32");
@@ -34,14 +34,20 @@ internal sealed class AdministratorSurroundings
             ["ProgramFiles"] = system.ProgramFiles,
             ["SystemDrive"] = system.SystemDrive.TrimEnd(Path.DirectorySeparatorChar),
             ["SystemRoot"] = windows,
-            ["TEMP"] = temporary,
-            ["TMP"] = temporary,
+            ["TEMP"] = TemporaryFolder,
+            ["TMP"] = TemporaryFolder,
             ["windir"] = windows,
         };
     }
 
     /// <summary>The folder Windows' tools are in, which is the folder one of them runs in.</summary>
     public string Folder { get; }
+
+    /// <summary>
+    /// Where the tool keeps its temporary files, and where Deguffer puts a file for it to read. Nobody but
+    /// an administrator can move this folder or put another in its place.
+    /// </summary>
+    public string TemporaryFolder { get; }
 
     /// <summary>Every variable the tool starts with.</summary>
     public IReadOnlyDictionary<string, string> Variables { get; }
@@ -54,7 +60,7 @@ internal sealed class AdministratorSurroundings
     /// <c>SystemTemp</c>, which only the system and administrators can open. A Windows that does not have
     /// it yet gives its own services <c>Temp</c>.
     /// </summary>
-    private static string TemporaryFolder(string windows)
+    private static string TemporaryFolderIn(string windows)
     {
         var kept = Path.Combine(windows, "SystemTemp");
 

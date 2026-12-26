@@ -27,7 +27,8 @@ internal static class BareProgramName
 
         foreach (var candidate in (ReadOnlySpan<string>)[NativeSystemTool.In(system, file), Path.Combine(system.WindowsDirectory, file)])
         {
-            if (exists(candidate) is PathPresence.Present)
+            // One Windows will not describe may be the program, so it is not passed over for another.
+            if (exists(candidate) is not PathPresence.Absent)
             {
                 return candidate;
             }

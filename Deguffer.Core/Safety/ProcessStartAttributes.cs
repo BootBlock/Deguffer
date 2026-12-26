@@ -50,10 +50,8 @@ internal sealed class ProcessStartAttributes : IDisposable
             Marshal.WriteIntPtr(value, i * nint.Size, handles[i]);
         }
 
-        if (!ToolProcessNative.UpdateProcThreadAttribute(List, 0, attribute, value, (nuint)(handles.Length * nint.Size), 0, 0))
-        {
-            throw new Win32Exception(Marshal.GetLastPInvokeError());
-        }
+        Win32Error.ThrowIfFailed(
+            ToolProcessNative.UpdateProcThreadAttribute(List, 0, attribute, value, (nuint)(handles.Length * nint.Size), 0, 0));
     }
 
     public void Dispose()

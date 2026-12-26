@@ -5,7 +5,7 @@ namespace Deguffer.App.Shell;
 
 /// <summary>
 /// The three things Explore does with an item that are not a deletion: open it, show it where it
-/// lives, and put the Windows properties sheet on it. The Startup page's row menu shows a file and
+/// lives, and put the Windows properties sheet on it. The pages open their links through it as well. The Startup page's row menu shows a file and
 /// opens its properties through the same two (see <see cref="ShellHandoff"/>).
 ///
 /// <para>None of them changes anything on disk, which is why none of them is behind
@@ -48,38 +48,15 @@ public sealed class ShellActions(IShellStarter shell, ISystemDirectories system)
             AfterStart.LeftRunning));
 
     /// <summary>
-    /// The standard Windows properties sheet. Always null, because the failure is reported by
-    /// Windows rather than by this: the sheet goes up on a thread of its own, so by the time this
-    /// returns there is no outcome left to hand back.
-    ///
-    /// <para><b>Never on the UI thread</b>, and that is measured rather than precautionary. The
-    /// sheet runs its own modal message loop on whichever thread invokes the verb, and it is
-    /// destroyed when that thread ends. Called from the window's own thread it put up no sheet at
-    /// all and left that thread unable to open a flyout afterwards, so the context menu the sheet
-    /// was invoked from stopped working for the rest of the session.</para>
-    ///
-    /// <para>The thread is deliberately not joined. It lives exactly as long as the sheet does,
-    /// which is what keeps the sheet on screen — and waiting for it would block the caller until the
-    /// user closed a window they opened to look at. That is also why the shell is left to show its own
-    /// error message: with nothing able to carry a failure back across that thread, suppressing it
-    /// would make a refused invocation indistinguishable from a successful one, and the class comment
-    /// above promises the opposite.</para>
+    /// The standard Windows properties sheet. Null once the shell has been asked: the sheet stays up until
+    /// the user closes it, and Windows reports a failure of its own.
     /// </summary>
-    public static string? Properties(string path)
-    {
-        var file = Display(path);
+    public Task<string?> PropertiesAsync(string path) => StartAsync(path, display =>
+        new ShellStart(display, string.Empty, system.WindowsDirectory, AfterStart.LeftRunning) { Verb = ShellVerb.Properties });
 
-        var thread = new Thread(() => ShellCalls.ShowProperties(file))
-        {
-            // Nothing waits for it, so it must not hold the process open once the window has gone.
-            IsBackground = true,
-        };
-
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-
-        return null;
-    }
+    /// <summary>Open a web page or a page of Windows Settings. Null on success, or a sentence for the user.</summary>
+    public Task<string?> OpenAsync(Uri address) =>
+        StartAsync(new ShellStart(address.AbsoluteUri, string.Empty, system.WindowsDirectory, AfterStart.LeftRunning));
 
     /// <summary>
     /// The display form, always. Every one of these hands the path to another program's command
@@ -104,12 +81,16 @@ public sealed class ShellActions(IShellStarter shell, ISystemDirectories system)
             return ex.Message;
         }
 
+        return await StartAsync(start);
+    }
+
+    private async Task<string?> StartAsync(ShellStart start) =>
+
         // Nothing to cancel: the item is left running, so this waits only for the shell to take it.
-        return await shell.RunAsync(start, CancellationToken.None) switch
+        await shell.RunAsync(start, CancellationToken.None) switch
         {
             ShellStartOutcome.Refused refused => refused.Reason,
             ShellStartOutcome.Declined => "It did not open, because the administrator prompt was declined.",
             _ => null,
         };
-    }
 }

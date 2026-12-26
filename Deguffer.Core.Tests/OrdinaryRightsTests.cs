@@ -32,7 +32,8 @@ public sealed class OrdinaryRightsTests : IDisposable
     [InlineData(false, true, false)]
     [InlineData(true, false, true)]
     [InlineData(true, true, false)]
-    public void TheUsersProgramsHaveFewerRightsOnlyWhereDegufferAloneIsAnAdministrator(bool elevated, bool desktopElevated, bool less)
+    [InlineData(true, null, true)]
+    public void TheUsersProgramsHaveFewerRightsOnlyWhereDegufferAloneIsAnAdministrator(bool elevated, bool? desktopElevated, bool less)
     {
         var made = 0;
         var rights = new OrdinaryRights(elevated, () => desktopElevated, () =>

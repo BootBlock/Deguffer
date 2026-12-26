@@ -36,6 +36,20 @@ public sealed class BareProgramNameTests : IDisposable
         Assert.Equal(@"C:\tools\winget.exe", Find("winget"));
     }
 
+    /// <summary>
+    /// A file Windows will not describe may be Windows' own, so a program of that name on PATH, which the
+    /// user's programs may have put there, does not stand in for it.
+    /// </summary>
+    [Fact]
+    public void ARefusedProgramOfWindowsIsNotPassedOverForOneOnPath()
+    {
+        _environment.WithExecutable("rundll32", @"C:\tools\rundll32.exe");
+
+        Assert.Equal(
+            @"C:\Windows\System32\rundll32.exe",
+            BareProgramName.Find("rundll32", FixedSystemDirectories.Standard, _environment, _ => PathPresence.Refused));
+    }
+
     /// <summary>Each of these is read against a current folder, which is any folder Deguffer was started from.</summary>
     [Fact]
     public void ANameThatDependsOnTheCurrentFolderIsNotFound()

@@ -38,6 +38,9 @@ public sealed record UninstallReport(InstalledEntry Entry, AfterUninstall After,
 /// </summary>
 public sealed class ProgramUninstaller(InstalledAppsReader reader, IUninstallLauncher launcher, UninstallMeans means)
 {
+    /// <inheritdoc cref="UninstallMeans.AsksForRights"/>
+    public bool AsksForRights => means.AsksForRights;
+
     /// <summary>
     /// What <paramref name="entry"/> would run as it was read, with no fresh read. For the page's
     /// first decision, made whenever the selection changes; <see cref="Prepare"/> makes the second.

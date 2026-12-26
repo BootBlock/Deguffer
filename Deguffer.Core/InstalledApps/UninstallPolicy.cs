@@ -11,17 +11,20 @@ public sealed record UninstallLaunch(string FileName, string Arguments)
 
 /// <summary>What the machine and the account add to an entry when Deguffer decides how to uninstall it.</summary>
 /// <param name="Msiexec">Windows Installer's own <c>msiexec.exe</c>, as <see cref="NativeSystemTool"/> names it.</param>
-/// <param name="FindProgram">Finds a program a command names with no folder, or null where it is nowhere Windows keeps one.</param>
 /// <param name="StartsAsAnotherAccount">
 /// Whether an uninstaller starts as another account than the one whose entries were read, which it does
 /// where Deguffer runs as an administrator who is not the user signed in to Windows.
 /// </param>
-public sealed record UninstallMeans(string Msiexec, Func<string, string?> FindProgram, bool StartsAsAnotherAccount)
+/// <param name="AsksForRights">
+/// Whether an uninstaller that needs administrator rights asks for them. False only where the user's own
+/// programs are administrators already.
+/// </param>
+public sealed record UninstallMeans(string Msiexec, bool StartsAsAnotherAccount, bool AsksForRights)
 {
     public static UninstallMeans Of(ISystemDirectories system, IUserEnvironment environment, OrdinaryRights ordinary) => new(
         NativeSystemTool.In(system, "msiexec.exe"),
-        name => BareProgramName.Find(name, system, environment, LongPath.ProbeFile),
-        ordinary.AreLess && !RunningAccount.Of(environment).IsSignedInUser);
+        ordinary.AreLess && !RunningAccount.Of(environment).IsSignedInUser,
+        !environment.IsAdministrator || ordinary.AreLess);
 }
 
 /// <summary>
@@ -69,7 +72,7 @@ public static class UninstallPolicy
                 $"The uninstaller {program.Executable} is not there, so it cannot be run. {entry.Standing.Reason}"),
             ProgramCommand program => Refuse(
                 $"Windows would not say whether the uninstaller {program.Executable} is there, so Deguffer will not run it."),
-            NamedCommand named when means.FindProgram(named.Name) is { } found => Allow(new UninstallLaunch(found, named.Arguments)),
+            NamedCommand { Program: { } found } named => Allow(new UninstallLaunch(found, named.Arguments)),
             NamedCommand named => Refuse(
                 $"The uninstall command does not say which folder {named.Name} is in. Deguffer did not find it in the Windows "
                 + "folders or on your PATH, so it cannot be run."),

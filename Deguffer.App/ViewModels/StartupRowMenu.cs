@@ -46,7 +46,7 @@ public sealed partial class StartupRowMenu : ObservableObject
     private Task RevealItemAsync() => HandOffAsync(entry => StartupFiles.Item(entry, _folderOf(entry.Key.Source)), _shell.Reveal);
 
     [RelayCommand(CanExecute = nameof(HasRow))]
-    private void Properties() => HandOff(entry => StartupFiles.Program(entry), _shell.Properties);
+    private Task PropertiesAsync() => HandOffAsync(entry => StartupFiles.Program(entry), _shell.Properties);
 
     [RelayCommand(CanExecute = nameof(HasRow))]
     private Task CopyAsync(CancellationToken ct) => HandOffAsync(entry => StartupFiles.Command(entry), text => _shell.Copy(text, ct));
@@ -55,15 +55,6 @@ public sealed partial class StartupRowMenu : ObservableObject
     /// Hand <paramref name="decide"/>'s answer for the row to <paramref name="to"/>, or say why not.
     /// Nothing happens without a row, or for an entry Core offers nothing of this kind for.
     /// </summary>
-    private void HandOff(Func<StartupEntry, StartupHandoff?> decide, Func<string, string?> to)
-    {
-        if (Decided(decide) is { } value)
-        {
-            Report(to(value));
-        }
-    }
-
-    /// <inheritdoc cref="HandOff" />
     private async Task HandOffAsync(Func<StartupEntry, StartupHandoff?> decide, Func<string, Task<string?>> to)
     {
         if (Decided(decide) is { } value)

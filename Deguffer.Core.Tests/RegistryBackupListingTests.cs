@@ -13,6 +13,8 @@ public sealed class RegistryBackupListingTests : IDisposable
 {
     private const string RegExe = @"C:\Windows\System32\reg.exe";
 
+    private const string AdministratorFolder = @"C:\Windows\SystemTemp";
+
     private static readonly DateTime Written = new(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
 
     private readonly TempDirectory _temp = new();
@@ -20,7 +22,7 @@ public sealed class RegistryBackupListingTests : IDisposable
     private readonly RegistryBackups _backups;
 
     public RegistryBackupListingTests() =>
-        _backups = new RegistryBackups(new FakeProcessRunner(), Folder, RegExe, TimeProvider.System);
+        _backups = new RegistryBackups(new FakeProcessRunner(), Folder, RegExe, AdministratorFolder, TimeProvider.System);
 
     public void Dispose() => _temp.Dispose();
 

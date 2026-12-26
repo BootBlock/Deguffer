@@ -14,11 +14,11 @@ namespace Deguffer.App.Shell;
 /// <param name="Copy">Put text on the clipboard, which may wait a moment for another program to let go of it.</param>
 public sealed record ShellHandoff(
     Func<string, Task<string?>> Reveal,
-    Func<string, string?> Properties,
+    Func<string, Task<string?>> Properties,
     Func<string, CancellationToken, Task<string?>> Copy)
 {
     public static ShellHandoff Windows { get; } = new(
         path => ShellActions.Default.RevealAsync(path, isDirectory: false),
-        ShellActions.Properties,
+        ShellActions.Default.PropertiesAsync,
         ClipboardText.PutAsync);
 }

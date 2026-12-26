@@ -18,7 +18,7 @@ internal sealed class DesktopShell : IDisposable
     {
         Process = process;
         Token = token;
-        IsElevated = IsElevatedToken(token);
+        IsElevated = ElevationOf(token);
     }
 
     /// <summary>Open for a process to be started as its child, and for nothing that changes it.</summary>
@@ -28,13 +28,14 @@ internal sealed class DesktopShell : IDisposable
 
     /// <summary>
     /// Whether the desktop itself has administrator rights, which it has where User Account Control is
-    /// off and for the built-in Administrator account.
+    /// off and for the built-in Administrator account. Null where Windows would not say. Then the user's
+    /// programs are taken to have fewer rights than an administrator, and nothing is started from here.
     /// </summary>
-    public bool IsElevated { get; }
+    public bool? IsElevated { get; }
 
     /// <summary>
     /// The desktop's process, or null where the session has no desktop or Windows would not open it, as
-    /// it will not for the desktop of another account.
+    /// it may not for the desktop of another account.
     /// </summary>
     public static DesktopShell? Open()
     {
@@ -67,17 +68,13 @@ internal sealed class DesktopShell : IDisposable
         Process.Dispose();
     }
 
-    /// <summary>
-    /// Whether <paramref name="token"/> has administrator rights. One Windows will not describe is taken
-    /// to have them, so nothing is started from a process nobody could judge.
-    /// </summary>
-    private static bool IsElevatedToken(SafeAccessTokenHandle token)
+    private static bool? ElevationOf(SafeAccessTokenHandle token)
     {
         var elevation = TokenNative.Information(token, TokenNative.TokenElevation);
 
         if (elevation == 0)
         {
-            return true;
+            return null;
         }
 
         try

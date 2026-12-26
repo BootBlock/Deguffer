@@ -1,3 +1,6 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+
 namespace Deguffer.Core.Safety;
 
 /// <summary>
@@ -6,6 +9,16 @@ namespace Deguffer.Core.Safety;
 /// </summary>
 internal static class Win32Error
 {
+    /// <summary>Turns a call that failed into the exception that carries Windows' reason, read before any other call.</summary>
+    /// <exception cref="Win32Exception"><paramref name="succeeded"/> is false.</exception>
+    public static void ThrowIfFailed(bool succeeded)
+    {
+        if (!succeeded)
+        {
+            throw new Win32Exception(Marshal.GetLastPInvokeError());
+        }
+    }
+
     /// <summary><c>ERROR_INVALID_FUNCTION</c>: what a file system answers for a call it does not implement.</summary>
     public const int InvalidFunction = 1;
 

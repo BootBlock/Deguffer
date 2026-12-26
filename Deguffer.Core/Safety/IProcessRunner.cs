@@ -193,7 +193,7 @@ public sealed class ProcessRunner : IProcessRunner
             // The plain form of the folder, because cmd.exe refuses an extended-length current
             // directory, and the .cmd shims run through it. The folder is a short child of LocalAppData.
             tool = ToolProcess.Start(
-                application, commandLine, directory, jobs, environment, surroundings is null ? _ordinary.Token : null, run.Output);
+                new ToolStart(application, commandLine, directory, environment, surroundings is null ? _ordinary.Token : null), jobs, run.Output);
         }
         catch (Win32Exception ex)
         {

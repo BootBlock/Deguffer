@@ -129,6 +129,19 @@ public sealed partial class AboutPage : Page
         }
     }
 
+    /// <summary>
+    /// Opens a link's page through the shell rather than through the link's own address, which Windows
+    /// opens with the rights Deguffer has.
+    /// </summary>
+    private async void OnOpenLink(object sender, RoutedEventArgs e)
+    {
+        var address = (string)((HyperlinkButton)sender).Tag;
+        var fault = await ShellActions.Default.OpenAsync(new Uri(address));
+
+        LinkFault.Message = fault is null ? string.Empty : $"{fault} The address is {address}.";
+        LinkFault.Show(fault is not null);
+    }
+
     private async void OnOpenNotices(object sender, RoutedEventArgs e) => await OpenLicenceFileAsync(ThirdPartyNotices.NoticesPath);
 
     private async void OnOpenLicence(object sender, RoutedEventArgs e) => await OpenLicenceFileAsync(ThirdPartyNotices.LicencePath);

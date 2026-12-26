@@ -29,11 +29,13 @@ internal static class RelayReply
 
     public static int ForExit(int? code) => code ?? unchecked((int)ExitedUnread);
 
-    public static ShellStartOutcome Read(int? reply)
+    /// <param name="after">What was asked. A program that was not to be watched has no exit code to pass on.</param>
+    public static ShellStartOutcome Read(int? reply, AfterStart after)
     {
+        // Nobody could read it, which says nothing of the program either way.
         if (reply is not { } answered)
         {
-            return new ShellStartOutcome.Exited(null);
+            return after is AfterStart.Watched ? new ShellStartOutcome.Exited(null) : new ShellStartOutcome.Opened();
         }
 
         var code = unchecked((uint)answered);
@@ -42,8 +44,8 @@ internal static class RelayReply
         {
             Opened => new ShellStartOutcome.Opened(),
             ExitedUnread => new ShellStartOutcome.Exited(null),
-            UnhandledException => new ShellStartOutcome.Refused("Deguffer could not open it from the Windows desktop."),
             _ when (code & MarkMask) == RefusedMark => ShellStartOutcome.Of((int)(code & ~MarkMask)),
+            _ when code == UnhandledException || after is AfterStart.LeftRunning => new ShellStartOutcome.Refused("Deguffer could not open it from the Windows desktop."),
             _ => new ShellStartOutcome.Exited(answered),
         };
     }

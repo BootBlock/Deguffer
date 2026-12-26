@@ -16,13 +16,15 @@ public sealed record InstalledAppsReading(IReadOnlyList<InstalledEntry> Entries,
 /// <see cref="UninstallCommand"/> what an entry runs, and <see cref="StaleRule"/> which list it is
 /// in.</para>
 /// </summary>
+/// <param name="findProgram">Finds a program that a command names with no folder. See <see cref="BareProgramName"/>.</param>
 public sealed class InstalledAppsReader(
     IUninstallRegistry registry,
     IWindowsInstaller installer,
     IPathProbe probe,
     ISystemDirectories system,
     IPackageDependencies dependencies,
-    IVolumeInventory volumes)
+    IVolumeInventory volumes,
+    Func<string, string?> findProgram)
 {
     public static InstalledAppsReader Default { get; } = new(
         WindowsUninstallRegistry.Default,
@@ -30,7 +32,8 @@ public sealed class InstalledAppsReader(
         LongPathProbe.Default,
         SystemDirectories.Current,
         WindowsPackageDependencies.Default,
-        VolumeInventory.Current);
+        VolumeInventory.Current,
+        name => BareProgramName.Find(name, SystemDirectories.Current, UserEnvironment.Current, LongPath.ProbeFile));
 
     /// <summary>
     /// Every entry. Each question is asked once for the life of the reading (G4). See
@@ -83,10 +86,10 @@ public sealed class InstalledAppsReader(
         return new StaleEvidence(answers, new InstalledPaths(answers, system, volumes), answers, answers.NonInstallerEntryNamed);
     }
 
-    private static InstalledEntry Evaluate(UninstallRecord record, StaleEvidence evidence)
+    private InstalledEntry Evaluate(UninstallRecord record, StaleEvidence evidence)
     {
         var values = record.Values;
-        var command = UninstallCommand.Parse(values.Text("UninstallString"), evidence.Paths.ProbeFile);
+        var command = UninstallCommand.Parse(values.Text("UninstallString"), evidence.Paths.ProbeFile, findProgram);
         var standing = StaleRule.Decide(record, command, evidence);
         var visibility = standing.Standing is EntryStanding.OtherAccount
             ? EntryVisibility.OtherAccount

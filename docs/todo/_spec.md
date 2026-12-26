@@ -291,8 +291,9 @@ same folders. Where the desktop itself is elevated, because User Account Control
 the built-in Administrator, there are no lesser rights to give. The exceptions are DISM, `pnputil`'s
 driver removal and the import of a machine-wide registry backup, which only an administrator may do.
 The step or the query says so, and the runner allows it only for a program directly in Windows' own
-`System32`. Such a tool runs in that folder, with Windows' own variables and a temporary folder that
-only administrators can open, because it loads code from all three. A row whose tool needs more rights
+`System32`. Such a tool runs in that folder, with Windows' own variables and with the
+temporary folder that only administrators can open, or the one Windows gives its services where it has
+no such folder, because it loads code from all three. A row whose tool needs more rights
 than the user has fails and says what the tool said, as it does without elevation.
 
 ### 5.2 Config lives next to cache — target subfolders, never roots
@@ -446,7 +447,7 @@ brand (`Deguffer.Core.Providers`); types describe what they do.
   uninstaller (§7.3) or an item opened or shown from Explore (§7.1), gets the rights the user's own
   programs have. Any of those programs can change the user's tools, their settings and the user's
   registry, so none of what they can change may run with more. An uninstaller or an item starts from
-  the desktop itself: a second Deguffer, started as a child of the desktop's process, opens the one
+  the desktop itself, as do a link and an item's Windows properties: a second Deguffer, started as a child of the desktop's process, opens the one
   thing and exits with what came of it. Where there is no ordinary desktop to start from, Deguffer
   starts nothing and says so.
 - **Elevating can change the account.** A standard user who types an administrator's credentials,
@@ -1239,8 +1240,9 @@ Windows would not list before the deletion leaves those files unverified, never 
   Windows says is not there, which is stale rather than installed, and a program of the running
   account alone where that account is not the one signed in, because the uninstaller would start as
   the wrong one.
-- **A machine-wide program wears a shield** while Deguffer is not elevated, because its uninstaller
-  will usually ask for administrator rights. A refused program wears none: elevating would not help.
+- **A machine-wide program wears a shield**, because its uninstaller will usually ask for administrator
+  rights, in an elevated Deguffer as well. It wears none where the user's own programs are
+  administrators already. A refused program wears none: there is no prompt to warn of.
 - **Confirmed every time**, by a dialog that names every program and the command Deguffer will run
   for each.
 - **Asked again before each next uninstaller.** An exit does not mean an uninstaller has finished

@@ -13,17 +13,33 @@ public enum AfterStart
     Watched,
 }
 
+/// <summary>What the Windows shell is asked to do with an item.</summary>
+public enum ShellVerb
+{
+    /// <summary>Open it as a double-click does.</summary>
+    Open,
+
+    /// <summary>
+    /// Show its Windows properties. The shell runs the sheet on the thread that asked and returns when the
+    /// user closes it, and reports a failure itself.
+    /// </summary>
+    Properties,
+}
+
 /// <summary>
-/// A program, document or folder to open for the user, as the Windows shell opens it.
+/// A program, document, folder or address to open for the user, as the Windows shell opens it.
 /// </summary>
 /// <param name="File">
-/// What to open, by full path. The shell looks for a bare name in the current folder first, which can
+/// What to open, by full path, or a whole address with its scheme. The shell looks for a bare name in the current folder first, which can
 /// be one any program may write to.
 /// </param>
 /// <param name="Arguments">What the program is given, or empty.</param>
 /// <param name="Folder">The folder it starts in, by full path, never left to be Deguffer's own.</param>
 /// <param name="After">Whether it is watched.</param>
-public sealed record ShellStart(string File, string Arguments, string Folder, AfterStart After);
+public sealed record ShellStart(string File, string Arguments, string Folder, AfterStart After)
+{
+    public ShellVerb Verb { get; init; }
+}
 
 /// <summary>What came of a <see cref="ShellStart"/>.</summary>
 public abstract record ShellStartOutcome

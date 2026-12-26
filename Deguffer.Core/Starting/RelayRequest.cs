@@ -10,6 +10,7 @@ public static class RelayRequest
 {
     private const string Watch = "--open-and-watch";
     private const string Leave = "--open";
+    private const string Properties = "--properties";
 
     /// <summary>The request <paramref name="arguments"/> make, or null where Deguffer was started for its window.</summary>
     /// <param name="arguments">The process's arguments, without its own name.</param>
@@ -17,13 +18,20 @@ public static class RelayRequest
     {
         [Watch, var file, var folder, var given] => new ShellStart(file, given, folder, AfterStart.Watched),
         [Leave, var file, var folder, var given] => new ShellStart(file, given, folder, AfterStart.LeftRunning),
+        [Properties, var file, var folder, var given] =>
+            new ShellStart(file, given, folder, AfterStart.LeftRunning) { Verb = ShellVerb.Properties },
         _ => null,
     };
 
     /// <summary>The arguments, quoted so that <see cref="From"/> reads back exactly what was asked.</summary>
     internal static string CommandLineFor(ShellStart start)
     {
-        var line = new StringBuilder(start.After is AfterStart.Watched ? Watch : Leave);
+        var line = new StringBuilder(start switch
+        {
+            { Verb: ShellVerb.Properties } => Properties,
+            { After: AfterStart.Watched } => Watch,
+            _ => Leave,
+        });
 
         foreach (var argument in (ReadOnlySpan<string>)[start.File, start.Folder, start.Arguments])
         {

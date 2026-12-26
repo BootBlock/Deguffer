@@ -22,6 +22,12 @@ internal static class ShellExecution
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
 
+        if (start.Verb is ShellVerb.Properties)
+        {
+            // The thread runs the sheet until the user closes it, so there is nothing to wait for.
+            return new ShellStartOutcome.Opened();
+        }
+
         var (error, process) = await opened.Task.ConfigureAwait(false);
 
         if (error != 0)
@@ -39,7 +45,11 @@ internal static class ShellExecution
     /// </summary>
     public static (int Error, SafeProcessHandle? Process) Open(ShellStart start)
     {
-        if (!ShellCalls.Execute(ShellCalls.OpenAndHandBack, verb: null, start.File, start.Arguments, start.Folder, out var handle))
+        var (mask, verb) = start.Verb is ShellVerb.Properties
+            ? (ShellCalls.InvokeItem, "properties")
+            : (ShellCalls.OpenAndHandBack, null);
+
+        if (!ShellCalls.Execute(mask, verb, start.File, start.Arguments, start.Folder, out var handle))
         {
             // Never zero for a refusal, so one Windows gave no reason for is not read as success.
             return (Marshal.GetLastPInvokeError() is var error and not 0 ? error : Win32Error.InvalidFunction, null);

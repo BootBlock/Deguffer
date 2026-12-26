@@ -298,7 +298,7 @@ public sealed partial class ExploreSelection : ObservableObject
     }
 
     [RelayCommand(CanExecute = nameof(CanActOnOne))]
-    private void Properties() => Announce(ShellActions.Properties(_tree!.PathOf(_nodes[0])));
+    private async Task PropertiesAsync() => Announce(await ShellActions.Default.PropertiesAsync(_tree!.PathOf(_nodes[0])));
 
     private async Task RemoveAsync(ExploreRemovalMode mode, CancellationToken ct)
     {

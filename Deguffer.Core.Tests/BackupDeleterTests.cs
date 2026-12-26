@@ -15,6 +15,8 @@ public sealed class BackupDeleterTests : IDisposable
 {
     private const string RegExe = @"C:\Windows\System32\reg.exe";
 
+    private const string AdministratorFolder = @"C:\Windows\SystemTemp";
+
     private readonly TempDirectory _temp = new();
 
     public void Dispose() => _temp.Dispose();
@@ -24,7 +26,7 @@ public sealed class BackupDeleterTests : IDisposable
     private BackupDeleter Deleter(IFileSystem? fileSystem = null) => new(Folder, fileSystem ?? WindowsFileSystem.Default);
 
     private IReadOnlyList<RegistryBackupFile> Listed() =>
-        new RegistryBackups(new FakeProcessRunner(), Folder, RegExe, TimeProvider.System).List(TestContext.Current.CancellationToken);
+        new RegistryBackups(new FakeProcessRunner(), Folder, RegExe, AdministratorFolder, TimeProvider.System).List(TestContext.Current.CancellationToken);
 
     /// <summary>Write a backup of <paramref name="name"/>'s entry, as reg.exe would.</summary>
     private string Write(string file, string name, string? folder = null)
@@ -216,7 +218,7 @@ public sealed class BackupDeleterTests : IDisposable
         var folder = CaseSensitiveFolder.Create(Path.Combine(_temp.Path, "exact"));
         var chosen = Write("tool.reg", "Tool", folder);
         var twin = Write("TOOL.reg", "Tool", folder);
-        var listed = new RegistryBackups(new FakeProcessRunner(), folder, RegExe, TimeProvider.System).List(TestContext.Current.CancellationToken);
+        var listed = new RegistryBackups(new FakeProcessRunner(), folder, RegExe, AdministratorFolder, TimeProvider.System).List(TestContext.Current.CancellationToken);
 
         var report = await new BackupDeleter(folder, WindowsFileSystem.Default)
             .DeleteAsync([listed.Single(b => b.Path == LongPath.Display(chosen))], TestContext.Current.CancellationToken);

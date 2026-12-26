@@ -93,7 +93,7 @@ public sealed class StartupRowMenuTests
     {
         var shell = new ShellHandoff(
             path => Task.FromResult(Hand("reveal", path)),
-            path => Hand("properties", path),
+            path => Task.FromResult(Hand("properties", path)),
             (text, _) => Task.FromResult(Hand("copy", text)));
 
         return new StartupRowMenu(_ => Folder, shell, (sentence, severity) => _said.Add((sentence, severity))) { Row = row };

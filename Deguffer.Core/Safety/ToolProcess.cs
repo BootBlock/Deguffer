@@ -6,6 +6,17 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Deguffer.Core.Safety;
 
+/// <summary>What a tool is started as.</summary>
+/// <param name="Program">The program, by full path, so Windows searches nowhere for it.</param>
+/// <param name="CommandLine">The whole command line, the program's own name first.</param>
+/// <param name="Folder">The folder it runs in.</param>
+/// <param name="Environment">
+/// The environment block as <see cref="ToolEnvironmentText.Encode"/> writes it, or null for this
+/// process's own.
+/// </param>
+/// <param name="Token">The token it runs with, or null for this process's own.</param>
+internal sealed record ToolStart(string Program, string CommandLine, string Folder, string? Environment, SafeAccessTokenHandle? Token);
+
 /// <summary>
 /// One started tool: its process, and its standard output and error read to their end.
 ///
@@ -65,25 +76,14 @@ internal sealed class ToolProcess : IDisposable
     public string StandardError => _standardError.IsCompletedSuccessfully ? _standardError.Result : string.Empty;
 
     /// <summary>
-    /// Start <paramref name="applicationName"/> in <paramref name="jobs"/>, in order: a job listed
+    /// Make <paramref name="start"/> in <paramref name="jobs"/>, in order: a job listed
     /// after another is made a job inside it.
     /// </summary>
-    /// <param name="applicationName">The program, by full path, so Windows searches nowhere for it.</param>
-    /// <param name="commandLine">The whole command line, the program's own name first.</param>
-    /// <param name="environment">
-    /// The environment block as <see cref="ToolEnvironmentText.Encode"/> writes it, or null for this
-    /// process's own.
-    /// </param>
-    /// <param name="token">The token it runs with, or null for this process's own.</param>
     /// <param name="written">How the tool encodes what it writes, which is how its output is read.</param>
     /// <exception cref="Win32Exception">Windows would not start it.</exception>
     public static ToolProcess Start(
-        string applicationName,
-        string commandLine,
-        string workingDirectory,
+        ToolStart start,
         IReadOnlyList<ToolJob> jobs,
-        string? environment,
-        SafeAccessTokenHandle? token,
         ToolOutputEncoding written)
     {
         var output = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.Inheritable);
@@ -98,7 +98,7 @@ internal sealed class ToolProcess : IDisposable
             using var input = File.OpenHandle(@"\\.\NUL", FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Inheritable);
 
             var process = Create(
-                applicationName, commandLine, workingDirectory, jobs, environment, token, input, output.ClientSafePipeHandle, error.ClientSafePipeHandle);
+                start, jobs, input, output.ClientSafePipeHandle, error.ClientSafePipeHandle);
 
             // The child has its own copies now. Kept here, they would hold the outputs open after the
             // child had closed them, and reading them would never end.
@@ -143,12 +143,8 @@ internal sealed class ToolProcess : IDisposable
     }
 
     private static unsafe SafeProcessHandle Create(
-        string applicationName,
-        string commandLine,
-        string workingDirectory,
+        ToolStart start,
         IReadOnlyList<ToolJob> jobs,
-        string? environment,
-        SafeAccessTokenHandle? token,
         SafeFileHandle input,
         SafePipeHandle output,
         SafePipeHandle error)
@@ -177,19 +173,19 @@ internal sealed class ToolProcess : IDisposable
         };
 
         var flags = ToolProcessNative.ExtendedStartupInfoPresent | ToolProcessNative.CreateNoWindow
-            | (environment is null ? 0 : ToolProcessNative.CreateUnicodeEnvironment);
+            | (start.Environment is null ? 0 : ToolProcessNative.CreateUnicodeEnvironment);
 
         // CreateProcess may write into the command line, so it is given a copy it owns.
-        var line = (commandLine + '\0').ToCharArray();
+        var line = (start.CommandLine + '\0').ToCharArray();
 
         fixed (char* writable = line)
-        fixed (char* variables = environment)
+        fixed (char* variables = start.Environment)
         {
-            ThrowIfFailed(token is null
+            Win32Error.ThrowIfFailed(start.Token is null
                 ? ToolProcessNative.CreateProcess(
-                    applicationName, writable, 0, 0, inheritHandles: true, flags, (nint)variables, workingDirectory, startup, out var started)
+                    start.Program, writable, 0, 0, inheritHandles: true, flags, (nint)variables, start.Folder, startup, out var started)
                 : TokenNative.CreateProcessAsUser(
-                    token, applicationName, writable, 0, 0, inheritHandles: true, flags, (nint)variables, workingDirectory, startup, out started));
+                    start.Token, start.Program, writable, 0, 0, inheritHandles: true, flags, (nint)variables, start.Folder, startup, out started));
 
             ToolProcessNative.CloseHandle(started.Thread);
             GC.KeepAlive(input);
@@ -198,14 +194,6 @@ internal sealed class ToolProcess : IDisposable
             GC.KeepAlive(jobs);
 
             return new SafeProcessHandle(started.Process, ownsHandle: true);
-        }
-    }
-
-    private static void ThrowIfFailed(bool succeeded)
-    {
-        if (!succeeded)
-        {
-            throw new Win32Exception(Marshal.GetLastPInvokeError());
         }
     }
 

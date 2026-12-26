@@ -79,6 +79,14 @@ public sealed class ShellStarterTests
         Assert.Equal(start, RelayRequest.From([.. read.Skip(1)]));
     }
 
+    [Fact]
+    public void ARequestForPropertiesIsReadBackAsOne()
+    {
+        var start = new ShellStart(@"C:\Tools\setup.exe", "", @"C:\Windows", AfterStart.LeftRunning) { Verb = ShellVerb.Properties };
+
+        Assert.Equal(start, RelayRequest.From([.. Split($"\"Deguffer.App.exe\" {RelayRequest.CommandLineFor(start)}").Skip(1)]));
+    }
+
     [Theory]
     [InlineData]
     [InlineData("--explore")]
@@ -93,23 +101,34 @@ public sealed class ShellStarterTests
     [InlineData(3010)]
     [InlineData(-1073741819)]
     public void AWatchedProgramsExitCodeIsPassedOn(int code) =>
-        Assert.Equal(new ShellStartOutcome.Exited(code), RelayReply.Read(RelayReply.ForExit(code)));
+        Assert.Equal(new ShellStartOutcome.Exited(code), RelayReply.Read(RelayReply.ForExit(code), AfterStart.Watched));
 
     [Fact]
     public void TheSecondDeguffersOwnAnswersAreToldFromAnExitCode()
     {
-        Assert.Equal(new ShellStartOutcome.Opened(), RelayReply.Read(RelayReply.ForOpened));
-        Assert.Equal(new ShellStartOutcome.Exited(null), RelayReply.Read(RelayReply.ForExit(null)));
-        Assert.Equal(new ShellStartOutcome.Declined(), RelayReply.Read(RelayReply.ForError(Cancelled)));
+        Assert.Equal(new ShellStartOutcome.Opened(), RelayReply.Read(RelayReply.ForOpened, AfterStart.Watched));
+        Assert.Equal(new ShellStartOutcome.Exited(null), RelayReply.Read(RelayReply.ForExit(null), AfterStart.Watched));
+        Assert.Equal(new ShellStartOutcome.Declined(), RelayReply.Read(RelayReply.ForError(Cancelled), AfterStart.Watched));
         Assert.Equal(
-            new ShellStartOutcome.Refused(new Win32Exception(AccessDenied).Message), RelayReply.Read(RelayReply.ForError(AccessDenied)));
-        Assert.IsType<ShellStartOutcome.Refused>(RelayReply.Read(RelayReply.ForError(-2147467259)));
+            new ShellStartOutcome.Refused(new Win32Exception(AccessDenied).Message), RelayReply.Read(RelayReply.ForError(AccessDenied), AfterStart.Watched));
+        Assert.IsType<ShellStartOutcome.Refused>(RelayReply.Read(RelayReply.ForError(-2147467259), AfterStart.Watched));
     }
 
     /// <summary>A crash of the second Deguffer is not a program that ran.</summary>
     [Fact]
-    public void ASecondDegufferThatFailedOpenedNothing() =>
-        Assert.IsType<ShellStartOutcome.Refused>(RelayReply.Read(unchecked((int)0xE0434352)));
+    public void ASecondDegufferThatFailedOpenedNothing()
+    {
+        const int unhandledException = unchecked((int)0xE0434352);
+        const int couldNotStart = unchecked((int)0xC0000142);
+
+        Assert.IsType<ShellStartOutcome.Refused>(RelayReply.Read(unhandledException, AfterStart.Watched));
+        Assert.IsType<ShellStartOutcome.Refused>(RelayReply.Read(unhandledException, AfterStart.LeftRunning));
+
+        // What was not to be watched has no exit code, so any code but its own answers is a failure.
+        Assert.IsType<ShellStartOutcome.Refused>(RelayReply.Read(couldNotStart, AfterStart.LeftRunning));
+        Assert.IsType<ShellStartOutcome.Refused>(RelayReply.Read(0, AfterStart.LeftRunning));
+        Assert.IsType<ShellStartOutcome.Opened>(RelayReply.Read(RelayReply.ForOpened, AfterStart.LeftRunning));
+    }
 
     [Fact]
     public async Task AnUninstallerIsWatchedFromWindowsOwnFolder()

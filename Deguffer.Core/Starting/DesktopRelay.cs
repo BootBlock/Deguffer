@@ -28,35 +28,49 @@ internal sealed class DesktopRelay(string program, string folder, Func<DesktopSh
     /// <summary>Open <paramref name="start"/> from the desktop. Cancelling stops the wait, never the program.</summary>
     public async Task<ShellStartOutcome> RunAsync(ShellStart start, CancellationToken ct)
     {
-        SafeProcessHandle relay;
+        SafeProcessHandle? relay;
 
-        using (var desktop = openDesktop())
+        try
         {
-            if (desktop is null or { IsElevated: true })
-            {
-                return new ShellStartOutcome.Refused(NoDesktop);
-            }
-
-            try
-            {
-                relay = StartFrom(desktop, start);
-            }
-            catch (Win32Exception ex)
-            {
-                return new ShellStartOutcome.Refused($"{NoDesktop} Windows says: {ex.Message}");
-            }
+            // Off the caller's thread, which is the window's: the desktop is asked and a process started.
+            relay = await Task.Run(() => Start(start), ct).ConfigureAwait(false);
+        }
+        catch (Win32Exception ex)
+        {
+            return new ShellStartOutcome.Refused($"{NoDesktop} Windows says: {ex.Message}");
         }
 
-        return await ReplyAsync(relay).WaitAsync(ct).ConfigureAwait(false);
+        if (relay is null)
+        {
+            return new ShellStartOutcome.Refused(NoDesktop);
+        }
+
+        if (start.Verb is ShellVerb.Properties)
+        {
+            // It answers when the user closes the sheet, which nobody waits for.
+            relay.Dispose();
+            return new ShellStartOutcome.Opened();
+        }
+
+        return await ReplyAsync(relay, start.After).WaitAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>The second Deguffer, or null where there is no ordinary desktop to start it from.</summary>
+    /// <exception cref="Win32Exception">Windows would not start it.</exception>
+    private SafeProcessHandle? Start(ShellStart start)
+    {
+        using var desktop = openDesktop();
+
+        return desktop is { IsElevated: false } ? StartFrom(desktop, start) : null;
     }
 
     /// <summary>It closes the handle itself, because a caller that stops waiting leaves this one waiting on it.</summary>
-    private static async Task<ShellStartOutcome> ReplyAsync(SafeProcessHandle relay)
+    private static async Task<ShellStartOutcome> ReplyAsync(SafeProcessHandle relay, AfterStart after)
     {
         using (relay)
         {
             await ProcessExit.Of(relay).ConfigureAwait(false);
-            return RelayReply.Read(ShellExecution.ExitCodeOf(relay));
+            return RelayReply.Read(ShellExecution.ExitCodeOf(relay), after);
         }
     }
 
@@ -72,7 +86,7 @@ internal sealed class DesktopRelay(string program, string folder, Func<DesktopSh
         };
 
         // The desktop's own variables. A child is otherwise given this process's, whoever its parent is.
-        ThrowIfFailed(TokenNative.CreateEnvironmentBlock(out var environment, desktop.Token, inherit: false));
+        Win32Error.ThrowIfFailed(TokenNative.CreateEnvironmentBlock(out var environment, desktop.Token, inherit: false));
 
         try
         {
@@ -80,7 +94,7 @@ internal sealed class DesktopRelay(string program, string folder, Func<DesktopSh
 
             fixed (char* writable = line)
             {
-                ThrowIfFailed(ToolProcessNative.CreateProcess(
+                Win32Error.ThrowIfFailed(ToolProcessNative.CreateProcess(
                     program,
                     writable,
                     0,
@@ -100,14 +114,6 @@ internal sealed class DesktopRelay(string program, string folder, Func<DesktopSh
         finally
         {
             TokenNative.DestroyEnvironmentBlock(environment);
-        }
-    }
-
-    private static void ThrowIfFailed(bool succeeded)
-    {
-        if (!succeeded)
-        {
-            throw new Win32Exception(Marshal.GetLastPInvokeError());
         }
     }
 }

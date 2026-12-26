@@ -40,14 +40,15 @@ public sealed class ProgramUninstallerTests : IDisposable
     }
 
     /// <summary>One program a bare name finds, and no other.</summary>
-    private static readonly UninstallMeans Means = new(
-        Msiexec, name => name == "winget" ? Winget : null, StartsAsAnotherAccount: false);
+    private static string? FindProgram(string name) => name == "winget" ? Winget : null;
+
+    private static readonly UninstallMeans Means = new(Msiexec, StartsAsAnotherAccount: false, AsksForRights: true);
 
     private readonly FakeUninstallLauncher _launcher = new();
 
     public void Dispose() => _temp.Dispose();
 
-    private InstalledAppsReader Reader => new(_registry, _installer, _paths, FixedSystemDirectories.Standard, new FakePackageDependencies(), new FakeVolumeInventory());
+    private InstalledAppsReader Reader => new(_registry, _installer, _paths, FixedSystemDirectories.Standard, new FakePackageDependencies(), new FakeVolumeInventory(), FindProgram);
 
     private ProgramUninstaller Uninstaller => new(Reader, _launcher, Means);
 

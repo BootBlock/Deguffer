@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace Deguffer.Core.Starting;
 
 /// <summary>The Win32 calls a program or a document is opened through, as File Explorer opens it.</summary>
-public static partial class ShellCalls
+internal static partial class ShellCalls
 {
     /// <summary>
     /// <c>SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI</c>: hand back the process,
@@ -12,19 +12,16 @@ public static partial class ShellCalls
     /// </summary>
     internal const uint OpenAndHandBack = 0x0040 | 0x0100 | 0x0400;
 
-    /// <summary><c>SEE_MASK_INVOKEIDLIST</c>, without which the properties verb does not resolve.</summary>
-    private const uint InvokeItem = 0x000C;
+    /// <summary>
+    /// <c>SEE_MASK_INVOKEIDLIST</c>, without which the properties verb does not resolve. The shell is left
+    /// to show its own error message, because nobody waits for the sheet to be told of one.
+    /// </summary>
+    internal const uint InvokeItem = 0x000C;
 
     private const int ShowNormal = 1;
 
     /// <summary><c>ASFW_ANY</c>.</summary>
     internal const uint AnyProcess = uint.MaxValue;
-
-    /// <summary>
-    /// Show the Windows properties sheet of <paramref name="path"/>. The sheet runs its message loop on
-    /// the calling thread, and the shell reports a failure itself.
-    /// </summary>
-    public static void ShowProperties(string path) => Execute(InvokeItem, "properties", path, null, null, out _);
 
     /// <summary>Whether the shell took it. The reason it did not is the last error.</summary>
     /// <param name="process">The started process, which the caller closes, or zero where there is none.</param>

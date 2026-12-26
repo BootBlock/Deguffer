@@ -25,7 +25,7 @@ internal static class ReducedToken
 
         using (own)
         {
-            ThrowIfFailed(opened);
+            Win32Error.ThrowIfFailed(opened);
 
             if (!TokenNative.CreateRestrictedToken(own, TokenNative.LimitedUserToken, 0, 0, 0, 0, 0, 0, out var reduced))
             {
@@ -63,10 +63,10 @@ internal static class ReducedToken
             var ownedBy = (nint)sid;
             var allows = (nint)entries;
 
-            ThrowIfFailed(TokenNative.SetTokenInformation(
+            Win32Error.ThrowIfFailed(TokenNative.SetTokenInformation(
                 token, TokenNative.TokenIntegrityLevel, (nint)(&label), sizeof(SidAndAttributes) + medium.Length));
-            ThrowIfFailed(TokenNative.SetTokenInformation(token, TokenNative.TokenOwner, (nint)(&ownedBy), sizeof(nint)));
-            ThrowIfFailed(TokenNative.SetTokenInformation(token, TokenNative.TokenDefaultDacl, (nint)(&allows), sizeof(nint)));
+            Win32Error.ThrowIfFailed(TokenNative.SetTokenInformation(token, TokenNative.TokenOwner, (nint)(&ownedBy), sizeof(nint)));
+            Win32Error.ThrowIfFailed(TokenNative.SetTokenInformation(token, TokenNative.TokenDefaultDacl, (nint)(&allows), sizeof(nint)));
         }
     }
 
@@ -114,14 +114,6 @@ internal static class ReducedToken
         var bytes = new byte[account.BinaryLength];
         account.GetBinaryForm(bytes, 0);
         return bytes;
-    }
-
-    private static void ThrowIfFailed(bool succeeded)
-    {
-        if (!succeeded)
-        {
-            throw new Win32Exception(Marshal.GetLastPInvokeError());
-        }
     }
 
     /// <summary><c>SE_GROUP_INTEGRITY</c>.</summary>

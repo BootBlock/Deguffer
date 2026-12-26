@@ -23,14 +23,24 @@ public sealed class OrdinaryRights
     public static OrdinaryRights Current { get; } =
         new(Environment.IsPrivilegedProcess, DesktopIsElevated, ReducedToken.OfThisProcess);
 
+    /// <summary>
+    /// For a program that is to have whatever rights this process has: a command that the person at a
+    /// prompt typed for the benchmark to run, which needs the rights of that prompt. Never for the app.
+    /// </summary>
+    internal static OrdinaryRights SameAsThisProcess { get; } =
+        new(isElevated: false, () => false, ReducedToken.OfThisProcess);
+
     private readonly bool _isElevated;
-    private readonly Func<bool> _desktopIsElevated;
+    private readonly Func<bool?> _desktopIsElevated;
     private readonly Lazy<SafeAccessTokenHandle> _token;
 
     /// <param name="isElevated">Whether this process has administrator rights.</param>
-    /// <param name="desktopIsElevated">Whether the user's own programs have them too.</param>
+    /// <param name="desktopIsElevated">
+    /// Whether the user's own programs have them too, or null where nobody can say. Then they are taken to
+    /// have fewer.
+    /// </param>
     /// <param name="reduce">Makes this process's token without them. Not kept where it throws.</param>
-    internal OrdinaryRights(bool isElevated, Func<bool> desktopIsElevated, Func<SafeAccessTokenHandle> reduce)
+    internal OrdinaryRights(bool isElevated, Func<bool?> desktopIsElevated, Func<SafeAccessTokenHandle> reduce)
     {
         _isElevated = isElevated;
         _desktopIsElevated = desktopIsElevated;
@@ -42,7 +52,7 @@ public sealed class OrdinaryRights
     /// an administrator, and where the desktop is one as well: there are then no lesser rights that the
     /// user's programs are held to.
     /// </summary>
-    public bool AreLess => _isElevated && !_desktopIsElevated();
+    public bool AreLess => _isElevated && _desktopIsElevated() is not true;
 
     /// <summary>
     /// The token a tool starts with, or null where it may have this process's own. The caller does not
@@ -51,12 +61,10 @@ public sealed class OrdinaryRights
     /// <exception cref="Win32Exception">Windows would not make the token.</exception>
     internal SafeAccessTokenHandle? Token => AreLess ? _token.Value : null;
 
-    private static bool DesktopIsElevated()
+    private static bool? DesktopIsElevated()
     {
         using var desktop = DesktopShell.Open();
 
-        // No desktop to compare with says nothing about the user's programs, so they are taken to have
-        // fewer rights.
-        return desktop is { IsElevated: true };
+        return desktop?.IsElevated;
     }
 }

@@ -33,6 +33,22 @@ public sealed class ShellActionsTests
     }
 
     [Fact]
+    public async Task PropertiesAndAddressesGoThroughTheSameShell()
+    {
+        Assert.Null(await Actions.PropertiesAsync(Item));
+        Assert.Null(await Actions.OpenAsync(new Uri("ms-settings:startupapps")));
+        Assert.Null(await Actions.OpenAsync(new Uri("https://example.com/?tab=one")));
+
+        Assert.Equal(
+            [
+                new ShellStart(Item, string.Empty, @"C:\Windows", AfterStart.LeftRunning) { Verb = ShellVerb.Properties },
+                new ShellStart("ms-settings:startupapps", string.Empty, @"C:\Windows", AfterStart.LeftRunning),
+                new ShellStart("https://example.com/?tab=one", string.Empty, @"C:\Windows", AfterStart.LeftRunning),
+            ],
+            _shell.Opened);
+    }
+
+    [Fact]
     public async Task ARefusalIsSaidInTheWordsItCameWith()
     {
         var actions = new ShellActions(new FakeShellStarter { Outcome = new ShellStartOutcome.Refused("Not there.") }, FixedSystemDirectories.Standard);
