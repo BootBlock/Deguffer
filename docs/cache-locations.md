@@ -2245,6 +2245,13 @@ Conda is not on your `PATH` by default, so Deguffer looks for it in three places
 `CONDA_EXE` variable conda's own shell integration sets, and the documented install locations for
 Anaconda, Miniconda and Miniforge.
 
+Some of those install locations are in `C:\ProgramData`, where any account on the computer can create
+a folder. Deguffer starts a conda from there only if administrators or Windows own the `conda.exe`
+and the folders that hold it, no other account is allowed to change them, and none of them is a link.
+The all-users installers set that up. If Deguffer cannot confirm it, the row says where conda is and
+that Deguffer did not start it, and nothing is offered. This check does not apply to a conda that is
+on your `PATH` or that `CONDA_EXE` names.
+
 Deguffer remembers where conda said its caches are until one of these changes: the `conda.exe` it
 asked; the `conda-meta` folder of the installation, which changes whenever conda or a package in the
 base environment is updated; any variable Deguffer starts conda with; or any file on conda's
