@@ -33,7 +33,7 @@ public interface IUninstallLauncher
 public sealed class ShellUninstallLauncher(IShellStarter shell, string folder) : IUninstallLauncher
 {
     public static ShellUninstallLauncher Default { get; } =
-        new(ShellStarter.Default, NativeSystemTool.In(SystemDirectories.Current, string.Empty));
+        new(ShellStarter.Default, NativeSystemTool.StartFolder(SystemDirectories.Current));
 
     public async Task<LaunchOutcome> RunAsync(UninstallLaunch launch, CancellationToken ct) =>
         await shell.RunAsync(new ShellStart(launch.FileName, launch.Arguments, folder, AfterStart.Watched), ct).ConfigureAwait(false) switch

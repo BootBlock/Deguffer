@@ -23,7 +23,7 @@ public sealed class GitRunTests
     [Fact]
     public async Task UnsetsEveryVariableGitTreatsAsNamingARepository()
     {
-        var outcome = await ProcessRunner.Default
+        var outcome = await RealToolRunner.Default
             .RunAsync(Git, "rev-parse --local-env-vars", GitRun.Query, TestContext.Current.CancellationToken);
 
         Assert.True(outcome.Succeeded, outcome.Message);

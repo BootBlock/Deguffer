@@ -102,7 +102,7 @@ public sealed class TrackedFileMemoryGitTests : IDisposable
     }
 
     private Task<TrackedFileFindings> CheckAsync(string candidate) =>
-        new TrackedFileCheck(new FakeUserEnvironment(_temp.Path).WithExecutable("git", ScratchGit.Git), ProcessRunner.Default, _memory)
+        new TrackedFileCheck(new FakeUserEnvironment(_temp.Path).WithExecutable("git", ScratchGit.Git), RealToolRunner.Default, _memory)
             .FindTrackedAsync([candidate], TestContext.Current.CancellationToken);
 
     /// <summary>A repository of <paramref name="kind"/> with one commit, and the folder it is worked in.</summary>

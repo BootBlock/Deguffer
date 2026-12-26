@@ -13,22 +13,23 @@ internal sealed class AdministratorSurroundings
 {
     public static AdministratorSurroundings Current { get; } = new(SystemDirectories.Current);
 
+    /// <summary>The folder Windows' tools are in, by the name this process reaches it by.</summary>
+    private readonly string _tools;
+
     /// <param name="system">Where Windows is.</param>
     public AdministratorSurroundings(ISystemDirectories system)
     {
-        Folder = NativeSystemTool.In(system, string.Empty).TrimEnd(Path.DirectorySeparatorChar);
+        _tools = NativeSystemTool.In(system, string.Empty).TrimEnd(Path.DirectorySeparatorChar);
+        Folder = NativeSystemTool.StartFolder(system);
 
         var windows = system.WindowsDirectory;
         TemporaryFolder = TemporaryFolderIn(windows);
 
-        // The name the tool itself will find Windows' folder by, which is never the redirected one.
-        var native = Path.Combine(windows, "System32");
-
         Variables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["ComSpec"] = Path.Combine(native, "cmd.exe"),
+            ["ComSpec"] = Path.Combine(Folder, "cmd.exe"),
             ["OS"] = "Windows_NT",
-            ["PATH"] = string.Join(Path.PathSeparator, native, windows, Path.Combine(native, "Wbem")),
+            ["PATH"] = string.Join(Path.PathSeparator, Folder, windows, Path.Combine(Folder, "Wbem")),
             ["PATHEXT"] = ".COM;.EXE",
             ["ProgramData"] = system.ProgramData,
             ["ProgramFiles"] = system.ProgramFiles,
@@ -40,7 +41,7 @@ internal sealed class AdministratorSurroundings
         };
     }
 
-    /// <summary>The folder Windows' tools are in, which is the folder one of them runs in.</summary>
+    /// <summary>The folder the tool runs in, which is the one Windows' tools are in.</summary>
     public string Folder { get; }
 
     /// <summary>
@@ -52,9 +53,9 @@ internal sealed class AdministratorSurroundings
     /// <summary>Every variable the tool starts with.</summary>
     public IReadOnlyDictionary<string, string> Variables { get; }
 
-    /// <summary>Whether <paramref name="program"/> is directly in <see cref="Folder"/>.</summary>
+    /// <summary>Whether <paramref name="program"/> is one of the tools directly in Windows' system folder.</summary>
     public bool Holds(string program) =>
-        string.Equals(Path.GetDirectoryName(Path.GetFullPath(program)), Folder, StringComparison.OrdinalIgnoreCase);
+        string.Equals(Path.GetDirectoryName(Path.GetFullPath(program)), _tools, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// <c>SystemTemp</c>, which only the system and administrators can open. A Windows that does not have

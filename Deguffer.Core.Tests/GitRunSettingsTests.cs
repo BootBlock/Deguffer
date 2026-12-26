@@ -138,7 +138,7 @@ public sealed class GitRunSettingsTests : IDisposable
         await AssertRunsWithoutTheSettingsAsync(repository, "log -p");
 
         var log = await GitRun.AskAsync(
-            ProcessRunner.Default, ScratchGit.Git, $"{GitRun.In(repository)} log -p", GitRun.Query, TestContext.Current.CancellationToken);
+            RealToolRunner.Default, ScratchGit.Git, $"{GitRun.In(repository)} log -p", GitRun.Query, TestContext.Current.CancellationToken);
 
         Assert.Contains("+Subproject commit ", log.StandardOutput, StringComparison.Ordinal);
         AssertNothingRan();
@@ -165,7 +165,7 @@ public sealed class GitRunSettingsTests : IDisposable
         await AssertRunsWithoutTheSettingsAsync(repository, "log -m --first-parent -p");
 
         var log = await GitRun.AskAsync(
-            ProcessRunner.Default, ScratchGit.Git, $"{GitRun.In(repository)} log -m --first-parent -p", GitRun.Query, TestContext.Current.CancellationToken);
+            RealToolRunner.Default, ScratchGit.Git, $"{GitRun.In(repository)} log -m --first-parent -p", GitRun.Query, TestContext.Current.CancellationToken);
 
         Assert.True(log.Succeeded, log.Message);
         AssertNothingRan();
@@ -251,11 +251,11 @@ public sealed class GitRunSettingsTests : IDisposable
         Assert.True(settings.Checkout is not null, settings.WhyNot);
         Assert.Equal(["origin"], settings.Checkout.Remotes);
 
-        var remote = await GitLfsRemote.ReadAsync(ProcessRunner.Default, ScratchGit.Git, settings.Checkout, TestContext.Current.CancellationToken);
+        var remote = await GitLfsRemote.ReadAsync(RealToolRunner.Default, ScratchGit.Git, settings.Checkout, TestContext.Current.CancellationToken);
         Assert.True(remote.Prune is not null, remote.WhyNot);
 
         var dryRun = await GitRun.AskAsync(
-            ProcessRunner.Default, ScratchGit.Git, remote.Prune.DryRunArguments, GitRun.Query, TestContext.Current.CancellationToken);
+            RealToolRunner.Default, ScratchGit.Git, remote.Prune.DryRunArguments, GitRun.Query, TestContext.Current.CancellationToken);
         Assert.True(dryRun.Succeeded, dryRun.Message);
     }
 
@@ -270,7 +270,7 @@ public sealed class GitRunSettingsTests : IDisposable
 
     private static Task<GitLfsCheckoutReading> ReadAsync(string repository) =>
         GitLfsSettings.ReadAsync(
-            ProcessRunner.Default,
+            RealToolRunner.Default,
             ScratchGit.Git,
             new GitLfsStore(Path.Combine(repository, ".git"), Submodule: null),
             TestContext.Current.CancellationToken);
@@ -292,7 +292,7 @@ public sealed class GitRunSettingsTests : IDisposable
 
     private async Task AssertRunsWithoutTheSettingsAsync(string repository, string command)
     {
-        await ProcessRunner.Default.RunAsync(
+        await RealToolRunner.Default.RunAsync(
             ScratchGit.Git, $"{GitRun.In(repository)} {command}", ToolRun.Query.Without(GitRun.Unset), TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(_written), $"git {command} did not run the repository's program, so this test proves nothing.");

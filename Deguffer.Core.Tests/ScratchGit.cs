@@ -51,7 +51,7 @@ internal static class ScratchGit
     }
 
     private static Task<TrackedFileFindings> CheckAsync(string candidate) =>
-        new TrackedFileCheck(new FakeUserEnvironment(Path.GetPathRoot(candidate)!).WithExecutable("git", Git), ProcessRunner.Default)
+        new TrackedFileCheck(new FakeUserEnvironment(Path.GetPathRoot(candidate)!).WithExecutable("git", Git), RealToolRunner.Default)
             .FindTrackedAsync([candidate], TestContext.Current.CancellationToken);
 
     /// <summary>Make <paramref name="root"/> a repository with one committed file in its <paramref name="folder"/>.</summary>
@@ -78,5 +78,5 @@ internal static class ScratchGit
     /// <see cref="GitRun.Set"/>, which a fixture that clones cannot be made with.
     /// </summary>
     public static Task<CommandOutcome> AskAsync(string repository, string arguments) =>
-        ProcessRunner.Default.RunAsync(Git, $"{Isolated} -C \"{repository}\" {arguments}", Fixture, TestContext.Current.CancellationToken);
+        RealToolRunner.Default.RunAsync(Git, $"{Isolated} -C \"{repository}\" {arguments}", Fixture, TestContext.Current.CancellationToken);
 }

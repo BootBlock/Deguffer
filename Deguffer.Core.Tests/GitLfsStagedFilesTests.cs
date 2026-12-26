@@ -90,22 +90,22 @@ public sealed class GitLfsStagedFilesTests : IDisposable
 
     private static async Task<GitLfsStagedReading> ReadAsync(string repository)
     {
-        var reading = await GitLfsStagedFiles.ReadAsync(ProcessRunner.Default, ScratchGit.Git, StoreOf(repository), TestContext.Current.CancellationToken);
+        var reading = await GitLfsStagedFiles.ReadAsync(RealToolRunner.Default, ScratchGit.Git, StoreOf(repository), TestContext.Current.CancellationToken);
         Assert.Null(reading.WhyUnread);
         return reading;
     }
 
     private static async Task AssertHeldBackAsync(string repository, string oid, string because)
     {
-        var settings = await GitLfsSettings.ReadAsync(ProcessRunner.Default, ScratchGit.Git, StoreOf(repository), TestContext.Current.CancellationToken);
+        var settings = await GitLfsSettings.ReadAsync(RealToolRunner.Default, ScratchGit.Git, StoreOf(repository), TestContext.Current.CancellationToken);
         Assert.True(settings.Checkout is not null, settings.WhyNot);
         var prune = new GitLfsPrune(settings.Checkout, "origin");
 
         var dryRun = await GitRun.AskAsync(
-            ProcessRunner.Default, ScratchGit.Git, prune.DryRunArguments, GitRun.Query, TestContext.Current.CancellationToken);
+            RealToolRunner.Default, ScratchGit.Git, prune.DryRunArguments, GitRun.Query, TestContext.Current.CancellationToken);
         Assert.Contains(oid, GitLfsPruneReport.TryRead(dryRun.StandardOutput)!.Objects);
 
-        var preview = await GitLfsPreview.AskAsync(ProcessRunner.Default, ScratchGit.Git, prune, TestContext.Current.CancellationToken);
+        var preview = await GitLfsPreview.AskAsync(RealToolRunner.Default, ScratchGit.Git, prune, TestContext.Current.CancellationToken);
         Assert.Null(preview.Objects);
         Assert.False(preview.Unanswered);
         Assert.StartsWith(because, preview.WhyNot, StringComparison.Ordinal);

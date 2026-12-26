@@ -181,7 +181,7 @@ public sealed class TrackedFileCheckGitTests : IDisposable
     }
 
     private Task<TrackedFileFindings> CheckAsync(IReadOnlyList<string> candidates) =>
-        new TrackedFileCheck(new FakeUserEnvironment(_temp.Path).WithExecutable("git", ScratchGit.Git), ProcessRunner.Default)
+        new TrackedFileCheck(new FakeUserEnvironment(_temp.Path).WithExecutable("git", ScratchGit.Git), RealToolRunner.Default)
             .FindTrackedAsync(candidates);
 
     /// <summary>
