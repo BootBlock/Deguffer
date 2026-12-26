@@ -15,6 +15,15 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+
+    <!--
+      Microsoft.NET.Test.Sdk sets this too, but only once a restore has imported it. Visual Studio
+      evaluates the project before it restores, and the SDK then refuses the reference to the
+      self-contained App (NETSDK1151), which it allows a test project alone. That failure makes the
+      restore record no packages, so the package that would set this never arrives.
+    -->
+    <IsTestProject>true</IsTestProject>
+
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Platforms>x86;x64;ARM64</Platforms>
