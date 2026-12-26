@@ -1905,7 +1905,9 @@ value that is not a full path. Deguffer says which folder it left alone and why.
 A folder that a setting or a record names must also show that it is ESP-IDF's. Deguffer looks for the
 tools that ESP-IDF unpacked for that `dist`, each in a folder of its name and version, such as
 `tools\xtensa-esp-elf\esp-14.2.0_20241119`. It offers an archive only if its name holds the name and
-the version of one of those tools. The name can hold words for the platform too, but no other word.
+the version of one of those tools. The `esp` of a version can be absent. The name can also hold the
+words that ESP-IDF's archives use for the platform and the build, such as `win64` and `gcc`. It can
+hold no other word.
 If no such tool is there, Deguffer offers nothing from that folder. An archive of a tool that you
 uninstalled, and a download that did not finish, can therefore stay in such a folder. This check does
 not apply to `%USERPROFILE%\.espressif` and `C:\Espressif`, which are ESP-IDF's own locations.

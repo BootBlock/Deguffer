@@ -22,7 +22,9 @@ namespace Deguffer.Core.Providers;
 /// of the installation. So all of it is judged, file by file: a file another account added while an older
 /// access list allowed it still belongs to that account after the list is corrected. Two folders are left
 /// out, because conda runs nothing from them and an administrator may open them to every account: the
-/// package cache, <c>pkgs</c>, and the environments, <c>envs</c>. Only an installation found in the shared
+/// package cache, <c>pkgs</c>, and the environments, <c>envs</c>. conda hard-links files of the cache into
+/// the installation, and every link to a file has the one access list, so an installation whose cached
+/// files were themselves opened is rightly refused. Only an installation found in the shared
 /// folder pays for the walk.</para>
 ///
 /// <para>A candidate Windows will not describe is taken as found. Reading it as absent hid the row and

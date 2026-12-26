@@ -156,6 +156,8 @@ public sealed class EspIdfNamedFolderTests : IDisposable
     [InlineData("cmake", "3.30.3", "cmake-3.30.2-windows-x86_64.zip", false)]
     [InlineData("cmake", "3.30", "cmake-3.30.2-windows-x86_64.zip", false)]
     [InlineData("cmake", "30.2", "cmake-3.30.2-windows-x86_64.zip", false)]
+    [InlineData("cmake", "3.30", "cmake-3.30.64.zip", false)]
+    [InlineData("cmake", "30.2", "cmake-64.30.2.zip", false)]
     [InlineData("ninja", "1.12.1", "ninja-1.0.12.zip", false)]
     [InlineData("ninja", "1.12.1", "ninja-game-1.12.1.zip", false)]
     [InlineData("ninja", "1.12.1", "ninja-win.zip", false)]

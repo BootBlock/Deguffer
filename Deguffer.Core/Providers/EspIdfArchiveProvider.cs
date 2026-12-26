@@ -55,7 +55,7 @@ public sealed class EspIdfArchiveProvider : CleanupProviderBase
 
     private const string ToolsExploreReason =
         "This is an ESP-IDF tools folder, with the tools every ESP-IDF version on this machine shares. Only "
-        + "the archives in its dist folder may be removed.";
+        + "the archives in its dist folder that Deguffer knows are ESP-IDF's may be removed.";
 
     private const string DeclinedExploreReason =
         "A setting or a record names this folder for ESP-IDF's tools. Deguffer cannot confirm that it is "
