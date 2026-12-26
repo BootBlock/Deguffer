@@ -182,7 +182,7 @@ public sealed class TrackedFileCheckNestedRepositoryTests : IDisposable
 
         Assert.Equal(@"C:\Source\outer", Assert.Single(run.Set, pair => pair.Key == "GIT_CEILING_DIRECTORIES").Value);
         Assert.True(run.Unset.SetEquals(GitRun.Unset));
-        Assert.Empty(GitRepositoryBound.QueryAt(@"C:\").Set);
+        Assert.Equal(GitRun.Query.Set, GitRepositoryBound.QueryAt(@"C:\").Set);
     }
 
     /// <summary>A repository named <paramref name="outer"/> with another inside it, and the inner one's path.</summary>

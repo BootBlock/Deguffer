@@ -16,8 +16,15 @@ namespace Deguffer.Core.Providers;
 /// <para><b>And a link made since would share the store.</b> The command pins <c>lfs.storage</c> to
 /// the store's folder (<see cref="GitLfsCheckout"/>), and that folder reached through a junction is
 /// another repository's store too.</para>
+///
+/// <para><b>The repository's configuration is read again as well</b>, because prune reads it when it runs, and
+/// what the preview was offered on may no longer be what it says (<see cref="GitLfsSettings"/>).</para>
 /// </summary>
-internal sealed class GitLfsPruneTarget(ILiveTreeInspector inspector, GitLfsCheckout checkout) : ICommandTargetCheck
+internal sealed class GitLfsPruneTarget(
+    ILiveTreeInspector inspector,
+    IProcessRunner runner,
+    string git,
+    GitLfsCheckout checkout) : ICommandTargetCheck
 {
     public async Task<string?> WhyNotAsync(RunCommandStep step, CancellationToken ct)
     {
@@ -33,6 +40,25 @@ internal sealed class GitLfsPruneTarget(ILiveTreeInspector inspector, GitLfsChec
             case GitLfsStoreStanding.Linked:
                 return $"{checkout.Store.Objects} is now reached through a link, so it may be a store other repositories "
                     + "share, which Git LFS's manual says not to prune";
+        }
+
+        var reading = await GitLfsSettings.ReadAsync(runner, git, checkout.Store, ct).ConfigureAwait(false);
+
+        if (reading.Checkout is not { } now)
+        {
+            return $"Git's answers about {checkout.WorkTree} no longer allow it. {reading.WhyNot.TrimEnd('.')}";
+        }
+
+        // The command names the checkout the preview found, and git includes settings by that name.
+        if (!now.WorkTree.Equals(checkout.WorkTree, StringComparison.OrdinalIgnoreCase))
+        {
+            return $"{checkout.Store.GitDirectory} was checked out in {checkout.WorkTree} at the preview, and is now checked out in {now.WorkTree}";
+        }
+
+        // The command names the submodules the preview found, and git would compare one added since.
+        if (now.SubmoduleSettings != checkout.SubmoduleSettings)
+        {
+            return $"the submodules of {checkout.WorkTree} have changed since the preview";
         }
 
         // The table the preview or an earlier check read is dropped where it is past the limit, as a

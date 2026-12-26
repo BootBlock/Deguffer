@@ -59,6 +59,17 @@ public class SelectionKeyTests
         Assert.Equal(before.SelectionKey, after.SelectionKey);
     }
 
+    /// <summary>A setting every run of the tool is given can change with a version, and the choice is about the item.</summary>
+    [Fact]
+    public void KeysACommandWithoutTheSettingsEveryRunOfTheToolHas()
+    {
+        var plain = new RunCommandStep(@"C:\tools\git.exe", "lfs prune", "Prune") { WhenCancelled = CancelledCommand.Ended };
+        var set = plain with { Preamble = "-c a.b=c" };
+
+        Assert.Equal(plain.SelectionKey, set.SelectionKey);
+        Assert.Equal("-c a.b=c lfs prune", set.CommandLine);
+    }
+
     [Fact]
     public void KeepsTwoCommandsOfOneToolApart()
     {

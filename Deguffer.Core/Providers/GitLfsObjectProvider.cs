@@ -290,7 +290,7 @@ public sealed class GitLfsObjectProvider : CleanupProviderBase
 
     /// <summary>
     /// Where each store is checked out, and the prune of each one Git LFS can check against a server.
-    /// Git LFS is asked once whether it is installed, and nothing is offered without it.
+    /// Git LFS is asked once which release is installed, and nothing is offered without one that is new enough.
     /// </summary>
     /// <returns>Every store whose checkout git named, which the plan protects, and those of them it may prune.</returns>
     private async Task<(IReadOnlyList<GitLfsCheckout> Checkouts, IReadOnlyList<GitLfsPrune> Prunes)> ExamineAsync(
@@ -299,11 +299,13 @@ public sealed class GitLfsObjectProvider : CleanupProviderBase
         Findings found,
         CancellationToken ct)
     {
-        var version = await Runner.RunAsync(git, "lfs version", GitRun.Query, ct).ConfigureAwait(false);
+        var version = await GitRun.AskAsync(Runner, git, "lfs version", GitRun.Query, ct).ConfigureAwait(false);
 
-        if (!version.Succeeded)
+        if (!version.Succeeded || !GitLfsVersion.IsNewEnough(version.StandardOutput))
         {
-            found.Notes.Add(GitLfsPlanNotes.NotInstalled(stores.Count, version.Message));
+            found.Notes.Add(version.Succeeded
+                ? GitLfsPlanNotes.TooOld(stores.Count, version.Message)
+                : GitLfsPlanNotes.NotInstalled(stores.Count, version.Message));
 
             foreach (var store in stores)
             {
@@ -371,7 +373,7 @@ public sealed class GitLfsObjectProvider : CleanupProviderBase
     {
         var outcomes = await EachStoreAsync(
             prunes,
-            (prune, token) => Runner.RunAsync(git, prune.DryRunArguments, GitRun.Query, token),
+            (prune, token) => GitRun.AskAsync(Runner, git, prune.DryRunArguments, GitRun.Query, token),
             ct).ConfigureAwait(false);
 
         var offered = new List<OfferedStore>();
@@ -447,12 +449,14 @@ public sealed class GitLfsObjectProvider : CleanupProviderBase
                 // Prune removes one file at a time and nothing else, so ended part-way it leaves fewer
                 // old versions and no damaged store.
                 WhenCancelled = CancelledCommand.Ended,
+                Preamble = prune.PrunePreamble,
                 Unset = GitRun.Unset,
+                Set = GitRun.Set,
                 Output = GitRun.Output,
                 Estimated = measured.TotalOf((start + 1)..(start + 1 + objectFiles.Count)),
                 MeasuredPaths = [checkout.Store.Objects],
                 MeasuredBefore = measured.Sizes[start],
-                TargetCheck = new GitLfsPruneTarget(_liveTrees, checkout),
+                TargetCheck = new GitLfsPruneTarget(_liveTrees, Runner, git, checkout),
                 Facets = [new ItemFacet("Repository", repository)],
                 Group = ApprovedRootHeading.For(ApprovedRoots, checkout.WorkTree),
             });

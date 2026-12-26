@@ -28,6 +28,9 @@ public sealed class GitLfsObjectProviderTests : IDisposable
     /// <summary>What each git directory's configuration answers, by the forward-slash form git is given.</summary>
     private readonly Dictionary<string, string> _configuration = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>What git says of a git directory where it is told of no work tree, if that is something else.</summary>
+    private readonly Dictionary<string, string> _withoutWorkTree = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>What each git directory's dry run answers, by the forward-slash form git is given.</summary>
     private readonly Dictionary<string, CommandOutcome> _dryRuns = new(StringComparer.OrdinalIgnoreCase);
 
@@ -118,14 +121,42 @@ public sealed class GitLfsObjectProviderTests : IDisposable
     private readonly Dictionary<string, CommandOutcome> _environments = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// git's answer to the configuration query, as <c>config -z --get-regexp</c> prints it and as the
+    /// git's answer to the configuration query, as <see cref="GitSetting.Query"/> prints it and as the
     /// runner hands it over: line by line, each line ended with <see cref="Environment.NewLine"/>, so
     /// the line feed after each key arrives as a carriage return and a line feed, and one more ends the
     /// output.
     /// </summary>
     private void Configured(string gitDirectory, params (string Key, string Value)[] entries) =>
+        ConfiguredIn(gitDirectory, [.. entries.Select(entry => ("local", entry.Key, entry.Value))]);
+
+    /// <summary>The same, each entry with the scope git says it was set in.</summary>
+    private void ConfiguredIn(string gitDirectory, params (string Scope, string Key, string Value)[] entries) =>
         _configuration[Forward(gitDirectory)] =
-            string.Concat(entries.Select(entry => $"{entry.Key}\n{entry.Value}\0")).ReplaceLineEndings() + Environment.NewLine;
+            string.Concat(entries.Select(entry => $"{entry.Scope}\0{entry.Key}\n{entry.Value}\0")).ReplaceLineEndings() + Environment.NewLine;
+
+    /// <summary>git's answer to the settings in a checkout's <c>.gitmodules</c>.</summary>
+    private string _submodules = string.Empty;
+
+    /// <summary>git's answer to what the index holds.</summary>
+    private CommandOutcome _index = new(0, string.Empty, string.Empty);
+
+    /// <summary>What git says of a repository it will not read, by the folder it was started in.</summary>
+    private readonly Dictionary<string, CommandOutcome> _unread = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// git's answer to which repository it reads from the folder it was started in: the <c>.git</c> there, or
+    /// the folder itself where it is a submodule's git directory.
+    /// </summary>
+    private CommandOutcome RepositoryRead(string arguments)
+    {
+        const string opening = "-C \"";
+        var start = arguments.IndexOf(opening, StringComparison.Ordinal) + opening.Length;
+        var folder = arguments[start..arguments.IndexOf('"', start)];
+
+        return _unread.TryGetValue(folder, out var refusal)
+            ? refusal
+            : new CommandOutcome(0, Directory.Exists(Path.Combine(folder, ".git")) ? ".git\r\n" : ".\r\n", string.Empty);
+    }
 
     private void Described(string gitDirectory, string environment, int exitCode = 0) =>
         _environments[Forward(gitDirectory)] = new CommandOutcome(exitCode, environment.ReplaceLineEndings(), string.Empty);
@@ -137,25 +168,45 @@ public sealed class GitLfsObjectProviderTests : IDisposable
     /// every dry run from <see cref="_dryRuns"/>. <paramref name="answering"/> sees each run before git
     /// answers it, so a test can decide the order git answers in.
     /// </summary>
-    private FakeProcessRunner Runner(bool lfsInstalled = true, Action<string>? answering = null) =>
+    private FakeProcessRunner Runner(bool lfsInstalled = true, Action<string>? answering = null, string lfsVersion = "git-lfs/3.8.1") =>
         new FakeProcessRunner().Replying(Git, arguments =>
         {
             answering?.Invoke(arguments);
 
-            if (arguments == "lfs version")
+            if (arguments.EndsWith(" rev-parse --git-dir", StringComparison.Ordinal))
+            {
+                return RepositoryRead(arguments);
+            }
+
+            if (arguments == $"{GitRun.Settings} lfs version")
             {
                 return lfsInstalled
-                    ? new CommandOutcome(0, "git-lfs/3.8.1 (GitHub; windows amd64; go 1.27.3; git a662a6db)\n", string.Empty)
+                    ? new CommandOutcome(0, $"{lfsVersion} (GitHub; windows amd64; go 1.27.3; git a662a6db)\n", string.Empty)
                     : new CommandOutcome(1, string.Empty, "git: 'lfs' is not a git command. See 'git --help'.");
+            }
+
+            if (arguments.Contains(" config --file ", StringComparison.Ordinal))
+            {
+                return new CommandOutcome(0, _submodules, string.Empty);
             }
 
             var gitDirectory = GitDirectoryIn(arguments);
 
-            if (arguments.Contains(" config -z --get-regexp ", StringComparison.Ordinal))
+            if (arguments.EndsWith(" ls-files -z --stage", StringComparison.Ordinal))
             {
+                return _index;
+            }
+
+            if (arguments.Contains(" config --show-scope -z --list", StringComparison.Ordinal))
+            {
+                if (!arguments.Contains("\"--work-tree=", StringComparison.Ordinal) && _withoutWorkTree.TryGetValue(gitDirectory, out var placing))
+                {
+                    return new CommandOutcome(0, placing, string.Empty);
+                }
+
                 return new CommandOutcome(
                     0,
-                    _configuration.TryGetValue(gitDirectory, out var set) ? set : $"{Origin.Key}\r\n{Origin.Value}\0\r\n",
+                    _configuration.TryGetValue(gitDirectory, out var set) ? set : $"local\0{Origin.Key}\r\n{Origin.Value}\0\r\n",
                     string.Empty);
             }
 
@@ -241,7 +292,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         var step = TheStep(await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken));
 
         Assert.Equal(ToolOutputEncoding.Utf8, step.Output);
-        Assert.Equal(4, runner.Invocations.Count);
+        Assert.Equal(7, runner.Invocations.Count);
         Assert.All(runner.Invocations, invocation => Assert.Equal(ToolOutputEncoding.Utf8, invocation.Run.Output));
     }
 
@@ -298,7 +349,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
 
         var dryRun = Assert.Single(runner.Invocations, i => i.Arguments.Contains("--dry-run", StringComparison.Ordinal));
         Assert.Equal(
-            $"\"--git-dir={Forward(gitDirectory)}\" \"--work-tree={Forward(game)}\" "
+            $"{GitRun.Settings} \"--git-dir={Forward(gitDirectory)}\" \"--work-tree={Forward(game)}\" "
             + $"-c \"lfs.storage={Forward(Path.Combine(gitDirectory, "lfs"))}\" "
             + "-c \"lfs.pruneremotetocheck=origin\" -c lfs.forceprogress=true lfs prune --dry-run --verbose",
             dryRun.Arguments);
@@ -325,6 +376,273 @@ public sealed class GitLfsObjectProviderTests : IDisposable
             invocation.Run.Unset.IsSupersetOf(GitRun.Unset),
             $"git {invocation.Arguments} keeps an inherited repository variable."));
         Assert.True(step.Unset.SetEquals(GitRun.Unset), "The prune keeps an inherited repository variable.");
+    }
+
+    /// <summary>
+    /// Every git this provider starts, the prune included, is given the settings and the variables every
+    /// git command is given (<see cref="GitRun"/>).
+    /// </summary>
+    [Fact]
+    public async Task EveryGitStartsWithTheSettingsOfEveryGitCommand()
+    {
+        var old = Oid("old");
+        var game = CreateRepository(_root, "game", (old, 3_000));
+        DryRunReports(Path.Combine(game, ".git"), Report(1, old));
+        var runner = Runner();
+
+        var step = TheStep(await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken));
+
+        Assert.All(runner.Invocations, invocation =>
+        {
+            Assert.StartsWith(GitRun.Settings + " ", invocation.Arguments, StringComparison.Ordinal);
+            Assert.Equal(GitRun.Set, GitRun.Set.Where(variable => invocation.Run.Set.Contains(variable)));
+        });
+        Assert.StartsWith(GitRun.Settings + " ", step.CommandLine, StringComparison.Ordinal);
+        Assert.Equal(GitRun.Set, step.Set);
+    }
+
+    /// <summary>
+    /// A repository git will not read when it finds it by itself is not named to it instead: nothing more is
+    /// asked about it, nothing is offered, and its store is protected.
+    /// </summary>
+    [Fact]
+    public async Task LeavesARepositoryGitWillNotReadAlone()
+    {
+        var game = CreateRepository(_root, "game", (Oid("old"), 3_000));
+        var gitDirectory = Path.Combine(game, ".git");
+        _unread[game] = new CommandOutcome(128, string.Empty, "fatal: detected dubious ownership in repository");
+        var runner = Runner();
+
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
+
+        Assert.True(plan.IsEmpty);
+        Assert.True(plan.WasNotExamined);
+        Assert.DoesNotContain(runner.Invocations, i => i.Arguments.Contains("--git-dir=", StringComparison.Ordinal));
+        Assert.Contains(plan.Notes, n => n.Message.Contains("detected dubious ownership", StringComparison.Ordinal));
+        Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(Path.Combine(gitDirectory, "lfs"), StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>A repository whose own settings name a program Git LFS runs is not offered, and Git LFS is not asked about it.</summary>
+    [Theory]
+    [InlineData("local", "core.sshcommand")]
+    [InlineData("worktree", "core.askpass")]
+    [InlineData("local", "credential.helper")]
+    [InlineData("local", "credential.https://example.com.helper")]
+    [InlineData("local", "lfs.standalonetransferagent")]
+    [InlineData("local", "lfs.customtransfer.agent.path")]
+    [InlineData("local", "lfs.customTransfer.agent.path")]
+    [InlineData("local", "lfs.customtransfer.agent.args")]
+    [InlineData("local", "lfs.extension.other.clean")]
+    [InlineData("local", "filter.crypt.clean")]
+    [InlineData("local", "filter.crypt.process")]
+    public async Task LeavesARepositoryThatNamesAProgramAlone(string scope, string key)
+    {
+        var game = CreateRepository(_root, "game", (Oid("old"), 3_000));
+        var gitDirectory = Path.Combine(game, ".git");
+        ConfiguredIn(gitDirectory, ("local", Origin.Key, Origin.Value), (scope, key, "program"));
+        var runner = Runner();
+
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
+
+        Assert.True(plan.IsEmpty);
+        Assert.False(plan.WasNotExamined);
+        Assert.DoesNotContain(runner.Invocations, i => i.Arguments.EndsWith(" lfs env", StringComparison.Ordinal));
+        Assert.Contains(plan.Notes, n => n.Message.Contains($"({key})", StringComparison.Ordinal));
+        Assert.Contains(plan.ProtectedPaths, p => p.Path.Equals(Path.Combine(gitDirectory, "lfs"), StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>What the user set up for signing in is theirs, and an empty value in a repository names no program.</summary>
+    [Fact]
+    public async Task OffersARepositoryWhereOnlyTheUsersOwnSettingsNameAProgram()
+    {
+        var old = Oid("old");
+        var game = CreateRepository(_root, "game", (old, 3_000));
+        var gitDirectory = Path.Combine(game, ".git");
+        ConfiguredIn(
+            gitDirectory,
+            ("command", "lfs.storage", "elsewhere"),
+            ("system", "credential.helper", "manager"),
+            ("global", "core.sshcommand", "ssh -4"),
+            ("local", "credential.helper", string.Empty),
+            ("local", "filter.lfs.clean", "git-lfs clean -- %f"),
+            ("local", "filter.lfs.process", "git-lfs filter-process"),
+            ("global", "filter.crypt.clean", "crypt clean"),
+            ("local", Origin.Key, Origin.Value));
+        DryRunReports(gitDirectory, Report(1, old));
+
+        TheStep(await CreateProvider(Runner()).PlanAsync(ct: TestContext.Current.CancellationToken));
+    }
+
+    private const string OneSubmodule = "100644 aaaa 0\t.gitmodules\0160000 bbbb 0\tthird party/engine\0\r\n";
+
+    /// <summary>Submodules as git lists the settings of <c>.gitmodules</c>.</summary>
+    private void Submodules(string game, params (string Name, string Path)[] submodules)
+    {
+        File.WriteAllText(Path.Combine(game, ".gitmodules"), "[submodule]");
+        _submodules = string.Concat(submodules.Select(submodule => $"command\0submodule.{submodule.Name}.path\r\n{submodule.Path}\0")) + "\r\n";
+    }
+
+    /// <summary>
+    /// The preview and the clean each tell git to compare no submodule, by its name, and the user's choice about the
+    /// repository does not depend on which it has.
+    /// </summary>
+    [Fact]
+    public async Task TellsGitToCompareNoSubmodule()
+    {
+        const string setting = "-c \"submodule.the engine.ignore=all\"";
+        var old = Oid("old");
+        var game = CreateRepository(_root, "game", (old, 3_000));
+        var gitDirectory = Path.Combine(game, ".git");
+        DryRunReports(gitDirectory, Report(1, old));
+        var without = TheStep(await CreateProvider(Runner()).PlanAsync(ct: TestContext.Current.CancellationToken));
+
+        _index = new CommandOutcome(0, OneSubmodule, string.Empty);
+        Submodules(game, ("the engine", "third party/engine"), ("unused", "gone"));
+        var runner = Runner();
+        var step = TheStep(await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken));
+
+        Assert.StartsWith($"{GitRun.Settings} {setting} \"--git-dir=", step.CommandLine, StringComparison.Ordinal);
+        Assert.StartsWith(
+            $"{GitRun.Settings} {setting} \"--git-dir=",
+            Assert.Single(runner.Invocations, i => i.Arguments.Contains("--dry-run", StringComparison.Ordinal)).Arguments,
+            StringComparison.Ordinal);
+        Assert.Equal(without.SelectionKey, step.SelectionKey);
+        Assert.Null(await step.TargetCheck!.WhyNotAsync(step, TestContext.Current.CancellationToken));
+
+        _index = new CommandOutcome(0, "160000 cccc 0\tgone\0" + OneSubmodule, string.Empty);
+
+        Assert.Equal(
+            $"the submodules of {game} have changed since the preview",
+            await step.TargetCheck.WhyNotAsync(step, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>A submodule git cannot be told not to compare is a reason to leave the repository alone.</summary>
+    [Theory]
+    [InlineData("engine", "another path")]
+    [InlineData("engine", "third party/Engine")]
+    [InlineData("..", "third party/engine")]
+    [InlineData("a=b", "third party/engine")]
+    [InlineData("a\"b", "third party/engine")]
+    [InlineData("a\\", "third party/engine")]
+    [InlineData("a\r\nb", "third party/engine")]
+    [InlineData("a\uFFFDb", "third party/engine")]
+    public async Task LeavesARepositoryWithASubmoduleItCannotNameAlone(string name, string path)
+    {
+        var game = CreateRepository(_root, "game", (Oid("old"), 3_000));
+        _index = new CommandOutcome(0, OneSubmodule, string.Empty);
+        Submodules(game, (name, path));
+
+        await AssertSubmoduleLeftAloneAsync("third party/engine");
+    }
+
+    /// <summary>Git keeps one path of a name with two, and which one decides whether it follows the setting.</summary>
+    [Fact]
+    public async Task LeavesARepositoryWithASubmoduleOfTwoPathsAlone()
+    {
+        var game = CreateRepository(_root, "game", (Oid("old"), 3_000));
+        _index = new CommandOutcome(0, OneSubmodule, string.Empty);
+        Submodules(game, ("engine", "gone"), ("engine", "third party/engine"));
+
+        await AssertSubmoduleLeftAloneAsync("third party/engine");
+    }
+
+    [Fact]
+    public async Task LeavesARepositoryWhoseCheckoutLacksItsSubmodulesFileAlone()
+    {
+        CreateRepository(_root, "game", (Oid("old"), 3_000));
+        _index = new CommandOutcome(0, OneSubmodule, string.Empty);
+
+        await AssertSubmoduleLeftAloneAsync("third party/engine");
+    }
+
+    /// <summary>Git reads no <c>.gitmodules</c> that is in conflict, whatever the checkout has.</summary>
+    [Fact]
+    public async Task LeavesARepositoryWhoseSubmodulesFileIsInConflictAlone()
+    {
+        var game = CreateRepository(_root, "game", (Oid("old"), 3_000));
+        _index = new CommandOutcome(0, OneSubmodule.Replace("aaaa 0", "aaaa 2", StringComparison.Ordinal), string.Empty);
+        Submodules(game, ("engine", "third party/engine"));
+
+        await AssertSubmoduleLeftAloneAsync(".gitmodules");
+    }
+
+    /// <summary>A listing git could not finish may lack a submodule.</summary>
+    [Fact]
+    public async Task LeavesARepositoryWhoseFilesGitCouldNotListAlone()
+    {
+        CreateRepository(_root, "game", (Oid("old"), 3_000));
+        _index = new CommandOutcome(0, string.Empty, "error: Could not read a tree\r\n");
+
+        var plan = await CreateProvider(Runner()).PlanAsync(ct: TestContext.Current.CancellationToken);
+
+        Assert.True(plan.IsEmpty);
+        Assert.True(plan.WasNotExamined);
+        Assert.Contains(plan.Notes, n => n.Message.EndsWith("It said: error: Could not read a tree", StringComparison.Ordinal));
+    }
+
+    private async Task AssertSubmoduleLeftAloneAsync(string path)
+    {
+        var runner = Runner();
+
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
+
+        Assert.True(plan.IsEmpty);
+        Assert.False(plan.WasNotExamined);
+        Assert.DoesNotContain(runner.Invocations, i => i.Arguments.EndsWith(" lfs env", StringComparison.Ordinal));
+        Assert.Contains(plan.Notes, n => n.Message.Contains($"has another repository in it, '{path}'", StringComparison.Ordinal));
+    }
+
+    /// <summary>The repository's settings are read again immediately before prune runs, because prune reads them then.</summary>
+    [Fact]
+    public async Task TheCleanIsHeldBackByAProgramTheRepositoryNamedSinceThePreview()
+    {
+        var old = Oid("old");
+        var game = CreateRepository(_root, "game", (old, 3_000));
+        var gitDirectory = Path.Combine(game, ".git");
+        DryRunReports(gitDirectory, Report(1, old));
+
+        var step = TheStep(await CreateProvider(Runner()).PlanAsync(ct: TestContext.Current.CancellationToken));
+        Assert.Null(await step.TargetCheck!.WhyNotAsync(step, TestContext.Current.CancellationToken));
+
+        Configured(gitDirectory, Origin, ("core.sshcommand", "program"));
+
+        var why = await step.TargetCheck.WhyNotAsync(step, TestContext.Current.CancellationToken);
+        Assert.StartsWith($"Git's answers about {game} no longer allow it. The settings of ", why, StringComparison.Ordinal);
+        Assert.Contains("(core.sshcommand)", why, StringComparison.Ordinal);
+        Assert.False(why!.EndsWith('.'), "The run ends the sentence itself.");
+    }
+
+    /// <summary>A setting git has only where it is told of the work tree is read, because every later command names that.</summary>
+    [Fact]
+    public async Task LeavesARepositoryThatNamesAProgramForItsWorkTreeAlone()
+    {
+        var gitDirectory = Path.Combine(CreateRepository(_root, "game", (Oid("old"), 3_000)), ".git");
+        Configured(gitDirectory, Origin);
+        _withoutWorkTree[Forward(gitDirectory)] = _configuration[Forward(gitDirectory)];
+        Configured(gitDirectory, Origin, ("filter.other.clean", "program"));
+
+        var plan = await CreateProvider(Runner()).PlanAsync(ct: TestContext.Current.CancellationToken);
+
+        Assert.True(plan.IsEmpty);
+        Assert.Contains(plan.Notes, n => n.Message.Contains("(filter.other.clean)", StringComparison.Ordinal));
+    }
+
+    /// <summary>The clean names the checkout the preview found, so it does not run where the repository now has another.</summary>
+    [Fact]
+    public async Task TheCleanIsHeldBackWhereTheCheckoutHasMovedSinceThePreview()
+    {
+        var old = Oid("old");
+        var game = CreateRepository(_root, "game", (old, 3_000));
+        var gitDirectory = Path.Combine(game, ".git");
+        DryRunReports(gitDirectory, Report(1, old));
+
+        var step = TheStep(await CreateProvider(Runner()).PlanAsync(ct: TestContext.Current.CancellationToken));
+        Assert.Null(await step.TargetCheck!.WhyNotAsync(step, TestContext.Current.CancellationToken));
+
+        var moved = Directory.CreateDirectory(Path.Combine(_root, "moved")).FullName;
+        Configured(gitDirectory, Origin, ("core.worktree", Forward(moved)));
+
+        Assert.EndsWith($"is now checked out in {moved}", await step.TargetCheck.WhyNotAsync(step, TestContext.Current.CancellationToken), StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -553,6 +871,26 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         Assert.Contains(plan.Notes, n => n.Message.Contains("Git LFS did not answer", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// An earlier Git LFS does not read a repository's settings as git lists them, so what git says of them decides
+    /// nothing, and it is asked nothing about a repository.
+    /// </summary>
+    [Fact]
+    public async Task OffersNothingAndSaysSoWhereGitLfsIsTooOld()
+    {
+        const string lfsVersion = "git-lfs/3.8.0";
+        CreateRepository(_root, "game", (Oid("old"), 3_000));
+        var runner = Runner(lfsVersion: lfsVersion);
+
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
+
+        Assert.True(plan.IsEmpty);
+        Assert.True(plan.WasNotExamined);
+        Assert.Single(runner.Invocations);
+        Assert.Contains(plan.Notes, n => n.Message.Contains("only Git LFS 3.8.1 or later", StringComparison.Ordinal)
+            && n.Message.Contains(lfsVersion, StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task OffersNothingForARepositoryWhoseDryRunFailed()
     {
@@ -622,11 +960,11 @@ public sealed class GitLfsObjectProviderTests : IDisposable
 
         Assert.Contains(
             $"is working in {game}",
-            await new GitLfsPruneTarget(new FakeLiveTreeInspector(gitDirectory), CheckoutOf(game)).WhyNotAsync(step, TestContext.Current.CancellationToken),
+            await new GitLfsPruneTarget(new FakeLiveTreeInspector(gitDirectory), Runner(), Git, CheckoutOf(game)).WhyNotAsync(step, TestContext.Current.CancellationToken),
             StringComparison.Ordinal);
         Assert.Contains(
             LiveTreeVeto.CannotTell,
-            await new GitLfsPruneTarget(FakeLiveTreeInspector.CannotTell, CheckoutOf(game)).WhyNotAsync(step, TestContext.Current.CancellationToken),
+            await new GitLfsPruneTarget(FakeLiveTreeInspector.CannotTell, Runner(), Git, CheckoutOf(game)).WhyNotAsync(step, TestContext.Current.CancellationToken),
             StringComparison.Ordinal);
 
         var store = Path.Combine(gitDirectory, "lfs");
@@ -712,6 +1050,27 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         }
     }
 
+    /// <summary>A remote's name comes from the repository, and must reach git as the one argument it is put in.</summary>
+    [Theory]
+    [InlineData("a\"b")]
+    [InlineData("a\\")]
+    [InlineData("a\uFFFDb")]
+    public async Task LeavesARepositoryWhoseRemoteCannotBeNamedToGitAlone(string remote)
+    {
+        var game = CreateRepository(_root, "game", (Oid("old"), 3_000));
+        var gitDirectory = Path.Combine(game, ".git");
+        Configured(gitDirectory, Origin, ($"remote.{remote}.url", Origin.Value));
+        Described(gitDirectory, $"Endpoint=https://example.com/studio/game.git/info/lfs (auth=none)\nPruneRemoteName={remote}\n");
+        var runner = Runner();
+
+        var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
+
+        Assert.True(plan.IsEmpty);
+        Assert.False(plan.WasNotExamined);
+        Assert.Empty(DryRunsOf(runner));
+        Assert.Contains(plan.Notes, n => n.Message.Contains($"is called '{remote}'", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task OffersNothingAndSaysSoWhereGitLfsCannotDescribeTheRepository()
     {
@@ -789,7 +1148,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         Junction.ToDirectory(linked, shared);
         var settings = new HeldRuns(together: names.Length);
         var dryRuns = new HeldRuns(together: names.Length);
-        var runner = Runner().Holding(Git, " config -z --get-regexp ", settings).Holding(Git, " lfs prune --dry-run ", dryRuns);
+        var runner = Runner().Holding(Git, " config --show-scope -z --list", settings).Holding(Git, " lfs prune --dry-run ", dryRuns);
 
         var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 
@@ -841,7 +1200,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
 
         var settings = new HeldRuns(together: GitLfsObjectProvider.StoresAtOnce);
         var dryRuns = new HeldRuns(together: GitLfsObjectProvider.StoresAtOnce);
-        var runner = Runner().Holding(Git, " config -z --get-regexp ", settings).Holding(Git, " lfs prune --dry-run ", dryRuns);
+        var runner = Runner().Holding(Git, " config --show-scope -z --list", settings).Holding(Git, " lfs prune --dry-run ", dryRuns);
 
         var plan = await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken);
 

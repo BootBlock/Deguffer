@@ -15,7 +15,7 @@ internal sealed record GitLfsPrune(GitLfsCheckout Checkout, string Remote)
     /// makes it list them all (<see cref="GitLfsPruneReport"/>). A dry run never asks the remote, and
     /// removes nothing from the store.
     /// </summary>
-    public string DryRunArguments => Checkout.Arguments($"{RemoteArgument} -c lfs.forceprogress=true lfs prune --dry-run --verbose");
+    public string DryRunArguments => $"{Checkout.SubmoduleSettings} {Checkout.Arguments($"{RemoteArgument} -c lfs.forceprogress=true lfs prune --dry-run --verbose")}".TrimStart();
 
     /// <summary>
     /// The clean. <c>--verify-remote</c> asks the remote's server for every object before any is
@@ -24,6 +24,9 @@ internal sealed record GitLfsPrune(GitLfsCheckout Checkout, string Remote)
     /// is told not to, and a server that needs it leaves the store as it was.
     /// </summary>
     public string PruneArguments => Checkout.Arguments($"{RemoteArgument} -c credential.interactive=never lfs prune --verify-remote");
+
+    /// <summary>What the clean gives git before <see cref="PruneArguments"/>.</summary>
+    public string PrunePreamble => $"{GitRun.Settings} {Checkout.SubmoduleSettings}".TrimEnd();
 
     private string RemoteArgument => $"-c {GitLfsCheckout.Quoted("lfs.pruneremotetocheck=" + Remote)}";
 }
@@ -74,7 +77,7 @@ internal static class GitLfsRemote
         CancellationToken ct)
     {
         var repository = GitLfsPlanNotes.Describe(checkout);
-        var outcome = await runner.RunAsync(git, checkout.EnvironmentArguments, GitRun.Query, ct).ConfigureAwait(false);
+        var outcome = await GitRun.AskAsync(runner, git, checkout.EnvironmentArguments, GitRun.Query, ct).ConfigureAwait(false);
 
         if (!outcome.Succeeded)
         {
@@ -94,6 +97,13 @@ internal static class GitLfsRemote
             return Declined(
                 $"{repository} has no remote called '{remote}', which is the one Git LFS would ask whether it still "
                 + "has each file, so removing one could lose the only copy. Nothing is offered for it.");
+        }
+
+        if (!GitLfsCheckout.CanBeQuoted(remote))
+        {
+            return Declined(
+                $"The remote Git LFS checks for {repository} is called '{remote}', which Deguffer cannot give to Git safely, so "
+                + "nothing is offered for it. Rename the remote, and then scan again.");
         }
 
         // A remote other than the default is listed by name, and the default is the one listed without.
