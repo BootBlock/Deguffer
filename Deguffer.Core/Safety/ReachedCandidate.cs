@@ -17,6 +17,9 @@ namespace Deguffer.Core.Safety;
 /// <param name="Workspaces">
 /// Each of <see cref="LiveTreeQuery.Workspaces"/>, by its folder name as a holder names it.
 /// </param>
+/// <param name="OtherCheckouts">
+/// Each of <see cref="LiveTreeQuery.OtherCheckouts"/>, by its folder name as a holder names it.
+/// </param>
 /// <param name="WriterFolders">
 /// The folders of <see cref="LiveTreeQuery.Writers"/>, or null where the query names no writers.
 /// </param>
@@ -26,5 +29,6 @@ internal sealed record ReachedCandidate(
     ReachedFolder Project,
     string ProjectName,
     ImmutableArray<(string Name, ReachedFolder Folder)> Workspaces,
+    ImmutableArray<(string Name, ReachedFolder Folder)> OtherCheckouts,
     ImmutableArray<ReachedFolder>? WriterFolders,
     DateTimeOffset? LastWritten);

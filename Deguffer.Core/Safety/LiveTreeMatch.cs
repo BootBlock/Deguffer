@@ -72,14 +72,18 @@ internal sealed class LiveTreeMatch(IVolumeInventory volumes)
             Reach(query.Directory),
             Reach(query.Project),
             Path.GetFileName(query.Project),
-            [.. query.Workspaces.Select(workspace => (Path.GetFileName(Path.TrimEndingDirectorySeparator(workspace)), Reach(workspace)))],
+            [.. query.Workspaces.Select(Named)],
+            [.. query.OtherCheckouts.Select(Named)],
             query.Writers is { } writers ? [.. writers.Folders.Select(Reach)] : null,
             query.Writers?.LastWritten);
+
+    private (string Name, ReachedFolder Folder) Named(string folder) =>
+        (Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)), Reach(folder));
 
     /// <summary>
     /// Adds to <paramref name="holders"/> what makes <paramref name="candidate"/> live of
     /// <paramref name="program"/>: the executable inside the directory, the working directory anywhere
-    /// in the project, or the working directory exactly one of its workspaces.
+    /// in the project or in another checkout of it, or the working directory exactly one of its workspaces.
     ///
     /// <para>Each sentence is what <see cref="Providers.LiveTreeVeto"/> prints, so it keeps its
     /// wording. Nothing is allocated unless a sentence is added, because this runs for every pair of a
@@ -100,6 +104,14 @@ internal sealed class LiveTreeMatch(IVolumeInventory volumes)
         if (candidate.Project.Holds(place))
         {
             Add(holders, $"{program.Name} is working in {candidate.ProjectName}");
+        }
+
+        foreach (var checkout in candidate.OtherCheckouts)
+        {
+            if (checkout.Folder.Holds(place))
+            {
+                Add(holders, $"{program.Name} is working in {checkout.Name}");
+            }
         }
 
         foreach (var workspace in candidate.Workspaces)
