@@ -154,8 +154,8 @@ public sealed class EspIdfArchiveProvider : CleanupProviderBase
                 ToolsExploreReason)),
             .. layout.Folders.Select(folder => running
                 ? new ToolRoot(folder.Downloads, HeldReason, static _ => false)
-                : new ToolRoot(folder.Downloads, DownloadsExploreReason, static child =>
-                    child.Kind == ChildKind.File && EspIdfArchives.IsArchiveName(child.Name))),
+                : new ToolRoot(folder.Downloads, DownloadsExploreReason, child =>
+                    child.Kind == ChildKind.File && folder.Downloaded(child.Name))),
             .. layout.DeclinedFolders.Select(folder => ToolRoot.Sparing(folder, DeclinedExploreReason, EspIdfLayout.WrittenEntries)),
         ]);
     }

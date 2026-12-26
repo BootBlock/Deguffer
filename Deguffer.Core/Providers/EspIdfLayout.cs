@@ -31,7 +31,9 @@ namespace Deguffer.Core.Providers;
 /// disk for a folder of archives.</para>
 ///
 /// <para>A folder named by <c>IDF_TOOLS_PATH</c> or by the record is something another program wrote,
-/// so it is vetted by <see cref="ConfiguredFolder"/> before anything in it is examined.</para>
+/// so it is vetted by <see cref="ConfiguredFolder"/> before anything in it is examined. It is examined only
+/// where a tool ESP-IDF uses is unpacked for it, and then only the archives of those tools are its
+/// (<see cref="EspIdfUnpackedTools"/>).</para>
 /// </summary>
 /// <param name="Folders">The tools folders to examine, each once however it is named.</param>
 /// <param name="Notes">What the user is told about a folder that was named and withheld, or a record not read.</param>
@@ -83,6 +85,9 @@ public sealed record EspIdfLayout(
         "A tools folder the ESP-IDF Installation Manager recorded for an ESP-IDF it installed. Only the "
         + "archives in its dist folder are removed.";
 
+    private const string NothingUnpacked =
+        "Deguffer found no tool that ESP-IDF unpacked there, so the archives in its dist folder may not be ESP-IDF's.";
+
     private const string RecordName = "the ESP-IDF Installation Manager's record of its installations";
 
     /// <summary>The tools folder <c>idf_tools.py</c> uses where <c>IDF_TOOLS_PATH</c> is not set.</summary>
@@ -105,7 +110,9 @@ public sealed record EspIdfLayout(
         var withheld = false;
         IReadOnlyList<string>? temporary = null;
 
+        // The two folders that are ESP-IDF's by where they are come first, so naming one again changes nothing.
         Add(DefaultFolder(environment), DefaultReason);
+        Add(InstallationManagerRoot(machine), InstallationManagerReason);
 
         var setting = ConfiguredFolder.FromVariable(ToolsPathVariable, DefaultFolder(environment), environment, machine, volumes);
 
@@ -124,10 +131,8 @@ public sealed record EspIdfLayout(
         }
         else if (setting.Folder is { } moved)
         {
-            Add(moved, VariableReason);
+            AddNamed(moved, VariableReason, $"{ToolsPathVariable} names", [Path.Combine(moved, "tools"), moved]);
         }
-
-        Add(InstallationManagerRoot(machine), InstallationManagerReason);
 
         var record = InstallationRecordPath(machine);
         var hasManager = LongPath.FileMayExist(record);
@@ -189,7 +194,11 @@ public sealed record EspIdfLayout(
                 return;
             }
 
-            Add(named, RecordedReason);
+            AddNamed(
+                named,
+                RecordedReason,
+                "The ESP-IDF Installation Manager's record names",
+                [Path.Combine(named, "tools"), named]);
 
             // The Installation Manager's own downloads are in the dist beside its tools folder, wherever
             // its drive choice put the two.
@@ -207,7 +216,12 @@ public sealed record EspIdfLayout(
                 }
                 else
                 {
-                    Add(holder, InstallationManagerReason);
+                    // Only the tools folder beside dist is read here: the holder's other folders are not a tool each.
+                    AddNamed(
+                        holder,
+                        InstallationManagerReason,
+                        "The ESP-IDF Installation Manager's record names a tools folder in",
+                        [Path.Combine(holder, "tools")]);
                 }
             }
         }
@@ -216,17 +230,46 @@ public sealed record EspIdfLayout(
         // to examine, and is passed over without a word, as an absent default is.
         void Add(string folder, string reason)
         {
-            if (LongPath.ProbeDirectory(Path.Combine(folder, DownloadFolder)) is PathPresence.Absent)
+            if (Unknown(folder) is { } reached)
+            {
+                folders.Add((new EspIdfToolsFolder(folder, reason), reached));
+            }
+        }
+
+        // A folder known only because something names it, which has to show that it is ESP-IDF's.
+        void AddNamed(string folder, string reason, string source, IReadOnlyList<string> toolFolders)
+        {
+            if (Unknown(folder) is not { } reached)
             {
                 return;
             }
 
+            var unpacked = EspIdfUnpackedTools.In(toolFolders);
+
+            if (unpacked.IsEmpty)
+            {
+                withheld = true;
+                declinedFolders.Add(folder);
+                notes.Add(new PlanNote(
+                    PlanNoteSeverity.Information,
+                    $"{source} '{LongPath.Display(folder)}', and Deguffer leaves it alone: {NothingUnpacked}"));
+
+                return;
+            }
+
+            folders.Add((new EspIdfToolsFolder(folder, reason) { Unpacked = unpacked }, reached));
+        }
+
+        ReachedFolder? Unknown(string folder)
+        {
+            if (LongPath.ProbeDirectory(Path.Combine(folder, DownloadFolder)) is PathPresence.Absent)
+            {
+                return null;
+            }
+
             var reached = ReachedFolder.At(folder, volumes);
 
-            if (!folders.Exists(known => known.Reached.IsSameAs(reached)))
-            {
-                folders.Add((new EspIdfToolsFolder(folder, reason), reached));
-            }
+            return folders.Exists(known => known.Reached.IsSameAs(reached)) ? null : reached;
         }
     }
 
@@ -264,4 +307,14 @@ public sealed record EspIdfToolsFolder(string Path, string Reason)
 {
     /// <summary>The folder its archives are downloaded into. Only the archives in it are removed.</summary>
     public string Downloads => System.IO.Path.Combine(Path, EspIdfLayout.DownloadFolder);
+
+    /// <summary>
+    /// The tools unpacked for this folder's <c>dist</c>, where the folder is known only because something
+    /// names it, or null for one that is ESP-IDF's by where it is.
+    /// </summary>
+    internal EspIdfUnpackedTools? Unpacked { get; init; }
+
+    /// <summary>Whether a file of this name in <see cref="Downloads"/> is an archive ESP-IDF downloaded.</summary>
+    internal bool Downloaded(string name) =>
+        EspIdfArchives.IsArchiveName(name) && Unpacked?.Include(name) is not false;
 }

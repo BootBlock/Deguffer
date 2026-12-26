@@ -1902,6 +1902,14 @@ a download that did not finish, and is offered too. A folder, a link and a file 
 own: never the profile, a drive root, Documents or a folder holding a temporary folder, and never a
 value that is not a full path. Deguffer says which folder it left alone and why.
 
+A folder that a setting or a record names must also show that it is ESP-IDF's. Deguffer looks for the
+tools that ESP-IDF unpacked for that `dist`, each in a folder of its name and version, such as
+`tools\xtensa-esp-elf\esp-14.2.0_20241119`. It offers an archive only if the name agrees with one of
+those tools and its version. If no such tool is there, Deguffer offers nothing from that folder. An
+archive of a tool that you uninstalled, and a download that did not finish, can therefore stay in such
+a folder. This check does not apply to `%USERPROFILE%\.espressif` and `C:\Espressif`, which are
+ESP-IDF's own locations.
+
 For each tools folder the record names, Deguffer examines the `dist` inside it, and, where the
 folder is named `tools`, the `dist` beside it. The Installation Manager can also be set to download
 into any other folder (`tool_download_folder_name`), and its record keeps only the tools folder.
