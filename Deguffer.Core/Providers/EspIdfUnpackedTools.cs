@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Deguffer.Core.Safety;
 
 namespace Deguffer.Core.Providers;
@@ -15,34 +14,42 @@ namespace Deguffer.Core.Providers;
 /// be told from its access list, and what it names is judged by what is in that folder.</para>
 ///
 /// <para><b>What counts.</b> Both installers unpack <c>&lt;tool&gt;\&lt;version&gt;</c>, under the names
-/// <c>tools.json</c> gives the two, and leave the archive in <c>dist</c> under the file name of its
-/// download, which repeats both. So an archive is taken for ESP-IDF's where a tool of a name ESP-IDF
-/// uses is unpacked, and every word and number of that tool's name and version is in the archive's name.
-/// Order and separators differ between the two (<c>esp-clang</c> <c>esp-20.1.1_20250829</c> comes in
-/// <c>clang-esp-20.1.1_20250829-…</c>), so neither is compared.</para>
+/// <c>tools.json</c> gives the two, and leave the archive in <c>dist</c> under a name that usually repeats
+/// both. So an archive is taken for ESP-IDF's where a tool of a name ESP-IDF uses is unpacked, each part of
+/// that name and version is in the archive's name whole, and nothing else is there but the words for a
+/// platform and a form of archive. The parts may come in another order (<c>esp-clang</c>
+/// <c>esp-20.1.1_20250829</c> comes in <c>clang-esp-20.1.1_20250829-…</c>), and the vendor's own
+/// <c>esp</c> may be left out.</para>
 ///
-/// <para>Checked against <c>tools.json</c> of ESP-IDF 4.2 to 5.5 and its master branch: 77 of the 83
-/// Windows archives agree. The rest are early builds of optional tools, whose archives give another
-/// version or name than the tool, and are left alone.</para>
+/// <para>An archive whose name says less is left alone: <c>ninja-win.zip</c>, which gives no version, and
+/// early builds whose archive is named for another project or version than the tool.</para>
 /// </summary>
-internal sealed partial class EspIdfUnpackedTools
+internal sealed class EspIdfUnpackedTools
 {
     /// <summary>
-    /// The names <c>tools.json</c> has given a tool, and the two the older ESP-IDF Tools Installer added. A
-    /// folder of any other name is no evidence, whatever is in it.
+    /// The names <c>tools.json</c> has given a tool from ESP-IDF 4.0 on, and the two the older ESP-IDF Tools
+    /// Installer added. A folder of any other name is no evidence, whatever is in it.
     /// </summary>
     private static readonly HashSet<string> ToolNames = new(
         [
             "ccache", "cmake", "dfu-util", "esp-clang", "esp-clang-libs", "esp-clangd", "esp-emu", "esp-idf-configdep",
-            "esp-lld", "esp-rom-elfs", "esp32s2ulp-elf", "esp32ulp-elf", "idf-exe", "idf-git", "idf-python", "ninja",
+            "esp-lld", "esp-rom-elfs", "esp32s2ulp-elf", "esp32ulp-elf", "idf-exe", "idf-git", "idf-python", "mconf", "ninja",
             "openocd-esp32", "qemu-riscv32", "qemu-xtensa", "riscv32-esp-elf", "riscv32-esp-elf-gdb", "xtensa-clang",
             "xtensa-esp-elf", "xtensa-esp-elf-gdb", "xtensa-esp32-elf", "xtensa-esp32s2-elf", "xtensa-esp32s3-elf",
         ],
         StringComparer.OrdinalIgnoreCase);
 
-    private readonly IReadOnlyList<IReadOnlySet<string>> _tools;
+    /// <summary>What an archive's name holds beside the tool and its version: the platform, the build and the form.</summary>
+    private static readonly HashSet<string> PlatformWords = new(
+        [
+            "win", "windows", "win32", "win64", "x86", "64", "x64", "w64", "mingw32", "arm64", "softmmu", "gcc", "esp", "v",
+            "zip", "tar", "gz", "xz", "bz2", "tgz", "tmp",
+        ],
+        StringComparer.OrdinalIgnoreCase);
 
-    private EspIdfUnpackedTools(IReadOnlyList<IReadOnlySet<string>> tools) => _tools = tools;
+    private readonly IReadOnlyList<IReadOnlyList<string>> _tools;
+
+    private EspIdfUnpackedTools(IReadOnlyList<IReadOnlyList<string>> tools) => _tools = tools;
 
     public bool IsEmpty => _tools.Count == 0;
 
@@ -57,16 +64,79 @@ internal sealed partial class EspIdfUnpackedTools
             .Where(tool => ToolNames.Contains(tool.Name))
             .SelectMany(tool => Folders(tool.FullName)
                 .Where(version => version.Name.Any(char.IsAsciiDigit))
-                .Select(version => Words($"{tool.Name}-{version.Name}"))),
+                .Select(version => PartsOf(tool.Name, version.Name))),
     ]);
 
     /// <summary>Whether <paramref name="archive"/> is the download of one of these tools, by its name.</summary>
-    public bool Include(string archive)
-    {
-        var words = Words(archive);
+    public bool Include(string archive) => _tools.Any(parts => Agree(parts, archive));
 
-        return _tools.Any(tool => tool.IsSubsetOf(words));
+    private static bool Agree(IReadOnlyList<string> parts, string archive)
+    {
+        var rest = archive;
+
+        foreach (var part in parts)
+        {
+            var start = IndexOfWhole(part, rest);
+
+            if (start < 0)
+            {
+                return false;
+            }
+
+            // Every time it is there: OpenOCD's archive has esp32 in its name and again in its version.
+            for (; start >= 0; start = IndexOfWhole(part, rest))
+            {
+                rest = $"{rest[..start]}-{rest[(start + part.Length)..]}";
+            }
+        }
+
+        return rest
+            .Split(['-', '_', '.'], StringSplitOptions.RemoveEmptyEntries)
+            .All(PlatformWords.Contains);
     }
+
+    /// <summary>
+    /// Where <paramref name="part"/> is in <paramref name="name"/> whole, or -1. <c>1.12</c> is not in
+    /// <c>1.12.1</c>, nor <c>elf</c> in <c>elfs</c>, while <c>8.4.0</c> is in <c>gcc8_4_0</c>, because some
+    /// archives write a version's dots as underscores.
+    /// </summary>
+    private static int IndexOfWhole(string part, string name)
+    {
+        for (var start = 0; start + part.Length <= name.Length; start++)
+        {
+            var end = start + part.Length;
+
+            if (IsAt(part, name, start)
+                && !(start > 0 && Continues(part[0], name[start - 1]))
+                && !(start > 1 && char.IsAsciiDigit(part[0]) && name[start - 1] == '.' && char.IsAsciiDigit(name[start - 2]))
+                && !(end < name.Length && Continues(part[^1], name[end]))
+                && !(end + 1 < name.Length && char.IsAsciiDigit(part[^1]) && name[end] == '.' && char.IsAsciiDigit(name[end + 1])))
+            {
+                return start;
+            }
+        }
+
+        return -1;
+    }
+
+    private static bool IsAt(string part, string name, int start)
+    {
+        for (var index = 0; index < part.Length; index++)
+        {
+            var found = name[start + index];
+
+            if (char.ToLowerInvariant(found) != char.ToLowerInvariant(part[index]) && !(part[index] == '.' && found == '_'))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Whether a neighbouring character makes a part longer than it is. A number may follow a word, as in <c>gcc8</c>.</summary>
+    private static bool Continues(char edge, char neighbour) =>
+        char.IsAsciiDigit(edge) ? char.IsAsciiDigit(neighbour) : char.IsAsciiLetterOrDigit(neighbour);
 
     /// <summary>Every real folder in <paramref name="folder"/>, which is itself not looked through where it is a link.</summary>
     private static IEnumerable<DirectoryInfo> Folders(string folder) =>
@@ -77,16 +147,15 @@ internal sealed partial class EspIdfUnpackedTools
                 .Where(entry => !entry.Attributes.HasFlag(FileAttributes.ReparsePoint));
 
     /// <summary>
-    /// The words and the numbers of a name, each once. The <c>v</c> some versions start with is left out,
-    /// because the archive's name does not always repeat it.
+    /// The parts of a tool's name and version. A version is one part up to its next <c>-</c> or <c>_</c>, so its
+    /// numbers are compared together and in order. The <c>v</c> some versions start with is left out, because
+    /// the archive's name does not always repeat it.
     /// </summary>
-    private static HashSet<string> Words(string name) =>
-        WordOrNumber()
-            .Matches(name)
-            .Select(match => match.Value)
-            .Where(word => !word.Equals("v", StringComparison.OrdinalIgnoreCase))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-    [GeneratedRegex("[A-Za-z]+|[0-9]+", RegexOptions.CultureInvariant)]
-    private static partial Regex WordOrNumber();
+    private static IReadOnlyList<string> PartsOf(string tool, string version) =>
+    [
+        .. $"{tool}-{(version is ['v' or 'V', >= '0' and <= '9', ..] ? version[1..] : version)}"
+            .Split(['-', '_'], StringSplitOptions.RemoveEmptyEntries)
+            .Where(part => !part.Equals("esp", StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase),
+    ];
 }

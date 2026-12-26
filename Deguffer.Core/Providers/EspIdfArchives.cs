@@ -25,8 +25,11 @@ namespace Deguffer.Core.Providers;
 /// </summary>
 /// <param name="Scan">Each tools folder and its <c>dist</c>, checked for a link and a refusal on the way down.</param>
 /// <param name="Reached">Each <c>dist</c> that was listed, with the archives in it.</param>
-/// <param name="Kept">Every entry in and beside each <c>dist</c> that is not an archive, with why it survives.</param>
-/// <param name="Listed">What the user is told about a link in <c>dist</c>, or a <c>dist</c> that would not be listed.</param>
+/// <param name="Kept">Every entry in and beside each <c>dist</c> that is not offered, with why it survives.</param>
+/// <param name="Listed">
+/// What the user is told about a link in <c>dist</c>, archives no unpacked tool agrees with, or a <c>dist</c> that
+/// would not be listed.
+/// </param>
 /// <param name="Unlisted">Whether a <c>dist</c> was described and would not be listed.</param>
 /// <param name="DeclinedLinks">Whether a link in a <c>dist</c> was left alone.</param>
 /// <param name="Unmatched">Whether an archive was left alone because no unpacked tool agrees with its name.</param>

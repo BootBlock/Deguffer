@@ -38,8 +38,8 @@ namespace Deguffer.Core.Providers;
 /// <param name="Folders">The tools folders to examine, each once however it is named.</param>
 /// <param name="Notes">What the user is told about a folder that was named and withheld, or a record not read.</param>
 /// <param name="DeclinedFolders">
-/// Folders a setting names that were declined. The installers still write their tools there, so Explore
-/// refuses those entries in them.
+/// Folders a setting or the record names that were declined. The installers may still write their tools there,
+/// so Explore refuses the entries of those names in them.
 /// </param>
 /// <param name="LeftSomethingUnexamined">Whether a folder was named and withheld rather than examined.</param>
 /// <param name="HasInstallationManager">Whether the Installation Manager's record is, or may be, there.</param>
@@ -86,7 +86,8 @@ public sealed record EspIdfLayout(
         + "archives in its dist folder are removed.";
 
     private const string NothingUnpacked =
-        "Deguffer found no tool that ESP-IDF unpacked there, so the archives in its dist folder may not be ESP-IDF's.";
+        "Deguffer found no tool that ESP-IDF unpacked there. The archives in its dist folder may be yours, so "
+        + "Deguffer leaves them alone.";
 
     private const string RecordName = "the ESP-IDF Installation Manager's record of its installations";
 
@@ -252,7 +253,7 @@ public sealed record EspIdfLayout(
                 declinedFolders.Add(folder);
                 notes.Add(new PlanNote(
                     PlanNoteSeverity.Information,
-                    $"{source} '{LongPath.Display(folder)}', and Deguffer leaves it alone: {NothingUnpacked}"));
+                    $"{source} '{LongPath.Display(folder)}'. {NothingUnpacked}"));
 
                 return;
             }

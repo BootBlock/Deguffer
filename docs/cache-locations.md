@@ -1889,7 +1889,7 @@ archives multiply with every version installed.
   activates sets `IDF_TOOLS_PATH` to the tools folder of that record (`idfToolsPath`). An
   `idf_tools.py` run in that environment downloads into the `dist` inside that tools folder. The
   Installation Manager's choice of drive moves its tools and its downloads together, for example to
-  `D:\Espressif	ools` and `D:\Espressif\dist`, while the record stays on drive C.
+  `D:\Espressif\tools` and `D:\Espressif\dist`, while the record stays on drive C.
 
 ### What Deguffer does
 
@@ -1904,11 +1904,11 @@ value that is not a full path. Deguffer says which folder it left alone and why.
 
 A folder that a setting or a record names must also show that it is ESP-IDF's. Deguffer looks for the
 tools that ESP-IDF unpacked for that `dist`, each in a folder of its name and version, such as
-`tools\xtensa-esp-elf\esp-14.2.0_20241119`. It offers an archive only if the name agrees with one of
-those tools and its version. If no such tool is there, Deguffer offers nothing from that folder. An
-archive of a tool that you uninstalled, and a download that did not finish, can therefore stay in such
-a folder. This check does not apply to `%USERPROFILE%\.espressif` and `C:\Espressif`, which are
-ESP-IDF's own locations.
+`tools\xtensa-esp-elf\esp-14.2.0_20241119`. It offers an archive only if its name holds the name and
+the version of one of those tools. The name can hold words for the platform too, but no other word.
+If no such tool is there, Deguffer offers nothing from that folder. An archive of a tool that you
+uninstalled, and a download that did not finish, can therefore stay in such a folder. This check does
+not apply to `%USERPROFILE%\.espressif` and `C:\Espressif`, which are ESP-IDF's own locations.
 
 For each tools folder the record names, Deguffer examines the `dist` inside it, and, where the
 folder is named `tools`, the `dist` beside it. The Installation Manager can also be set to download
@@ -1931,11 +1931,12 @@ in Python, and Windows refuses its removal until Python closes it.
 
 ### What is protected
 
-Each tools folder, its `dist` folder, and everything in `dist` that is not an archive. Beside `dist`,
+Each tools folder, its `dist` folder, and everything in `dist` that is not an archive of
+ESP-IDF's. Beside `dist`,
 `tools`, `python_env`, `idf-env.json`, `eim_idf.json`, `frameworks`, every ESP-IDF checkout, every
 `espidf.constraints.*.txt` and anything unrecognised. Deguffer asserts that each survived the run.
-Never `.espressif` or `C:\Espressif` as a unit. Explore may remove only the archive files in
-`dist`, and refuses everything else in a tools folder, `dist` itself included.
+Never `.espressif` or `C:\Espressif` as a unit. Explore may remove only the archives that
+Deguffer would offer, and refuses everything else in a tools folder, `dist` itself included.
 
 ### What it costs you
 

@@ -264,6 +264,9 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
     public async Task DeclinesAVariableNamingTheProfileAndReachesNothingInIt()
     {
         var mine = Write(Path.Combine(_environment.UserProfile, "dist", Toolchain));
+
+        // The evidence a named folder needs, so that only where the folder is can decline it.
+        Unpacked(Path.Combine(_environment.UserProfile, "tools"), "xtensa-esp-elf", "esp-14.2.0_20241119");
         _environment.WithEnvironmentVariable(EspIdfLayout.ToolsPathVariable, _environment.UserProfile);
 
         var provider = CreateProvider();
@@ -273,6 +276,7 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         Assert.Empty(plan.Steps);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Message.Contains(EspIdfLayout.ToolsPathVariable, StringComparison.Ordinal));
+        Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("found no tool", StringComparison.Ordinal));
 
         var policy = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
@@ -363,6 +367,7 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
     public async Task DeclinesTheDriveRootBesideARecordedToolsFolder()
     {
         var mine = Write(Path.Combine(_system.SystemDrive, "dist", Toolchain));
+        Unpacked(Path.Combine(_system.SystemDrive, "tools"), "xtensa-esp-elf", "esp-14.2.0_20241119");
         var recorded = Write(Path.Combine(_system.SystemDrive, "tools", "dist", Debugger));
         Unpacked(Path.Combine(_system.SystemDrive, "tools"), "openocd-esp32", "v0.12.0-esp32-20241016");
         WriteRecord(Path.Combine(_system.SystemDrive, "tools"));
@@ -478,6 +483,9 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
     public async Task DeclinesARecordedFolderThatIsRelativeOrTheProfile()
     {
         var mine = Write(Path.Combine(_environment.UserProfile, "dist", Toolchain));
+
+        // The evidence a named folder needs, so that only where the folder is can decline it.
+        Unpacked(Path.Combine(_environment.UserProfile, "tools"), "xtensa-esp-elf", "esp-14.2.0_20241119");
         WriteRecord(@"esp\tools", _environment.UserProfile);
 
         var provider = CreateProvider();
@@ -489,6 +497,7 @@ public sealed class EspIdfArchiveProviderTests : IDisposable
         Assert.Contains(plan.Notes, n => n.Message.Contains(@"'esp\tools'", StringComparison.Ordinal)
             && n.Message.Contains("not a full path", StringComparison.Ordinal));
         Assert.Contains(plan.Notes, n => n.Message.Contains(_environment.UserProfile, StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(plan.Notes, n => n.Message.Contains("found no tool", StringComparison.Ordinal));
 
         var policy = new ExploreActionPolicy([], [], new FakeVolumeInventory(), probedRoots: await provider.DiscoverToolRootsAsync(TestContext.Current.CancellationToken));
 
