@@ -207,7 +207,7 @@ public sealed class CondaCacheProvider : CleanupProviderBase
     }
 
     public override Task<bool> IsPresentAsync(CancellationToken ct = default) =>
-        Task.FromResult(LookForConda() is not { Program: null, NotStarted: null });
+        Task.FromResult(LookForConda() is not FoundConda.Missing);
 
     /// <summary>
     /// Both answers are configuration: <c>CONDA_EXE</c> and <c>.condarc</c> move them, and a
@@ -241,14 +241,17 @@ public sealed class CondaCacheProvider : CleanupProviderBase
     protected override async Task<CleanupPlan> BuildPlanAsync(MinimumAge keep, CancellationToken ct)
     {
         var found = LookForConda();
-        if (found.Program is not { } conda)
+        if (found is FoundConda.NotStarted { Program: var notStarted })
         {
-            return found.NotStarted is { } notStarted
-                ? UnexaminedPlan(
-                    $"Conda is at '{LongPath.Display(notStarted)}', but Deguffer did not start it. That folder is "
-                    + "in a location that all accounts share. Deguffer starts a program there only if it can "
-                    + "confirm that no account other than an administrator can change the program.")
-                : EmptyPlan("Conda is not installed on this machine.");
+            return UnexaminedPlan(
+                $"Conda is at '{LongPath.Display(notStarted)}', but Deguffer did not start it. That folder is "
+                + "in a location that all accounts share. Deguffer starts a program there only if it can "
+                + "confirm that no account other than an administrator can change the program.");
+        }
+
+        if (found is not FoundConda.Ready { Program: var conda, StillKept: var stillKept })
+        {
+            return EmptyPlan("Conda is not installed on this machine.");
         }
 
         var installation = await ResolveInstallationAsync(conda, ct).ConfigureAwait(false);
@@ -327,6 +330,7 @@ public sealed class CondaCacheProvider : CleanupProviderBase
                     // conda reads a package folder's info directory as the package being there, so a clean ended
                     // part-way could leave a half-removed package it still links environments from. Left to finish.
                     WhenCancelled = CancelledCommand.Finishes,
+                    TargetCheck = stillKept,
                     Estimated = estimated,
                     MeasuredPaths = packageCaches,
                     MeasuredBefore = probed.TotalOf(..packageCaches.Count),
@@ -380,7 +384,7 @@ public sealed class CondaCacheProvider : CleanupProviderBase
     }
 
     /// <summary>The conda to ask and to run, or null where there is none Deguffer starts.</summary>
-    private string? FindConda() => LookForConda().Program;
+    private string? FindConda() => (LookForConda() as FoundConda.Ready)?.Program;
 
     private FoundConda LookForConda() => _conda.Get(_discovery.Find);
 

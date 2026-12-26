@@ -101,6 +101,75 @@ public sealed class CondaAllUsersInstallationTests : IDisposable
         Assert.Equal(conda, Assert.Single(plan.Steps.OfType<RunCommandStep>()).FileName);
     }
 
+    /// <summary>
+    /// <c>conda.exe</c> only starts Python, so one file another account can change in any folder Python and
+    /// conda load from is enough to refuse it, a file left there before the folder was corrected included.
+    /// </summary>
+    [Theory]
+    [InlineData("python.exe")]
+    [InlineData(@"Scripts\conda-script.py")]
+    [InlineData(@"DLLs\_ssl.pyd")]
+    [InlineData(@"Library\bin\libcrypto.dll")]
+    [InlineData(@"Lib\os.py")]
+    [InlineData(@"Lib\site-packages")]
+    [InlineData(@"Lib\site-packages\added.pth")]
+    [InlineData(@"Lib\site-packages\conda\__init__.py")]
+    public async Task ACondaThatLoadsWhatAnotherAccountCanChangeIsNotStarted(string loaded)
+    {
+        var conda = Install(_system.ProgramData, "anaconda3");
+        var weak = Path.Combine(_system.ProgramData, "anaconda3", loaded);
+        Directory.CreateDirectory(Path.HasExtension(weak) ? Path.GetDirectoryName(weak)! : weak);
+
+        if (Path.HasExtension(weak))
+        {
+            File.WriteAllBytes(weak, []);
+        }
+
+        var asked = LongPath.Extended(weak);
+        var runner = Answering(conda);
+        var provider = CreateProvider(runner, new MachineWideProgram(path =>
+            path.Equals(asked, StringComparison.OrdinalIgnoreCase) ? null : new RawSecurityDescriptor(Kept)));
+
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+
+        Assert.Empty(runner.Invocations);
+        Assert.Empty(plan.Steps);
+    }
+
+    /// <summary>The package cache and the environments may be open to every account, because conda runs nothing from them.</summary>
+    [Fact]
+    public async Task AnInstallationWhoseEnvironmentsAreOpenToOthersIsStarted()
+    {
+        var conda = Install(_system.ProgramData, "anaconda3");
+        Directory.CreateDirectory(Path.Combine(_system.ProgramData, "anaconda3", "envs"));
+        var machineWide = new MachineWideProgram(path =>
+            path.EndsWith("envs", StringComparison.Ordinal) || path.EndsWith("pkgs", StringComparison.Ordinal)
+                ? null
+                : new RawSecurityDescriptor(Kept));
+
+        var plan = await CreateProvider(Answering(conda), machineWide).PlanAsync(ct: TestContext.Current.CancellationToken);
+
+        Assert.Single(plan.Steps);
+    }
+
+    /// <summary>An installation replaced after the preview is judged again before the clean, and not started.</summary>
+    [Fact]
+    public async Task ACondaThatChangedHandsAfterThePreviewIsNotCleanedWith()
+    {
+        var conda = Install(_system.ProgramData, "anaconda3");
+        var kept = true;
+        var runner = Answering(conda);
+        var provider = CreateProvider(runner, new MachineWideProgram(_ => kept ? new RawSecurityDescriptor(Kept) : null));
+        var plan = await provider.PlanAsync(ct: TestContext.Current.CancellationToken);
+
+        kept = false;
+        var result = await provider.ExecuteAsync(plan, ct: TestContext.Current.CancellationToken);
+
+        Assert.False(Assert.Single(result.Steps).Succeeded);
+        Assert.DoesNotContain(runner.Invocations, call => call.Arguments.EndsWith("--yes", StringComparison.Ordinal));
+        Assert.True(File.Exists(Path.Combine(_system.ProgramData, "anaconda3", "pkgs", "payload.bin")));
+    }
+
     /// <summary>A folder another account made does not hide the installation administrators keep.</summary>
     [Fact]
     public async Task APlantedCondaDoesNotShadowTheRealInstallation()

@@ -78,8 +78,15 @@ public sealed class MachineWideProgram
             entries.Push(entry);
         }
 
-        return entries.All(entry => _read(LongPath.Extended(entry)) is { } security && IsKeptByAdministrators(security));
+        return entries.All(OnlyAdministratorsCanChangeEntry);
     }
+
+    /// <summary>
+    /// The same question of one file or folder alone, for what a program loads from beside itself. The
+    /// answer holds only where every folder above <paramref name="entry"/> has already passed.
+    /// </summary>
+    public bool OnlyAdministratorsCanChangeEntry(string entry) =>
+        _read(LongPath.Extended(entry)) is { } security && IsKeptByAdministrators(security);
 
     private static bool IsKeptByAdministrators(RawSecurityDescriptor security) =>
         security.Owner is { } owner
