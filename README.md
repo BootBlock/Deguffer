@@ -91,6 +91,8 @@ administrator so that it can read a drive's file table directly, which makes sca
 and so that Storage can run the Windows cleanup steps that need those rights. Installed apps can
 restart it in the same way to remove entries that belong to every account, and Startup can do so to
 change entries that start for every account. Health can restart it to read more about a SATA drive.
+Your tools, uninstallers and the files that you open keep your ordinary rights then. An uninstaller
+that needs administrator rights asks for them itself.
 
 ## Why it exists
 

@@ -239,6 +239,26 @@ public sealed class PlanExecutorTests : IDisposable
         Assert.True(File.Exists(archive));
     }
 
+    /// <summary>A command has administrator rights only where its step says that the work needs them.</summary>
+    [Theory]
+    [InlineData(false, ToolRights.Ordinary)]
+    [InlineData(true, ToolRights.Administrator)]
+    public async Task ACommandHasOnlyTheRightsItsStepNeeds(bool requiresElevation, ToolRights rights)
+    {
+        var command = new RunCommandStep(@"C:\Windows\System32\tool.exe", "clean", "Clear a cache")
+        {
+            WhenCancelled = CancelledCommand.Ended,
+            Estimated = ScanSize.Zero,
+            RequiresElevation = requiresElevation,
+        };
+
+        var runner = new FakeProcessRunner().Responding(command.FileName, command.Arguments, string.Empty);
+        var executor = new PlanExecutor(runner, ParallelEnumerationScanner.Default, RefusalLog);
+        await executor.ExecuteAsync(PlanDeleting(command), runReach: null, residue: null, activity: null, progress: null, underway: null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(rights, Assert.Single(runner.Invocations).Run.Rights);
+    }
+
     /// <summary>
     /// A tool's own command may follow a link inside what it clears: pip's purge walks into a junction
     /// and deletes the files on the far side. So a command is not run over a tree that holds a link,

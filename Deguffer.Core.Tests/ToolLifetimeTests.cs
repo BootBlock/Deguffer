@@ -212,7 +212,7 @@ public sealed class ToolLifetimeTests : IDisposable
     private ProcessRunner Runner(Func<ToolJob>? lifetime = null) =>
         lifetime is null
             ? new ProcessRunner(_temp.CreateDirectory("tools"))
-            : new ProcessRunner(_temp.CreateDirectory("tools"), lifetime);
+            : new ProcessRunner(_temp.CreateDirectory("tools"), lifetime, OrdinaryRights.Current);
 
     /// <summary>
     /// A shim that starts a PowerShell, which writes its process id and waits to be released. Once

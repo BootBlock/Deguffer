@@ -13,6 +13,8 @@ public sealed class BackupRestorerTests : IDisposable
 {
     private const string RegExe = @"C:\Windows\System32\reg.exe";
 
+    private string AdministratorFolder => _temp.CreateDirectory("administrator");
+
     private readonly TempDirectory _temp = new();
 
     private readonly FakeUninstallRegistry _registry = new();
@@ -27,7 +29,7 @@ public sealed class BackupRestorerTests : IDisposable
 
     private string Folder => _temp.CreateDirectory("backups");
 
-    private BackupRestorer Restorer => new(_registry, new RegistryBackups(_runner, Folder, RegExe, TimeProvider.System));
+    private BackupRestorer Restorer => new(_registry, new RegistryBackups(_runner, Folder, RegExe, AdministratorFolder, TimeProvider.System));
 
     private static string KeyOf(UninstallScope scope) => new UninstallKey(scope, "Tool").PhysicalPath;
 

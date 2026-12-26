@@ -53,7 +53,11 @@ public sealed record BackupOutcome(bool Succeeded, string? Path, string Message)
 /// nothing here reads its message to decide anything. An export succeeded only where it exited 0 and
 /// the file is there with content.</para>
 /// </summary>
-public sealed class RegistryBackups(IProcessRunner runner, string folder, string regExe, TimeProvider time)
+/// <param name="administratorFolder">
+/// Where the copy of a backup is put that is imported with administrator rights. The backup folder is one
+/// the user's programs may move aside, and put another in its place while <c>reg.exe</c> starts.
+/// </param>
+public sealed class RegistryBackups(IProcessRunner runner, string folder, string regExe, string administratorFolder, TimeProvider time)
 {
     private static readonly SearchValues<char> InvalidFileNameChars = SearchValues.Create(Path.GetInvalidFileNameChars());
 
@@ -73,6 +77,7 @@ public sealed class RegistryBackups(IProcessRunner runner, string folder, string
             runner,
             Path.Combine(environment.LocalAppData, "Deguffer", "registry-backups"),
             NativeSystemTool.In(directories, "reg.exe"),
+            AdministratorSurroundings.Current.TemporaryFolder,
             TimeProvider.System);
 
     /// <summary>Where backups are kept, in display form.</summary>
@@ -103,7 +108,9 @@ public sealed class RegistryBackups(IProcessRunner runner, string folder, string
             return new BackupOutcome(false, null, $"The backup could not be prepared in {folder}: {ex.Message}");
         }
 
-        // /y always: without it reg.exe waits on an overwrite prompt that nothing will answer.
+        // /y always: without it reg.exe waits on an overwrite prompt that nothing will answer. With
+        // ordinary rights even for a machine-wide entry, which every account may read, because the file
+        // it writes is in a folder the user's programs may change.
         var outcome = await runner.RunAsync(regExe, $"export \"{keyPath}\" \"{file}\" /y /reg:64", ToolRun.Query, ct).ConfigureAwait(false);
 
         if (outcome.Succeeded && new FileInfo(LongPath.Extended(file)) is { Exists: true, Length: > 0 })
@@ -142,7 +149,8 @@ public sealed class RegistryBackups(IProcessRunner runner, string folder, string
                 "The backup no longer holds only the entry it was listed as, so Deguffer did not import it.");
         }
 
-        var copy = Path.Combine(folder, $".restoring-{Guid.NewGuid():N}.reg");
+        var rights = backup.Key is { } entry && entry.Scope.NeedsAdministrator() ? ToolRights.Administrator : ToolRights.Ordinary;
+        var copy = Path.Combine(rights is ToolRights.Administrator ? administratorFolder : folder, $".restoring-{Guid.NewGuid():N}.reg");
         FileStream? held = null;
 
         try
@@ -164,7 +172,7 @@ public sealed class RegistryBackups(IProcessRunner runner, string folder, string
                     "The copy of the backup changed before it was imported, so Deguffer did not import it.");
             }
 
-            var outcome = await runner.RunAsync(regExe, $"import \"{copy}\" /reg:64", ImportRun, ct).ConfigureAwait(false);
+            var outcome = await runner.RunAsync(regExe, $"import \"{copy}\" /reg:64", ImportRun.With(rights), ct).ConfigureAwait(false);
 
             return outcome.Succeeded
                 ? new BackupOutcome(true, backup.Path, $"Restored from {backup.Path}.")
@@ -187,8 +195,8 @@ public sealed class RegistryBackups(IProcessRunner runner, string folder, string
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // Left for the next listing to ignore: its name is not a backup's, and it holds
-                // only what was just checked.
+                // Left where it is. It holds only what was just checked, and a listing of the backups
+                // ignores its name.
             }
         }
     }

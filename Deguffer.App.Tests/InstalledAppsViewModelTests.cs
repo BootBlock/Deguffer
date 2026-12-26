@@ -19,6 +19,8 @@ public sealed class InstalledAppsViewModelTests : IDisposable
 {
     private const string RegExe = @"C:\Windows\System32\reg.exe";
 
+    private string AdministratorFolder => _temp.CreateDirectory("administrator");
+
     private readonly TempDirectory _temp = new();
 
     private readonly FakeUninstallRegistry _registry = new();
@@ -57,8 +59,8 @@ public sealed class InstalledAppsViewModelTests : IDisposable
     /// <param name="listBackups">Lists the backups in place of the folder, or null to list the folder.</param>
     private InstalledAppsViewModel Page(bool relaunchStarts = false, Func<CancellationToken, IReadOnlyList<RegistryBackupFile>>? listBackups = null)
     {
-        var reader = new InstalledAppsReader(_registry, _installer, _paths, FixedSystemDirectories.Standard, new FakePackageDependencies(), new FakeVolumeInventory());
-        var backups = new RegistryBackups(_runner, Path.Combine(_temp.Path, "backups"), RegExe, TimeProvider.System);
+        var reader = new InstalledAppsReader(_registry, _installer, _paths, FixedSystemDirectories.Standard, new FakePackageDependencies(), new FakeVolumeInventory(), _ => null);
+        var backups = new RegistryBackups(_runner, Path.Combine(_temp.Path, "backups"), RegExe, AdministratorFolder, TimeProvider.System);
 
         return new InstalledAppsViewModel(
             reader.Read,
@@ -69,7 +71,7 @@ public sealed class InstalledAppsViewModelTests : IDisposable
                     new BackupDeleter(backups.Folder, WindowsFileSystem.Default),
                     backups.Folder,
                     listBackups ?? backups.List),
-                new ProgramUninstaller(reader, _launcher, @"C:\Windows\System32\msiexec.exe"),
+                new ProgramUninstaller(reader, _launcher, new UninstallMeans(@"C:\Windows\System32\msiexec.exe", StartsAsAnotherAccount: false, AsksForRights: true)),
                 () => _prompt,
                 _preferences,
                 isElevated: false,

@@ -293,6 +293,17 @@ What the tool loads from beside itself is judged with it, and a command that rem
 again immediately before it runs. Where that cannot be confirmed, the row says that the tool was found
 and not started.
 
+A tool never gets administrator rights because Deguffer has them (§6.3). It starts with a copy of
+Deguffer's own token that has those rights taken out, for the same account, so it answers about the
+same folders. Where the desktop itself is elevated, because User Account Control is off or the user is
+the built-in Administrator, there are no lesser rights to give. The exceptions are DISM, `pnputil`'s
+driver removal and the import of a machine-wide registry backup, which only an administrator may do.
+The step or the query says so, and the runner allows it only for a program directly in Windows' own
+`System32`. Such a tool runs in that folder, with Windows' own variables and with the
+temporary folder that only administrators can open, or the one Windows gives its services where it has
+no such folder, because it loads code from all three. A row whose tool needs more rights
+than the user has fails and says what the tool said, as it does without elevation.
+
 ### 5.2 Config lives next to cache — target subfolders, never roots
 
 - `%USERPROFILE%\.gradle` contains `caches` and `wrapper` (disposable) alongside
@@ -440,6 +451,13 @@ brand (`Deguffer.Core.Providers`); types describe what they do.
   Windows states only to an administrator about the space no folder holds (§7.1), for listing and
   removing restore points (§9), for measuring and removing another account's profile (§9), and for
   changing a machine-wide entry in Installed apps (§7.3).
+- **Administrator rights stay with Deguffer.** What it starts for the user, a tool (§5.1), an
+  uninstaller (§7.3) or an item opened or shown from Explore (§7.1), gets the rights the user's own
+  programs have. Any of those programs can change the user's tools, their settings and the user's
+  registry, so none of what they can change may run with more. An uninstaller or an item starts from
+  the desktop itself, as do a link and an item's Windows properties: a second Deguffer, started as a child of the desktop's process, opens the one
+  thing and exits with what came of it. Where there is no ordinary desktop to start from, Deguffer
+  starts nothing and says so.
 - **Elevating can change the account.** A standard user who types an administrator's credentials,
   and Windows' administrator protection, both give the elevated process another account's token,
   profile, registry hive and Recycle Bin. While the account Deguffer runs as is not confirmed as the
@@ -1219,13 +1237,20 @@ Windows would not list before the deletion leaves those files unverified, never 
   is removed by `msiexec.exe /x` with its product code rather than by the command its entry
   records, because `/I` opens a maintenance dialog and Windows itself drives such an entry through
   Windows Installer. Any other program's command runs as Windows would run it, through the shell, so
-  an uninstaller that needs administrator rights asks for them itself. `QuietUninstallString` is
+  an uninstaller that needs administrator rights asks for them itself. This holds in an elevated
+  Deguffer too, for a machine-wide program as well, because Windows' own list starts every
+  uninstaller with ordinary rights and Deguffer cannot know what an entry's command loads. A command
+  that names no folder is looked for in `System32`, the Windows folder and then `PATH`, and never in
+  the current folder. The confirmation shows the full path. `QuietUninstallString` is
   never used: an uninstaller's questions are the user's to answer.
 - **Refused, with the reason on the row:** an entry that sets `NoRemove`, an entry with no
-  uninstaller Deguffer can resolve, another account's program, and a program whose uninstaller
-  Windows says is not there, which is stale rather than installed.
-- **A machine-wide program wears a shield** while Deguffer is not elevated, because its uninstaller
-  will usually ask for administrator rights. A refused program wears none: elevating would not help.
+  uninstaller Deguffer can resolve, another account's program, a program whose uninstaller
+  Windows says is not there, which is stale rather than installed, and a program of the running
+  account alone where that account is not the one signed in, because the uninstaller would start as
+  the wrong one.
+- **A machine-wide program wears a shield**, because its uninstaller will usually ask for administrator
+  rights, in an elevated Deguffer as well. It wears none where the user's own programs are
+  administrators already. A refused program wears none: there is no prompt to warn of.
 - **Confirmed every time**, by a dialog that names every program and the command Deguffer will run
   for each.
 - **Asked again before each next uninstaller.** An exit does not mean an uninstaller has finished

@@ -15,6 +15,8 @@ public sealed class RegistryBackupsTests : IDisposable
 {
     private static readonly string RegExe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "reg.exe");
 
+    private string AdministratorFolder => _temp.CreateDirectory("administrator");
+
     private readonly TempDirectory _temp = new();
 
     public void Dispose() => _temp.Dispose();
@@ -32,7 +34,7 @@ public sealed class RegistryBackupsTests : IDisposable
             entry.CreateSubKey("Child").Dispose();
         }
 
-        var backups = new RegistryBackups(new ProcessRunner(_temp.CreateDirectory("tools")), Folder, RegExe, TimeProvider.System);
+        var backups = new RegistryBackups(new ProcessRunner(_temp.CreateDirectory("tools")), Folder, RegExe, AdministratorFolder, TimeProvider.System);
         var keyPath = $@"HKEY_CURRENT_USER\{scratch.Path}\Tool";
 
         var exported = await backups.ExportAsync(keyPath, "Tool", TestContext.Current.CancellationToken);
@@ -55,7 +57,7 @@ public sealed class RegistryBackupsTests : IDisposable
     [Fact]
     public async Task AMissingKeyIsAFailedBackupWithNoFile()
     {
-        var backups = new RegistryBackups(new ProcessRunner(_temp.CreateDirectory("tools")), Folder, RegExe, TimeProvider.System);
+        var backups = new RegistryBackups(new ProcessRunner(_temp.CreateDirectory("tools")), Folder, RegExe, AdministratorFolder, TimeProvider.System);
 
         var exported = await backups.ExportAsync(@"HKEY_CURRENT_USER\Software\Deguffer.Tests.Missing\Nothing", "Nothing", TestContext.Current.CancellationToken);
 
@@ -68,7 +70,7 @@ public sealed class RegistryBackupsTests : IDisposable
     {
         // reg.exe answers, so an export that ran anyway fails the assertion rather than the fake.
         var runner = new FakeProcessRunner().Responding(RegExe, "export", string.Empty);
-        var backups = new RegistryBackups(runner, Folder, RegExe, TimeProvider.System);
+        var backups = new RegistryBackups(runner, Folder, RegExe, AdministratorFolder, TimeProvider.System);
 
         var exported = await backups.ExportAsync(new UninstallKey(UninstallScope.CurrentUser, "Odd\"Name"), TestContext.Current.CancellationToken);
 
@@ -90,7 +92,7 @@ public sealed class RegistryBackupsTests : IDisposable
             "Windows Registry Editor Version 5.00\r\n\r\n[HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Tool]\r\n\"DisplayName\"=\"Tool\"\r\n",
             Encoding.Unicode);
         var runner = new FakeProcessRunner();
-        var backups = new RegistryBackups(runner, Folder, RegExe, TimeProvider.System);
+        var backups = new RegistryBackups(runner, Folder, RegExe, AdministratorFolder, TimeProvider.System);
         var attempts = new List<string>();
         runner.Replying(RegExe, arguments =>
         {
@@ -105,6 +107,45 @@ public sealed class RegistryBackupsTests : IDisposable
         Assert.True(imported.Succeeded, imported.Message);
         Assert.Equal(["write refused", "delete refused"], attempts);
         Assert.Single(Directory.EnumerateFiles(Folder));
+    }
+
+    /// <summary>
+    /// An import into the machine-wide key needs administrator rights, and nothing else here does. An
+    /// export never has them, because it writes in a folder the user's programs may change.
+    /// </summary>
+    [Theory]
+    [InlineData(UninstallScope.Machine64, ToolRights.Administrator)]
+    [InlineData(UninstallScope.Machine32, ToolRights.Administrator)]
+    [InlineData(UninstallScope.CurrentUser, ToolRights.Ordinary)]
+    public async Task OnlyAnImportOfAMachineWideEntryHasAdministratorRights(UninstallScope scope, ToolRights import)
+    {
+        var key = new UninstallKey(scope, "Tool");
+        var runner = new FakeProcessRunner();
+        string? copy = null;
+        runner.Replying(RegExe, arguments =>
+        {
+            copy = arguments.Split('"')[1];
+
+            if (arguments.StartsWith("export", StringComparison.Ordinal))
+            {
+                File.WriteAllText(
+                    arguments.Split('"')[3],
+                    $"Windows Registry Editor Version 5.00\r\n\r\n[{key.PhysicalPath}]\r\n\"DisplayName\"=\"Tool\"\r\n",
+                    Encoding.Unicode);
+            }
+
+            return null;
+        });
+        var backups = new RegistryBackups(runner, Folder, RegExe, AdministratorFolder, TimeProvider.System);
+
+        await backups.ExportAsync(key, TestContext.Current.CancellationToken);
+        await backups.ImportAsync(Assert.Single(backups.List(TestContext.Current.CancellationToken)), TestContext.Current.CancellationToken);
+
+        Assert.Equal([ToolRights.Ordinary, import], runner.Invocations.Select(call => call.Run.Rights));
+
+        // Read from where the user's programs cannot put another file, and gone again afterwards.
+        Assert.Equal(import is ToolRights.Administrator ? AdministratorFolder : Folder, Path.GetDirectoryName(copy));
+        Assert.False(File.Exists(copy));
     }
 
     private static bool Refused(Action change)
@@ -124,7 +165,7 @@ public sealed class RegistryBackupsTests : IDisposable
     public async Task TwoBackupsInOneSecondGetTwoFiles()
     {
         var runner = new FakeProcessRunner();
-        var backups = new RegistryBackups(runner, Folder, RegExe, new ManualTimeProvider());
+        var backups = new RegistryBackups(runner, Folder, RegExe, AdministratorFolder, new ManualTimeProvider());
         runner.Replying(RegExe, arguments =>
         {
             File.WriteAllText(arguments.Split('"')[3], "x", Encoding.Unicode);

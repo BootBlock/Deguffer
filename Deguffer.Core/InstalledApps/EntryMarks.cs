@@ -2,8 +2,8 @@ namespace Deguffer.Core.InstalledApps;
 
 /// <summary>
 /// What an entry's row shows beside its name (§7.3): a badge for its standing that opens the reason,
-/// a badge where Windows hides it, a shield where an action on it needs administrator rights Deguffer
-/// has not got, why its program cannot be uninstalled, and the size its installer recorded.
+/// a badge where Windows hides it, a shield where an action on it needs administrator rights that
+/// Windows will ask for, why its program cannot be uninstalled, and the size its installer recorded.
 /// </summary>
 /// <param name="Standing">The standing badge's word.</param>
 /// <param name="Reason">Why the entry is in its list, in the words the evidence supports.</param>
@@ -20,11 +20,13 @@ namespace Deguffer.Core.InstalledApps;
 public sealed record EntryMarks(string Standing, string Reason, string? Hidden, string? Shield, string? Refusal, long? Size)
 {
     /// <param name="uninstall">Whether the entry's program may be uninstalled, as the page judged it.</param>
-    public static EntryMarks For(InstalledEntry entry, ActionVerdict uninstall, bool isElevated) => new(
+    /// <param name="isElevated">Whether Deguffer has the rights that removing a machine-wide entry needs.</param>
+    /// <param name="uninstallerAsks">Whether an uninstaller asks for its rights. See <see cref="UninstallMeans.AsksForRights"/>.</param>
+    public static EntryMarks For(InstalledEntry entry, ActionVerdict uninstall, bool isElevated, bool uninstallerAsks) => new(
         WordFor(entry.Standing.Standing),
         entry.Standing.Reason,
         EntryListing.WhyHidden(entry.Visibility),
-        ShieldFor(entry, uninstall, isElevated),
+        ShieldFor(entry, uninstall, isElevated, uninstallerAsks),
         entry.IsStale || uninstall.IsAllowed ? null : uninstall.Reason,
         entry.IsStale ? null : entry.EstimatedBytes);
 
@@ -37,7 +39,7 @@ public sealed record EntryMarks(string Standing, string Reason, string? Hidden, 
         _ => throw new ArgumentOutOfRangeException(nameof(standing), standing, null),
     };
 
-    private static string? ShieldFor(InstalledEntry entry, ActionVerdict uninstall, bool isElevated)
+    private static string? ShieldFor(InstalledEntry entry, ActionVerdict uninstall, bool isElevated, bool uninstallerAsks)
     {
         if (entry.IsStale)
         {
@@ -47,7 +49,7 @@ public sealed record EntryMarks(string Standing, string Reason, string? Hidden, 
 
         // An uninstaller asks for the rights itself, so this warns of the prompt rather than refusing,
         // and only where the uninstall is offered at all.
-        return uninstall.IsAllowed && entry.Key.Scope.NeedsAdministrator() && !isElevated
+        return uninstall.IsAllowed && entry.Key.Scope.NeedsAdministrator() && uninstallerAsks
             ? "This program is installed for all users, so its uninstaller will usually ask for administrator rights."
             : null;
     }

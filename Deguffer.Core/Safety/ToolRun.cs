@@ -42,9 +42,26 @@ public enum ToolOutputEncoding
     Utf8,
 }
 
+/// <summary>The rights a tool is started with.</summary>
+public enum ToolRights
+{
+    /// <summary>
+    /// Those the user's own programs have, whether or not Deguffer has more
+    /// (<see cref="OrdinaryRights"/>). For every tool that is the user's, or that reads their settings.
+    /// </summary>
+    Ordinary,
+
+    /// <summary>
+    /// Deguffer's own, for work that only an administrator may do. Only for a tool in Windows' own
+    /// system folder, which is started away from everything the user's programs may change
+    /// (<see cref="AdministratorSurroundings"/>).
+    /// </summary>
+    Administrator,
+}
+
 /// <summary>
-/// How long a started tool may run, what a cancellation does to it, which environment it starts
-/// with, and how its output is read. Every <see cref="IProcessRunner.RunAsync"/> names one, because each is a decision about that
+/// How long a started tool may run, what a cancellation does to it, which environment and
+/// rights it starts with, and how its output is read. Every <see cref="IProcessRunner.RunAsync"/> names one, because each is a decision about that
 /// tool rather than a property of the runner.
 ///
 /// <para>A tool that may be ended runs in a job object Deguffer holds open for its whole life and
@@ -83,6 +100,9 @@ public sealed record ToolRun
     /// caller knows the tool writes something else (<see cref="WritingIn"/>).
     /// </summary>
     public ToolOutputEncoding Output { get; private init; }
+
+    /// <summary>The rights the tool starts with, which are the ordinary ones unless the caller asked otherwise.</summary>
+    public ToolRights Rights { get; private init; }
 
     /// <summary>
     /// Variables the tool starts without, whichever environment it is otherwise given, compared without
@@ -142,6 +162,9 @@ public sealed record ToolRun
             Set = new Dictionary<string, string>(Set, StringComparer.OrdinalIgnoreCase) { [name] = value },
         };
     }
+
+    /// <summary>This run, with the tool started with <paramref name="rights"/>.</summary>
+    public ToolRun With(ToolRights rights) => this with { Rights = rights };
 
     /// <summary>This run, with the tool's output read as <paramref name="output"/>.</summary>
     public ToolRun WritingIn(ToolOutputEncoding output) => this with { Output = output };
