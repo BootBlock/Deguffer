@@ -2,7 +2,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Deguffer.Core.Safety;
 
-/// <summary>A process's exit, awaited through a handle the caller holds open until it completes.</summary>
+/// <summary>A process's exit, waited for through a handle the caller holds open until it completes.</summary>
 internal static class ProcessExit
 {
     /// <summary>Completes once <paramref name="process"/> has exited.</summary>
@@ -22,6 +22,13 @@ internal static class ProcessExit
         {
             registration.Unregister(null);
         }
+    }
+
+    /// <summary>Returns once <paramref name="process"/> has exited, for a process with nothing else to do meanwhile.</summary>
+    public static void WaitFor(SafeProcessHandle process)
+    {
+        using var wait = new ProcessWait(process);
+        wait.WaitOne();
     }
 
     /// <summary>The process handle, waited on without being owned.</summary>

@@ -36,6 +36,9 @@ internal static class Win32Error
     /// <summary><c>ERROR_MORE_DATA</c>: as <see cref="InsufficientBuffer"/>, from a call that says how long the answer is.</summary>
     public const int MoreData = 234;
 
+    /// <summary><c>ERROR_CANCELLED</c>: the user declined the prompt for administrator rights.</summary>
+    public const int Cancelled = 1223;
+
     /// <summary><c>ERROR_DIRECTORY</c>: a folder was asked for, and something else is at the name.</summary>
     public const int NotADirectory = 267;
 }

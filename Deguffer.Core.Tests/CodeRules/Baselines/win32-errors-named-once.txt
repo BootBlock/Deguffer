@@ -2,7 +2,6 @@
 # line or raise one: that is the maintainer's decision, not a way to pass.
 1 Deguffer.App/Shell/ElevatedRelaunch.cs
 1 Deguffer.Core/Execution/WindowsSession.cs
-1 Deguffer.Core/InstalledApps/IUninstallLauncher.cs
 2 Deguffer.Core/InstalledApps/IWindowsInstaller.cs
 1 Deguffer.Core/Memory/OwnProcessCounters.cs
 2 Deguffer.Core/Memory/ProcessCalls.cs

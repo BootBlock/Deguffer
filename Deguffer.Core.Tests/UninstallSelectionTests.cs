@@ -18,7 +18,7 @@ public sealed class UninstallSelectionTests : IDisposable
 
     private InstalledAppsReader Reader => new(_registry, new FakeWindowsInstaller(), _paths, FixedSystemDirectories.Standard, new FakePackageDependencies(), new FakeVolumeInventory());
 
-    private ProgramUninstaller Uninstaller => new(Reader, new FakeUninstallLauncher(), Msiexec);
+    private ProgramUninstaller Uninstaller => new(Reader, new FakeUninstallLauncher(), new UninstallMeans(Msiexec, _ => null, StartsAsAnotherAccount: false));
 
     private InstalledEntry Installed(string name)
     {

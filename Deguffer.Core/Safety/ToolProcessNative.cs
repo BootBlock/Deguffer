@@ -15,10 +15,12 @@ internal static partial class ToolProcessNative
     internal const int JobObjectBasicProcessIdList = 3;
     internal const int ErrorMoreData = 234;
     internal const uint Synchronize = 0x00100000;
+    internal const uint ProcessCreateProcess = 0x00000080;
     internal const uint ProcessQueryLimitedInformation = 0x00001000;
     internal const int JobObjectExtendedLimitInformation = 9;
     internal const uint JobObjectLimitKillOnJobClose = 0x00002000;
 
+    internal const nint ProcThreadAttributeParentProcess = 0x00020000;
     internal const nint ProcThreadAttributeHandleList = 0x00020002;
     internal const nint ProcThreadAttributeJobList = 0x0002000D;
 

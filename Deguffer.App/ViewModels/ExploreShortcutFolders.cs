@@ -91,9 +91,9 @@ public sealed partial class ExploreShortcutFolders : ObservableObject
     private Task RefreshAsync() => ReadAsync();
 
     [RelayCommand]
-    private void Reveal(ShortcutFolderRow? row)
+    private async Task RevealAsync(ShortcutFolderRow? row)
     {
-        if (row is not null && ShellActions.Reveal(row.Path, isDirectory: false) is { } failure)
+        if (row is not null && await ShellActions.Default.RevealAsync(row.Path, isDirectory: false) is { } failure)
         {
             Reported?.Invoke(this, StatusLine.Said(failure));
         }

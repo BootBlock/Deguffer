@@ -72,6 +72,10 @@ public interface IProcessRunner
 /// <para>Not a parameter of <see cref="IProcessRunner.RunAsync"/>: every command names its targets
 /// by absolute path, and no caller has a reason to choose a different directory, so there is no
 /// choice for a caller to get wrong.</para>
+///
+/// <para><b>And with ordinary rights</b>, whatever Deguffer has (<see cref="OrdinaryRights"/>). The one
+/// exception is a Windows tool whose run asks for administrator rights, which runs in Windows' own
+/// folder and environment instead (<see cref="AdministratorSurroundings"/>).</para>
 /// </summary>
 public sealed class ProcessRunner : IProcessRunner
 {
@@ -79,9 +83,10 @@ public sealed class ProcessRunner : IProcessRunner
 
     private readonly string _workingDirectory;
     private readonly Func<ToolJob> _lifetime;
+    private readonly OrdinaryRights _ordinary;
 
     public ProcessRunner(string workingDirectory)
-        : this(workingDirectory, () => ToolJob.Lifetime)
+        : this(workingDirectory, () => ToolJob.Lifetime, OrdinaryRights.Current)
     {
     }
 
@@ -89,10 +94,12 @@ public sealed class ProcessRunner : IProcessRunner
     /// The job every tool that may be ended is placed in, which ends what is left in it when it closes.
     /// The shared one lasts as long as Deguffer, so a test gives its own to prove what closing it does.
     /// </param>
-    internal ProcessRunner(string workingDirectory, Func<ToolJob> lifetime)
+    /// <param name="ordinary">The rights a tool gets that did not ask for administrator rights.</param>
+    internal ProcessRunner(string workingDirectory, Func<ToolJob> lifetime, OrdinaryRights ordinary)
     {
         _workingDirectory = workingDirectory;
         _lifetime = lifetime;
+        _ordinary = ordinary;
     }
 
     internal static string WorkingDirectoryFor(IUserEnvironment environment) =>
@@ -105,13 +112,16 @@ public sealed class ProcessRunner : IProcessRunner
     {
         ct.ThrowIfCancellationRequested();
 
+        var surroundings = run.Rights is ToolRights.Administrator ? AdministratorSurroundings.Current : null;
+        var directory = surroundings?.Folder ?? _workingDirectory;
+
         // Windows gives an empty LocalAppData where no profile is loaded, and the folder composed
         // from it is relative, so it would resolve against Deguffer's own directory: the folder
         // this runner exists to keep tools out of.
-        if (!Path.IsPathFullyQualified(_workingDirectory))
+        if (!Path.IsPathFullyQualified(directory))
         {
             return new CommandOutcome(
-                -1, string.Empty, $"Not run, because the folder tools run in, '{_workingDirectory}', is not a full path.");
+                -1, string.Empty, $"Not run, because the folder tools run in, '{directory}', is not a full path.");
         }
 
         // Started by full path only, so Windows searches nowhere for the program, Deguffer's own
@@ -121,11 +131,21 @@ public sealed class ProcessRunner : IProcessRunner
             return new CommandOutcome(-1, string.Empty, $"Not run, because '{fileName}' is not a full path.");
         }
 
+        // Decided here rather than trusted from the caller: the user's programs can change what is
+        // anywhere else, or the settings it reads.
+        if (surroundings?.Holds(fileName) is false)
+        {
+            return new CommandOutcome(
+                -1,
+                string.Empty,
+                $"Not run, because '{fileName}' is not one of Windows' own tools, and only those are given administrator rights.");
+        }
+
         try
         {
             // Made on every run rather than once, so a folder removed while Deguffer is open is
             // there again for the next tool instead of failing every launch after it.
-            Directory.CreateDirectory(LongPath.Extended(_workingDirectory));
+            Directory.CreateDirectory(LongPath.Extended(directory));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -172,12 +192,14 @@ public sealed class ProcessRunner : IProcessRunner
 
             // The plain form of the folder, because cmd.exe refuses an extended-length current
             // directory, and the .cmd shims run through it. The folder is a short child of LocalAppData.
-            tool = ToolProcess.Start(application, commandLine, _workingDirectory, jobs, environment, run.Output);
+            tool = ToolProcess.Start(
+                application, commandLine, directory, jobs, environment, surroundings is null ? _ordinary.Token : null, run.Output);
         }
         catch (Win32Exception ex)
         {
             // The tool is on PATH but could not be launched — a broken shim, a missing
-            // interpreter, a blocked executable — or Windows would not make its job. Report it as a
+            // interpreter, a blocked executable — or Windows would not make its job or its
+            // token. Report it as a
             // failed step rather than taking the whole run down. Deliberately not a blanket catch:
             // out-of-memory must keep propagating.
             job?.Dispose();
@@ -225,14 +247,16 @@ public sealed class ProcessRunner : IProcessRunner
     /// </summary>
     private static IReadOnlyDictionary<string, string>? EnvironmentFor(ToolRun run)
     {
+        var given = run.Rights is ToolRights.Administrator ? AdministratorSurroundings.Current.Variables : run.Environment;
+
         if (run.Unset.Count == 0 && run.Set.Count == 0)
         {
-            return run.Environment;
+            return given;
         }
 
         var kept = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        foreach (var (name, value) in run.Environment ?? UserEnvironment.ProcessEnvironment())
+        foreach (var (name, value) in given ?? UserEnvironment.ProcessEnvironment())
         {
             // A variable the run sets is left out in every spelling it was inherited in, because Windows
             // compares names without regard to case and a block holding two would give the tool either.

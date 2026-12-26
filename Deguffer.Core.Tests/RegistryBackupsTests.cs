@@ -107,6 +107,38 @@ public sealed class RegistryBackupsTests : IDisposable
         Assert.Single(Directory.EnumerateFiles(Folder));
     }
 
+    /// <summary>
+    /// An import into the machine-wide key needs administrator rights, and nothing else here does. An
+    /// export never has them, because it writes in a folder the user's programs may change.
+    /// </summary>
+    [Theory]
+    [InlineData(UninstallScope.Machine64, ToolRights.Administrator)]
+    [InlineData(UninstallScope.Machine32, ToolRights.Administrator)]
+    [InlineData(UninstallScope.CurrentUser, ToolRights.Ordinary)]
+    public async Task OnlyAnImportOfAMachineWideEntryHasAdministratorRights(UninstallScope scope, ToolRights import)
+    {
+        var key = new UninstallKey(scope, "Tool");
+        var runner = new FakeProcessRunner();
+        runner.Replying(RegExe, arguments =>
+        {
+            if (arguments.StartsWith("export", StringComparison.Ordinal))
+            {
+                File.WriteAllText(
+                    arguments.Split('"')[3],
+                    $"Windows Registry Editor Version 5.00\r\n\r\n[{key.PhysicalPath}]\r\n\"DisplayName\"=\"Tool\"\r\n",
+                    Encoding.Unicode);
+            }
+
+            return null;
+        });
+        var backups = new RegistryBackups(runner, Folder, RegExe, TimeProvider.System);
+
+        await backups.ExportAsync(key, TestContext.Current.CancellationToken);
+        await backups.ImportAsync(Assert.Single(backups.List(TestContext.Current.CancellationToken)), TestContext.Current.CancellationToken);
+
+        Assert.Equal([ToolRights.Ordinary, import], runner.Invocations.Select(call => call.Run.Rights));
+    }
+
     private static bool Refused(Action change)
     {
         try

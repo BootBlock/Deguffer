@@ -561,6 +561,9 @@ public sealed class ComponentStoreProviderTests : IDisposable
         Assert.All(
             _runner.Invocations.Where(call => IsAnalysis(call.Arguments)),
             call => Assert.True(call.Run.Limit > ToolRun.QueryLimit, "DISM's analysis was given an ordinary query's time."));
+
+        // DISM answers and cleans only as an administrator, and is Windows' own, so it alone keeps those rights.
+        Assert.All(_runner.Invocations, call => Assert.Equal(ToolRights.Administrator, call.Run.Rights));
     }
 
     /// <summary>Both rows in one clean count each gigabyte once, although both were planned from one figure.</summary>

@@ -36,7 +36,7 @@ public sealed record UninstallReport(InstalledEntry Entry, AfterUninstall After,
 /// Runs one installed program's own uninstaller (§7.3): decided again from the machine as it
 /// stands, watched with no deadline, and followed by a fresh read of the entry.
 /// </summary>
-public sealed class ProgramUninstaller(InstalledAppsReader reader, IUninstallLauncher launcher, string msiexec)
+public sealed class ProgramUninstaller(InstalledAppsReader reader, IUninstallLauncher launcher, UninstallMeans means)
 {
     /// <summary>
     /// What <paramref name="entry"/> would run as it was read, with no fresh read. For the page's
@@ -44,7 +44,7 @@ public sealed class ProgramUninstaller(InstalledAppsReader reader, IUninstallLau
     /// </summary>
     public UninstallJudgement Judge(InstalledEntry entry)
     {
-        var (verdict, launch) = UninstallPolicy.MayUninstall(entry, msiexec);
+        var (verdict, launch) = UninstallPolicy.MayUninstall(entry, means);
 
         return new UninstallJudgement(verdict, launch is null ? null : new PreparedUninstall(entry, launch));
     }

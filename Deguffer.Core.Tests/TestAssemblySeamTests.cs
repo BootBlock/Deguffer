@@ -69,7 +69,7 @@ public sealed partial class TestAssemblySeamTests
 
     private static string ThisFile([CallerFilePath] string path = "") => path;
 
-    [GeneratedRegex(@"\b(?:(?:ShellRecycleBinEmptier|DiskCleanupHandlers|CloudFiles|WindowsUninstallRegistry|ShellUninstallLauncher|WindowsSystemProtection)\s*\.\s*Default|ShellNative\s*\.\s*SHEmptyRecycleBin|WindowsVolumeCacheLoader\s*\.\s*Default|RestorePointCalls\s*\.\s*Remove)\b")]
+    [GeneratedRegex(@"\b(?:(?:ShellRecycleBinEmptier|DiskCleanupHandlers|CloudFiles|WindowsUninstallRegistry|ShellUninstallLauncher|ShellStarter|WindowsSystemProtection)\s*\.\s*Default|ShellNative\s*\.\s*SHEmptyRecycleBin|WindowsVolumeCacheLoader\s*\.\s*Default|RestorePointCalls\s*\.\s*Remove)\b")]
     private static partial Regex RealRoute();
 
     [GeneratedRegex(@"\s+")]

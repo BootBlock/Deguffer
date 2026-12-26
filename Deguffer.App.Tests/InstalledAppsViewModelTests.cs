@@ -69,7 +69,7 @@ public sealed class InstalledAppsViewModelTests : IDisposable
                     new BackupDeleter(backups.Folder, WindowsFileSystem.Default),
                     backups.Folder,
                     listBackups ?? backups.List),
-                new ProgramUninstaller(reader, _launcher, @"C:\Windows\System32\msiexec.exe"),
+                new ProgramUninstaller(reader, _launcher, new UninstallMeans(@"C:\Windows\System32\msiexec.exe", _ => null, StartsAsAnotherAccount: false)),
                 () => _prompt,
                 _preferences,
                 isElevated: false,

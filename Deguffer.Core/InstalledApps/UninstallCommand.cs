@@ -81,8 +81,9 @@ public sealed record ProgramCommand(string CommandText, string Executable, strin
 }
 
 /// <summary>
-/// A bare name such as <c>winget</c> or <c>rundll32.exe</c>, which Windows resolves on the search
-/// path. It names a tool, not the program, so it proves nothing about whether the program is there.
+/// A bare name such as <c>winget</c> or <c>rundll32.exe</c>, which names no folder.
+/// <see cref="BareProgramName"/> finds it. It names a tool, not the program, so it proves nothing about
+/// whether the program is there.
 /// </summary>
 public sealed record NamedCommand(string CommandText, string Name, string Arguments) : UninstallCommand
 {

@@ -26,7 +26,7 @@ public sealed partial class InstalledAppsPage : Page
             new InstalledAppsActions(
                 new EntryRemover(registry, reader, backups),
                 new BackupTools(new BackupRestorer(registry, backups), new BackupDeleter(backups.Folder, WindowsFileSystem.Default), backups.Folder, backups.List),
-                new ProgramUninstaller(reader, ShellUninstallLauncher.Default, NativeSystemTool.In(SystemDirectories.Current, "msiexec.exe")),
+                new ProgramUninstaller(reader, ShellUninstallLauncher.Default, UninstallMeans.Of(SystemDirectories.Current, UserEnvironment.Current, OrdinaryRights.Current)),
 
                 // Built per ask, so the dialog never holds a XamlRoot from before a theme change.
                 () => new ContentDialogInstalledAppsConfirmation(this),

@@ -74,6 +74,7 @@ internal sealed class ToolProcess : IDisposable
     /// The environment block as <see cref="ToolEnvironmentText.Encode"/> writes it, or null for this
     /// process's own.
     /// </param>
+    /// <param name="token">The token it runs with, or null for this process's own.</param>
     /// <param name="written">How the tool encodes what it writes, which is how its output is read.</param>
     /// <exception cref="Win32Exception">Windows would not start it.</exception>
     public static ToolProcess Start(
@@ -82,6 +83,7 @@ internal sealed class ToolProcess : IDisposable
         string workingDirectory,
         IReadOnlyList<ToolJob> jobs,
         string? environment,
+        SafeAccessTokenHandle? token,
         ToolOutputEncoding written)
     {
         var output = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.Inheritable);
@@ -96,7 +98,7 @@ internal sealed class ToolProcess : IDisposable
             using var input = File.OpenHandle(@"\\.\NUL", FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Inheritable);
 
             var process = Create(
-                applicationName, commandLine, workingDirectory, jobs, environment, input, output.ClientSafePipeHandle, error.ClientSafePipeHandle);
+                applicationName, commandLine, workingDirectory, jobs, environment, token, input, output.ClientSafePipeHandle, error.ClientSafePipeHandle);
 
             // The child has its own copies now. Kept here, they would hold the outputs open after the
             // child had closed them, and reading them would never end.
@@ -146,91 +148,56 @@ internal sealed class ToolProcess : IDisposable
         string workingDirectory,
         IReadOnlyList<ToolJob> jobs,
         string? environment,
+        SafeAccessTokenHandle? token,
         SafeFileHandle input,
         SafePipeHandle output,
         SafePipeHandle error)
     {
-        var attributeCount = jobs.Count > 0 ? 2 : 1;
-        nuint size = 0;
+        using var attributes = new ProcessStartAttributes(jobs.Count > 0 ? 2 : 1);
 
-        // The first call only reports the size, and fails saying so.
-        ToolProcessNative.InitializeProcThreadAttributeList(0, attributeCount, 0, ref size);
+        attributes.Add(
+            ToolProcessNative.ProcThreadAttributeHandleList,
+            input.DangerousGetHandle(),
+            output.DangerousGetHandle(),
+            error.DangerousGetHandle());
 
-        var attributes = Marshal.AllocHGlobal((nint)size);
-        var inherited = Marshal.AllocHGlobal(3 * nint.Size);
-        var jobList = Marshal.AllocHGlobal(Math.Max(1, jobs.Count) * nint.Size);
-        var initialised = false;
-
-        try
+        if (jobs.Count > 0)
         {
-            initialised = ToolProcessNative.InitializeProcThreadAttributeList(attributes, attributeCount, 0, ref size);
-            ThrowIfFailed(initialised);
-
-            Marshal.WriteIntPtr(inherited, 0 * nint.Size, input.DangerousGetHandle());
-            Marshal.WriteIntPtr(inherited, 1 * nint.Size, output.DangerousGetHandle());
-            Marshal.WriteIntPtr(inherited, 2 * nint.Size, error.DangerousGetHandle());
-
-            ThrowIfFailed(ToolProcessNative.UpdateProcThreadAttribute(
-                attributes, 0, ToolProcessNative.ProcThreadAttributeHandleList, inherited, (nuint)(3 * nint.Size), 0, 0));
-
-            if (jobs.Count > 0)
-            {
-                for (var i = 0; i < jobs.Count; i++)
-                {
-                    Marshal.WriteIntPtr(jobList, i * nint.Size, jobs[i].Handle.DangerousGetHandle());
-                }
-
-                ThrowIfFailed(ToolProcessNative.UpdateProcThreadAttribute(
-                    attributes, 0, ToolProcessNative.ProcThreadAttributeJobList, jobList, (nuint)(jobs.Count * nint.Size), 0, 0));
-            }
-
-            var startup = new ToolProcessNative.StartupInfoEx
-            {
-                Cb = Marshal.SizeOf<ToolProcessNative.StartupInfoEx>(),
-                Flags = ToolProcessNative.StartfUseStdHandles,
-                StdInput = input.DangerousGetHandle(),
-                StdOutput = output.DangerousGetHandle(),
-                StdError = error.DangerousGetHandle(),
-                AttributeList = attributes,
-            };
-
-            // CreateProcess may write into the command line, so it is given a copy it owns.
-            var line = (commandLine + '\0').ToCharArray();
-
-            fixed (char* writable = line)
-            fixed (char* variables = environment)
-            {
-                ThrowIfFailed(ToolProcessNative.CreateProcess(
-                    applicationName,
-                    writable,
-                    0,
-                    0,
-                    inheritHandles: true,
-                    ToolProcessNative.ExtendedStartupInfoPresent | ToolProcessNative.CreateNoWindow
-                        | (environment is null ? 0 : ToolProcessNative.CreateUnicodeEnvironment),
-                    (nint)variables,
-                    workingDirectory,
-                    startup,
-                    out var started));
-
-                ToolProcessNative.CloseHandle(started.Thread);
-                return new SafeProcessHandle(started.Process, ownsHandle: true);
-            }
+            attributes.Add(ToolProcessNative.ProcThreadAttributeJobList, [.. jobs.Select(job => job.Handle.DangerousGetHandle())]);
         }
-        finally
-        {
-            if (initialised)
-            {
-                ToolProcessNative.DeleteProcThreadAttributeList(attributes);
-            }
 
-            Marshal.FreeHGlobal(jobList);
-            Marshal.FreeHGlobal(inherited);
-            Marshal.FreeHGlobal(attributes);
+        var startup = new ToolProcessNative.StartupInfoEx
+        {
+            Cb = Marshal.SizeOf<ToolProcessNative.StartupInfoEx>(),
+            Flags = ToolProcessNative.StartfUseStdHandles,
+            StdInput = input.DangerousGetHandle(),
+            StdOutput = output.DangerousGetHandle(),
+            StdError = error.DangerousGetHandle(),
+            AttributeList = attributes.List,
+        };
+
+        var flags = ToolProcessNative.ExtendedStartupInfoPresent | ToolProcessNative.CreateNoWindow
+            | (environment is null ? 0 : ToolProcessNative.CreateUnicodeEnvironment);
+
+        // CreateProcess may write into the command line, so it is given a copy it owns.
+        var line = (commandLine + '\0').ToCharArray();
+
+        fixed (char* writable = line)
+        fixed (char* variables = environment)
+        {
+            ThrowIfFailed(token is null
+                ? ToolProcessNative.CreateProcess(
+                    applicationName, writable, 0, 0, inheritHandles: true, flags, (nint)variables, workingDirectory, startup, out var started)
+                : TokenNative.CreateProcessAsUser(
+                    token, applicationName, writable, 0, 0, inheritHandles: true, flags, (nint)variables, workingDirectory, startup, out started));
+
+            ToolProcessNative.CloseHandle(started.Thread);
             GC.KeepAlive(input);
             GC.KeepAlive(output);
             GC.KeepAlive(error);
             GC.KeepAlive(jobs);
+
+            return new SafeProcessHandle(started.Process, ownsHandle: true);
         }
     }
 

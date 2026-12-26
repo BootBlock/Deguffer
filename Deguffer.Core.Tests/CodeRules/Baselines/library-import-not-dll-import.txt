@@ -4,7 +4,6 @@
 3 Deguffer.App/Shell/DisplayScale.cs
 1 Deguffer.App/Shell/HighContrast.cs
 1 Deguffer.App/Shell/ScreenPlace.cs
-1 Deguffer.App/Shell/ShellActions.cs
 2 Deguffer.App/Shell/SystemMotion.cs
 7 Deguffer.App/Shell/TaskbarButton.cs
 2 Deguffer.App/Shell/WindowLong.cs

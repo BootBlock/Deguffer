@@ -103,7 +103,9 @@ public sealed class RegistryBackups(IProcessRunner runner, string folder, string
             return new BackupOutcome(false, null, $"The backup could not be prepared in {folder}: {ex.Message}");
         }
 
-        // /y always: without it reg.exe waits on an overwrite prompt that nothing will answer.
+        // /y always: without it reg.exe waits on an overwrite prompt that nothing will answer. With
+        // ordinary rights even for a machine-wide entry, which every account may read, because the file
+        // it writes is in a folder the user's programs may change.
         var outcome = await runner.RunAsync(regExe, $"export \"{keyPath}\" \"{file}\" /y /reg:64", ToolRun.Query, ct).ConfigureAwait(false);
 
         if (outcome.Succeeded && new FileInfo(LongPath.Extended(file)) is { Exists: true, Length: > 0 })
@@ -164,7 +166,9 @@ public sealed class RegistryBackups(IProcessRunner runner, string folder, string
                     "The copy of the backup changed before it was imported, so Deguffer did not import it.");
             }
 
-            var outcome = await runner.RunAsync(regExe, $"import \"{copy}\" /reg:64", ImportRun, ct).ConfigureAwait(false);
+            var import = ImportRun.With(
+                backup.Key is { } entry && entry.Scope.NeedsAdministrator() ? ToolRights.Administrator : ToolRights.Ordinary);
+            var outcome = await runner.RunAsync(regExe, $"import \"{copy}\" /reg:64", import, ct).ConfigureAwait(false);
 
             return outcome.Succeeded
                 ? new BackupOutcome(true, backup.Path, $"Restored from {backup.Path}.")
