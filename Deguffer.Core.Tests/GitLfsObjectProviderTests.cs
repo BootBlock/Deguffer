@@ -216,12 +216,12 @@ public sealed class GitLfsObjectProviderTests : IDisposable
                 return _staged.TryGetValue(gitDirectory, out var staged) ? staged : new CommandOutcome(0, string.Empty, string.Empty);
             }
 
-            if (arguments.EndsWith(" ls-files -z --unmerged", StringComparison.Ordinal))
+            if (arguments.EndsWith(GitIndexEntries.Question("--unmerged"), StringComparison.Ordinal))
             {
                 return new CommandOutcome(0, _inConflict.Contains(gitDirectory) ? "100644 aaaa 1\tart.bin\0\r\n" : "\r\n", string.Empty);
             }
 
-            if (arguments.EndsWith(" ls-files -z --stage", StringComparison.Ordinal))
+            if (arguments.EndsWith(GitIndexEntries.Question("--stage"), StringComparison.Ordinal))
             {
                 return _index;
             }
@@ -358,6 +358,7 @@ public sealed class GitLfsObjectProviderTests : IDisposable
             + $"-c \"lfs.storage={Forward(Path.Combine(gitDirectory, "lfs"))}\" "
             + "-c \"lfs.pruneremotetocheck=origin\" -c credential.interactive=never lfs prune --verify-remote",
             step.Arguments);
+        Assert.Contains("-c lfs.pruneverifyunreachablealways=true ", step.CommandLine, StringComparison.Ordinal);
         Assert.Equal(CancelledCommand.Ended, step.WhenCancelled);
     }
 
@@ -530,7 +531,8 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         var runner = Runner();
         var step = TheStep(await CreateProvider(runner).PlanAsync(ct: TestContext.Current.CancellationToken));
 
-        Assert.StartsWith($"{GitRun.Settings} {setting} \"--git-dir=", step.CommandLine, StringComparison.Ordinal);
+        Assert.StartsWith(
+            $"{GitRun.Settings} -c lfs.pruneverifyunreachablealways=true {setting} \"--git-dir=", step.CommandLine, StringComparison.Ordinal);
         Assert.StartsWith(
             $"{GitRun.Settings} {setting} \"--git-dir=",
             Assert.Single(runner.Invocations, i => i.Arguments.Contains("--dry-run", StringComparison.Ordinal)).Arguments,
@@ -1056,6 +1058,34 @@ public sealed class GitLfsObjectProviderTests : IDisposable
         Assert.True(plan.IsEmpty);
         Assert.True(plan.WasNotExamined);
         Assert.Contains(plan.Notes, n => n.Severity == PlanNoteSeverity.Warning && n.Message.EndsWith($"It said: {said}", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Where Windows does not say where a worktree is, or whether it has an index, nothing is offered. git answers
+    /// here that nothing is staged, except about an index it cannot open.
+    /// </summary>
+    [Theory]
+    [InlineData("gitdir")]
+    [InlineData("index")]
+    public async Task LeavesARepositoryAloneWhereAFileOfAWorktreeCannotBeRead(string file)
+    {
+        var old = Oid("old");
+        var gitDirectory = Path.Combine(CreateRepository(_root, "game", (old, 3_000)), ".git");
+        DryRunReports(gitDirectory, Report(1, old));
+        var entry = CreateWorktree(gitDirectory, Path.Combine(_root, "game-side"));
+        TheStep(await CreateProvider(Runner()).PlanAsync(ct: TestContext.Current.CancellationToken));
+
+        using var denied = DeniedDirectory.WithUnreadableFile(Path.Combine(entry, file));
+
+        if (file == "index")
+        {
+            _staged[Forward(entry)] = new CommandOutcome(128, string.Empty, "fatal: index file open failed");
+        }
+
+        var plan = await CreateProvider(Runner()).PlanAsync(ct: TestContext.Current.CancellationToken);
+
+        Assert.True(plan.IsEmpty);
+        Assert.True(plan.WasNotExamined);
     }
 
     /// <summary>What is staged is read again immediately before prune runs, and what prune would remove with it.</summary>

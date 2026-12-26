@@ -43,15 +43,15 @@ internal static class GitLfsStagedFiles
         "diff-index --cached -p -U0 --text --no-renames --no-color --no-ext-diff --no-textconv --ignore-submodules=all "
         + "\"-G^oid sha256:\" HEAD --";
 
-    private const string Conflicts = "ls-files -z --unmerged";
+    private static readonly string Conflicts = GitIndexEntries.Question("--unmerged");
 
     public static async Task<GitLfsStagedReading> ReadAsync(IProcessRunner runner, string git, GitLfsStore store, CancellationToken ct)
     {
         var worktrees = GitWorktrees.Of(store.GitDirectory);
 
-        if (worktrees.Unreadable is { } unreadable)
+        if (worktrees.WhyIncomplete is { } why)
         {
-            return new([], UnreadableRoot.WhyItCouldNotBeReached(unreadable));
+            return new([], why);
         }
 
         // A worktree without an index has nothing staged, and git answers for a leftover folder with an error.
@@ -70,8 +70,8 @@ internal static class GitLfsStagedFiles
             read[index] = await IndexAsync(runner, git, places[index].Worktree, places[index].GitDirectory, token).ConfigureAwait(false))
             .ConfigureAwait(false);
 
-        return read.FirstOrDefault(answer => answer.WhyUnread is not null).WhyUnread is { } why
-            ? new([], why)
+        return read.FirstOrDefault(answer => answer.WhyUnread is not null).WhyUnread is { } unread
+            ? new([], unread)
             : new([.. read.Select(answer => answer.Index!).Where(index => index.InConflict || index.Oids.Count > 0)], WhyUnread: null);
     }
 

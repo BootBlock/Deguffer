@@ -8,8 +8,8 @@ namespace Deguffer.Core.Providers;
 /// <param name="Folder">Where it is checked out, or null where git recorded no folder.</param>
 internal sealed record GitWorktree(string Name, string GitDirectory, string? Folder);
 
-/// <param name="Unreadable">A folder or file Windows would not let Deguffer read, so what is listed may not be all, or null.</param>
-internal sealed record GitWorktreeReading(IReadOnlyList<GitWorktree> Linked, string? Unreadable);
+/// <param name="WhyIncomplete">Why a worktree, or where one is, may be missing from the list, as a sentence for the plan, or null.</param>
+internal sealed record GitWorktreeReading(IReadOnlyList<GitWorktree> Linked, string? WhyIncomplete);
 
 /// <summary>
 /// The linked worktrees of a repository, as git records them: a folder for each in <c>worktrees</c> in the git directory,
@@ -22,6 +22,9 @@ internal static class GitWorktrees
 
     private const string LocationFile = "gitdir";
 
+    /// <summary>The files in an entry that say what its worktree has checked out and staged.</summary>
+    private static readonly string[] WorktreeFiles = ["HEAD", "index"];
+
     public static GitWorktreeReading Of(string gitDirectory)
     {
         var folder = Path.Combine(gitDirectory, WorktreesFolder);
@@ -29,11 +32,11 @@ internal static class GitWorktrees
 
         if (children.Unreadable)
         {
-            return new([], folder);
+            return new([], UnreadableRoot.WhyItCouldNotBeReached(folder));
         }
 
         var linked = new List<GitWorktree>();
-        string? unreadable = null;
+        string? whyIncomplete = null;
 
         // git reads an entry that is a link through it, and Deguffer only reads here, so a link is an entry too.
         foreach (var child in children.Directories.Concat(children.Links))
@@ -42,16 +45,40 @@ internal static class GitWorktrees
             var location = Path.Combine(entry, LocationFile);
             var gitFile = GitDirectory.NamedBy(location, prefix: string.Empty, from: entry);
 
-            // git passes over an entry without the file when it lists the worktrees.
-            if (gitFile is null && LongPath.ProbeFile(location) is not PathPresence.Absent)
+            if (gitFile is null)
             {
-                unreadable ??= location;
+                whyIncomplete ??= WhyDoubted(entry, location);
             }
 
             linked.Add(new GitWorktree(child.Name, entry, Path.GetDirectoryName(gitFile)));
         }
 
-        return new(linked, unreadable);
+        return new(linked, whyIncomplete);
+    }
+
+    /// <summary>
+    /// Why an entry that names no folder can still be a worktree somebody uses, or null for what a worktree that was not
+    /// removed whole leaves behind, which holds nothing of one.
+    /// </summary>
+    private static string? WhyDoubted(string entry, string location)
+    {
+        // A path below a link to a drive that is not connected reads as absent, so the link itself is asked first.
+        if (FileInformation.Default.FinalPath(entry) is null)
+        {
+            return UnreadableRoot.WhyItCouldNotBeReached(entry);
+        }
+
+        if (LongPath.ProbeFile(location) is not PathPresence.Absent)
+        {
+            return UnreadableRoot.WhyItCouldNotBeReached(location);
+        }
+
+        // git passes over an entry without the file, and with it over the commit that its worktree is on.
+        return WorktreeFiles.Any(file => LongPath.ProbeFile(Path.Combine(entry, file)) is not PathPresence.Absent)
+            ? $"Git does not list the worktree in {entry}, because its '{LocationFile}' file is missing, so Git LFS cannot tell "
+                + "which files that worktree needs. Run 'git worktree repair' in the worktree, or delete that folder if you no "
+                + "longer need it, and then scan again."
+            : null;
     }
 
     /// <summary>

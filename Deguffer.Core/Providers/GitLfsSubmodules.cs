@@ -20,7 +20,7 @@ internal static class GitLfsSubmodules
     private const string PathEnding = ".path";
 
     /// <summary>Every entry of the index, each with its mode, its object, its stage, a tab and its path.</summary>
-    private const string Index = "ls-files -z --stage";
+    private static readonly string Index = GitIndexEntries.Question("--stage");
 
     /// <summary>The mode of an entry that is a submodule, or a repository added without being made one.</summary>
     private const string SubmoduleMode = "160000 ";
