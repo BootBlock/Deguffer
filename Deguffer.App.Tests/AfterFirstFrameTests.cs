@@ -49,6 +49,23 @@ public sealed class AfterFirstFrameTests
         Assert.Equal(1, _runs);
     }
 
+    /// <summary>
+    /// Two that wait for one frame are answered in the order they asked, which keeps a tool window
+    /// built at that frame out of the launch that ends at it.
+    /// </summary>
+    [Fact]
+    public void TwoWaitingForOneFrameRunInTheOrderTheyAsked()
+    {
+        var ran = new List<string>();
+        AfterFirstFrame.Run(_frames, () => ran.Add("launch ends"));
+        AfterFirstFrame.Run(_frames, () => ran.Add("tool window"));
+
+        _frames.Step(TimeSpan.FromMilliseconds(16));
+        _frames.Step(TimeSpan.FromMilliseconds(16));
+
+        Assert.Equal(["launch ends", "tool window"], ran);
+    }
+
     /// <summary>A frame raised from inside the action, as a window shown there can raise, does not run it again.</summary>
     [Fact]
     public void AFrameRaisedWhileItRunsDoesNotRunItAgain()

@@ -227,14 +227,15 @@ public partial class App : Application
 
         _shell.Activate();
 
-        // After the main window, because a tool window opens beside it and stays above it.
-        _shell.ReopenToolWindows();
-
         // The launch ends once the window's first frame has been handed to the compositor, which is
         // the first the reader can see. Waited for only while a trace is recording.
         if (events.IsEnabled())
         {
             AfterFirstFrame.Run(RenderingClock.Current, events.LaunchStop);
         }
+
+        // After the main window, because a tool window opens beside it and stays above it. After the
+        // launch's end is asked for too: both wait for the same frame, and are answered in this order.
+        _shell.ReopenToolWindows();
     }
 }
