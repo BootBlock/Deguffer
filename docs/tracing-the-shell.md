@@ -30,6 +30,11 @@ parameter that is not a number or an enum.
 | `Picture` | the map is handed a new picture (another tree, folder or view) | the first frame after a drawing of it is presented has been handed to the compositor, or the next picture is handed over first | start: picture number, view. Stop: picture number, outcome. Every map in the app counts from one shared number |
 | `Groups` | the Duplicates page starts to apply a batch of confirmed groups | the batch and its figures are applied | stop: groups in the batch |
 
+Beside the pairs, `LaunchReached` marks each point the launch passes, from the framework's start to
+the window's activation ([`LaunchPhase`](../Deguffer.App/Diagnostics/LaunchPhase.cs)). It carries the
+phase, the methods the runtime had compiled by then on every thread, and the milliseconds that took:
+ReadyToRun compiles most methods ahead, and the ones it cannot are a large part of a launch.
+
 A `Show` cause is `Snapshot` (a partial tree from a scan under way), `Step` (a folder opened or
 left, or Back or Forward), `Finished` (the tree a scan ended with) or `Removal` (what is left after a
 removal). A `Picture` outcome is `Shown` or `Superseded`. Superseded is usual while a scan sends
@@ -63,6 +68,23 @@ executable. The app opens on Explore already scanning that folder, so every run 
 tree. Use a small folder of invented files. Over four warm launches of one Release build on the
 fixture below, launch to first frame ran from 1,304 ms to 1,722 ms and scan end to first map from
 192 ms to 230 ms, so compare the medians of three runs or more, not one run with another.
+
+### Comparing the launch of two builds
+
+[`scripts/measure-launch.ps1`](../scripts/measure-launch.ps1) records the launch of each build it is
+given and prints when each reached each phase, side by side. Publish each build to a folder of its
+own first, because the folder's name heads its column:
+
+```powershell
+./scripts/measure-launch.ps1 -Exe C:\builds\before\Deguffer.App.exe, C:\builds\after\Deguffer.App.exe -Rounds 20
+```
+
+It turns the events on for the processes it starts and for nothing else, starts the builds in turn in
+a random order, and opens each window on a desktop that is never shown. Each launch reads your own
+settings and is ended rather than closed, so it writes none of them. A difference smaller than the
+one between two runs of the same build is not a result.
+
+### An app already running
 
 To record an app already running, attach to it by its process ID. There is no `Launch` pair:
 
@@ -101,11 +123,30 @@ Map pictures: 1 handed, 1 reached the screen, 0 superseded first, 0 still waitin
 Scan end to first map: 192.1 ms (8 nodes)
 ```
 
+A build that marks the launch's phases adds them after its parts. This one opened on Storage:
+
+```text
+  reached                        at   methods  compiling
+  entry point               62.0 ms                     
+  framework started        107.5 ms        40     4.0 ms
+  stores read              381.3 ms      2322   174.0 ms
+  resources parsed         382.5 ms      2322   174.0 ms
+  window parsed            479.1 ms      2403   182.0 ms
+  shell ready              579.2 ms      2481   192.0 ms
+  providers built          638.4 ms      2605   203.0 ms
+  storage model built      668.0 ms      2738   218.0 ms
+  storage page parsed      728.9 ms      2801   224.0 ms
+  page shown               743.9 ms      2898   229.0 ms
+  activated                785.9 ms      3017   233.0 ms
+  first frame              979.1 ms                     
+```
+
 It gives launch to first frame with its parts (the runtime's start, the application object and its
-stores, and the main window), the tool window reopened after it,
+stores, and the main window) and its phases, the tool window reopened after it,
 each `Show` cause with its count, median and longest time and the parts of the longest, the wait for
 each picture, the time from each scan's end to its first map, and the time spent applying duplicate
-groups. Its output names nothing from the machine, as the trace does not.
+groups. Given a folder of traces, it compares their launches instead. Its output names nothing from
+the machine, as the trace does not.
 
 The trace also opens in [PerfView](https://github.com/microsoft/perfview). Its **Events** view lists
 every event with its time and payload (filter on `Deguffer-Shell`). Each pair is a task with a

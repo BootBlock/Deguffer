@@ -28,8 +28,10 @@ public partial class App : Application
         // Before InitializeComponent: XAML parsing runs framework callbacks of its own, and a
         // fault there is exactly the one with no other record.
         FaultReporting.Attach(this, Faults);
+        LaunchTiming.Reached(LaunchPhase.StoresRead);
 
         InitializeComponent();
+        LaunchTiming.Reached(LaunchPhase.ResourcesParsed);
     }
 
     /// <summary>
@@ -226,6 +228,7 @@ public partial class App : Application
         };
 
         _shell.Activate();
+        LaunchTiming.Reached(LaunchPhase.Activated);
 
         // The launch ends once the window's first frame has been handed to the compositor, which is
         // the first the reader can see. Waited for only while a trace is recording.

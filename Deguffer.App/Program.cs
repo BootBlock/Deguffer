@@ -30,6 +30,7 @@ internal static class Program
             {
                 SynchronizationContext.SetSynchronizationContext(
                     new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
+                LaunchTiming.Reached(LaunchPhase.FrameworkStarted);
                 new App();
             });
         });
