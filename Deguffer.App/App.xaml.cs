@@ -28,8 +28,10 @@ public partial class App : Application
         // Before InitializeComponent: XAML parsing runs framework callbacks of its own, and a
         // fault there is exactly the one with no other record.
         FaultReporting.Attach(this, Faults);
+        LaunchTiming.Reached(LaunchPhase.StoresRead);
 
         InitializeComponent();
+        LaunchTiming.Reached(LaunchPhase.ResourcesParsed);
     }
 
     /// <summary>
@@ -226,9 +228,7 @@ public partial class App : Application
         };
 
         _shell.Activate();
-
-        // After the main window, because a tool window opens beside it and stays above it.
-        _shell.ReopenToolWindows();
+        LaunchTiming.Reached(LaunchPhase.Activated);
 
         // The launch ends once the window's first frame has been handed to the compositor, which is
         // the first the reader can see. Waited for only while a trace is recording.
@@ -236,5 +236,9 @@ public partial class App : Application
         {
             AfterFirstFrame.Run(RenderingClock.Current, events.LaunchStop);
         }
+
+        // After the main window, because a tool window opens beside it and stays above it. After the
+        // launch's end is asked for too: both wait for the same frame, and are answered in this order.
+        _shell.ReopenToolWindows();
     }
 }

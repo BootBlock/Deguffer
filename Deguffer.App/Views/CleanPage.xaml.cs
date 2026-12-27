@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Deguffer.App.Controls;
+using Deguffer.App.Diagnostics;
 using Deguffer.App.Shell;
 using Deguffer.App.ViewModels;
 using Deguffer.Core.Configuration;
@@ -47,6 +48,7 @@ public sealed partial class CleanPage : Page
         // Assigned before InitializeComponent so no x:Bind can ever evaluate against a null
         // view-model, whatever the framework's initialisation order does next.
         var planner = CleanupPlanner.CreateDefault(App.Preferences, tuning: App.ScanTuning);
+        LaunchTiming.Reached(LaunchPhase.ProvidersBuilt);
         ViewModel = new CleanViewModel(
             planner,
             new PlanNarrowing(App.ScanTuning),
@@ -72,6 +74,7 @@ public sealed partial class CleanPage : Page
             App.ProviderSizes,
             App.DriveHealth,
             new SourceFolderAddition(App.SourceRoots, VolumeInventory.Current, () => new ContentDialogSourceFolderPrompt(this)));
+        LaunchTiming.Reached(LaunchPhase.StorageModelBuilt);
         ViewModel.ReplacedByElevatedInstance += (_, _) => Application.Current.Exit();
         ViewModel.Retrim.ReplacedByElevatedInstance += (_, _) => Application.Current.Exit();
 
@@ -92,6 +95,7 @@ public sealed partial class CleanPage : Page
         ViewModel.WhenComplete.ExitRequested += (_, _) => App.CloseWhenIdle();
         AlreadyClear = new AlreadyClearSwitch(App.Preferences);
         InitializeComponent();
+        LaunchTiming.Reached(LaunchPhase.StoragePageParsed);
 
         // Read once, here, and never again. Re-reading it whenever the page came back on screen
         // undid a choice whose write to disk had failed: PreferenceService leaves Current at the

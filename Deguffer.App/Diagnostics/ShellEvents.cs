@@ -108,4 +108,12 @@ internal sealed class ShellEvents : EventSource
     /// <summary>The batch is applied: <paramref name="groups"/> groups, and the figures over them once.</summary>
     [Event(18, Level = EventLevel.Informational)]
     public void GroupsStop(int groups) => WriteEvent(18, groups);
+
+    /// <summary>
+    /// Within the launch, <paramref name="phase"/> has been reached, with the methods the runtime had
+    /// compiled by then and the milliseconds that took. Written through <see cref="LaunchTiming.Reached"/>.
+    /// </summary>
+    [Event(19, Level = EventLevel.Informational)]
+    public void LaunchReached(LaunchPhase phase, int methodsCompiled, int compilingMilliseconds) =>
+        WriteEvent(19, (int)phase, methodsCompiled, compilingMilliseconds);
 }

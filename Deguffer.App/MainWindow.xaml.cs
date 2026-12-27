@@ -1,4 +1,5 @@
 using Deguffer.App.Controls;
+using Deguffer.App.Diagnostics;
 using Deguffer.App.Shell;
 using Deguffer.App.Views;
 using Deguffer.Core.Configuration;
@@ -51,6 +52,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        LaunchTiming.Reached(LaunchPhase.WindowParsed);
 
         _items = new Dictionary<Destination, NavigationViewItem>
         {
@@ -151,7 +153,9 @@ public sealed partial class MainWindow : Window
         var start = LaunchDestination();
         _history = new LinkHistory(start, destination => Move(destination));
         BackGestures.Answer((UIElement)Content, Navigation, _history.BackCommand);
+        LaunchTiming.Reached(LaunchPhase.ShellReady);
         Move(start);
+        LaunchTiming.Reached(LaunchPhase.PageShown);
 
         // Last, because restoring a maximised placement shows the window: the theme, the backdrop
         // and the first page all have to be in place before anything is on screen. Sizing alone

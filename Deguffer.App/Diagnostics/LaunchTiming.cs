@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime;
 
 namespace Deguffer.App.Diagnostics;
 
@@ -28,6 +29,22 @@ internal static class LaunchTiming
         }
 
         application();
+    }
+
+    /// <summary>
+    /// Mark that the launch has reached <paramref name="phase"/>, with what the runtime has compiled so
+    /// far on every thread: compiling is a large part of a launch, and which phase it falls in is what a
+    /// change to one is judged by. Read only while a trace is recording, so a session with no trace pays
+    /// for the check of a flag.
+    /// </summary>
+    public static void Reached(LaunchPhase phase)
+    {
+        var events = ShellEvents.Log;
+
+        if (events.IsEnabled())
+        {
+            events.LaunchReached(phase, (int)JitInfo.GetCompiledMethodCount(), (int)JitInfo.GetCompilationTime().TotalMilliseconds);
+        }
     }
 
     /// <summary>How long ago Windows created this process, from the creation time it records.</summary>
